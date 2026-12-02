@@ -1,0 +1,505 @@
+export type SeatStatus = 'AVAILABLE' | 'OCCUPIED' | 'EXPIRING' | 'BLOCKED';
+export type SeatingType = 'DEDICATED' | 'FLEXIBLE';
+export type SeatZone =
+  | 'AC_SILENT'
+  | 'NON_AC'
+  | 'PREMIUM_CUBICLE'
+  | 'DISCUSSION'
+  | 'WOMEN_ONLY';
+export type LayoutCellType =
+  | 'SEAT'
+  | 'AISLE'
+  | 'DOOR'
+  | 'RECEPTION'
+  | 'PILLAR'
+  | 'LOCKER_BANK';
+export type StudentStatus =
+  | 'ENQUIRY'
+  | 'PENDING'
+  | 'ACTIVE'
+  | 'EXPIRING'
+  | 'GRACE'
+  | 'EXPIRED'
+  | 'FROZEN'
+  | 'EXITED'
+  | 'BLOCKED'
+  | 'OVERDUE'
+  | 'INACTIVE';
+
+export type LifecycleState =
+  | 'ENQUIRY'
+  | 'PENDING'
+  | 'ACTIVE'
+  | 'EXPIRING'
+  | 'GRACE'
+  | 'EXPIRED'
+  | 'FROZEN'
+  | 'EXITED'
+  | 'BLOCKED';
+export type PaymentMethod = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER';
+export type AttendanceType = 'CHECK_IN' | 'CHECK_OUT';
+export type ShiftCode = 'MORN' | 'AFTN' | 'EVEN' | 'NIGHT' | 'FULL' | (string & {});
+export type CanonicalUserRole =
+  | 'PLATFORM_ADMIN'
+  | 'LIBRARY_OWNER'
+  | 'LIBRARY_MANAGER'
+  | 'FRONT_DESK_OPERATOR';
+export type LegacyUserRole = 'OWNER' | 'RECEPTIONIST';
+export type UserRole = CanonicalUserRole | LegacyUserRole;
+export type OverstayStatus = 'ON_TIME' | 'GRACE_PERIOD' | 'OVERSTAY' | 'CRITICAL_OVERSTAY';
+export type PaymentTransactionType = 'ADMISSION' | 'DUES' | 'RENEWAL' | 'REFUND';
+
+export interface CashDenominations {
+  d500: number;
+  d200: number;
+  d100: number;
+  d50: number;
+  d20: number;
+  d10: number;
+}
+export type ExpenseCategory = 'RENT' | 'ELECTRICITY' | 'INTERNET' | 'MAINTENANCE' | 'REFRESHMENTS' | 'STAFF' | 'OTHER';
+
+export interface Tenant {
+  id: string; // e.g. "tenant-apex"
+  name: string; // "Apex Study Library"
+  code: string; // "APX"
+  address?: string;
+  phone?: string;
+  email?: string;
+  status: 'ACTIVE' | 'SUSPENDED';
+  subscriptionPlan: 'BASIC' | 'PRO' | 'ENTERPRISE';
+  timezone: string;
+  receiptPrefix: string;
+  createdAt: string;
+}
+
+export interface Branch {
+  id: string;
+  tenantId: string;
+  name: string;
+  code: string;
+  address?: string;
+  phone?: string;
+  mapUrl?: string;
+  amenities?: string[];
+  openingHours?: string;
+  receiptPrefix: string;
+  receiptFooter?: string;
+  gstin?: string;
+  gracePeriodDays: number;
+  expiringWindowDays: number;
+  seatHoldMinutes: number;
+  refundPolicy?: string;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  tenantId: string;
+  passwordHash?: string;
+  tokenVersion?: number;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface Shift {
+  id: string;
+  tenantId?: string;
+  name: string;
+  code: string;
+  startTime: string; // e.g. "06:00 AM"
+  endTime: string;   // e.g. "02:00 PM"
+  crossesMidnight?: boolean;
+}
+
+export interface Seat {
+  id: string;
+  tenantId?: string;
+  roomId?: string;
+  seatCode: string; // e.g. "S-001" or "A-01"
+  floor: number;     // 1 or 2
+  zone?: SeatZone;
+  rowIndex?: number;
+  colIndex?: number;
+  rowLabel?: string;
+  isActive?: boolean;
+  type: SeatingType;
+  status: SeatStatus;
+  currentStudentId?: string;
+  currentStudentName?: string;
+  currentStudentPhone?: string;
+  currentShiftId?: string;
+  expiryDate?: string;
+  balanceDue?: number;
+  balanceDuePaise?: number;
+  blockedReason?: string;
+}
+
+export type LockerStatus = 'AVAILABLE' | 'ASSIGNED' | 'MAINTENANCE';
+export type LockerKeyStatus = 'AT_DESK' | 'WITH_STUDENT' | 'LOST';
+export type WaitlistStatus = 'WAITING' | 'OFFERED' | 'CONVERTED' | 'CANCELLED';
+
+export interface Locker {
+  id: string;
+  tenantId: string;
+  lockerCode: string;
+  floor: number;
+  rentPaise: number;
+  depositPaise: number;
+  status: LockerStatus;
+  keyStatus: LockerKeyStatus;
+  assignedStudentId?: string;
+  assignedStudentName?: string;
+  assignedAt?: string;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  tenantId: string;
+  studentName: string;
+  phone: string;
+  preferredShiftId: string;
+  preferredFloor?: number;
+  preferredZone?: SeatZone;
+  status: WaitlistStatus;
+  notes?: string;
+  createdAt: string;
+  offeredAt?: string;
+}
+
+export interface RoomLayoutCell {
+  row: number;
+  col: number;
+  cellType: LayoutCellType;
+  seatId?: string;
+  label?: string;
+}
+
+export interface RoomLayout {
+  id: string;
+  tenantId: string;
+  name: string;
+  floor: number;
+  rows: number;
+  cols: number;
+  aisleAfterCols?: number[];
+  cells: RoomLayoutCell[];
+  updatedAt: string;
+}
+
+export interface MembershipPlan {
+  id: string;
+  tenantId?: string;
+  name: string;
+  durationDays: number;
+  basePrice: number;
+  basePricePaise?: number;
+  savePercent?: number;
+  popular?: boolean;
+}
+
+export interface ActiveMembership {
+  id: string;
+  planId: string;
+  planName: string;
+  shiftId: string;
+  shiftName: string;
+  seatId: string;
+  seatCode: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  fee: number;
+  feePaise?: number;
+  paidAmount: number;
+  paidAmountPaise?: number;
+  balanceDue: number;
+  balanceDuePaise?: number;
+  status: 'ACTIVE' | 'EXPIRING' | 'OVERDUE' | 'PAUSED';
+  studentId?: string;
+  studentName?: string;
+}
+
+export interface PastMembership {
+  id: string;
+  planName: string;
+  shiftName: string;
+  seatCode: string;
+  period: string;
+  fee: number;
+  feePaise?: number;
+  status: 'COMPLETED' | 'CANCELLED';
+}
+
+export interface Student {
+  id: string;
+  tenantId?: string;
+  branchId?: string;
+  studentCode: string; // e.g. "APX-1042"
+  fullName: string;
+  phone: string;
+  email: string;
+  avatarUrl?: string;
+  status: StudentStatus;
+  joinDate: string;
+  deposit?: number;
+  depositPaise?: number;
+  activeMembership?: ActiveMembership;
+  pastMemberships?: PastMembership[];
+  kycDocType?: string;
+  emergencyContact?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
+  examTarget?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  isMinor?: boolean;
+  notes?: string;
+}
+
+export interface PaymentTransaction {
+  id: string;
+  tenantId?: string;
+  receiptNo: string; // e.g. "APX-2026-084"
+  studentId: string;
+  studentName: string;
+  studentPhone: string;
+  amount: number;
+  amountPaise?: number;
+  balanceRemaining: number;
+  balanceRemainingPaise?: number;
+  method: PaymentMethod;
+  transactionType?: PaymentTransactionType;
+  originalPaymentId?: string;
+  idempotencyKey?: string;
+  refId?: string;
+  date: string; // ISO string
+  notes?: string;
+  planName: string;
+  seatCode: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  tenantId?: string;
+  studentId: string;
+  studentName: string;
+  studentPhone: string;
+  seatCode: string;
+  shiftId: string;
+  shiftName: string;
+  type: AttendanceType;
+  timestamp: string; // e.g. "08:15 AM"
+  date: string;      // YYYY-MM-DD
+  overstayStatus?: OverstayStatus;
+  overstayMinutes?: number;
+  source?: 'MANUAL' | 'QR_SCAN';
+  idempotencyKey?: string;
+}
+
+export interface DailyClosing {
+  id: string;
+  tenantId?: string;
+  date: string;
+  systemCash: number;
+  systemCashPaise?: number;
+  countedCash: number;
+  countedCashPaise?: number;
+  variance: number;
+  variancePaise?: number;
+  denominations?: CashDenominations;
+  cashAdmissionsPaise?: number;
+  cashDuesPaise?: number;
+  cashRefundsPaise?: number;
+  reason?: string;
+  closedBy: string;
+  closedByUserId?: string;
+  closedByRole?: UserRole;
+  timestamp: string;
+  createdAt?: string;
+  idempotencyKey?: string;
+  status: 'RECONCILED' | 'VARIANCE_FLAGGED';
+}
+
+export interface AdmissionFormData {
+  fullName: string;
+  phone: string;
+  email: string;
+  kycType: string;
+  emergencyContact: string;
+  planId: string;
+  shiftId: string;
+  seatId: string;
+  startDate: string;
+  fee: number;
+  feePaise?: number;
+  deposit: number;
+  depositPaise?: number;
+  paidAmount: number;
+  paidAmountPaise?: number;
+  paymentMethod: PaymentMethod;
+  paymentRef?: string;
+  notes?: string;
+}
+
+export interface ActiveSession {
+  tenantId?: string;
+  studentId: string;
+  studentName: string;
+  seatCode: string;
+  shiftId?: string;
+  shiftName: string;
+  shiftEndTime?: string;
+  scheduledEndIso?: string;
+  checkInTime: string;
+  date: string;
+  elapsedMinutes?: number;
+  isOverstaying?: boolean;
+  overstayStatus?: OverstayStatus;
+  overstayMinutes?: number;
+}
+
+export type Membership = ActiveMembership | PastMembership;
+export type AttendanceLog = AttendanceRecord;
+export type PaymentRecord = PaymentTransaction;
+export type DailyClosingRecord = DailyClosing;
+
+export interface SequenceCounters {
+  receipts: Record<string, number>;
+  studentCodes: Record<string, number>;
+}
+
+export interface Expense {
+  id: string;
+  tenantId: string;
+  category: ExpenseCategory;
+  amount: number;
+  amountPaise: number;
+  date: string; // YYYY-MM-DD
+  reference?: string;
+  description: string;
+  recordedBy: string;
+}
+
+export type AuditAction =
+  | 'ADMISSION'
+  | 'PAYMENT'
+  | 'RENEWAL'
+  | 'PAUSE'
+  | 'RESUME'
+  | 'SEAT_REASSIGN'
+  | 'SEAT_BLOCK'
+  | 'SEAT_UNBLOCK'
+  | 'REFUND'
+  | 'EXPENSE_RECORD'
+  | 'SETTINGS_UPDATE'
+  | 'CHECK_IN'
+  | 'CHECK_OUT'
+  | 'QR_SCAN_CHECK_IN'
+  | 'QR_SCAN_CHECK_OUT'
+  | 'DAILY_CLOSING_COMMITTED';
+
+export interface AuditLog {
+  id: string;
+  tenantId: string;
+  actorId: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: AuditAction;
+  entityType: 'STUDENT' | 'MEMBERSHIP' | 'SEAT' | 'PAYMENT' | 'EXPENSE' | 'TENANT' | 'DAILY_CLOSING' | 'ATTENDANCE';
+  entityId: string;
+  timestamp: string; // ISO
+  details: string;
+  beforeState?: Record<string, unknown>;
+  afterState?: Record<string, unknown>;
+  reason?: string;
+}
+
+export interface SeatAssignment {
+  id: string;
+  tenantId: string;
+  seatId: string;
+  seatCode: string;
+  studentId: string;
+  studentName: string;
+  membershipId: string;
+  shiftId: string;
+  shiftCode: ShiftCode;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'REASSIGNED';
+  assignedAt: string;
+  releasedAt?: string;
+  reassignedToSeatId?: string;
+}
+
+export interface PauseRecord {
+  id: string;
+  tenantId: string;
+  membershipId: string;
+  studentId: string;
+  studentName?: string;
+  pauseStartDate: string;
+  expectedResumeDate: string;
+  actualResumeDate?: string;
+  reason: string;
+  remainingDaysAtPause: number;
+  status: 'ACTIVE' | 'RESUMED';
+  approvedBy: string;
+  createdAt: string;
+}
+
+export interface IdempotencyRecord {
+  key: string;
+  tenantId: string;
+  scope: string;
+  requestHash?: string;
+  statusCode: number;
+  responseBody: Record<string, unknown>;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface ConsentRecord {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  purpose: 'ADMISSION_RULES' | 'PRIVACY_NOTICE' | 'GUARDIAN_CONSENT' | 'WHATSAPP_SERVICE' | 'WHATSAPP_MARKETING';
+  noticeVersion: string;
+  givenBy: string;
+  isGuardian: boolean;
+  guardianPhone?: string;
+  givenAt: string;
+  withdrawnAt?: string;
+}
+
+export interface StudySpaceDatabase {
+  tenants?: Tenant[];
+  branches?: Branch[];
+  users?: User[];
+  consentRecords?: ConsentRecord[];
+  seats: Seat[];
+  students: Student[];
+  memberships: Membership[];
+  attendances: AttendanceRecord[];
+  attendance: AttendanceRecord[];
+  payments: PaymentTransaction[];
+  activeSessions: ActiveSession[];
+  dailyClosings: DailyClosing[];
+  shifts: Shift[];
+  plans: MembershipPlan[];
+  seatAssignments?: SeatAssignment[];
+  roomLayouts?: RoomLayout[];
+  lockers?: Locker[];
+  waitlist?: WaitlistEntry[];
+  expenses?: Expense[];
+  auditLogs?: AuditLog[];
+  pauseRecords?: PauseRecord[];
+  idempotencyRecords?: IdempotencyRecord[];
+  counters?: SequenceCounters;
+  lastUpdated: string;
+}

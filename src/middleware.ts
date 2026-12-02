@@ -1,0 +1,123 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+const SESSION_COOKIE_NAME = "studyspace_session";
+
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/health",
+]);
+
+function getEdgeSessionSecret(): string {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.QR_TOKEN_SECRET ||
+    "studyspace-dev-session-secret-change-in-production"
+  );
+}
+
+async function verifySessionCookieEdge(token: string): Promise<boolean> {
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return false;
+
+  try {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(getEdgeSessionSecret()),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const mac = await crypto.subtle.sign("HMAC", key, enc.encode(encoded));
+    const expectedB64 = btoa(String.fromCharCode(...new Uint8Array(mac)))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+
+    if (expectedB64 !== sig) return false;
+
+    const padded = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(padded);
+    const parsed = JSON.parse(json) as { exp?: number; tenantId?: string };
+    if (!parsed.tenantId || typeof parsed.exp !== "number") return false;
+    return parsed.exp >= Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
+}
+
+export interface MiddlewareEvalOptions {
+  nodeEnv?: string;
+  enforceAuth?: boolean;
+}
+
+export async function evaluateMiddlewareAuth(
+  request: Request | NextRequest,
+  options: MiddlewareEvalOptions = {}
+): Promise<NextResponse> {
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+
+  const isProd = (options.nodeEnv ?? process.env.NODE_ENV) === "production";
+  const enforce =
+    options.enforceAuth ??
+    (isProd || process.env.AUTH_ENFORCE === "true");
+
+  // Always allow static assets and public endpoints
+  if (
+    pathname.startsWith("/_next") ||
+    pathname === "/favicon.ico" ||
+    PUBLIC_PATHS.has(pathname)
+  ) {
+    return NextResponse.next();
+  }
+
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`));
+
+  const token = match
+    ? decodeURIComponent(match.slice(SESSION_COOKIE_NAME.length + 1))
+    : "";
+
+  const isValid = token ? await verifySessionCookieEdge(token) : false;
+
+  // Lock down /api/reset in production, and block unauthenticated /api/data
+  if (isProd && (pathname === "/api/reset" || (pathname === "/api/data" && !isValid))) {
+    return NextResponse.json(
+      { error: "Forbidden: legacy data/reset endpoints are disabled in production." },
+      { status: 403 }
+    );
+  }
+
+  if (!enforce) {
+    return NextResponse.next();
+  }
+
+  if (!isValid) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Unauthorized: valid session cookie required." },
+        { status: 401 }
+      );
+    }
+    const loginUrl = new URL("/login", url.origin);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
+}
+
+export async function middleware(request: NextRequest) {
+  return evaluateMiddlewareAuth(request);
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

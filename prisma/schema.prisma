@@ -1,0 +1,436 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PLATFORM_ADMIN
+  LIBRARY_OWNER
+  LIBRARY_MANAGER
+  FRONT_DESK_OPERATOR
+}
+
+enum SeatStatus {
+  AVAILABLE
+  OCCUPIED
+  EXPIRING
+  BLOCKED
+}
+
+enum SeatType {
+  DEDICATED
+  FLEXIBLE
+}
+
+enum ShiftCode {
+  MORN
+  AFTN
+  EVEN
+  NIGHT
+  FULL
+}
+
+enum MembershipStatus {
+  ENQUIRY
+  PENDING
+  ACTIVE
+  EXPIRING
+  GRACE
+  EXPIRED
+  FROZEN
+  PAUSED
+  EXITED
+  BLOCKED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+}
+
+enum AttendanceType {
+  CHECK_IN
+  CHECK_OUT
+}
+
+model Tenant {
+  id                 String   @id
+  name               String
+  slug               String   @unique
+  address            String   @default("")
+  phone              String   @default("")
+  receiptPrefix      String   @default("APX")
+  activeSubscription Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users         User[]
+  branches      Branch[]
+  seats         Seat[]
+  shifts        Shift[]
+  plans         Plan[]
+  students      Student[]
+  memberships   Membership[]
+  payments      Payment[]
+  attendances   Attendance[]
+  expenses      Expense[]
+  dailyClosings DailyClosing[]
+  auditLogs     AuditLog[]
+  idempotencyRecords IdempotencyRecord[]
+  lockers       Locker[]
+  waitlistEntries WaitlistEntry[]
+  consentRecords ConsentRecord[]
+}
+
+model User {
+  id              String   @id
+  tenantId        String
+  defaultBranchId String?
+  email           String
+  name            String
+  passwordHash    String
+  role            Role     @default(FRONT_DESK_OPERATOR)
+  isActive        Boolean  @default(true)
+  tokenVersion    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+}
+
+model Branch {
+  id                 String   @id
+  tenantId           String
+  name               String
+  code               String
+  address            String   @default("")
+  phone              String   @default("")
+  mapUrl             String   @default("")
+  amenitiesJson      String   @default("[]")
+  openingHours       String   @default("06:00 AM - 11:00 PM")
+  receiptPrefix      String   @default("APX")
+  receiptFooter      String   @default("")
+  gstin              String   @default("")
+  gracePeriodDays    Int      @default(3)
+  expiringWindowDays Int      @default(7)
+  seatHoldMinutes    Int      @default(10)
+  refundPolicy       String   @default("")
+  isDefault          Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model Seat {
+  id            String     @id
+  tenantId      String
+  branchId      String?
+  seatCode      String
+  floor         Int
+  zone          String     @default("Silent")
+  type          SeatType   @default(DEDICATED)
+  status        SeatStatus @default(AVAILABLE)
+  blockedReason String?
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([tenantId, seatCode])
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+}
+
+model Shift {
+  id              String    @id
+  tenantId        String
+  branchId        String?
+  code            String
+  name            String
+  startTime       String
+  endTime         String
+  crossesMidnight Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+}
+
+model Plan {
+  id             String   @id
+  tenantId       String
+  branchId       String?
+  name           String
+  durationDays   Int
+  basePricePaise Int
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+}
+
+model Student {
+  id               String   @id
+  tenantId         String
+  branchId         String?
+  studentCode      String
+  fullName         String
+  phone            String
+  email            String   @default("")
+  kycDocType       String   @default("Aadhaar Card")
+  emergencyContact String   @default("")
+  dateOfBirth      String?
+  gender           String?
+  address          String   @default("")
+  examTarget       String   @default("")
+  guardianName     String?
+  guardianPhone    String?
+  isMinor          Boolean  @default(false)
+  notes            String   @default("")
+  depositPaise     Int      @default(0)
+  isActive         Boolean  @default(true)
+  joinDate         String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  payments    Payment[]
+  attendances Attendance[]
+
+  @@unique([tenantId, studentCode])
+  @@index([tenantId, phone])
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+}
+
+model Membership {
+  id              String           @id
+  tenantId        String
+  branchId        String?
+  studentId       String
+  planId          String
+  shiftId         String
+  seatId          String
+  startDate       String
+  endDate         String
+  feePaise        Int
+  depositPaise    Int              @default(0)
+  paidAmountPaise Int              @default(0)
+  balanceDuePaise Int              @default(0)
+  status          MembershipStatus @default(ACTIVE)
+  pauseReason     String?
+  pausedAt        DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  plan    Plan    @relation(fields: [planId], references: [id])
+  shift   Shift   @relation(fields: [shiftId], references: [id])
+  seat    Seat    @relation(fields: [seatId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+  @@index([tenantId, seatId, status])
+  @@index([tenantId, studentId])
+}
+
+model Payment {
+  id                    String        @id
+  tenantId              String
+  branchId              String?
+  studentId             String
+  receiptNo             String
+  amountPaise           Int
+  balanceRemainingPaise Int           @default(0)
+  method                PaymentMethod
+  refId                 String?
+  isRefund              Boolean       @default(false)
+  originalPaymentId     String?
+  notes                 String        @default("")
+  recordedAt            DateTime      @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, receiptNo])
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+  @@index([tenantId, studentId])
+}
+
+model Attendance {
+  id              String         @id
+  tenantId        String
+  branchId        String?
+  studentId       String
+  seatId          String?
+  shiftId         String?
+  type            AttendanceType
+  source          String         @default("STAFF_TERMINAL")
+  durationMinutes Int?
+  timestamp       DateTime       @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, studentId, timestamp])
+}
+
+model Expense {
+  id          String   @id
+  tenantId    String
+  branchId    String?
+  category    String
+  description String
+  amountPaise Int
+  expenseDate String
+  recordedBy  String
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model DailyClosing {
+  id                String   @id
+  tenantId          String
+  branchId          String?
+  closingDate       String
+  systemCashPaise   Int
+  countedCashPaise  Int
+  variancePaise     Int
+  denominationsJson String
+  reason            String?
+  operatorId        String
+  createdAt         DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, closingDate])
+  @@index([tenantId])
+}
+
+model AuditLog {
+  id          String   @id
+  tenantId    String
+  userId      String?
+  action      String
+  entityName  String
+  entityId    String
+  beforeState String?
+  afterState  String?
+  reason      String?
+  ipAddress   String?
+  timestamp   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([tenantId, entityName, entityId])
+}
+
+model IdempotencyRecord {
+  id           String   @id
+  tenantId     String
+  operation    String
+  key          String
+  statusCode   Int
+  responseJson String
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, operation, key])
+  @@index([tenantId])
+}
+
+model Locker {
+  id           String   @id
+  tenantId     String
+  branchId     String?
+  lockerCode   String
+  floor        Int
+  rentPaise    Int      @default(15000)
+  depositPaise Int      @default(20000)
+  status       String   @default("AVAILABLE")
+  keyStatus    String   @default("IN_OFFICE")
+  studentId    String?
+  assignedAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, lockerCode])
+  @@index([tenantId])
+}
+
+model WaitlistEntry {
+  id               String   @id
+  tenantId         String
+  branchId         String?
+  studentName      String
+  phone            String
+  preferredShiftId String
+  preferredFloor   Int?
+  preferredZone    String?
+  status           String   @default("WAITING")
+  notes            String   @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([tenantId, phone])
+}
+
+model ConsentRecord {
+  id            String    @id
+  tenantId      String
+  studentId     String
+  purpose       String
+  noticeVersion String
+  givenBy       String
+  isGuardian    Boolean   @default(false)
+  guardianPhone String?
+  givenAt       DateTime  @default(now())
+  withdrawnAt   DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, studentId])
+}

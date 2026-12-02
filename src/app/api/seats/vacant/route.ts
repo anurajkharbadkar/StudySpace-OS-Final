@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { getSecurityContext } from "@/lib/auth";
+import { getTenantDatabase } from "@/lib/db";
+import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import type { ActiveMembership } from "@/types";
+
+function getIstTodayDate(): string {
+  return new Date(Date.now() + IST_OFFSET_MINUTES * 60_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export async function GET(request: Request) {
+  const sec = getSecurityContext(request);
+  if (!sec.isAuthorized) {
+    return NextResponse.json(
+      { error: sec.authError ?? "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const shiftId = searchParams.get("shiftId")?.trim() || "MORN";
+  const startDate = searchParams.get("startDate")?.trim() || getIstTodayDate();
+  const endDate = searchParams.get("endDate")?.trim() || startDate;
+  const floorParam = searchParams.get("floor");
+  const zoneParam = searchParams.get("zone")?.trim();
+
+  const db = await getTenantDatabase(sec.tenantId);
+  const activeMemberships = (db.memberships ?? []).filter(
+    (m): m is ActiveMembership =>
+      "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
+  );
+
+  const candidateSeats = db.seats.filter((seat) => {
+    if (seat.isActive === false || seat.status === "BLOCKED") return false;
+    if (floorParam && seat.floor !== Number(floorParam)) return false;
+    if (zoneParam && seat.zone !== zoneParam) return false;
+    return true;
+  });
+
+  const vacantSeats = candidateSeats.filter((seat) => {
+    const check = validateSeatShiftAvailability(
+      seat.id,
+      shiftId,
+      startDate,
+      endDate,
+      activeMemberships,
+      { seats: db.seats }
+    );
+    return check.available;
+  });
+
+  return NextResponse.json({
+    success: true,
+    tenantId: sec.tenantId,
+    shiftId,
+    startDate,
+    endDate,
+    totalCandidates: candidateSeats.length,
+    vacantCount: vacantSeats.length,
+    vacantSeats,
+  });
+}

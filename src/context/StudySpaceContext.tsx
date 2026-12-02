@@ -1,0 +1,1924 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import {
+  Student,
+  Seat,
+  Shift,
+  MembershipPlan,
+  AttendanceRecord,
+  ActiveSession,
+  PaymentTransaction,
+  DailyClosing,
+  CashDenominations,
+  AdmissionFormData,
+  PaymentMethod,
+  Expense,
+  ExpenseCategory,
+  UserRole,
+} from "@/types";
+import {
+  SHIFTS,
+  PLANS,
+  INITIAL_STUDENTS,
+  INITIAL_SEATS,
+  INITIAL_ATTENDANCE,
+  INITIAL_PAYMENTS,
+  INITIAL_DAILY_CLOSINGS,
+  INITIAL_EXPENSES,
+} from "@/lib/mock-data";
+import {
+  rupeesToPaise,
+  paiseToRupees,
+  formatPaise,
+  calculateBalanceDuePaise,
+  calculateVariancePaise,
+  FormatPaiseOptions,
+} from "@/lib/money";
+import { IST_OFFSET_MINUTES, type OverstaySummary } from "@/lib/domain/overstay";
+
+export interface ToastNotification {
+  id: string;
+  message: string;
+  type: "success" | "error" | "warning" | "info";
+}
+
+export type ActionPromise<T extends object> = Promise<T> & T;
+
+function createActionPromise<T extends object>(syncData: T, asyncPromise: Promise<T>): ActionPromise<T> {
+  return Object.assign(asyncPromise, syncData) as ActionPromise<T>;
+}
+
+export interface DailyClosingMeta {
+  date: string;
+  blindMode: boolean;
+  alreadyClosed: boolean;
+  expectedSummary: {
+    cashAdmissionsPaise: number;
+    cashDuesPaise: number;
+    cashRefundsPaise: number;
+    systemCashPaise: number;
+  } | null;
+}
+
+export interface StudySpaceContextType {
+  students: Student[];
+  seats: Seat[];
+  shifts: Shift[];
+  plans: MembershipPlan[];
+  attendance: AttendanceRecord[];
+  activeSessions: ActiveSession[];
+  overstaySummary: OverstaySummary;
+  payments: PaymentTransaction[];
+  dailyClosings: DailyClosing[];
+
+  // Hydration & Async States
+  isHydrating: boolean;
+  hydrationError: string | null;
+  attendanceError: string | null;
+  retryHydration: () => Promise<void>;
+  refreshAttendance: () => Promise<void>;
+  dailyClosingMeta: DailyClosingMeta | null;
+  refreshDailyClosing: (date?: string) => Promise<void>;
+  submitServerDailyClosing: (payload: {
+    date?: string;
+    denominations: CashDenominations;
+    reason?: string;
+    idempotencyKey?: string;
+  }) => Promise<{ success: boolean; error?: string; closing?: DailyClosing }>;
+
+  selectedShiftId: string;
+  setSelectedShiftId: (id: string) => void;
+  selectedFloor: number;
+  setSelectedFloor: (floor: number) => void;
+
+  // Quick Actions (Dual-Mode: Immediate synchronous fields + Awaitable Promise)
+  checkInStudent: (studentId: string) => ActionPromise<{ success: boolean; message: string }>;
+  checkOutStudent: (studentId: string) => ActionPromise<{ success: boolean; message: string; sessionDurationMinutes?: number }>;
+  admitNewStudent: (data: AdmissionFormData) => ActionPromise<{ success: boolean; receipt?: PaymentTransaction; student?: Student; message?: string }>;
+  renewMembership: (
+    studentId: string,
+    planId: string,
+    shiftId: string,
+    seatId: string,
+    paidAmount: number,
+    method: PaymentMethod,
+    refId?: string
+  ) => ActionPromise<{ success: boolean; receipt: PaymentTransaction; message?: string }>;
+  recordPayment: (
+    studentId: string,
+    amount: number,
+    method: PaymentMethod,
+    refId?: string,
+    notes?: string
+  ) => ActionPromise<{ success: boolean; receipt: PaymentTransaction; message?: string }>;
+  reassignSeat: (studentId: string, newSeatId: string) => ActionPromise<{ success: boolean; message: string }>;
+  blockSeat: (seatId: string, reason: string) => ActionPromise<{ success: boolean; message: string }>;
+  unblockSeat: (seatId: string) => ActionPromise<{ success: boolean; message: string }>;
+  toggleSeatMaintenance: (seatId: string, reason?: string) => ActionPromise<{ success: boolean; message: string }>;
+  refundDeposit: (
+    studentId: string,
+    options?: { refundAmount?: number; refundAmountPaise?: number; reason?: string; method?: PaymentMethod; vacateSeat?: boolean }
+  ) => ActionPromise<{ success: boolean; message: string; refundPayment?: PaymentTransaction; seatReleased?: boolean }>;
+
+  getSeatForShift: (seat: Seat, shiftId?: string) => Seat;
+  submitDailyClosing: (countedCash: number, reason?: string) => DailyClosing;
+  resetAllData: () => void;
+
+  // Active Receipt Modal
+  activeReceipt: PaymentTransaction | null;
+  setActiveReceipt: (receipt: PaymentTransaction | null) => void;
+
+  // Toast & Notifications
+  toast: ToastNotification | null;
+  showToast: (message: string, type?: "success" | "error" | "warning" | "info") => void;
+  clearToast: () => void;
+  lastError: { title: string; message: string; timestamp: number } | null;
+  clearLastError: () => void;
+
+  // Multi-tenancy & Security
+  currentTenantId: string;
+  setCurrentTenantId: (id: string) => void;
+  currentRole: UserRole;
+  setCurrentRole: (role: UserRole) => void;
+
+  // Expenses & Operating Ledgers
+  expenses: Expense[];
+  addExpense: (expense: {
+    category: ExpenseCategory;
+    amount: number;
+    description: string;
+    reference?: string;
+    date?: string;
+  }) => ActionPromise<{ success: boolean; message: string; expense?: Expense }>;
+
+  // Membership Lifecycles
+  pauseMembership: (studentId: string, reason: string, expectedResumeDate?: string) => ActionPromise<{ success: boolean; message: string }>;
+  resumeMembership: (studentId: string) => ActionPromise<{ success: boolean; message: string }>;
+
+  // CSV Export
+  exportCsv: (type: "students" | "payments" | "attendance") => void;
+
+  // Financial Minor Units (Paise) Precision
+  formatPaise: (paise: number, options?: FormatPaiseOptions) => string;
+  todayCollectionTotalPaise: number;
+  todayCashTotalPaise: number;
+  todayUpiTotalPaise: number;
+  duesOutstandingTotalPaise: number;
+
+  // Live Metrics (Preserved in Rupees for backward compatibility)
+  occupiedSeatsCount: number;
+  totalSeatsCount: number;
+  todayCollectionTotal: number;
+  todayCashTotal: number;
+  todayUpiTotal: number;
+  expiringMembershipsCount: number;
+  duesOutstandingCount: number;
+  duesOutstandingTotal: number;
+  currentlyInsideCount: number;
+}
+
+const StudySpaceContext = createContext<StudySpaceContextType | undefined>(undefined);
+
+const STORAGE_KEY = "studyspace_os_state_v1";
+
+export function StudySpaceProvider({ children }: { children: React.ReactNode }) {
+  const [shifts] = useState<Shift[]>(SHIFTS);
+  const [plans] = useState<MembershipPlan[]>(PLANS);
+
+  const [students, setStudents] = useState<Student[]>(INITIAL_STUDENTS);
+  const [seats, setSeats] = useState<Seat[]>(INITIAL_SEATS);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(INITIAL_ATTENDANCE);
+  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
+  const [overstaySummary, setOverstaySummary] = useState<OverstaySummary>({
+    totalActive: 0,
+    graceCount: 0,
+    overstayCount: 0,
+    criticalCount: 0,
+  });
+  const [payments, setPayments] = useState<PaymentTransaction[]>(INITIAL_PAYMENTS);
+  const [dailyClosings, setDailyClosings] = useState<DailyClosing[]>(INITIAL_DAILY_CLOSINGS);
+  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+
+  const [currentTenantId, setCurrentTenantId] = useState<string>("tenant-apex");
+  const [currentRole, setCurrentRole] = useState<UserRole>("OWNER");
+
+  const [isHydrating, setIsHydrating] = useState<boolean>(true);
+  const [hydrationError, setHydrationError] = useState<string | null>(null);
+  const [attendanceError, setAttendanceError] = useState<string | null>(null);
+  const [dailyClosingMeta, setDailyClosingMeta] = useState<DailyClosingMeta | null>(null);
+
+  const [selectedShiftId, setSelectedShiftId] = useState<string>("shift-morning");
+  const [selectedFloor, setSelectedFloor] = useState<number>(1);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentTransaction | null>(null);
+
+  // Toast & Error state
+  const [toast, setToast] = useState<ToastNotification | null>(null);
+  const [lastError, setLastError] = useState<{ title: string; message: string; timestamp: number } | null>(null);
+  const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const mutationEpochRef = useRef<number>(0);
+
+  const showToast = (message: string, type: "success" | "error" | "warning" | "info" = "info") => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    setToast({ id: `toast-${Date.now()}`, message, type });
+    toastTimeoutRef.current = setTimeout(() => {
+      setToast(null);
+    }, 4000);
+  };
+
+  const clearToast = () => setToast(null);
+  const clearLastError = () => setLastError(null);
+
+  const buildSecurityHeaders = useCallback(
+    (extra?: Record<string, string>): Record<string, string> => {
+      const isOperator =
+        currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
+      return {
+        "x-tenant-id": currentTenantId,
+        "x-user-role": currentRole,
+        "x-user-id": isOperator ? "usr-staff-1" : "usr-owner-1",
+        "x-user-name": isOperator ? "Front Desk Operator" : "Library Owner",
+        ...(extra || {}),
+      };
+    },
+    [currentTenantId, currentRole]
+  );
+
+  const refreshAttendance = useCallback(async () => {
+    const startEpoch = mutationEpochRef.current;
+    try {
+      setAttendanceError(null);
+      const res = await fetch("/api/attendance", {
+        headers: buildSecurityHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `Failed to load attendance (HTTP ${res.status})`);
+      }
+      if (mutationEpochRef.current !== startEpoch) {
+        return;
+      }
+      if (Array.isArray(data.attendance)) {
+        setAttendance(data.attendance);
+      }
+      if (Array.isArray(data.activeSessions)) {
+        setActiveSessions(data.activeSessions);
+      }
+      if (data.overstaySummary) {
+        setOverstaySummary(data.overstaySummary);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to load attendance status.";
+      setAttendanceError(msg);
+    }
+  }, [buildSecurityHeaders]);
+
+  const refreshDailyClosing = useCallback(
+    async (date?: string) => {
+      const targetDate =
+        date ||
+        new Date(Date.now() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+      try {
+        const res = await fetch(`/api/daily-closing?date=${encodeURIComponent(targetDate)}`, {
+          headers: buildSecurityHeaders(),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          return;
+        }
+        if (Array.isArray(data.dailyClosings)) {
+          setDailyClosings(data.dailyClosings);
+        }
+        setDailyClosingMeta({
+          date: data.date || targetDate,
+          blindMode: Boolean(data.blindMode),
+          alreadyClosed: Boolean(data.alreadyClosed),
+          expectedSummary: data.expectedSummary ?? null,
+        });
+      } catch {
+        // Non-fatal background refresh
+      }
+    },
+    [buildSecurityHeaders]
+  );
+
+  const hydrateFromApi = useCallback(async (showSpinner = false) => {
+    const startEpoch = mutationEpochRef.current;
+    if (showSpinner) {
+      setIsHydrating(true);
+      setHydrationError(null);
+    }
+    try {
+      const res = await fetch("/api/data", {
+        headers: buildSecurityHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || `Failed to fetch initial state (HTTP ${res.status})`);
+      }
+      if (mutationEpochRef.current !== startEpoch) {
+        return;
+      }
+      const payload = data.data || data;
+      const matchesTenant = (item: { tenantId?: string }) =>
+        (item.tenantId || "tenant-apex") === currentTenantId;
+
+      if (Array.isArray(payload.students)) {
+        setStudents(payload.students.filter(matchesTenant));
+      }
+      if (Array.isArray(payload.seats)) {
+        setSeats(payload.seats.filter(matchesTenant));
+      }
+      if (Array.isArray(payload.attendance)) {
+        setAttendance(payload.attendance.filter(matchesTenant));
+      } else if (Array.isArray(payload.attendances)) {
+        setAttendance(payload.attendances.filter(matchesTenant));
+      }
+      if (Array.isArray(payload.activeSessions)) {
+        setActiveSessions(payload.activeSessions.filter(matchesTenant));
+      }
+      if (Array.isArray(payload.payments)) {
+        setPayments(payload.payments.filter(matchesTenant));
+      }
+      if (Array.isArray(payload.dailyClosings)) {
+        setDailyClosings(payload.dailyClosings.filter(matchesTenant));
+      }
+      if (Array.isArray(payload.expenses)) {
+        setExpenses(payload.expenses.filter(matchesTenant));
+      }
+      setHydrationError(null);
+      await refreshAttendance();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Unable to synchronize workspace data from server.";
+      setHydrationError(msg);
+    } finally {
+      setIsHydrating(false);
+    }
+  }, [buildSecurityHeaders, currentTenantId, refreshAttendance]);
+
+  const retryHydration = useCallback(async () => {
+    await hydrateFromApi(true);
+  }, [hydrateFromApi]);
+
+  // Initial Data Hydration from /api/data on Mount & Tenant/Role switch
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void hydrateFromApi(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [hydrateFromApi]);
+
+  // Shift-aware seat resolution
+  const getSeatForShift = (seat: Seat, shiftId?: string): Seat => {
+    const targetShiftId = shiftId || selectedShiftId;
+    if (seat.status === "BLOCKED") {
+      return seat;
+    }
+
+    const student = students.find(
+      (s) =>
+        s.activeMembership &&
+        s.activeMembership.seatId === seat.id &&
+        (s.activeMembership.shiftId === targetShiftId ||
+          s.activeMembership.shiftId === "shift-fullday" ||
+          targetShiftId === "shift-fullday")
+    );
+
+    if (student && student.activeMembership) {
+      const isExpiring = student.activeMembership.balanceDue > 0 || student.status === "EXPIRING";
+      return {
+        ...seat,
+        status: isExpiring ? "EXPIRING" : "OCCUPIED",
+        currentStudentId: student.id,
+        currentStudentName: student.fullName,
+        currentStudentPhone: student.phone,
+        currentShiftId: student.activeMembership.shiftId,
+        expiryDate: student.activeMembership.endDate,
+        balanceDue: student.activeMembership.balanceDue,
+        balanceDuePaise: student.activeMembership.balanceDuePaise,
+      };
+    }
+
+    if (seat.currentStudentName) {
+      if (
+        seat.currentShiftId === "shift-fullday" ||
+        targetShiftId === "shift-fullday" ||
+        !seat.currentShiftId ||
+        seat.currentShiftId === targetShiftId
+      ) {
+        return seat;
+      }
+      return {
+        ...seat,
+        status: "AVAILABLE",
+        currentStudentId: undefined,
+        currentStudentName: undefined,
+        currentStudentPhone: undefined,
+        expiryDate: undefined,
+        balanceDue: 0,
+        balanceDuePaise: 0,
+      };
+    }
+
+    return seat;
+  };
+
+  // =========================================================================
+  // 1. Check-In Student (Granular: POST /api/attendance/check-in)
+  // =========================================================================
+  const checkInStudent = (studentId: string) => {
+    const student = students.find((s) => s.id === studentId);
+    if (!student) {
+      const fail = { success: false, message: "Student not found." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    if (!student.activeMembership) {
+      const fail = { success: false, message: "No active membership found for this student." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    const isAlreadyInside = attendance.some(
+      (a) => a.studentId === studentId && a.type === "CHECK_IN" && a.date === new Date().toISOString().split("T")[0]
+    );
+
+    if (isAlreadyInside) {
+      const fail = { success: false, message: `${student.fullName} is already checked in.` };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    const now = new Date();
+    const timeString = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+    const dateString = now.toISOString().split("T")[0];
+
+    const tempRecord: AttendanceRecord = {
+      id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      studentId: student.id,
+      studentName: student.fullName,
+      studentPhone: student.phone,
+      seatCode: student.activeMembership.seatCode,
+      shiftId: student.activeMembership.shiftId,
+      shiftName: student.activeMembership.shiftName,
+      type: "CHECK_IN",
+      timestamp: timeString,
+      date: dateString,
+    };
+
+    const tempSession: ActiveSession = {
+      tenantId: currentTenantId,
+      studentId: student.id,
+      studentName: student.fullName,
+      seatCode: student.activeMembership.seatCode,
+      shiftId: student.activeMembership.shiftId,
+      shiftName: student.activeMembership.shiftName,
+      checkInTime: timeString,
+      date: dateString,
+      elapsedMinutes: 0,
+      isOverstaying: false,
+      overstayStatus: "ON_TIME",
+      overstayMinutes: 0,
+    };
+
+    mutationEpochRef.current += 1;
+    setAttendance((prev) => [tempRecord, ...prev]);
+    setActiveSessions((prev) => [
+      tempSession,
+      ...prev.filter((s) => s.studentId !== student.id),
+    ]);
+
+    const syncSuccess = {
+      success: true,
+      message: `Checked in ${student.fullName} at Seat ${student.activeMembership.seatCode}`,
+    };
+
+    const asyncWork = fetch("/api/attendance/check-in", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ studentId }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Failed to check in (HTTP ${res.status})`);
+        }
+        if (data.record) {
+          setAttendance((current) =>
+            current.map((a) => (a.id === tempRecord.id ? data.record : a))
+          );
+        }
+        if (data.session) {
+          setActiveSessions((current) =>
+            current.map((s) => (s.studentId === student.id ? data.session : s))
+          );
+        }
+        return { success: true, message: data.message || syncSuccess.message };
+      })
+      .catch((err) => {
+        setAttendance((current) => current.filter((a) => a.id !== tempRecord.id));
+        setActiveSessions((current) => current.filter((s) => s.studentId !== student.id));
+        const errMsg = err.message || "Attendance check-in rejected by server.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Check-in Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // =========================================================================
+  // 2. Check-Out Student (Granular: POST /api/attendance/check-out)
+  // =========================================================================
+  const checkOutStudent = (studentId: string) => {
+    const student = students.find((s) => s.id === studentId);
+    if (!student) {
+      const fail = { success: false, message: "Student not found." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    const now = new Date();
+    const timeString = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
+    const dateString = now.toISOString().split("T")[0];
+
+    const tempRecord: AttendanceRecord = {
+      id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      studentId: student.id,
+      studentName: student.fullName,
+      studentPhone: student.phone,
+      seatCode: student.activeMembership?.seatCode || "FLEX",
+      shiftId: student.activeMembership?.shiftId || "shift-morning",
+      shiftName: student.activeMembership?.shiftName || "Morning Shift",
+      type: "CHECK_OUT",
+      timestamp: timeString,
+      date: dateString,
+    };
+
+    mutationEpochRef.current += 1;
+    let removedCheckInRecord: AttendanceRecord | undefined;
+    let removedSession: ActiveSession | undefined;
+    setAttendance((prev) => {
+      removedCheckInRecord = prev.find((a) => a.studentId === studentId && a.type === "CHECK_IN");
+      return [tempRecord, ...prev.filter((a) => !(a.studentId === studentId && a.type === "CHECK_IN"))];
+    });
+    setActiveSessions((prev) => {
+      removedSession = prev.find((s) => s.studentId === studentId);
+      return prev.filter((s) => s.studentId !== studentId);
+    });
+
+    const syncSuccess = {
+      success: true,
+      message: `Checked out ${student.fullName} successfully.`,
+    };
+
+    const asyncWork = fetch("/api/attendance/check-out", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ studentId }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Failed to check out (HTTP ${res.status})`);
+        }
+        if (data.record) {
+          setAttendance((current) =>
+            current.map((a) => (a.id === tempRecord.id ? data.record : a))
+          );
+        }
+        return {
+          success: true,
+          message: data.message || syncSuccess.message,
+          sessionDurationMinutes: data.sessionDurationMinutes,
+        };
+      })
+      .catch((err) => {
+        setAttendance((current) => {
+          const withoutTemp = current.filter((a) => a.id !== tempRecord.id);
+          return removedCheckInRecord ? [removedCheckInRecord, ...withoutTemp] : withoutTemp;
+        });
+        if (removedSession) {
+          setActiveSessions((current) => [removedSession!, ...current]);
+        }
+        const errMsg = err.message || "Attendance check-out failed on server.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Check-out Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // =========================================================================
+  // 3. Admit New Student (Granular: POST /api/admissions)
+  // =========================================================================
+  const admitNewStudent = (data: AdmissionFormData) => {
+    const plan = plans.find((p) => p.id === data.planId) || plans[0];
+    const shift = shifts.find((s) => s.id === data.shiftId) || shifts[0];
+    const targetSeat = seats.find((s) => s.id === data.seatId) || seats[0];
+
+    const seatView = getSeatForShift(targetSeat, shift.id);
+    if (targetSeat.status === "BLOCKED" || seatView.status === "OCCUPIED" || seatView.status !== "AVAILABLE") {
+      const fail = { success: false, message: `Seat ${targetSeat.seatCode} is not available for enrollment.` };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    // Compute Paise & Rupees
+    const feePaise = data.feePaise ?? rupeesToPaise(data.fee);
+    const depositPaise = data.depositPaise ?? rupeesToPaise(data.deposit || 0);
+    const paidAmountPaise = data.paidAmountPaise ?? rupeesToPaise(data.paidAmount);
+    const balanceDuePaise = calculateBalanceDuePaise(feePaise, depositPaise, paidAmountPaise);
+
+    const fee = paiseToRupees(feePaise);
+    const deposit = paiseToRupees(depositPaise);
+    const paidAmount = paiseToRupees(paidAmountPaise);
+    const balanceDue = paiseToRupees(balanceDuePaise);
+
+    const startDate = data.startDate || new Date().toISOString().split("T")[0];
+    const end = new Date(startDate);
+    end.setDate(end.getDate() + plan.durationDays);
+    const endDate = end.toISOString().split("T")[0];
+
+    const tempStudentId = `stu-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const tempStudentCode = `APX-${Math.floor(1000 + Math.random() * 9000)}`;
+    const tempReceiptNo = `APX-2026-${Math.floor(100 + Math.random() * 900)}`;
+
+    const now = new Date();
+    const dateFormatted = `${now.toISOString().split("T")[0]} ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+
+    const optimisticStudent: Student = {
+      id: tempStudentId,
+      studentCode: tempStudentCode,
+      fullName: data.fullName,
+      phone: data.phone,
+      email: data.email,
+      status: balanceDuePaise > 0 ? "EXPIRING" : "ACTIVE",
+      joinDate: startDate,
+      deposit,
+      depositPaise,
+      kycDocType: data.kycType || "Aadhaar Card",
+      emergencyContact: data.emergencyContact,
+      notes: data.notes,
+      activeMembership: {
+        id: `mem-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        planId: plan.id,
+        planName: plan.name,
+        shiftId: shift.id,
+        shiftName: shift.name,
+        seatId: targetSeat.id,
+        seatCode: targetSeat.seatCode,
+        startDate,
+        endDate,
+        fee,
+        feePaise,
+        paidAmount,
+        paidAmountPaise,
+        balanceDue,
+        balanceDuePaise,
+        status: "ACTIVE",
+      },
+    };
+
+    const optimisticReceipt: PaymentTransaction = {
+      id: `pay-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      receiptNo: tempReceiptNo,
+      studentId: tempStudentId,
+      studentName: data.fullName,
+      studentPhone: data.phone,
+      amount: paidAmount,
+      amountPaise: paidAmountPaise,
+      method: data.paymentMethod,
+      refId: data.paymentRef || (data.paymentMethod === "UPI" ? `UPI/${Math.floor(100000000000 + Math.random() * 900000000000)}` : data.paymentMethod === "CARD" ? `CARD/${Math.floor(1000 + Math.random() * 9000)}` : undefined),
+      date: dateFormatted,
+      planName: `${plan.name} (${shift.name})`,
+      seatCode: targetSeat.seatCode,
+      balanceRemaining: balanceDue,
+      balanceRemainingPaise: balanceDuePaise,
+      notes: data.notes || "New Admission Enrollment",
+    };
+
+    setStudents((prev) => [optimisticStudent, ...prev]);
+    setSeats((prev) =>
+      prev.map((s) =>
+        s.id === targetSeat.id
+          ? {
+              ...s,
+              status: "OCCUPIED" as const,
+              currentStudentId: tempStudentId,
+              currentStudentName: data.fullName,
+              currentStudentPhone: data.phone,
+              currentShiftId: shift.id,
+              expiryDate: endDate,
+              balanceDue,
+              balanceDuePaise,
+            }
+          : s
+      )
+    );
+    setPayments((prev) => [optimisticReceipt, ...prev]);
+    setActiveReceipt(optimisticReceipt);
+
+    const syncSuccess = {
+      success: true,
+      receipt: optimisticReceipt,
+      student: optimisticStudent,
+    };
+
+    const asyncWork = fetch("/api/admissions", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        ...data,
+        feePaise,
+        depositPaise,
+        paidAmountPaise,
+      }),
+    })
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.success) {
+          throw new Error(body.error || `Admission rejected by server (HTTP ${res.status})`);
+        }
+
+        // Reconcile entities, preserving tempStudentId so tests holding student.id don't break
+        setStudents((current) =>
+          current.map((s) => (s.id === tempStudentId ? { ...(body.student || s), id: tempStudentId } : s))
+        );
+        setSeats((current) =>
+          current.map((s) => (s.id === targetSeat.id ? (body.seat ? { ...body.seat, currentStudentId: tempStudentId } : s) : s))
+        );
+        setPayments((current) =>
+          current.map((p) => (p.id === optimisticReceipt.id ? (body.payment || p) : p))
+        );
+        if (body.payment) {
+          setActiveReceipt(body.payment);
+        }
+
+        return {
+          success: true,
+          receipt: body.payment || optimisticReceipt,
+          student: optimisticStudent,
+        };
+      })
+      .catch((err) => {
+        setStudents((current) => current.filter((s) => s.id !== tempStudentId));
+        setSeats((current) =>
+          current.map((s) =>
+            s.id === targetSeat.id
+              ? {
+                  ...s,
+                  status: "AVAILABLE" as const,
+                  currentStudentId: undefined,
+                  currentStudentName: undefined,
+                  currentStudentPhone: undefined,
+                  expiryDate: undefined,
+                  balanceDue: 0,
+                  balanceDuePaise: 0,
+                }
+              : s
+          )
+        );
+        setPayments((current) => current.filter((p) => p.id !== optimisticReceipt.id));
+        setActiveReceipt(null);
+
+        const errMsg = err.message || "Failed to commit admission on server.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Admission Conflict", message: errMsg, timestamp: Date.now() });
+
+        return {
+          success: false,
+          message: errMsg,
+        };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // =========================================================================
+  // 4. Record Payment / Dues Clearance (Granular: POST /api/payments)
+  // =========================================================================
+  const recordPayment = (
+    studentId: string,
+    amount: number,
+    method: PaymentMethod,
+    refId?: string,
+    notes?: string
+  ) => {
+    const student = students.find((s) => s.id === studentId);
+    if (!student) {
+      throw new Error("Student not found");
+    }
+
+    const amountPaise = rupeesToPaise(amount);
+    const currentBalancePaise =
+      student.activeMembership?.balanceDuePaise ??
+      rupeesToPaise(student.activeMembership?.balanceDue || 0);
+
+    const newBalancePaise = Math.max(0, currentBalancePaise - amountPaise);
+    const newBalance = paiseToRupees(newBalancePaise);
+
+    const receiptNo = `APX-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const now = new Date();
+    const dateFormatted = `${now.toISOString().split("T")[0]} ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+
+    const tempReceipt: PaymentTransaction = {
+      id: `pay-${Date.now()}`,
+      receiptNo,
+      studentId: student.id,
+      studentName: student.fullName,
+      studentPhone: student.phone,
+      amount,
+      amountPaise,
+      method,
+      refId,
+      date: dateFormatted,
+      planName: student.activeMembership?.planName || "Membership Fee",
+      seatCode: student.activeMembership?.seatCode || "FLEX",
+      balanceRemaining: newBalance,
+      balanceRemainingPaise: newBalancePaise,
+      notes: notes || "Dues Clearance Payment",
+    };
+
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.id === studentId && s.activeMembership
+          ? {
+              ...s,
+              status: newBalancePaise === 0 ? ("ACTIVE" as const) : s.status,
+              activeMembership: {
+                ...s.activeMembership,
+                paidAmount: s.activeMembership.paidAmount + amount,
+                paidAmountPaise: (s.activeMembership.paidAmountPaise ?? rupeesToPaise(s.activeMembership.paidAmount)) + amountPaise,
+                balanceDue: newBalance,
+                balanceDuePaise: newBalancePaise,
+              },
+            }
+          : s
+      )
+    );
+
+    if (student.activeMembership?.seatId) {
+      setSeats((prev) =>
+        prev.map((seat) =>
+          seat.id === student.activeMembership?.seatId
+            ? { ...seat, balanceDue: newBalance, balanceDuePaise: newBalancePaise }
+            : seat
+        )
+      );
+    }
+
+    setPayments((prev) => [tempReceipt, ...prev]);
+    setActiveReceipt(tempReceipt);
+
+    const syncSuccess = { success: true, receipt: tempReceipt };
+
+    const asyncWork = fetch("/api/payments", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        studentId,
+        amount,
+        amountPaise,
+        method,
+        refId,
+        notes,
+      }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Payment recording failed (HTTP ${res.status})`);
+        }
+        if (data.payment) {
+          setPayments((curr) => curr.map((p) => (p.id === tempReceipt.id ? data.payment : p)));
+          setActiveReceipt(data.payment);
+        }
+        return { success: true, receipt: data.payment || tempReceipt };
+      })
+      .catch((err) => {
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === studentId && s.activeMembership
+              ? {
+                  ...s,
+                  status: student.status,
+                  activeMembership: student.activeMembership,
+                }
+              : s
+          )
+        );
+        if (student.activeMembership?.seatId) {
+          setSeats((prev) =>
+            prev.map((seat) =>
+              seat.id === student.activeMembership?.seatId
+                ? { ...seat, balanceDue: student.activeMembership?.balanceDue || 0, balanceDuePaise: currentBalancePaise }
+                : seat
+            )
+          );
+        }
+        setPayments((prev) => prev.filter((p) => p.id !== tempReceipt.id));
+
+        const errMsg = err.message || "Failed to record payment on server.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Payment Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, receipt: tempReceipt, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // =========================================================================
+  // 5. Renew Membership (Granular: POST /api/payments with isRenewal: true)
+  // =========================================================================
+  const renewMembership = (
+    studentId: string,
+    planId: string,
+    shiftId: string,
+    seatId: string,
+    paidAmount: number,
+    method: PaymentMethod,
+    refId?: string
+  ) => {
+    const student = students.find((s) => s.id === studentId);
+    if (!student) throw new Error("Student not found");
+
+    const plan = plans.find((p) => p.id === planId) || plans[0];
+    const shift = shifts.find((s) => s.id === shiftId) || shifts[0];
+    const targetSeat = seats.find((s) => s.id === seatId) || seats[0];
+
+    const currentExpiry = student.activeMembership?.endDate ? new Date(student.activeMembership.endDate) : new Date();
+    const baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
+    const newEnd = new Date(baseDate);
+    newEnd.setDate(newEnd.getDate() + plan.durationDays);
+    const endDateFormatted = newEnd.toISOString().split("T")[0];
+
+    const feePaise = plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
+    const paidAmountPaise = rupeesToPaise(paidAmount);
+    const balanceDuePaise = Math.max(0, feePaise - paidAmountPaise);
+
+    const fee = paiseToRupees(feePaise);
+    const balanceDue = paiseToRupees(balanceDuePaise);
+
+    const receiptNo = `APX-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const now = new Date();
+    const dateFormatted = `${now.toISOString().split("T")[0]} ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+
+    const tempReceipt: PaymentTransaction = {
+      id: `pay-${Date.now()}`,
+      receiptNo,
+      studentId: student.id,
+      studentName: student.fullName,
+      studentPhone: student.phone,
+      amount: paidAmount,
+      amountPaise: paidAmountPaise,
+      method,
+      refId,
+      date: dateFormatted,
+      planName: `${plan.name} (${shift.name})`,
+      seatCode: targetSeat.seatCode,
+      balanceRemaining: balanceDue,
+      balanceRemainingPaise: balanceDuePaise,
+      notes: "Membership 1-Click Renewal Extension",
+    };
+
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.id === studentId
+          ? {
+              ...s,
+              status: balanceDuePaise > 0 ? ("EXPIRING" as const) : ("ACTIVE" as const),
+              activeMembership: {
+                id: `mem-${Date.now()}`,
+                planId: plan.id,
+                planName: plan.name,
+                shiftId: shift.id,
+                shiftName: shift.name,
+                seatId: targetSeat.id,
+                seatCode: targetSeat.seatCode,
+                startDate: new Date().toISOString().split("T")[0],
+                endDate: endDateFormatted,
+                fee,
+                feePaise,
+                paidAmount,
+                paidAmountPaise,
+                balanceDue,
+                balanceDuePaise,
+                status: "ACTIVE" as const,
+              },
+              pastMemberships: [
+                ...(s.pastMemberships || []),
+                ...(s.activeMembership
+                  ? [
+                      {
+                        id: s.activeMembership.id,
+                        planName: s.activeMembership.planName,
+                        shiftName: s.activeMembership.shiftName,
+                        seatCode: s.activeMembership.seatCode,
+                        period: `${s.activeMembership.startDate} – ${s.activeMembership.endDate}`,
+                        fee: s.activeMembership.fee,
+                        feePaise: s.activeMembership.feePaise ?? rupeesToPaise(s.activeMembership.fee),
+                        status: "COMPLETED" as const,
+                      },
+                    ]
+                  : []),
+              ],
+            }
+          : s
+      )
+    );
+
+    setSeats((prev) =>
+      prev.map((seat) =>
+        seat.id === targetSeat.id
+          ? {
+              ...seat,
+              status: "OCCUPIED" as const,
+              currentStudentId: student.id,
+              currentStudentName: student.fullName,
+              currentStudentPhone: student.phone,
+              expiryDate: endDateFormatted,
+              balanceDue,
+              balanceDuePaise,
+            }
+          : seat
+      )
+    );
+
+    setPayments((prev) => [tempReceipt, ...prev]);
+    setActiveReceipt(tempReceipt);
+
+    const syncSuccess = { success: true, receipt: tempReceipt };
+
+    const asyncWork = fetch("/api/payments", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        studentId,
+        isRenewal: true,
+        planId,
+        shiftId,
+        seatId,
+        amount: paidAmount,
+        amountPaise: paidAmountPaise,
+        method,
+        refId,
+      }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Renewal failed on server (HTTP ${res.status})`);
+        }
+        if (data.payment) {
+          setPayments((curr) => curr.map((p) => (p.id === tempReceipt.id ? data.payment : p)));
+          setActiveReceipt(data.payment);
+        }
+        return { success: true, receipt: data.payment || tempReceipt };
+      })
+      .catch((err) => {
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === studentId
+              ? {
+                  ...s,
+                  status: student.status,
+                  activeMembership: student.activeMembership,
+                  pastMemberships: student.pastMemberships,
+                }
+              : s
+          )
+        );
+        setSeats((prev) =>
+          prev.map((seat) =>
+            seat.id === targetSeat.id
+              ? {
+                  ...seat,
+                  status: targetSeat.status,
+                  currentStudentId: targetSeat.currentStudentId,
+                  currentStudentName: targetSeat.currentStudentName,
+                  currentStudentPhone: targetSeat.currentStudentPhone,
+                  expiryDate: targetSeat.expiryDate,
+                  balanceDue: targetSeat.balanceDue,
+                  balanceDuePaise: targetSeat.balanceDuePaise,
+                }
+              : seat
+          )
+        );
+        setPayments((prev) => prev.filter((p) => p.id !== tempReceipt.id));
+
+        const errMsg = err.message || "Membership renewal rejected by server.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Renewal Conflict", message: errMsg, timestamp: Date.now() });
+        return { success: false, receipt: tempReceipt, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // =========================================================================
+  // 6. Reassign Seat (Granular: POST /api/seats/reassign)
+  // =========================================================================
+  const reassignSeat = (studentId: string, newSeatId: string) => {
+    const student = students.find((s) => s.id === studentId);
+    const newSeat = seats.find((s) => s.id === newSeatId);
+    if (!student || !newSeat) {
+      const fail = { success: false, message: "Invalid student or seat." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    const oldSeatId = student.activeMembership?.seatId;
+    if (oldSeatId === newSeatId) {
+      const ok = { success: true, message: `Student is already assigned to Seat ${newSeat.seatCode}.` };
+      return createActionPromise(ok, Promise.resolve(ok));
+    }
+
+    const shiftId = student.activeMembership?.shiftId;
+    const targetSeatView = getSeatForShift(newSeat, shiftId);
+    if (targetSeatView.status !== "AVAILABLE") {
+      const fail = {
+        success: false,
+        message: `Target seat ${newSeat.seatCode} is currently ${targetSeatView.status.toLowerCase()} and cannot be assigned.`,
+      };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    setSeats((prev) =>
+      prev.map((seat) => {
+        if (seat.id === oldSeatId) {
+          return {
+            ...seat,
+            status: "AVAILABLE" as const,
+            currentStudentId: undefined,
+            currentStudentName: undefined,
+            currentStudentPhone: undefined,
+            expiryDate: undefined,
+            balanceDue: 0,
+            balanceDuePaise: 0,
+          };
+        }
+        if (seat.id === newSeatId) {
+          return {
+            ...seat,
+            status: "OCCUPIED" as const,
+            currentStudentId: student.id,
+            currentStudentName: student.fullName,
+            currentStudentPhone: student.phone,
+            expiryDate: student.activeMembership?.endDate,
+            balanceDue: student.activeMembership?.balanceDue || 0,
+            balanceDuePaise: student.activeMembership?.balanceDuePaise || 0,
+          };
+        }
+        return seat;
+      })
+    );
+
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.id === studentId && s.activeMembership
+          ? {
+              ...s,
+              activeMembership: {
+                ...s.activeMembership,
+                seatId: newSeat.id,
+                seatCode: newSeat.seatCode,
+              },
+            }
+          : s
+      )
+    );
+
+    const syncSuccess = {
+      success: true,
+      message: `Reassigned ${student.fullName} to Seat ${newSeat.seatCode}.`,
+    };
+
+    const asyncWork = fetch("/api/seats/reassign", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ studentId, newSeatId }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Seat reassignment failed (HTTP ${res.status})`);
+        }
+        setSeats((curr) =>
+          curr.map((s) =>
+            s.id === data.updatedSeat?.id ? data.updatedSeat : s.id === data.previousSeat?.id ? data.previousSeat : s
+          )
+        );
+        return { success: true, message: data.message || syncSuccess.message };
+      })
+      .catch((err) => {
+        setSeats((prev) =>
+          prev.map((seat) => {
+            if (seat.id === oldSeatId) {
+              return {
+                ...seat,
+                status: "OCCUPIED" as const,
+                currentStudentId: student.id,
+                currentStudentName: student.fullName,
+                currentStudentPhone: student.phone,
+                expiryDate: student.activeMembership?.endDate,
+                balanceDue: student.activeMembership?.balanceDue || 0,
+                balanceDuePaise: student.activeMembership?.balanceDuePaise || 0,
+              };
+            }
+            if (seat.id === newSeatId) {
+              return {
+                ...seat,
+                status: newSeat.status,
+                currentStudentId: newSeat.currentStudentId,
+                currentStudentName: newSeat.currentStudentName,
+                currentStudentPhone: newSeat.currentStudentPhone,
+                expiryDate: newSeat.expiryDate,
+                balanceDue: newSeat.balanceDue,
+                balanceDuePaise: newSeat.balanceDuePaise,
+              };
+            }
+            return seat;
+          })
+        );
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === studentId && s.activeMembership
+              ? {
+                  ...s,
+                  activeMembership: {
+                    ...s.activeMembership,
+                    seatId: oldSeatId || s.activeMembership.seatId,
+                  },
+                }
+              : s
+          )
+        );
+
+        const errMsg = err.message || "Seat reassignment rejected by server.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Seat Conflict", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // =========================================================================
+  // 7. Seat Maintenance & Blocking (Granular: POST /api/seats/maintenance)
+  // =========================================================================
+  const blockSeat = (seatId: string, reason: string) => {
+    const seat = seats.find((s) => s.id === seatId);
+    if (!seat) {
+      const fail = { success: false, message: "Seat not found." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    setSeats((prev) =>
+      prev.map((s) =>
+        s.id === seatId
+          ? {
+              ...s,
+              status: "BLOCKED" as const,
+              blockedReason: reason,
+            }
+          : s
+      )
+    );
+
+    const syncSuccess = {
+      success: true,
+      message: `Blocked Seat ${seat.seatCode} for maintenance.`,
+    };
+
+    const asyncWork = fetch("/api/seats/maintenance", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        seatId,
+        action: "BLOCK",
+        reason: reason || "Maintenance & repair inspection",
+      }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Maintenance blocking failed (HTTP ${res.status})`);
+        }
+        if (data.updatedSeat) {
+          setSeats((curr) => curr.map((s) => (s.id === seatId ? data.updatedSeat : s)));
+        }
+        return { success: true, message: syncSuccess.message };
+      })
+      .catch((err) => {
+        setSeats((prev) =>
+          prev.map((s) =>
+            s.id === seatId
+              ? {
+                  ...s,
+                  status: seat.status,
+                  blockedReason: seat.blockedReason,
+                }
+              : s
+          )
+        );
+        const errMsg = err.message || "Failed to block seat for maintenance.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Maintenance Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  const unblockSeat = (seatId: string) => {
+    const seat = seats.find((s) => s.id === seatId);
+    if (!seat) {
+      const fail = { success: false, message: "Seat not found." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    setSeats((prev) =>
+      prev.map((s) =>
+        s.id === seatId
+          ? {
+              ...s,
+              status: "AVAILABLE" as const,
+              blockedReason: undefined,
+            }
+          : s
+      )
+    );
+
+    const syncSuccess = {
+      success: true,
+      message: `Unblocked Seat ${seat.seatCode}.`,
+    };
+
+    const asyncWork = fetch("/api/seats/maintenance", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        seatId,
+        action: "UNBLOCK",
+      }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Maintenance unblocking failed (HTTP ${res.status})`);
+        }
+        if (data.updatedSeat) {
+          setSeats((curr) => curr.map((s) => (s.id === seatId ? data.updatedSeat : s)));
+        }
+        return { success: true, message: syncSuccess.message };
+      })
+      .catch((err) => {
+        setSeats((prev) =>
+          prev.map((s) =>
+            s.id === seatId
+              ? {
+                  ...s,
+                  status: seat.status,
+                  blockedReason: seat.blockedReason,
+                }
+              : s
+          )
+        );
+        const errMsg = err.message || "Failed to unblock seat.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Maintenance Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  const toggleSeatMaintenance = (seatId: string, reason?: string) => {
+    const seat = seats.find((s) => s.id === seatId);
+    if (!seat) {
+      const fail = { success: false, message: "Seat not found." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+    if (seat.status === "BLOCKED") {
+      return unblockSeat(seatId);
+    } else {
+      return blockSeat(seatId, reason || "Maintenance & repair inspection");
+    }
+  };
+
+  // =========================================================================
+  // 8. Deposit Refund (Granular: POST /api/payments/refund)
+  // =========================================================================
+  const refundDeposit = (
+    studentId: string,
+    options?: { refundAmount?: number; refundAmountPaise?: number; reason?: string; method?: PaymentMethod; vacateSeat?: boolean }
+  ) => {
+    const student = students.find((s) => s.id === studentId);
+    if (!student) {
+      const fail = { success: false, message: "Student not found." };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
+
+    const requestedRefundPaise =
+      options?.refundAmountPaise ?? (options?.refundAmount ? rupeesToPaise(options.refundAmount) : student.depositPaise ?? rupeesToPaise(student.deposit || 0));
+
+    const receiptNo = `APX-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const now = new Date();
+    const dateFormatted = `${now.toISOString().split("T")[0]} ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+
+    const tempReceipt: PaymentTransaction = {
+      id: `pay-${Date.now()}`,
+      receiptNo,
+      studentId: student.id,
+      studentName: student.fullName,
+      studentPhone: student.phone,
+      amount: -paiseToRupees(requestedRefundPaise),
+      amountPaise: -requestedRefundPaise,
+      balanceRemaining: 0,
+      balanceRemainingPaise: 0,
+      method: options?.method || "CASH",
+      refId: `REFUND/${Date.now()}`,
+      date: dateFormatted,
+      notes: options?.reason || "Security Deposit Refund & Seat Vacate",
+      planName: "Security Deposit Refund",
+      seatCode: student.activeMembership?.seatCode || "FLEX",
+    };
+
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.id === studentId
+          ? {
+              ...s,
+              status: "INACTIVE" as const,
+              deposit: 0,
+              depositPaise: 0,
+              activeMembership: undefined,
+            }
+          : s
+      )
+    );
+
+    if (student.activeMembership?.seatId) {
+      setSeats((prev) =>
+        prev.map((s) =>
+          s.id === student.activeMembership?.seatId
+            ? { ...s, status: "AVAILABLE" as const, currentStudentId: undefined, currentStudentName: undefined, balanceDue: 0, balanceDuePaise: 0 }
+            : s
+        )
+      );
+    }
+
+    setPayments((prev) => [tempReceipt, ...prev]);
+
+    const syncSuccess = {
+      success: true,
+      message: "Deposit refund processed and seat released successfully.",
+      refundPayment: tempReceipt,
+      seatReleased: true,
+    };
+
+    const asyncWork = fetch("/api/payments/refund", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        studentId,
+        refundAmountPaise: requestedRefundPaise,
+        reason: options?.reason,
+        method: options?.method || "CASH",
+        vacateSeat: options?.vacateSeat ?? true,
+      }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Refund failed on server (HTTP ${res.status})`);
+        }
+        if (data.refundPayment) {
+          setPayments((curr) => curr.map((p) => (p.id === tempReceipt.id ? data.refundPayment : p)));
+        }
+        return {
+          success: true,
+          message: data.message || syncSuccess.message,
+          refundPayment: data.refundPayment || tempReceipt,
+          seatReleased: data.seatReleased ?? true,
+        };
+      })
+      .catch((err) => {
+        setStudents((prev) =>
+          prev.map((s) => (s.id === studentId ? student : s))
+        );
+        if (student.activeMembership?.seatId) {
+          setSeats((prev) =>
+            prev.map((s) =>
+              s.id === student.activeMembership?.seatId
+                ? {
+                    ...s,
+                    status: "OCCUPIED" as const,
+                    currentStudentId: student.id,
+                    currentStudentName: student.fullName,
+                    currentStudentPhone: student.phone,
+                  }
+                : s
+            )
+          );
+        }
+        setPayments((prev) => prev.filter((p) => p.id !== tempReceipt.id));
+
+        const errMsg = err.message || "Failed to process deposit refund.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Refund Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise(syncSuccess, asyncWork);
+  };
+
+  // Daily Closing (Sprint 1 client aggregation + Sprint 2 route integration ready)
+  const submitDailyClosing = (countedCash: number, reason?: string) => {
+    const countedCashPaise = rupeesToPaise(countedCash);
+    const systemCashPaise = payments
+      .filter((p) => p.method === "CASH")
+      .reduce((sum, p) => sum + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
+
+    const variancePaise = calculateVariancePaise(countedCashPaise, systemCashPaise);
+    const systemCash = paiseToRupees(systemCashPaise);
+    const variance = paiseToRupees(variancePaise);
+
+    const closingRecord: DailyClosing = {
+      id: `dc-${Date.now()}`,
+      date: new Date().toISOString().split("T")[0],
+      systemCash,
+      systemCashPaise,
+      countedCash,
+      countedCashPaise,
+      variance,
+      variancePaise,
+      reason,
+      closedBy: "Anuraj (Manager)",
+      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      status: variancePaise === 0 ? "RECONCILED" : "VARIANCE_FLAGGED",
+    };
+
+    setDailyClosings((prev) => [closingRecord, ...prev]);
+    return closingRecord;
+  };
+
+  const submitServerDailyClosing = async (payload: {
+    date?: string;
+    denominations: CashDenominations;
+    reason?: string;
+    idempotencyKey?: string;
+  }): Promise<{ success: boolean; error?: string; closing?: DailyClosing }> => {
+    try {
+      const headers = buildSecurityHeaders({
+        "Content-Type": "application/json",
+        ...(payload.idempotencyKey ? { "Idempotency-Key": payload.idempotencyKey } : {}),
+      });
+
+      const res = await fetch("/api/daily-closing", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          date: payload.date,
+          denominations: payload.denominations,
+          reason: payload.reason,
+          idempotencyKey: payload.idempotencyKey,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.closing) {
+        const errMsg = data.error || `Daily closing failed (HTTP ${res.status})`;
+        setLastError({ title: "Daily Closing Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, error: errMsg };
+      }
+
+      const committedClosing = data.closing as DailyClosing;
+      setDailyClosings((prev) => {
+        const filtered = prev.filter((dc) => dc.id !== committedClosing.id);
+        return [committedClosing, ...filtered];
+      });
+      await refreshDailyClosing(committedClosing.date);
+      return { success: true, closing: committedClosing };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Failed to submit daily closing.";
+      setLastError({ title: "Daily Closing Error", message: errMsg, timestamp: Date.now() });
+      return { success: false, error: errMsg };
+    }
+  };
+
+  // Reset to original mock dataset
+  const resetAllData = () => {
+    setStudents(INITIAL_STUDENTS);
+    setSeats(INITIAL_SEATS);
+    setAttendance(INITIAL_ATTENDANCE);
+    setActiveSessions([]);
+    setPayments(INITIAL_PAYMENTS);
+    setDailyClosings(INITIAL_DAILY_CLOSINGS);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    fetch("/api/reset", {
+      method: "POST",
+      headers: buildSecurityHeaders(),
+    }).catch((err) => {
+      console.warn("Failed to reset via /api/reset:", err);
+    });
+  };
+
+  // Computed Financial Metrics in Integer Paise
+  const todayCollectionTotalPaise = payments.reduce(
+    (acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)),
+    0
+  );
+  const todayCashTotalPaise = payments
+    .filter((p) => p.method === "CASH")
+    .reduce((acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
+  const todayUpiTotalPaise = payments
+    .filter((p) => p.method === "UPI" || p.method === "BANK_TRANSFER")
+    .reduce((acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
+
+  const duesStudents = students.filter(
+    (s) => (s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0)) > 0
+  );
+  const duesOutstandingCount = duesStudents.length;
+  const duesOutstandingTotalPaise = duesStudents.reduce(
+    (acc, s) =>
+      acc + (s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0)),
+    0
+  );
+
+  // Backward-compatible Rupee totals
+  const todayCollectionTotal = paiseToRupees(todayCollectionTotalPaise);
+  const todayCashTotal = paiseToRupees(todayCashTotalPaise);
+  const todayUpiTotal = paiseToRupees(todayUpiTotalPaise);
+  const duesOutstandingTotal = paiseToRupees(duesOutstandingTotalPaise);
+
+  const occupiedSeatsCount = seats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
+  const totalSeatsCount = seats.length;
+  const expiringMembershipsCount = students.filter((s) => s.status === "EXPIRING").length;
+  const currentlyInsideCount = attendance.filter((a) => a.type === "CHECK_IN").length;
+
+  const addExpense = (expenseData: {
+    category: ExpenseCategory;
+    amount: number;
+    description: string;
+    reference?: string;
+    date?: string;
+  }) => {
+    const amountPaise = rupeesToPaise(expenseData.amount);
+    const newExp: Expense = {
+      id: `exp-${Date.now()}`,
+      tenantId: currentTenantId,
+      category: expenseData.category,
+      amount: expenseData.amount,
+      amountPaise,
+      date: expenseData.date || new Date().toISOString().split("T")[0],
+      description: expenseData.description,
+      reference: expenseData.reference,
+      recordedBy: currentRole === "OWNER" ? "Anuraj (Owner)" : "Rahul (Staff)",
+    };
+
+    setExpenses((prev) => [newExp, ...prev]);
+
+    const asyncCall = fetch("/api/expenses", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(expenseData),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Failed to record expense (HTTP ${res.status})`);
+        }
+        return { success: true, message: "Expense recorded successfully", expense: data.expense || newExp };
+      })
+      .catch((err: unknown) => {
+        setExpenses((prev) => prev.filter((item) => item.id !== newExp.id));
+        const errMsg = err instanceof Error ? err.message : "Failed to record expense.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Expense Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg, expense: newExp };
+      });
+
+    return createActionPromise({ success: true, message: "Expense recorded", expense: newExp }, asyncCall);
+  };
+
+  const pauseMembership = (studentId: string, reason: string, expectedResumeDate?: string) => {
+    const previousStudent = students.find((s) => s.id === studentId);
+    setStudents((prev) =>
+      prev.map((s) => {
+        if (s.id === studentId && s.activeMembership) {
+          return {
+            ...s,
+            status: "INACTIVE",
+            activeMembership: {
+              ...s.activeMembership,
+              status: "PAUSED",
+            },
+          };
+        }
+        return s;
+      })
+    );
+
+    const asyncCall = fetch("/api/memberships/pause", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ studentId, reason, expectedResumeDate }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Failed to pause membership (HTTP ${res.status})`);
+        }
+        return { success: true, message: data.message };
+      })
+      .catch((err: unknown) => {
+        if (previousStudent) {
+          setStudents((prev) => prev.map((s) => (s.id === studentId ? previousStudent : s)));
+        }
+        const errMsg = err instanceof Error ? err.message : "Failed to pause membership.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Pause Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise({ success: true, message: "Membership paused" }, asyncCall);
+  };
+
+  const resumeMembership = (studentId: string) => {
+    const previousStudent = students.find((s) => s.id === studentId);
+    setStudents((prev) =>
+      prev.map((s) => {
+        if (s.id === studentId && s.activeMembership) {
+          return {
+            ...s,
+            status: "ACTIVE",
+            activeMembership: {
+              ...s.activeMembership,
+              status: "ACTIVE",
+            },
+          };
+        }
+        return s;
+      })
+    );
+
+    const asyncCall = fetch("/api/memberships/resume", {
+      method: "POST",
+      headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ studentId }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Failed to resume membership (HTTP ${res.status})`);
+        }
+        return { success: true, message: data.message };
+      })
+      .catch((err: unknown) => {
+        if (previousStudent) {
+          setStudents((prev) => prev.map((s) => (s.id === studentId ? previousStudent : s)));
+        }
+        const errMsg = err instanceof Error ? err.message : "Failed to resume membership.";
+        showToast(errMsg, "error");
+        setLastError({ title: "Resume Error", message: errMsg, timestamp: Date.now() });
+        return { success: false, message: errMsg };
+      });
+
+    return createActionPromise({ success: true, message: "Membership resumed" }, asyncCall);
+  };
+
+  const exportCsv = (type: "students" | "payments" | "attendance") => {
+    fetch(`/api/reports/${type}/export`, {
+      headers: buildSecurityHeaders(),
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson.error || `Failed to export ${type} CSV (HTTP ${res.status})`);
+        }
+        const csvContent = await res.text();
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute(
+          "download",
+          `studyspace-${type}-${new Date(Date.now() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10)}.csv`
+        );
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${type} records to CSV`, "success");
+      })
+      .catch((err: unknown) => {
+        const errMsg = err instanceof Error ? err.message : `Error exporting ${type} CSV`;
+        showToast(errMsg, "error");
+        setLastError({ title: "Export Error", message: errMsg, timestamp: Date.now() });
+      });
+  };
+
+  return (
+    <StudySpaceContext.Provider
+      value={{
+        students,
+        seats,
+        shifts,
+        plans,
+        attendance,
+        activeSessions,
+        overstaySummary,
+        payments,
+        dailyClosings,
+        expenses,
+
+        isHydrating,
+        hydrationError,
+        attendanceError,
+        retryHydration,
+        refreshAttendance,
+        dailyClosingMeta,
+        refreshDailyClosing,
+        submitServerDailyClosing,
+
+        currentTenantId,
+        setCurrentTenantId,
+        currentRole,
+        setCurrentRole,
+
+        selectedShiftId,
+        setSelectedShiftId,
+        selectedFloor,
+        setSelectedFloor,
+
+        checkInStudent,
+        checkOutStudent,
+        admitNewStudent,
+        renewMembership,
+        recordPayment,
+        reassignSeat,
+        blockSeat,
+        unblockSeat,
+        toggleSeatMaintenance,
+        refundDeposit,
+        getSeatForShift,
+        submitDailyClosing,
+        resetAllData,
+
+        addExpense,
+        pauseMembership,
+        resumeMembership,
+        exportCsv,
+
+        activeReceipt,
+        setActiveReceipt,
+
+        toast,
+        showToast,
+        clearToast,
+        lastError,
+        clearLastError,
+
+        formatPaise,
+        todayCollectionTotalPaise,
+        todayCashTotalPaise,
+        todayUpiTotalPaise,
+        duesOutstandingTotalPaise,
+
+        occupiedSeatsCount,
+        totalSeatsCount,
+        todayCollectionTotal,
+        todayCashTotal,
+        todayUpiTotal,
+        expiringMembershipsCount,
+        duesOutstandingCount,
+        duesOutstandingTotal,
+        currentlyInsideCount,
+      }}
+    >
+      {children}
+    </StudySpaceContext.Provider>
+  );
+}
+
+export function useStudySpace() {
+  const context = useContext(StudySpaceContext);
+  if (!context) {
+    throw new Error("useStudySpace must be used within a StudySpaceProvider");
+  }
+  return context;
+}
+
+export function useOptionalStudySpace(): StudySpaceContextType | undefined {
+  return useContext(StudySpaceContext);
+}

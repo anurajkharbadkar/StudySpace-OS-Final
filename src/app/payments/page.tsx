@@ -1,0 +1,869 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  CreditCard,
+  IndianRupee,
+  Lock,
+  Printer,
+  AlertTriangle,
+  Download,
+  X,
+  RefreshCw,
+  CheckCircle2,
+  EyeOff,
+} from "lucide-react";
+import { useStudySpace } from "@/context/StudySpaceContext";
+import { Badge } from "@/components/ui/Badge";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SearchInput } from "@/components/ui/SearchInput";
+import { CashDenominations, PaymentMethod } from "@/types";
+import { formatPaise, rupeesToPaise } from "@/lib/money";
+import {
+  calculateDenominationsTotalPaise,
+  computeSystemCashBreakdownPaise,
+  DENOMINATION_VALUES_RUPEES,
+} from "@/lib/domain/daily-closing";
+import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+
+const INITIAL_DENOMINATIONS: CashDenominations = {
+  d500: 0,
+  d200: 0,
+  d100: 0,
+  d50: 0,
+  d20: 0,
+  d10: 0,
+};
+
+function getIstTodayDate(): string {
+  return new Date(Date.now() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+}
+
+export default function PaymentsPage() {
+  const {
+    payments,
+    dailyClosings,
+    currentTenantId,
+    currentRole,
+    isHydrating,
+    hydrationError,
+    retryHydration,
+    dailyClosingMeta,
+    refreshDailyClosing,
+    submitServerDailyClosing,
+    todayCollectionTotalPaise,
+    todayCashTotalPaise,
+    todayUpiTotalPaise,
+    duesOutstandingTotalPaise,
+    setActiveReceipt,
+    exportCsv,
+    showToast,
+  } = useStudySpace();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [methodFilter, setMethodFilter] = useState<"ALL" | PaymentMethod>("ALL");
+
+  // Daily Closing Modal state
+  const [showClosingModal, setShowClosingModal] = useState(false);
+  const [denominations, setDenominations] = useState<CashDenominations>(INITIAL_DENOMINATIONS);
+  const [varianceReason, setVarianceReason] = useState("");
+  const [closingError, setClosingError] = useState<string | null>(null);
+  const [isSubmittingClosing, setIsSubmittingClosing] = useState(false);
+  const [targetDate, setTargetDate] = useState<string>("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        setTargetDate(getIstTodayDate());
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isBlindOperator =
+    currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
+  const isBlindMode =
+    targetDate && dailyClosingMeta?.date === targetDate
+      ? dailyClosingMeta.blindMode && !dailyClosingMeta.alreadyClosed
+      : isBlindOperator;
+
+  const fallbackBreakdown = targetDate
+    ? computeSystemCashBreakdownPaise(payments, currentTenantId, targetDate)
+    : {
+        cashAdmissionsPaise: 0,
+        cashDuesPaise: 0,
+        cashRefundsPaise: 0,
+        systemCashPaise: 0,
+      };
+  const expectedBreakdown =
+    !isBlindMode && dailyClosingMeta?.expectedSummary
+      ? {
+          cashAdmissionsPaise: dailyClosingMeta.expectedSummary.cashAdmissionsPaise,
+          cashDuesPaise: dailyClosingMeta.expectedSummary.cashDuesPaise,
+          cashRefundsPaise: dailyClosingMeta.expectedSummary.cashRefundsPaise,
+          systemCashPaise: dailyClosingMeta.expectedSummary.systemCashPaise,
+        }
+      : fallbackBreakdown;
+
+  const countedCashPaise = calculateDenominationsTotalPaise(denominations);
+  const variancePaise = countedCashPaise - expectedBreakdown.systemCashPaise;
+
+  const handleOpenClosingModal = () => {
+    const resolvedDate = targetDate || getIstTodayDate();
+    if (!targetDate) {
+      setTargetDate(resolvedDate);
+    }
+    setDenominations(INITIAL_DENOMINATIONS);
+    setVarianceReason("");
+    setClosingError(null);
+    setShowClosingModal(true);
+    void refreshDailyClosing(resolvedDate);
+  };
+
+  const handleDenominationChange = (key: keyof CashDenominations, rawValue: string) => {
+    const parsed = Number(rawValue);
+    const clamped =
+      Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+    setDenominations((prev) => ({
+      ...prev,
+      [key]: clamped,
+    }));
+    if (closingError) setClosingError(null);
+  };
+
+  const handleClosingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClosingError(null);
+
+    if (!isBlindMode && variancePaise !== 0 && varianceReason.trim().length < 10) {
+      setClosingError(
+        "Variance explanation of at least 10 characters is required when counted cash differs from system cash."
+      );
+      return;
+    }
+
+    setIsSubmittingClosing(true);
+    try {
+      const resolvedDate = targetDate || getIstTodayDate();
+      const result = await submitServerDailyClosing({
+        date: resolvedDate,
+        denominations,
+        reason: varianceReason.trim() || undefined,
+      });
+
+      if (!result.success || !result.closing) {
+        setClosingError(result.error || "Failed to commit daily cash closing.");
+        return;
+      }
+
+      setShowClosingModal(false);
+      showToast(
+        `Daily cash closing committed (${result.closing.status}) with variance ${formatPaise(
+          result.closing.variancePaise ?? 0
+        )}.`,
+        "success"
+      );
+    } finally {
+      setIsSubmittingClosing(false);
+    }
+  };
+
+  // Filter payments
+  const filteredPayments = payments.filter((p) => {
+    const matchesSearch =
+      p.receiptNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.studentPhone.includes(searchQuery);
+
+    const matchesMethod = methodFilter === "ALL" || p.method === methodFilter;
+
+    return matchesSearch && matchesMethod;
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#0D2137]">
+            Payments & Daily Closing
+          </h1>
+          <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+            Real-time collections ledger, UPI verification, and end-of-day cash reconciliation.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => exportCsv("payments")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#0D2137] text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-[#00A896]" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenClosingModal}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Perform Daily Cash Closing</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Hydration Error Banner */}
+      {hydrationError && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-3 text-xs text-red-800"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{hydrationError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void retryHydration()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Compact 2x2 KPIs */}
+      <MobileKpiGrid
+        items={[
+          { label: "Total Collected", value: formatPaise(todayCollectionTotalPaise), tone: "success" },
+          { label: "Cash Drawer", value: formatPaise(todayCashTotalPaise), tone: "default" },
+          { label: "UPI / Bank", value: formatPaise(todayUpiTotalPaise), tone: "default" },
+          {
+            label: "Pending Dues",
+            value: formatPaise(duesOutstandingTotalPaise),
+            tone: duesOutstandingTotalPaise > 0 ? "danger" : "default",
+          },
+        ]}
+      />
+
+      {/* KPI Cards (Tablet/Desktop) */}
+      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MetricCard
+          label="Total Collected"
+          value={formatPaise(todayCollectionTotalPaise)}
+          subValue="Ledger receipts"
+          trend={{ text: `${payments.length} transactions`, positive: true }}
+          icon={IndianRupee}
+          variant="success"
+        />
+
+        <MetricCard
+          label="Cash In Drawer"
+          value={formatPaise(todayCashTotalPaise)}
+          subValue="Physical cash ledger"
+          trend={{ text: "Ready to close", neutral: true }}
+          icon={CreditCard}
+          variant="default"
+        />
+
+        <MetricCard
+          label="UPI / Bank Digital"
+          value={formatPaise(todayUpiTotalPaise)}
+          subValue="Direct bank settlement"
+          trend={{ text: "All verified", positive: true }}
+          icon={CreditCard}
+          variant="default"
+        />
+
+        <MetricCard
+          label="Pending Member Dues"
+          value={formatPaise(duesOutstandingTotalPaise)}
+          subValue="Across all members"
+          trend={{ text: "Follow-up queue", positive: false }}
+          icon={AlertTriangle}
+          variant={duesOutstandingTotalPaise > 0 ? "danger" : "default"}
+        />
+      </div>
+
+      {/* Search and Filter */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search by receipt number (e.g. APX-2026-081), student name, or mobile..."
+            className="flex-1"
+          />
+
+          <SegmentedControl
+            ariaLabel="Filter payment method"
+            value={methodFilter}
+            onChange={setMethodFilter}
+            options={[
+              { value: "ALL", label: "All Methods" },
+              { value: "UPI", label: "UPI" },
+              { value: "CASH", label: "CASH" },
+              { value: "CARD", label: "CARD" },
+              { value: "BANK_TRANSFER", label: "BANK_TRANSFER" },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Loading Skeleton or Transaction Ledger */}
+      {isHydrating ? (
+        <div
+          data-testid="loading-skeleton"
+          aria-busy="true"
+          className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3 animate-pulse"
+        >
+          <div className="h-5 w-48 bg-slate-200 rounded" />
+          <div className="h-12 w-full bg-slate-100 rounded-xl" />
+          <div className="h-12 w-full bg-slate-100 rounded-xl" />
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+          <div className="p-4 sm:px-6 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+            <h2 className="text-base font-bold text-[#0D2137]">Transaction Ledger</h2>
+            <span className="text-xs text-[#64748B] font-mono tabular-nums">
+              Showing <strong className="text-[#0D2137]">{filteredPayments.length}</strong> receipts
+            </span>
+          </div>
+
+          {/* Mobile Transaction Cards */}
+          <div className="md:hidden divide-y divide-[#F1F5F9]">
+            {filteredPayments.length === 0 ? (
+              <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
+                <p className="text-sm font-medium">No transactions match your search.</p>
+                {(searchQuery || methodFilter !== "ALL") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setMethodFilter("ALL");
+                    }}
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Reset Filter
+                  </button>
+                )}
+              </div>
+            ) : (
+              filteredPayments.map((p) => (
+                <div key={p.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#0D2137] text-sm truncate">{p.studentName}</p>
+                      <p className="text-xs text-[#64748B] font-mono tabular-nums">
+                        {p.receiptNo} | {p.date}
+                      </p>
+                    </div>
+                    <span className="font-mono tabular-nums font-bold text-sm text-[#00A896] shrink-0">
+                      {p.amountPaise !== undefined
+                        ? formatPaise(p.amountPaise)
+                        : formatPaise(rupeesToPaise(p.amount))}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-600">
+                      {p.planName} | Seat <span className="font-mono font-semibold">{p.seatCode}</span>
+                    </span>
+                    <Badge
+                      variant={
+                        p.method === "CASH" ? "cash" : p.method === "UPI" ? "upi" : "bank"
+                      }
+                    >
+                      {p.method}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span
+                      className={`text-xs font-mono tabular-nums ${
+                        p.balanceRemaining > 0 ? "text-red-600 font-bold" : "text-slate-400"
+                      }`}
+                    >
+                      Due:{" "}
+                      {p.balanceRemainingPaise !== undefined
+                        ? formatPaise(p.balanceRemainingPaise)
+                        : formatPaise(rupeesToPaise(p.balanceRemaining))}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveReceipt(p)}
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 hover:border-[#00A896] hover:bg-[#E6F7F5] text-slate-700 hover:text-[#00877A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Reprint
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-[#F8FAFC] text-[11px] font-bold text-[#64748B] uppercase tracking-wider border-b border-[#E2E8F0]">
+                  <th className="py-3 px-6">Receipt No</th>
+                  <th className="py-3 px-4">Student</th>
+                  <th className="py-3 px-4">Plan & Seat</th>
+                  <th className="py-3 px-4">Mode & Ref</th>
+                  <th className="py-3 px-4 text-right">Amount</th>
+                  <th className="py-3 px-4 text-right">Dues Left</th>
+                  <th className="py-3 px-6 text-right">Receipt</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {filteredPayments.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-6 text-center text-[#64748B]">
+                      <div className="space-y-3">
+                        <p className="text-sm font-medium">
+                          No transactions match your search.
+                        </p>
+                        {(searchQuery || methodFilter !== "ALL") && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery("");
+                              setMethodFilter("ALL");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPayments.map((p) => (
+                    <tr key={p.id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3.5 px-6 font-mono tabular-nums font-bold text-xs text-[#0D2137]">
+                        <div>{p.receiptNo}</div>
+                        <div className="text-[10px] font-normal text-slate-400">{p.date}</div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <p className="font-bold text-[#0D2137] text-sm">{p.studentName}</p>
+                        <p className="text-xs text-[#64748B] font-mono tabular-nums">
+                          {p.studentPhone}
+                        </p>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-xs">
+                        <p className="font-medium text-[#0D2137]">{p.planName}</p>
+                        <p className="text-[11px] text-[#64748B] font-mono tabular-nums">
+                          Seat {p.seatCode}
+                        </p>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <div className="space-y-0.5">
+                          <Badge
+                            variant={
+                              p.method === "CASH"
+                                ? "cash"
+                                : p.method === "UPI"
+                                ? "upi"
+                                : "bank"
+                            }
+                          >
+                            {p.method}
+                          </Badge>
+                          {p.refId && (
+                            <p className="text-[10px] font-mono tabular-nums text-slate-500 truncate max-w-[140px]">
+                              {p.refId}
+                            </p>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-sm text-[#00A896]">
+                        {p.amountPaise !== undefined
+                          ? formatPaise(p.amountPaise)
+                          : formatPaise(rupeesToPaise(p.amount))}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs">
+                        <span
+                          className={
+                            p.balanceRemaining > 0
+                              ? "text-red-600 font-bold"
+                              : "text-slate-400"
+                          }
+                        >
+                          {p.balanceRemainingPaise !== undefined
+                            ? formatPaise(p.balanceRemainingPaise)
+                            : formatPaise(rupeesToPaise(p.balanceRemaining))}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-6 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setActiveReceipt(p)}
+                          className="px-2.5 py-1 rounded-lg border border-slate-300 hover:border-[#00A896] hover:bg-[#E6F7F5] text-slate-700 hover:text-[#00877A] text-xs font-semibold flex items-center gap-1.5 ml-auto transition-colors cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          Reprint
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Daily Closings History Table */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+        <div className="p-4 sm:px-6 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+          <div className="flex items-center gap-2">
+            <Lock className="w-4 h-4 text-[#00A896]" />
+            <h2 className="text-base font-bold text-[#0D2137]">Daily Cash Closings History</h2>
+          </div>
+          <span className="text-xs text-[#64748B] font-mono tabular-nums">
+            {dailyClosings.length} immutable records
+          </span>
+        </div>
+
+        {/* Mobile Closings Cards */}
+        <div className="md:hidden divide-y divide-[#F1F5F9]">
+          {dailyClosings.length === 0 ? (
+            <div className="py-10 px-4 text-center text-[#64748B] space-y-2.5">
+              <p className="text-sm font-medium">No daily cash closings committed yet.</p>
+              <button
+                type="button"
+                onClick={handleOpenClosingModal}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D2137] hover:bg-[#081625] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5 text-[#00A896]" />
+                Close Today&apos;s Drawer
+              </button>
+            </div>
+          ) : (
+            dailyClosings.map((dc) => {
+              const sysPaise = dc.systemCashPaise ?? rupeesToPaise(dc.systemCash);
+              const cntPaise = dc.countedCashPaise ?? rupeesToPaise(dc.countedCash);
+              const varPaise = dc.variancePaise ?? rupeesToPaise(dc.variance);
+              return (
+                <div key={dc.id} className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono tabular-nums font-bold text-xs text-[#0D2137]">
+                      {dc.date}
+                    </span>
+                    <Badge variant={dc.status === "RECONCILED" ? "active" : "expiring"}>
+                      {dc.status}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">System</span>
+                      {formatPaise(sysPaise)}
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Counted</span>
+                      <span className="font-bold text-[#0D2137]">{formatPaise(cntPaise)}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 block">Variance</span>
+                      <span className={varPaise === 0 ? "text-emerald-600 font-bold" : "text-amber-600 font-bold"}>
+                        {formatPaise(varPaise)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-[#F8FAFC] text-[11px] font-bold text-[#64748B] uppercase tracking-wider border-b border-[#E2E8F0]">
+                <th className="py-3 px-6">Closing Date</th>
+                <th className="py-3 px-4 text-right">System Cash</th>
+                <th className="py-3 px-4 text-right">Counted Cash</th>
+                <th className="py-3 px-4 text-right">Variance</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4">Closed By</th>
+                <th className="py-3 px-6">Audit Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9]">
+              {dailyClosings.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 px-6 text-center text-[#64748B]">
+                    <div className="space-y-2.5">
+                      <p className="text-sm font-medium">
+                        No daily cash closings committed yet.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleOpenClosingModal}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D2137] hover:bg-[#081625] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-[#00A896]" />
+                        Close Today&apos;s Drawer
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                dailyClosings.map((dc) => {
+                  const sysPaise = dc.systemCashPaise ?? rupeesToPaise(dc.systemCash);
+                  const cntPaise = dc.countedCashPaise ?? rupeesToPaise(dc.countedCash);
+                  const varPaise = dc.variancePaise ?? rupeesToPaise(dc.variance);
+
+                  return (
+                    <tr key={dc.id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3.5 px-6 font-mono tabular-nums font-bold text-xs text-[#0D2137]">
+                        {dc.date}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700">
+                        {formatPaise(sysPaise)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs font-bold text-[#0D2137]">
+                        {formatPaise(cntPaise)}
+                      </td>
+                      <td
+                        className={`py-3.5 px-4 text-right font-mono tabular-nums text-xs font-bold ${
+                          varPaise === 0 ? "text-emerald-600" : "text-amber-600"
+                        }`}
+                      >
+                        {formatPaise(varPaise)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <Badge variant={dc.status === "RECONCILED" ? "active" : "expiring"}>
+                          {dc.status}
+                        </Badge>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-700">{dc.closedBy}</td>
+                      <td className="py-3.5 px-6 text-xs text-slate-500 max-w-xs truncate">
+                        {dc.reason || "Matched exact drawer balance"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Daily Cash Closing Modal */}
+      {showClosingModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Daily Drawer Cash Closing"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={() => setShowClosingModal(false)}
+            className="fixed inset-0 bg-[#0D2137]/60 backdrop-blur-xs"
+          />
+
+          <form
+            onSubmit={handleClosingSubmit}
+            className="relative bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 z-10 space-y-4 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <Lock className="w-5 h-5 text-[#00A896]" />
+                <div>
+                  <h3 className="text-base font-bold text-[#0D2137]">
+                    Daily Drawer Cash Closing
+                  </h3>
+                  <p className="text-xs text-slate-500 font-mono tabular-nums">
+                    Closing Date: {targetDate}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowClosingModal(false)}
+                aria-label="Close"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {isBlindMode ? (
+              <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-start gap-2">
+                <EyeOff className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">Blind Closing Mode Active</p>
+                  <p className="mt-0.5">
+                    Expected system cash is hidden for front-desk operators until you submit the physical denomination count.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Cash Admissions / Renewals:</span>
+                  <span className="font-mono tabular-nums text-slate-700">
+                    {formatPaise(expectedBreakdown.cashAdmissionsPaise)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Cash Dues Collected:</span>
+                  <span className="font-mono tabular-nums text-slate-700">
+                    {formatPaise(expectedBreakdown.cashDuesPaise)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Cash Refunds Issued:</span>
+                  <span className="font-mono tabular-nums text-red-600">
+                    - {formatPaise(expectedBreakdown.cashRefundsPaise)}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-1.5 border-t border-slate-200 font-bold">
+                  <span className="text-slate-700">System Recorded Cash:</span>
+                  <span className="text-slate-900 font-mono tabular-nums">
+                    {formatPaise(expectedBreakdown.systemCashPaise)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* 6-Denomination Physical Note Counter */}
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Physical Currency Denominations
+              </p>
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                {DENOMINATION_VALUES_RUPEES.map(([key, rupeeValue]) => {
+                  const count = denominations[key];
+                  const linePaise = count * rupeeValue * 100;
+                  const inputId = `denom-${rupeeValue}`;
+
+                  return (
+                    <div
+                      key={key}
+                      className="px-3.5 py-2 flex items-center justify-between gap-3 bg-white"
+                    >
+                      <label
+                        htmlFor={inputId}
+                        className="text-xs font-bold text-[#0D2137] font-mono tabular-nums w-24"
+                      >
+                        ₹{rupeeValue} Notes
+                      </label>
+                      <input
+                        id={inputId}
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={count}
+                        onChange={(e) => handleDenominationChange(key, e.target.value)}
+                        className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-[#00A896] text-xs font-mono tabular-nums font-bold text-right text-[#0D2137] outline-none"
+                      />
+                      <span className="text-xs font-mono tabular-nums font-semibold text-slate-700 w-28 text-right">
+                        {formatPaise(linePaise)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Grand Counted Cash & Variance Indicator */}
+            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-[#0D2137]">Total Counted Cash:</span>
+                <span className="font-mono tabular-nums text-base font-bold text-[#00A896]">
+                  {formatPaise(countedCashPaise)}
+                </span>
+              </div>
+
+              {!isBlindMode && (
+                <div
+                  className={`p-2.5 rounded-lg border font-semibold flex justify-between items-center ${
+                    variancePaise === 0
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-amber-50 border-amber-200 text-amber-800"
+                  }`}
+                >
+                  <span>Cash Variance:</span>
+                  <span className="font-mono tabular-nums text-sm font-bold">
+                    {formatPaise(variancePaise)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Variance Reason (Mandatory >= 10 chars when variance != 0) */}
+            {(isBlindMode || variancePaise !== 0) && (
+              <div>
+                <label
+                  htmlFor="closing-variance-reason"
+                  className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
+                >
+                  Variance Explanation Note{" "}
+                  {!isBlindMode && variancePaise !== 0 && (
+                    <span className="text-red-500">* (Required)</span>
+                  )}
+                </label>
+                <textarea
+                  id="closing-variance-reason"
+                  rows={2}
+                  value={varianceReason}
+                  onChange={(e) => {
+                    setVarianceReason(e.target.value);
+                    if (closingError) setClosingError(null);
+                  }}
+                  placeholder="Enter variance explanation or drawer audit note (minimum 10 characters if variance exists)..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#00A896]"
+                />
+              </div>
+            )}
+
+            {/* Non-destructive Inline Error Banner */}
+            {closingError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{closingError}</span>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="submit"
+                disabled={isSubmittingClosing}
+                className="flex-1 py-3 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white font-bold text-xs transition-colors cursor-pointer shadow-sm inline-flex items-center justify-center gap-1.5"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isSubmittingClosing ? "Committing..." : "Lock & Reconcile Day"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowClosingModal(false)}
+                className="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-medium text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

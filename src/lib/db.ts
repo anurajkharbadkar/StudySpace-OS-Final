@@ -1,0 +1,668 @@
+import fs from "fs/promises";
+import path from "path";
+import crypto from "crypto";
+import type {
+  StudySpaceDatabase,
+  ActiveSession,
+  ActiveMembership,
+  AuditLog,
+  DailyClosing,
+  Expense,
+  IdempotencyRecord,
+  Membership,
+  MembershipPlan,
+  PaymentTransaction,
+  Seat,
+  Shift,
+  Student,
+  AttendanceRecord,
+} from "@/types";
+import {
+  SHIFTS,
+  PLANS,
+  INITIAL_SEATS,
+  INITIAL_STUDENTS,
+  INITIAL_ATTENDANCE,
+  INITIAL_PAYMENTS,
+  INITIAL_DAILY_CLOSINGS,
+  INITIAL_TENANTS,
+  INITIAL_USERS,
+  INITIAL_EXPENSES,
+  INITIAL_AUDIT_LOGS,
+} from "./mock-data";
+import { rupeesToPaise, paiseToRupees } from "./money";
+import { backfillDefaultBranches } from "./domain/reconciliation";
+
+const DB_DIR = process.env.VERCEL
+  ? "/tmp/studyspace-data"
+  : path.join(process.cwd(), "data");
+const DB_FILE = path.join(DB_DIR, "studyspace-db.json");
+
+const DEFAULT_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_IDEMPOTENCY_RECORDS = 500;
+
+/**
+ * Normalizes database payload ensuring two-way synchronization between
+ * integer minor units (paise) and legacy floating point numbers (rupees),
+ * while preserving all Sprint 2 governance and domain fields.
+ */
+export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
+  if (!raw || typeof raw !== "object") {
+    return createInitialDatabase();
+  }
+
+  const input = raw as Partial<StudySpaceDatabase>;
+
+  // Normalize plans
+  const rawPlans = Array.isArray(input.plans) ? input.plans : PLANS;
+  const plans: MembershipPlan[] = rawPlans.map((p) => {
+    const basePricePaise =
+      typeof p.basePricePaise === "number"
+        ? p.basePricePaise
+        : rupeesToPaise(p.basePrice || 0);
+    const basePrice = paiseToRupees(basePricePaise);
+    return {
+      ...p,
+      tenantId: p.tenantId || "tenant-apex",
+      basePricePaise,
+      basePrice,
+    };
+  });
+
+  // Normalize students and active/past memberships
+  const rawStudents = Array.isArray(input.students) ? input.students : INITIAL_STUDENTS;
+  const students: Student[] = rawStudents.map((s) => {
+    let activeMembership: ActiveMembership | undefined = s.activeMembership;
+    if (activeMembership) {
+      const feePaise =
+        typeof activeMembership.feePaise === "number"
+          ? activeMembership.feePaise
+          : rupeesToPaise(activeMembership.fee || 0);
+      const paidAmountPaise =
+        typeof activeMembership.paidAmountPaise === "number"
+          ? activeMembership.paidAmountPaise
+          : rupeesToPaise(activeMembership.paidAmount || 0);
+      const balanceDuePaise =
+        typeof activeMembership.balanceDuePaise === "number"
+          ? activeMembership.balanceDuePaise
+          : rupeesToPaise(activeMembership.balanceDue || 0);
+
+      activeMembership = {
+        ...activeMembership,
+        feePaise,
+        paidAmountPaise,
+        balanceDuePaise,
+        fee: paiseToRupees(feePaise),
+        paidAmount: paiseToRupees(paidAmountPaise),
+        balanceDue: paiseToRupees(balanceDuePaise),
+      };
+    }
+
+    const pastMemberships = (s.pastMemberships || []).map((pm) => {
+      const feePaise =
+        typeof pm.feePaise === "number" ? pm.feePaise : rupeesToPaise(pm.fee || 0);
+      return {
+        ...pm,
+        feePaise,
+        fee: paiseToRupees(feePaise),
+      };
+    });
+
+    const depositPaise =
+      typeof s.depositPaise === "number" ? s.depositPaise : rupeesToPaise(s.deposit || 0);
+    const deposit = paiseToRupees(depositPaise);
+
+    return {
+      ...s,
+      tenantId: s.tenantId || "tenant-apex",
+      depositPaise,
+      deposit,
+      activeMembership,
+      pastMemberships,
+    };
+  });
+
+  // Normalize seats
+  const rawSeats = Array.isArray(input.seats) ? input.seats : INITIAL_SEATS;
+  const seats: Seat[] = rawSeats.map((seat) => {
+    const balanceDuePaise =
+      typeof seat.balanceDuePaise === "number"
+        ? seat.balanceDuePaise
+        : rupeesToPaise(seat.balanceDue || 0);
+    return {
+      ...seat,
+      tenantId: seat.tenantId || "tenant-apex",
+      balanceDuePaise,
+      balanceDue: paiseToRupees(balanceDuePaise),
+    };
+  });
+
+  // Normalize payments (preserves transactionType, originalPaymentId, idempotencyKey)
+  const rawPayments = Array.isArray(input.payments) ? input.payments : INITIAL_PAYMENTS;
+  const payments: PaymentTransaction[] = rawPayments.map((p) => {
+    const amountPaise =
+      typeof p.amountPaise === "number" ? p.amountPaise : rupeesToPaise(p.amount || 0);
+    const balanceRemainingPaise =
+      typeof p.balanceRemainingPaise === "number"
+        ? p.balanceRemainingPaise
+        : rupeesToPaise(p.balanceRemaining || 0);
+    return {
+      ...p,
+      tenantId: p.tenantId || "tenant-apex",
+      amountPaise,
+      balanceRemainingPaise,
+      amount: paiseToRupees(amountPaise),
+      balanceRemaining: paiseToRupees(balanceRemainingPaise),
+    };
+  });
+
+  // Normalize daily closings (preserves denominations, breakdowns, user metadata, idempotencyKey)
+  const rawClosings = Array.isArray(input.dailyClosings)
+    ? input.dailyClosings
+    : INITIAL_DAILY_CLOSINGS;
+  const dailyClosings: DailyClosing[] = rawClosings.map((c) => {
+    const systemCashPaise =
+      typeof c.systemCashPaise === "number"
+        ? c.systemCashPaise
+        : rupeesToPaise(c.systemCash || 0);
+    const countedCashPaise =
+      typeof c.countedCashPaise === "number"
+        ? c.countedCashPaise
+        : rupeesToPaise(c.countedCash || 0);
+    const variancePaise =
+      typeof c.variancePaise === "number"
+        ? c.variancePaise
+        : typeof c.variance === "number"
+          ? rupeesToPaise(c.variance)
+          : countedCashPaise - systemCashPaise;
+    return {
+      ...c,
+      tenantId: c.tenantId || "tenant-apex",
+      systemCashPaise,
+      countedCashPaise,
+      variancePaise,
+      systemCash: paiseToRupees(systemCashPaise),
+      countedCash: paiseToRupees(countedCashPaise),
+      variance: paiseToRupees(variancePaise),
+    };
+  });
+
+  // Normalize expenses
+  const rawExpenses = Array.isArray(input.expenses) ? input.expenses : INITIAL_EXPENSES;
+  const expenses: Expense[] = rawExpenses.map((e) => {
+    const amountPaise =
+      typeof e.amountPaise === "number" ? e.amountPaise : rupeesToPaise(e.amount || 0);
+    return {
+      ...e,
+      tenantId: e.tenantId || "tenant-apex",
+      amountPaise,
+      amount: paiseToRupees(amountPaise),
+    };
+  });
+
+  const rawAttendance = Array.isArray(input.attendance)
+    ? input.attendance
+    : Array.isArray(input.attendances)
+      ? input.attendances
+      : INITIAL_ATTENDANCE;
+  const attendanceRecords: AttendanceRecord[] = rawAttendance.map((a) => ({
+    ...a,
+    tenantId: a.tenantId || "tenant-apex",
+  }));
+
+  const rawShifts = Array.isArray(input.shifts) ? input.shifts : SHIFTS;
+  const shifts: Shift[] = rawShifts.map((sh) => ({
+    ...sh,
+    tenantId: sh.tenantId || "tenant-apex",
+  }));
+
+  const memberships: Membership[] = Array.isArray(input.memberships)
+    ? input.memberships
+    : students
+        .map((s) => s.activeMembership)
+        .filter((m): m is ActiveMembership => Boolean(m));
+
+  const counters = input.counters || {
+    receipts: {},
+    studentCodes: {},
+  };
+
+  const tenants = Array.isArray(input.tenants) ? input.tenants : INITIAL_TENANTS;
+  const users = Array.isArray(input.users) ? input.users : INITIAL_USERS;
+  const auditLogs: AuditLog[] = Array.isArray(input.auditLogs)
+    ? input.auditLogs
+    : INITIAL_AUDIT_LOGS;
+  const seatAssignments = Array.isArray(input.seatAssignments) ? input.seatAssignments : [];
+  const roomLayouts = Array.isArray(input.roomLayouts) ? input.roomLayouts : [];
+  const lockers = Array.isArray(input.lockers)
+    ? input.lockers
+    : Array.from({ length: 12 }, (_, idx) => ({
+        id: `locker-tenant-apex-${idx + 1}`,
+        tenantId: "tenant-apex",
+        lockerCode: `L-${String(idx + 1).padStart(2, "0")}`,
+        floor: 1,
+        rentPaise: 15000,
+        depositPaise: 20000,
+        status: "AVAILABLE" as const,
+        keyStatus: "AT_DESK" as const,
+      }));
+  const waitlist = Array.isArray(input.waitlist) ? input.waitlist : [];
+  const pauseRecords = Array.isArray(input.pauseRecords) ? input.pauseRecords : [];
+  const idempotencyRecords: IdempotencyRecord[] = Array.isArray(input.idempotencyRecords)
+    ? input.idempotencyRecords
+    : [];
+  const activeSessions: ActiveSession[] = Array.isArray(input.activeSessions)
+    ? input.activeSessions
+    : [];
+
+  const normalized: StudySpaceDatabase = {
+    tenants,
+    branches: Array.isArray(input.branches) ? input.branches : [],
+    consentRecords: Array.isArray(input.consentRecords) ? input.consentRecords : [],
+    users,
+    seats,
+    students,
+    memberships,
+    attendances: attendanceRecords,
+    attendance: attendanceRecords,
+    payments,
+    activeSessions,
+    dailyClosings,
+    shifts,
+    plans,
+    expenses,
+    auditLogs,
+    seatAssignments,
+    roomLayouts,
+    lockers,
+    waitlist,
+    pauseRecords,
+    idempotencyRecords,
+    counters,
+    lastUpdated: input.lastUpdated || new Date().toISOString(),
+  };
+
+  backfillDefaultBranches(normalized);
+  return normalized;
+}
+
+/**
+ * Generates fresh pristine initial database records.
+ */
+export function createInitialDatabase(): StudySpaceDatabase {
+  const activeMemberships = INITIAL_STUDENTS
+    .map((s) => s.activeMembership)
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
+
+  const activeSessions: ActiveSession[] = INITIAL_ATTENDANCE
+    .filter((a) => a.type === "CHECK_IN")
+    .map((a) => ({
+      tenantId: "tenant-apex",
+      studentId: a.studentId,
+      studentName: a.studentName,
+      seatCode: a.seatCode,
+      shiftId: a.shiftId,
+      shiftName: a.shiftName,
+      checkInTime: a.timestamp,
+      date: a.date,
+      elapsedMinutes: 90,
+      isOverstaying: false,
+      overstayStatus: "ON_TIME",
+      overstayMinutes: 0,
+    }));
+
+  const raw: StudySpaceDatabase = {
+    tenants: JSON.parse(JSON.stringify(INITIAL_TENANTS)),
+    users: JSON.parse(JSON.stringify(INITIAL_USERS)),
+    seats: JSON.parse(JSON.stringify(INITIAL_SEATS)),
+    students: JSON.parse(JSON.stringify(INITIAL_STUDENTS)),
+    memberships: JSON.parse(JSON.stringify(activeMemberships)),
+    attendances: JSON.parse(JSON.stringify(INITIAL_ATTENDANCE)),
+    attendance: JSON.parse(JSON.stringify(INITIAL_ATTENDANCE)),
+    payments: JSON.parse(JSON.stringify(INITIAL_PAYMENTS)),
+    activeSessions: JSON.parse(JSON.stringify(activeSessions)),
+    dailyClosings: JSON.parse(JSON.stringify(INITIAL_DAILY_CLOSINGS)),
+    shifts: JSON.parse(JSON.stringify(SHIFTS)),
+    plans: JSON.parse(JSON.stringify(PLANS)),
+    expenses: JSON.parse(JSON.stringify(INITIAL_EXPENSES)),
+    auditLogs: JSON.parse(JSON.stringify(INITIAL_AUDIT_LOGS)),
+    seatAssignments: [],
+    pauseRecords: [],
+    idempotencyRecords: [],
+    counters: {
+      receipts: {},
+      studentCodes: {},
+    },
+    lastUpdated: new Date().toISOString(),
+  };
+
+  return normalizeDatabaseRecord(raw);
+}
+
+// In-memory cache & timestamp tracking for rehydration
+let memoryCache: StudySpaceDatabase | null = null;
+let lastLoadedMtimeMs = 0;
+
+// Mutex queue for serializing concurrent database operations
+let writeMutex = Promise.resolve();
+
+function withMutex<T>(operation: () => Promise<T>): Promise<T> {
+  const next = writeMutex.then(operation, operation);
+  writeMutex = next.then(
+    () => {},
+    () => {}
+  );
+  return next;
+}
+
+/**
+ * Atomically writes database content to disk using temp file + rename.
+ */
+async function atomicWriteFile(data: StudySpaceDatabase): Promise<void> {
+  await fs.mkdir(DB_DIR, { recursive: true });
+  const tmpFile = path.join(DB_DIR, `studyspace-db.json.${crypto.randomUUID()}.tmp`);
+  try {
+    const serialized = JSON.stringify(data, null, 2);
+    await fs.writeFile(tmpFile, serialized, "utf-8");
+    await fs.rename(tmpFile, DB_FILE);
+    try {
+      const stat = await fs.stat(DB_FILE);
+      lastLoadedMtimeMs = stat.mtimeMs;
+    } catch {
+      lastLoadedMtimeMs = Date.now();
+    }
+  } finally {
+    await fs.unlink(tmpFile).catch(() => {});
+  }
+}
+
+/**
+ * Rehydrates database from disk if file was updated externally or if cache is empty.
+ */
+async function loadFromDisk(): Promise<StudySpaceDatabase> {
+  try {
+    const stat = await fs.stat(DB_FILE);
+    if (memoryCache && stat.mtimeMs <= lastLoadedMtimeMs) {
+      return memoryCache;
+    }
+
+    const content = await fs.readFile(DB_FILE, "utf-8");
+    const parsed: unknown = JSON.parse(content);
+    const normalized = normalizeDatabaseRecord(parsed);
+
+    memoryCache = normalized;
+    lastLoadedMtimeMs = stat.mtimeMs;
+    return normalized;
+  } catch (error: unknown) {
+    const isNotFound = (error as NodeJS.ErrnoException).code === "ENOENT";
+    if (isNotFound || !memoryCache) {
+      const initial = createInitialDatabase();
+      await atomicWriteFile(initial);
+      memoryCache = initial;
+      return initial;
+    }
+    // If corrupted JSON or read error, fallback safely to existing cache
+    return memoryCache;
+  }
+}
+
+/**
+ * Retrieves full database snapshot, rehydrating from disk as needed.
+ */
+export async function getDatabase(): Promise<StudySpaceDatabase> {
+  return withMutex(async () => {
+    return loadFromDisk();
+  });
+}
+
+/**
+ * Alias for getDatabase.
+ */
+export const loadDatabase = getDatabase;
+
+/**
+ * Persists full or partial database update atomically to disk and in-memory cache.
+ */
+export async function saveDatabase(
+  data: Partial<StudySpaceDatabase> | StudySpaceDatabase
+): Promise<void> {
+  return withMutex(async () => {
+    const current = await loadFromDisk();
+
+    const attendanceRecords =
+      data.attendance || data.attendances || current.attendance || current.attendances;
+
+    const merged: StudySpaceDatabase = {
+      ...current,
+      ...data,
+      attendances: attendanceRecords,
+      attendance: attendanceRecords,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    // If students updated but memberships not explicitly passed, sync memberships
+    if (data.students && !data.memberships) {
+      merged.memberships = data.students
+        .map((s) => s.activeMembership)
+        .filter((m): m is NonNullable<typeof m> => Boolean(m));
+    }
+
+    const normalized = normalizeDatabaseRecord(merged);
+
+    await atomicWriteFile(normalized);
+    memoryCache = normalized;
+  });
+}
+
+/**
+ * Resets database to pristine initial seed data and overwrites disk file.
+ */
+export async function resetDatabase(): Promise<StudySpaceDatabase> {
+  return withMutex(async () => {
+    const pristine = createInitialDatabase();
+    await atomicWriteFile(pristine);
+    memoryCache = pristine;
+    return pristine;
+  });
+}
+
+/**
+ * Atomically updates a specific collection using an updater function.
+ */
+export async function updateEntity<K extends keyof StudySpaceDatabase>(
+  collection: K,
+  updater: (items: StudySpaceDatabase[K]) => StudySpaceDatabase[K]
+): Promise<StudySpaceDatabase> {
+  return withMutex(async () => {
+    const current = await loadFromDisk();
+    const updatedCollection = updater(current[collection]);
+
+    const merged: StudySpaceDatabase = {
+      ...current,
+      [collection]: updatedCollection,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    if (collection === "attendance") {
+      merged.attendances = updatedCollection as StudySpaceDatabase["attendances"];
+    } else if (collection === "attendances") {
+      merged.attendance = updatedCollection as StudySpaceDatabase["attendance"];
+    }
+
+    const normalized = normalizeDatabaseRecord(merged);
+
+    await atomicWriteFile(normalized);
+    memoryCache = normalized;
+    return normalized;
+  });
+}
+
+/**
+ * Returns a tenant-scoped database view where all collections are isolated to the requested tenantId.
+ * Orphaned memberships/sessions without a valid tenant student/membership link are excluded (fail-closed).
+ */
+export async function getTenantDatabase(tenantId: string): Promise<StudySpaceDatabase> {
+  const db = await getDatabase();
+  const effectiveTenantId = tenantId || "tenant-apex";
+
+  const tenantStudents = db.students.filter(
+    (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
+  );
+  const tenantStudentIds = new Set(tenantStudents.map((s) => s.id));
+  const tenantMembershipIds = new Set(
+    tenantStudents
+      .map((s) => s.activeMembership?.id)
+      .filter((id): id is string => Boolean(id))
+  );
+
+  return {
+    ...db,
+    branches: (db.branches ?? []).filter(
+      (b) => (b.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    consentRecords: (db.consentRecords ?? []).filter(
+      (c) => c.tenantId === effectiveTenantId
+    ),
+    seats: db.seats.filter((s) => (s.tenantId || "tenant-apex") === effectiveTenantId),
+    students: tenantStudents,
+    memberships: db.memberships.filter((m) => {
+      if ("studentId" in m && m.studentId) {
+        return tenantStudentIds.has(m.studentId);
+      }
+      return tenantMembershipIds.has(m.id);
+    }),
+    attendances: db.attendances.filter(
+      (a) => (a.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    attendance: db.attendance.filter(
+      (a) => (a.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    payments: db.payments.filter((p) => (p.tenantId || "tenant-apex") === effectiveTenantId),
+    activeSessions: db.activeSessions.filter((sess) => {
+      if (sess.tenantId) {
+        return sess.tenantId === effectiveTenantId;
+      }
+      return tenantStudentIds.has(sess.studentId);
+    }),
+    dailyClosings: db.dailyClosings.filter(
+      (c) => (c.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    shifts: db.shifts.filter((sh) => (sh.tenantId || "tenant-apex") === effectiveTenantId),
+    plans: db.plans.filter((pl) => (pl.tenantId || "tenant-apex") === effectiveTenantId),
+    expenses: (db.expenses || []).filter(
+      (e) => (e.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    auditLogs: (db.auditLogs || []).filter(
+      (aud) => (aud.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    seatAssignments: (db.seatAssignments || []).filter(
+      (sa) => (sa.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    pauseRecords: (db.pauseRecords || []).filter(
+      (pr) => (pr.tenantId || "tenant-apex") === effectiveTenantId
+    ),
+    idempotencyRecords: (db.idempotencyRecords || []).filter(
+      (rec) => rec.tenantId === effectiveTenantId
+    ),
+  };
+}
+
+/**
+ * Appends an immutable audit log entry atomically to the persistent database.
+ */
+export async function logAuditEvent(
+  event: Omit<AuditLog, "id" | "timestamp">
+): Promise<AuditLog> {
+  const fullLog: AuditLog = {
+    ...event,
+    id: `aud-${crypto.randomUUID()}`,
+    timestamp: new Date().toISOString(),
+  };
+
+  await updateEntity("auditLogs", (logs) => [fullLog, ...(logs ?? [])]);
+  return fullLog;
+}
+
+/**
+ * Extracts an idempotency key from standard headers (`idempotency-key`, `x-idempotency-key`)
+ * or request body (`body.idempotencyKey`).
+ */
+export function extractIdempotencyKey(
+  request: Request,
+  body?: Record<string, unknown> | null
+): string | null {
+  const headerKey =
+    request.headers.get("idempotency-key") ?? request.headers.get("x-idempotency-key");
+  if (typeof headerKey === "string" && headerKey.trim().length > 0) {
+    return headerKey.trim();
+  }
+
+  const bodyKey = body?.idempotencyKey;
+  if (typeof bodyKey === "string" && bodyKey.trim().length > 0) {
+    return bodyKey.trim();
+  }
+
+  return null;
+}
+
+/**
+ * Looks up a non-expired idempotency record scoped to `(tenantId, scope, key)`.
+ */
+export function findIdempotencyRecord(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  scope: string,
+  key: string | null | undefined,
+  nowMs: number = Date.now()
+): IdempotencyRecord | undefined {
+  if (!key || !key.trim()) {
+    return undefined;
+  }
+  const cleanKey = key.trim();
+  return (db.idempotencyRecords || []).find(
+    (rec) =>
+      rec.tenantId === tenantId &&
+      rec.scope === scope &&
+      rec.key === cleanKey &&
+      Date.parse(rec.expiresAt) > nowMs
+  );
+}
+
+/**
+ * Prunes expired idempotency records, inserts/replaces the new entry on `db.idempotencyRecords`,
+ * and enforces a bounded cap.
+ */
+export function upsertIdempotencyRecord(
+  db: StudySpaceDatabase,
+  entry: Omit<IdempotencyRecord, "createdAt" | "expiresAt"> & {
+    ttlMs?: number;
+    nowMs?: number;
+  }
+): IdempotencyRecord {
+  const nowMs = entry.nowMs ?? Date.now();
+  const ttlMs = entry.ttlMs ?? DEFAULT_IDEMPOTENCY_TTL_MS;
+
+  const record: IdempotencyRecord = {
+    key: entry.key,
+    tenantId: entry.tenantId,
+    scope: entry.scope,
+    requestHash: entry.requestHash,
+    statusCode: entry.statusCode,
+    responseBody: entry.responseBody,
+    createdAt: new Date(nowMs).toISOString(),
+    expiresAt: new Date(nowMs + ttlMs).toISOString(),
+  };
+
+  const existing = (db.idempotencyRecords || []).filter(
+    (rec) =>
+      Date.parse(rec.expiresAt) > nowMs &&
+      !(
+        rec.tenantId === record.tenantId &&
+        rec.scope === record.scope &&
+        rec.key === record.key
+      )
+  );
+
+  db.idempotencyRecords = [record, ...existing].slice(0, MAX_IDEMPOTENCY_RECORDS);
+  return record;
+}

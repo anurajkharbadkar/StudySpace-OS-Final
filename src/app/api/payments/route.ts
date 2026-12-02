@@ -1,0 +1,465 @@
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import {
+  getDatabase,
+  getTenantDatabase,
+  saveDatabase,
+  logAuditEvent,
+  extractIdempotencyKey,
+  findIdempotencyRecord,
+  upsertIdempotencyRecord,
+} from "@/lib/db";
+import { rupeesToPaise, paiseToRupees } from "@/lib/money";
+import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
+import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { getSecurityContext, assertTenantIsolation } from "@/lib/auth";
+import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import type {
+  PaymentTransaction,
+  PaymentMethod,
+  PastMembership,
+  ActiveMembership,
+} from "@/types";
+
+function getIstTodayDate(): string {
+  return new Date(Date.now() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+}
+
+export async function GET(request?: Request) {
+  try {
+    const context = getSecurityContext(request);
+    if (!context.isAuthorized) {
+      return NextResponse.json(
+        { success: false, error: context.authError || "Access Denied: Invalid user role." },
+        { status: 403 }
+      );
+    }
+
+    const db = await getTenantDatabase(context.tenantId);
+    return NextResponse.json({
+      success: true,
+      tenantId: context.tenantId,
+      payments: db.payments || [],
+    });
+  } catch (error: unknown) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to fetch payments",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  return withRouteMutex(async () => {
+    try {
+      const context = getSecurityContext(request);
+      if (!context.isAuthorized) {
+        return NextResponse.json(
+          { success: false, error: context.authError || "Access Denied: Invalid user role." },
+          { status: 403 }
+        );
+      }
+
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body || typeof body !== "object") {
+        return NextResponse.json(
+          { success: false, error: "Invalid JSON request body" },
+          { status: 400 }
+        );
+      }
+
+      const idempotencyKey = extractIdempotencyKey(request, body);
+      const db = await getDatabase();
+
+      if (idempotencyKey) {
+        const cached = findIdempotencyRecord(db, context.tenantId, "PAYMENT", idempotencyKey);
+        if (cached) {
+          return NextResponse.json(cached.responseBody, { status: cached.statusCode });
+        }
+      }
+
+      const {
+        studentId,
+        method = "CASH",
+        refId,
+        notes,
+        isRenewal,
+        planId,
+        shiftId,
+        seatId,
+      } = body;
+
+      if (!studentId || typeof studentId !== "string") {
+        return NextResponse.json(
+          { success: false, error: "studentId is required and must be a string." },
+          { status: 400 }
+        );
+      }
+
+      let amountPaiseToPay: number;
+      if (typeof body.amountPaise === "number") {
+        amountPaiseToPay = Math.round(body.amountPaise);
+      } else if (typeof body.amount === "number") {
+        amountPaiseToPay = rupeesToPaise(body.amount);
+      } else {
+        return NextResponse.json(
+          { success: false, error: "Payment amount (amountPaise or amount) is required." },
+          { status: 400 }
+        );
+      }
+
+      if (amountPaiseToPay <= 0) {
+        return NextResponse.json(
+          { success: false, error: "Payment amount must be greater than zero." },
+          { status: 400 }
+        );
+      }
+
+      const validMethods: PaymentMethod[] = ["CASH", "UPI", "CARD", "BANK_TRANSFER"];
+      if (
+        method &&
+        (typeof method !== "string" || !validMethods.includes(method as PaymentMethod))
+      ) {
+        return NextResponse.json(
+          { success: false, error: `Invalid payment method: ${String(method)}` },
+          { status: 400 }
+        );
+      }
+
+      const student = db.students.find((s) => s.id === studentId.trim());
+
+      if (!student) {
+        return NextResponse.json(
+          { success: false, error: "Student not found." },
+          { status: 404 }
+        );
+      }
+
+      const isolation = assertTenantIsolation(request, student.tenantId);
+      if (!isolation.authorized) {
+        return NextResponse.json(
+          { success: false, error: isolation.error },
+          { status: 403 }
+        );
+      }
+
+      const effectiveTenantId = student.tenantId || context.tenantId;
+      const beforeState: Record<string, unknown> = {
+        studentStatus: student.status,
+        balanceDuePaise: student.activeMembership?.balanceDuePaise ?? 0,
+        endDate: student.activeMembership?.endDate ?? null,
+        seatId: student.activeMembership?.seatId ?? null,
+      };
+
+      let balanceRemainingPaise = 0;
+      let balanceRemaining = 0;
+      let planDisplayName = student.activeMembership?.planName || "Membership Fee";
+      let seatCodeAssigned = student.activeMembership?.seatCode || "FLEX";
+
+      if (isRenewal) {
+        const plan =
+          db.plans.find(
+            (p) => p.id === planId && (p.tenantId || "tenant-apex") === effectiveTenantId
+          ) || db.plans.find((p) => p.id === planId);
+        if (!plan) {
+          return NextResponse.json(
+            { success: false, error: `Membership plan "${String(planId)}" not found for renewal.` },
+            { status: 400 }
+          );
+        }
+
+        const tenantShifts = db.shifts.filter(
+          (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
+        );
+        const shiftPool = tenantShifts.length > 0 ? tenantShifts : db.shifts;
+        const targetShiftId =
+          (typeof shiftId === "string" && shiftId) ||
+          student.activeMembership?.shiftId ||
+          shiftPool[0].id;
+        const targetShift =
+          shiftPool.find((s) => s.id === targetShiftId || s.code === targetShiftId) ||
+          shiftPool[0];
+
+        const tenantSeats = db.seats.filter(
+          (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
+        );
+        const targetSeatId =
+          (typeof seatId === "string" && seatId) ||
+          student.activeMembership?.seatId ||
+          tenantSeats[0]?.id;
+        const targetSeat = db.seats.find((s) => s.id === targetSeatId);
+
+        if (!targetSeat) {
+          return NextResponse.json(
+            { success: false, error: "Target seat for renewal not found." },
+            { status: 404 }
+          );
+        }
+
+        const seatIsolation = assertTenantIsolation(request, targetSeat.tenantId);
+        if (!seatIsolation.authorized) {
+          return NextResponse.json(
+            { success: false, error: seatIsolation.error },
+            { status: 403 }
+          );
+        }
+
+        const todayStr = getIstTodayDate();
+        let baseStartDate = todayStr;
+        if (student.activeMembership?.endDate && student.activeMembership.endDate > todayStr) {
+          baseStartDate = student.activeMembership.endDate;
+        }
+
+        const endCalc = new Date(baseStartDate);
+        endCalc.setDate(endCalc.getDate() + plan.durationDays);
+        const newEndDate = endCalc.toISOString().split("T")[0];
+
+        const tenantStudentIds = new Set(
+          db.students
+            .filter((s) => (s.tenantId || "tenant-apex") === effectiveTenantId)
+            .map((s) => s.id)
+        );
+        const activeMemberships = (db.memberships || [])
+          .filter(
+            (m): m is ActiveMembership =>
+              "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
+          )
+          .filter((m) => !m.studentId || tenantStudentIds.has(m.studentId))
+          .map((m) => {
+            if (m.studentId) return m;
+            const owner = db.students.find((s) => s.activeMembership?.id === m.id);
+            return {
+              ...m,
+              studentId: owner?.id,
+              studentName: owner?.fullName,
+            };
+          });
+
+        const collision = validateSeatShiftAvailability(
+          targetSeat.id,
+          targetShift.code || targetShift.id,
+          baseStartDate,
+          newEndDate,
+          activeMemberships,
+          {
+            excludeStudentId: student.id,
+            excludeMembershipId: student.activeMembership?.id,
+            seats: tenantSeats,
+          }
+        );
+
+        if (!collision.available) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: collision.conflictReason || "Renewal seat/shift collision detected.",
+            },
+            { status: 409 }
+          );
+        }
+
+        const feePaise = plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
+        balanceRemainingPaise = Math.max(0, feePaise - amountPaiseToPay);
+        balanceRemaining = paiseToRupees(balanceRemainingPaise);
+
+        if (student.activeMembership) {
+          const pastMem: PastMembership = {
+            id: student.activeMembership.id,
+            planName: student.activeMembership.planName,
+            shiftName: student.activeMembership.shiftName,
+            seatCode: student.activeMembership.seatCode,
+            period: `${student.activeMembership.startDate} – ${student.activeMembership.endDate}`,
+            feePaise:
+              student.activeMembership.feePaise ?? rupeesToPaise(student.activeMembership.fee),
+            fee: student.activeMembership.fee,
+            status: "COMPLETED",
+          };
+          student.pastMemberships = [...(student.pastMemberships || []), pastMem];
+        }
+
+        const newMembershipId = `mem-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+        const newMembership: ActiveMembership = {
+          id: newMembershipId,
+          planId: plan.id,
+          planName: plan.name,
+          shiftId: targetShift.id,
+          shiftName: targetShift.name,
+          seatId: targetSeat.id,
+          seatCode: targetSeat.seatCode,
+          startDate: baseStartDate,
+          endDate: newEndDate,
+          fee: paiseToRupees(feePaise),
+          feePaise,
+          paidAmount: paiseToRupees(amountPaiseToPay),
+          paidAmountPaise: amountPaiseToPay,
+          balanceDue: balanceRemaining,
+          balanceDuePaise: balanceRemainingPaise,
+          status: "ACTIVE",
+          studentId: student.id,
+          studentName: student.fullName,
+        };
+
+        student.activeMembership = newMembership;
+        student.status = balanceRemainingPaise > 0 ? "EXPIRING" : "ACTIVE";
+
+        targetSeat.status = "OCCUPIED";
+        targetSeat.currentStudentId = student.id;
+        targetSeat.currentStudentName = student.fullName;
+        targetSeat.currentStudentPhone = student.phone;
+        targetSeat.currentShiftId = targetShift.id;
+        targetSeat.expiryDate = newEndDate;
+        targetSeat.balanceDue = balanceRemaining;
+        targetSeat.balanceDuePaise = balanceRemainingPaise;
+
+        db.memberships = [newMembership, ...db.memberships];
+        planDisplayName = `${plan.name} (${targetShift.name})`;
+        seatCodeAssigned = targetSeat.seatCode;
+      } else {
+        if (student.activeMembership) {
+          const currentBalancePaise =
+            student.activeMembership.balanceDuePaise ??
+            rupeesToPaise(student.activeMembership.balanceDue || 0);
+          balanceRemainingPaise = Math.max(0, currentBalancePaise - amountPaiseToPay);
+          balanceRemaining = paiseToRupees(balanceRemainingPaise);
+
+          const currentPaidPaise =
+            student.activeMembership.paidAmountPaise ??
+            rupeesToPaise(student.activeMembership.paidAmount || 0);
+          const newPaidPaise = currentPaidPaise + amountPaiseToPay;
+
+          student.activeMembership.paidAmountPaise = newPaidPaise;
+          student.activeMembership.paidAmount = paiseToRupees(newPaidPaise);
+          student.activeMembership.balanceDuePaise = balanceRemainingPaise;
+          student.activeMembership.balanceDue = balanceRemaining;
+
+          if (
+            balanceRemainingPaise === 0 &&
+            (student.status === "EXPIRING" || student.status === "OVERDUE")
+          ) {
+            const today = getIstTodayDate();
+            if (student.activeMembership.endDate >= today) {
+              student.status = "ACTIVE";
+            }
+          }
+
+          db.memberships = db.memberships.map((m) =>
+            m.id === student.activeMembership?.id ? { ...student.activeMembership } : m
+          );
+
+          if (student.activeMembership.seatId) {
+            const seat = db.seats.find((s) => s.id === student.activeMembership?.seatId);
+            if (seat) {
+              seat.balanceDuePaise = balanceRemainingPaise;
+              seat.balanceDue = balanceRemaining;
+            }
+          }
+
+          planDisplayName = student.activeMembership.planName;
+          seatCodeAssigned = student.activeMembership.seatCode;
+        }
+      }
+
+      const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
+      const receiptPrefix =
+        tenantRecord?.receiptPrefix || (effectiveTenantId === "tenant-zenith" ? "ZNT" : "APX");
+      const receiptNo = await generateReceiptNumber(receiptPrefix);
+
+      const latestAfterSeq = await getDatabase();
+      db.counters = latestAfterSeq.counters;
+
+      const resolvedMethod = (method as PaymentMethod) || "CASH";
+      const transactionType = isRenewal ? "RENEWAL" : "DUES";
+      const reasonText =
+        typeof notes === "string" && notes.trim()
+          ? notes.trim()
+          : isRenewal
+            ? "Membership Renewal Extension"
+            : "Dues Clearance Payment";
+
+      const payment: PaymentTransaction = {
+        id: `pay-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
+        tenantId: effectiveTenantId,
+        receiptNo,
+        studentId: student.id,
+        studentName: student.fullName,
+        studentPhone: student.phone,
+        amount: paiseToRupees(amountPaiseToPay),
+        amountPaise: amountPaiseToPay,
+        balanceRemaining,
+        balanceRemainingPaise,
+        method: resolvedMethod,
+        transactionType,
+        idempotencyKey: idempotencyKey || undefined,
+        refId:
+          typeof refId === "string" && refId.trim()
+            ? refId.trim()
+            : resolvedMethod === "UPI"
+              ? `UPI/${Date.now()}`
+              : undefined,
+        date: new Date().toISOString(),
+        notes: reasonText,
+        planName: planDisplayName,
+        seatCode: seatCodeAssigned,
+      };
+
+      db.students = db.students.map((s) => (s.id === student.id ? student : s));
+      db.payments = [payment, ...(db.payments || [])];
+
+      const responseBody: Record<string, unknown> = {
+        success: true,
+        receiptNo,
+        payment,
+        balanceRemainingPaise,
+        balanceRemaining,
+      };
+
+      if (idempotencyKey) {
+        upsertIdempotencyRecord(db, {
+          key: idempotencyKey,
+          tenantId: effectiveTenantId,
+          scope: "PAYMENT",
+          statusCode: 200,
+          responseBody,
+        });
+      }
+
+      await saveDatabase(db);
+
+      await logAuditEvent({
+        tenantId: effectiveTenantId,
+        actorId: context.userId,
+        actorName: context.userName,
+        actorRole: context.role,
+        action: isRenewal ? "RENEWAL" : "PAYMENT",
+        entityType: "PAYMENT",
+        entityId: payment.id,
+        details: `${transactionType} payment of ₹${payment.amount} (${resolvedMethod}) for ${student.fullName}, Receipt ${receiptNo}`,
+        beforeState,
+        afterState: {
+          paymentId: payment.id,
+          receiptNo,
+          amountPaise: amountPaiseToPay,
+          balanceRemainingPaise,
+          transactionType,
+          studentStatus: student.status,
+          endDate: student.activeMembership?.endDate ?? null,
+        },
+        reason: reasonText,
+      });
+
+      return NextResponse.json(responseBody, { status: 200 });
+    } catch (error: unknown) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: error instanceof Error ? error.message : "Failed to record payment",
+        },
+        { status: 500 }
+      );
+    }
+  });
+}

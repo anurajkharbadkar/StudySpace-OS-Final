@@ -1,0 +1,43 @@
+--- a/src/lib/db.ts
++++ b/src/lib/db.ts
+@@ -1,4 +1,5 @@
+ import fs from "fs/promises";
+ import path from "path";
++import crypto from "crypto";
+ import type {
+   StudySpaceDatabase,
+@@ -16,5 +17,4 @@
+ 
+ const DB_DIR = path.join(process.cwd(), "data");
+ const DB_FILE = path.join(DB_DIR, "studyspace-db.json");
+-const TMP_FILE = path.join(DB_DIR, "studyspace-db.json.tmp");
+ 
+@@ -70,16 +70,26 @@
+ /**
+- * Atomically writes database content to disk using temp file + rename.
++ * Atomically writes database content to disk using unique temp file + rename.
+  */
+ async function atomicWriteFile(data: StudySpaceDatabase): Promise<void> {
+   await fs.mkdir(DB_DIR, { recursive: true });
++  const tmpFile = path.join(DB_DIR, `studyspace-db.json.${crypto.randomUUID()}.tmp`);
+   const serialized = JSON.stringify(data, null, 2);
+-  await fs.writeFile(TMP_FILE, serialized, "utf-8");
+-  await fs.rename(TMP_FILE, DB_FILE);
+   try {
++    await fs.writeFile(tmpFile, serialized, "utf-8");
++    await fs.rename(tmpFile, DB_FILE);
++    try {
++      const stat = await fs.stat(DB_FILE);
++      lastLoadedMtimeMs = stat.mtimeMs;
++    } catch {
++      lastLoadedMtimeMs = Date.now();
++    }
++  } catch (error) {
++    try {
++      await fs.unlink(tmpFile);
++    } catch {
++      // Ignore cleanup error if temp file was already moved or removed
++    }
++    throw error;
+   }
+ }

@@ -1,0 +1,113 @@
+import { NextResponse } from "next/server";
+import { getDatabase } from "@/lib/db";
+import {
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+  verifyPassword,
+} from "@/lib/auth/session";
+import { normalizeCanonicalRole } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/domain/rate-limit";
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      email?: string;
+      password?: string;
+      tenantId?: string;
+    };
+
+    const email = body.email?.trim().toLowerCase();
+    const password = body.password ?? "";
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: "Email and password are required." },
+        { status: 400 }
+      );
+    }
+
+    const clientIp =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip")?.trim() ||
+      "local";
+    const rate = checkRateLimit(`login:${clientIp}:${email}`, 10, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: `Too many login attempts. Try again in ${rate.retryAfterSeconds}s.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const db = await getDatabase();
+    const user = (db.users ?? []).find(
+      (u) =>
+        u.email.toLowerCase() === email &&
+        (!body.tenantId || u.tenantId === body.tenantId)
+    );
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "Invalid email or password." },
+        { status: 401 }
+      );
+    }
+
+    if (user.status === "INACTIVE") {
+      return NextResponse.json(
+        { error: "Account access has been revoked. Contact library owner." },
+        { status: 403 }
+      );
+    }
+
+    // Support both scrypt-hashed passwords and legacy dev passwords when explicitly seeded
+    const isPasswordValid = user.passwordHash
+      ? verifyPassword(password, user.passwordHash)
+      : password === "studyspace123";
+
+    if (!isPasswordValid) {
+      return NextResponse.json(
+        { error: "Invalid email or password." },
+        { status: 401 }
+      );
+    }
+
+    const canonicalRole = normalizeCanonicalRole(user.role);
+    const token = signSessionToken({
+      userId: user.id,
+      tenantId: user.tenantId,
+      role: canonicalRole,
+      userName: user.fullName,
+      tokenVersion: user.tokenVersion ?? 0,
+    });
+
+    const response = NextResponse.json({
+      success: true,
+      user: {
+        id: user.id,
+        tenantId: user.tenantId,
+        name: user.fullName,
+        email: user.email,
+        role: canonicalRole,
+      },
+    });
+
+    response.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return response;
+  } catch {
+    return NextResponse.json(
+      { error: "Authentication failed." },
+      { status: 500 }
+    );
+  }
+}

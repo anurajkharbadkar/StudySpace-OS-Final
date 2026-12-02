@@ -1,0 +1,513 @@
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import {
+  getDatabase,
+  saveDatabase,
+  logAuditEvent,
+  extractIdempotencyKey,
+  findIdempotencyRecord,
+  upsertIdempotencyRecord,
+} from "@/lib/db";
+import { rupeesToPaise, paiseToRupees, calculateBalanceDuePaise } from "@/lib/money";
+import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { generateReceiptNumber, generateStudentCode } from "@/lib/domain/receipt-sequence";
+import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { getSecurityContext, assertTenantIsolation } from "@/lib/auth";
+import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import {
+  validateMinorGuardianConsent,
+  createConsentRecord,
+  CURRENT_PRIVACY_NOTICE_VERSION,
+} from "@/lib/domain/dpdp";
+import type {
+  Student,
+  ActiveMembership,
+  PaymentTransaction,
+  Seat,
+  PaymentMethod,
+  ConsentRecord,
+} from "@/types";
+
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+function getIstTodayDate(): string {
+  return new Date(Date.now() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
+}
+
+export async function POST(request: Request) {
+  return withRouteMutex(async () => {
+    try {
+      const context = getSecurityContext(request);
+      if (!context.isAuthorized) {
+        return NextResponse.json(
+          { success: false, error: context.authError || "Access Denied: Invalid user role." },
+          { status: 403 }
+        );
+      }
+
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body || typeof body !== "object") {
+        return NextResponse.json(
+          { success: false, error: "Invalid JSON request body" },
+          { status: 400 }
+        );
+      }
+
+      const idempotencyKey = extractIdempotencyKey(request, body);
+      const db = await getDatabase();
+
+      if (idempotencyKey) {
+        const cached = findIdempotencyRecord(db, context.tenantId, "ADMISSION", idempotencyKey);
+        if (cached) {
+          return NextResponse.json(cached.responseBody, { status: cached.statusCode });
+        }
+      }
+
+      const {
+        fullName,
+        phone,
+        email,
+        kycType = "Aadhaar Card",
+        emergencyContact,
+        notes,
+        planId,
+        shiftId,
+        seatId,
+        startDate: inputStartDate,
+        paymentMethod = "CASH",
+        paymentRef,
+        dateOfBirth,
+        gender,
+        address,
+        examTarget,
+        guardianName,
+        guardianPhone,
+        guardianConsentGiven,
+        allowSharedFamilyPhone,
+        privacyNoticeVersion,
+      } = body;
+
+      // 1. Mandatory field assertions
+      if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
+        return NextResponse.json(
+          { success: false, error: "Full name is required and must be at least 2 characters" },
+          { status: 400 }
+        );
+      }
+      if (!phone || typeof phone !== "string" || phone.trim().length < 7) {
+        return NextResponse.json(
+          { success: false, error: "A valid phone number is required" },
+          { status: 400 }
+        );
+      }
+      if (!email || typeof email !== "string" || !email.includes("@")) {
+        return NextResponse.json(
+          { success: false, error: "A valid email address is required" },
+          { status: 400 }
+        );
+      }
+      if (!planId || typeof planId !== "string" || !shiftId || typeof shiftId !== "string" || !seatId || typeof seatId !== "string") {
+        return NextResponse.json(
+          { success: false, error: "Plan ID, Shift ID, and Seat ID are required" },
+          { status: 400 }
+        );
+      }
+      const validMethods: PaymentMethod[] = ["CASH", "UPI", "CARD", "BANK_TRANSFER"];
+      if (
+        paymentMethod &&
+        (typeof paymentMethod !== "string" || !validMethods.includes(paymentMethod as PaymentMethod))
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Invalid payment method. Must be one of: ${validMethods.join(", ")}`,
+          },
+          { status: 400 }
+        );
+      }
+
+      // 1b. Minor & DPDP Guardian Consent Gate (MEM-06)
+      const minorCheck = validateMinorGuardianConsent({
+        dateOfBirth: typeof dateOfBirth === "string" ? dateOfBirth : undefined,
+        guardianName: typeof guardianName === "string" ? guardianName : undefined,
+        guardianPhone: typeof guardianPhone === "string" ? guardianPhone : undefined,
+        guardianConsentGiven: Boolean(guardianConsentGiven),
+      });
+      if (!minorCheck.valid) {
+        return NextResponse.json(
+          { success: false, error: minorCheck.error },
+          { status: 400 }
+        );
+      }
+
+      // 2. Phone Uniqueness Validation (scoped to tenant; allow shared family phone if confirmed per MEM-03)
+      const targetPhoneNorm = normalizePhone(phone);
+      const activeOccupant = db.students.find((s) => {
+        if ((s.tenantId || "tenant-apex") !== context.tenantId) return false;
+        const isCurrentlyActive =
+          s.status === "ACTIVE" || s.status === "EXPIRING" || s.status === "OVERDUE" || s.status === "GRACE";
+        return isCurrentlyActive && normalizePhone(s.phone) === targetPhoneNorm;
+      });
+
+      if (activeOccupant && !allowSharedFamilyPhone) {
+        return NextResponse.json(
+          {
+            success: false,
+            allowSharedFamilyHint: true,
+            duplicateStudent: {
+              id: activeOccupant.id,
+              fullName: activeOccupant.fullName,
+              studentCode: activeOccupant.studentCode,
+            },
+            error: `An active student with this phone number already exists (${activeOccupant.fullName}, ${activeOccupant.studentCode}).`,
+          },
+          { status: 409 }
+        );
+      }
+
+      // 3. Entity Lookups (Plan, Shift, Seat)
+      const plan =
+        db.plans.find(
+          (p) => p.id === planId && (p.tenantId || "tenant-apex") === context.tenantId
+        ) || db.plans.find((p) => p.id === planId);
+      if (!plan) {
+        return NextResponse.json(
+          { success: false, error: `Membership plan "${planId}" not found` },
+          { status: 404 }
+        );
+      }
+
+      const shift =
+        db.shifts.find(
+          (s) =>
+            (s.tenantId || "tenant-apex") === context.tenantId &&
+            (s.id === shiftId || s.code === shiftId)
+        ) || db.shifts.find((s) => s.id === shiftId || s.code === shiftId);
+      if (!shift) {
+        return NextResponse.json(
+          { success: false, error: `Shift "${shiftId}" not found` },
+          { status: 404 }
+        );
+      }
+
+      const seat = db.seats.find((s) => s.id === seatId);
+      if (!seat) {
+        return NextResponse.json(
+          { success: false, error: `Seat "${seatId}" not found` },
+          { status: 404 }
+        );
+      }
+
+      const seatIsolation = assertTenantIsolation(request, seat.tenantId);
+      if (!seatIsolation.authorized) {
+        return NextResponse.json(
+          { success: false, error: seatIsolation.error },
+          { status: 403 }
+        );
+      }
+
+      // 4. Subscription Date Calculations
+      const startDate =
+        inputStartDate &&
+        typeof inputStartDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(inputStartDate)
+          ? inputStartDate
+          : getIstTodayDate();
+
+      const endCalc = new Date(startDate);
+      endCalc.setDate(endCalc.getDate() + plan.durationDays);
+      const endDate = endCalc.toISOString().split("T")[0];
+
+      // 5. Atomic Shift Collision & Availability Check (scoped to tenant)
+      const tenantSeats = db.seats.filter(
+        (s) => (s.tenantId || "tenant-apex") === context.tenantId
+      );
+      const tenantStudentIds = new Set(
+        db.students
+          .filter((s) => (s.tenantId || "tenant-apex") === context.tenantId)
+          .map((s) => s.id)
+      );
+      const activeMemberships = (db.memberships || [])
+        .filter(
+          (m): m is ActiveMembership =>
+            "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
+        )
+        .filter((m) => !m.studentId || tenantStudentIds.has(m.studentId))
+        .map((m) => {
+          if (m.studentId) return m;
+          const owner = db.students.find(
+            (s) =>
+              (s.tenantId || "tenant-apex") === context.tenantId &&
+              s.activeMembership?.id === m.id
+          );
+          return {
+            ...m,
+            studentId: owner?.id,
+            studentName: owner?.fullName,
+          };
+        });
+
+      const collisionResult = validateSeatShiftAvailability(
+        seat.id,
+        shift.code || shift.id,
+        startDate,
+        endDate,
+        activeMemberships,
+        { seats: tenantSeats }
+      );
+
+      if (!collisionResult.available) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              collisionResult.conflictReason ||
+              `Seat ${seat.seatCode} is already reserved for shift ${shift.name} during ${startDate} to ${endDate}.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      // 6. Financial Calculations in Integer Paise
+      const feePaise =
+        typeof body.feePaise === "number"
+          ? Math.round(body.feePaise)
+          : typeof body.fee === "number"
+            ? rupeesToPaise(body.fee)
+            : plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
+
+      const depositPaise =
+        typeof body.depositPaise === "number"
+          ? Math.round(body.depositPaise)
+          : typeof body.deposit === "number"
+            ? rupeesToPaise(body.deposit)
+            : 0;
+
+      const paidAmountPaise =
+        typeof body.paidAmountPaise === "number"
+          ? Math.round(body.paidAmountPaise)
+          : typeof body.paidAmount === "number"
+            ? rupeesToPaise(body.paidAmount)
+            : 0;
+
+      if (feePaise < 0 || depositPaise < 0 || paidAmountPaise < 0) {
+        return NextResponse.json(
+          { success: false, error: "Financial amounts cannot be negative" },
+          { status: 400 }
+        );
+      }
+
+      const balanceDuePaise = calculateBalanceDuePaise(feePaise, depositPaise, paidAmountPaise);
+      const fee = paiseToRupees(feePaise);
+      const deposit = paiseToRupees(depositPaise);
+      const paidAmount = paiseToRupees(paidAmountPaise);
+      const balanceDue = paiseToRupees(balanceDuePaise);
+
+      // 7. Sequential Identifier Generation
+      const tenantRecord = (db.tenants || []).find((t) => t.id === context.tenantId);
+      const codePrefix =
+        tenantRecord?.receiptPrefix || (context.tenantId === "tenant-zenith" ? "ZNT" : "APX");
+      const studentCode = await generateStudentCode(codePrefix);
+      const year = new Date(startDate).getFullYear();
+      const receiptNo = await generateReceiptNumber(codePrefix, year);
+
+      const latestAfterSequence = await getDatabase();
+      db.counters = latestAfterSequence.counters;
+
+      const studentId = `stu-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+      const membershipId = `mem-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+      const paymentId = `pay-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
+
+      // 8. Entity Creation
+      const membership: ActiveMembership = {
+        id: membershipId,
+        planId: plan.id,
+        planName: plan.name,
+        shiftId: shift.id,
+        shiftName: shift.name,
+        seatId: seat.id,
+        seatCode: seat.seatCode,
+        startDate,
+        endDate,
+        fee,
+        feePaise,
+        paidAmount,
+        paidAmountPaise,
+        balanceDue,
+        balanceDuePaise,
+        status: "ACTIVE",
+        studentId,
+        studentName: fullName.trim(),
+      };
+
+      const student: Student = {
+        id: studentId,
+        tenantId: context.tenantId,
+        studentCode,
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        email: email.trim().toLowerCase(),
+        status: balanceDuePaise > 0 ? "EXPIRING" : "ACTIVE",
+        joinDate: startDate,
+        deposit,
+        depositPaise,
+        activeMembership: membership,
+        pastMemberships: [],
+        kycDocType: typeof kycType === "string" ? kycType : "Aadhaar Card",
+        emergencyContact:
+          typeof emergencyContact === "string" ? emergencyContact : undefined,
+        dateOfBirth: typeof dateOfBirth === "string" ? dateOfBirth : undefined,
+        gender: typeof gender === "string" ? gender : undefined,
+        address: typeof address === "string" ? address : undefined,
+        examTarget: typeof examTarget === "string" ? examTarget : undefined,
+        guardianName: typeof guardianName === "string" ? guardianName.trim() : undefined,
+        guardianPhone: typeof guardianPhone === "string" ? guardianPhone.trim() : undefined,
+        isMinor: minorCheck.isMinor,
+        notes: typeof notes === "string" ? notes : undefined,
+      };
+
+      const noticeVer =
+        typeof privacyNoticeVersion === "string" && privacyNoticeVersion.trim()
+          ? privacyNoticeVersion.trim()
+          : CURRENT_PRIVACY_NOTICE_VERSION;
+      const newConsents: ConsentRecord[] = [
+        createConsentRecord({
+          tenantId: context.tenantId,
+          studentId: student.id,
+          purpose: "PRIVACY_NOTICE",
+          noticeVersion: noticeVer,
+          givenBy: minorCheck.isMinor && typeof guardianName === "string" ? guardianName.trim() : student.fullName,
+          isGuardian: minorCheck.isMinor,
+          guardianPhone: minorCheck.isMinor && typeof guardianPhone === "string" ? guardianPhone.trim() : undefined,
+        }),
+        createConsentRecord({
+          tenantId: context.tenantId,
+          studentId: student.id,
+          purpose: "ADMISSION_RULES",
+          noticeVersion: noticeVer,
+          givenBy: minorCheck.isMinor && typeof guardianName === "string" ? guardianName.trim() : student.fullName,
+          isGuardian: minorCheck.isMinor,
+          guardianPhone: minorCheck.isMinor && typeof guardianPhone === "string" ? guardianPhone.trim() : undefined,
+        }),
+      ];
+      if (minorCheck.isMinor && typeof guardianName === "string") {
+        newConsents.push(
+          createConsentRecord({
+            tenantId: context.tenantId,
+            studentId: student.id,
+            purpose: "GUARDIAN_CONSENT",
+            noticeVersion: noticeVer,
+            givenBy: guardianName.trim(),
+            isGuardian: true,
+            guardianPhone: typeof guardianPhone === "string" ? guardianPhone.trim() : undefined,
+          })
+        );
+      }
+      db.consentRecords = [...newConsents, ...(db.consentRecords ?? [])];
+
+      const resolvedMethod = (paymentMethod as PaymentMethod) || "CASH";
+      const payment: PaymentTransaction = {
+        id: paymentId,
+        tenantId: context.tenantId,
+        receiptNo,
+        studentId: student.id,
+        studentName: student.fullName,
+        studentPhone: student.phone,
+        amount: paidAmount,
+        amountPaise: paidAmountPaise,
+        balanceRemaining: balanceDue,
+        balanceRemainingPaise: balanceDuePaise,
+        method: resolvedMethod,
+        transactionType: "ADMISSION",
+        idempotencyKey: idempotencyKey || undefined,
+        refId:
+          typeof paymentRef === "string" && paymentRef.trim()
+            ? paymentRef.trim()
+            : resolvedMethod === "UPI"
+              ? `UPI/${Date.now()}`
+              : undefined,
+        date: new Date().toISOString(),
+        planName: `${plan.name} (${shift.name})`,
+        seatCode: seat.seatCode,
+        notes: typeof notes === "string" && notes.trim() ? notes.trim() : "New Admission Enrollment",
+      };
+
+      const updatedSeat: Seat = {
+        ...seat,
+        tenantId: seat.tenantId || context.tenantId,
+        status: "OCCUPIED",
+        currentStudentId: student.id,
+        currentStudentName: student.fullName,
+        currentStudentPhone: student.phone,
+        currentShiftId: shift.id,
+        expiryDate: endDate,
+        balanceDue,
+        balanceDuePaise,
+      };
+
+      // 9. Atomic Persistence
+      db.students = [student, ...db.students];
+      db.memberships = [membership, ...db.memberships];
+      db.payments = [payment, ...db.payments];
+      db.seats = db.seats.map((s) => (s.id === seat.id ? updatedSeat : s));
+
+      const responseBody: Record<string, unknown> = {
+        success: true,
+        student,
+        membership,
+        payment,
+        seat: updatedSeat,
+      };
+
+      if (idempotencyKey) {
+        upsertIdempotencyRecord(db, {
+          key: idempotencyKey,
+          tenantId: context.tenantId,
+          scope: "ADMISSION",
+          statusCode: 201,
+          responseBody,
+        });
+      }
+
+      await saveDatabase(db);
+
+      await logAuditEvent({
+        tenantId: context.tenantId,
+        actorId: context.userId,
+        actorName: context.userName,
+        actorRole: context.role,
+        action: "ADMISSION",
+        entityType: "STUDENT",
+        entityId: student.id,
+        details: `Enrolled ${student.fullName} (${studentCode}) at Seat ${seat.seatCode} (${shift.name}), Receipt ${receiptNo}`,
+        beforeState: { seatId: seat.id, seatStatus: seat.status },
+        afterState: {
+          studentId: student.id,
+          studentCode,
+          receiptNo,
+          seatId: seat.id,
+          seatStatus: updatedSeat.status,
+          feePaise,
+          paidAmountPaise,
+          balanceDuePaise,
+        },
+        reason: payment.notes,
+      });
+
+      return NextResponse.json(responseBody, { status: 201 });
+    } catch (error: unknown) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: error instanceof Error ? error.message : "Failed to process admission",
+        },
+        { status: 500 }
+      );
+    }
+  });
+}
