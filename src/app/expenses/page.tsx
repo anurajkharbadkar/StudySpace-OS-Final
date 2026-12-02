@@ -16,6 +16,8 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { Badge } from "@/components/ui/Badge";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { ExpenseCategory } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
@@ -123,29 +125,21 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#00A896]/10 text-[#00A896] flex items-center justify-center">
-              <Wallet className="w-4 h-4" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0D2137]">
-              Operating Expenses
-            </h1>
-          </div>
-          <p className="hidden sm:block text-xs sm:text-sm text-[#64748B] mt-1">
-            Log facility overheads, utilities, fiber broadband, maintenance, and petty cash.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          Record Expense
-        </button>
-      </div>
+      <PageHeader
+        title="Operating Expenses"
+        icon={Wallet}
+        inlineOnMobile
+        actions={
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="sm:hidden">Record</span>
+            <span className="hidden sm:inline">Record Expense</span>
+          </button>
+        }
+      />
 
       {/* Mobile Compact 2x2 KPIs */}
       <MobileKpiGrid
@@ -189,55 +183,48 @@ export default function ExpensesPage() {
         />
       </div>
 
-      {/* Filter and Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Search bar */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search expenses by description, bill reference, staff..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-[#E2E8F0] focus:outline-hidden focus:border-[#00A896]"
-            />
-          </div>
+      {/* Minimal Search & Category Filter Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search description, bill ref, staff..."
+          className="flex-1"
+        />
 
-          {/* Category Filter */}
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-slate-400" />
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value as "ALL" | ExpenseCategory)}
-              className="text-xs sm:text-sm px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-slate-700"
-            >
-              <option value="ALL">All Categories</option>
-              <option value="ELECTRICITY">Electricity</option>
-              <option value="INTERNET">Internet</option>
-              <option value="RENT">Rent</option>
-              <option value="REFRESHMENTS">Refreshments</option>
-              <option value="MAINTENANCE">Maintenance</option>
-              <option value="STAFF">Staff</option>
-              <option value="OTHER">Other</option>
-            </select>
-          </div>
-        </div>
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value as "ALL" | ExpenseCategory)}
+          aria-label="Filter expense category"
+          className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896] shrink-0"
+        >
+          <option value="ALL">All Categories</option>
+          <option value="ELECTRICITY">Electricity</option>
+          <option value="INTERNET">Internet</option>
+          <option value="RENT">Rent</option>
+          <option value="REFRESHMENTS">Refreshments</option>
+          <option value="MAINTENANCE">Maintenance</option>
+          <option value="STAFF">Staff</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
 
-        {/* Mobile Expenses Cards */}
-        <div className="md:hidden divide-y divide-[#F1F5F9]">
+      {/* Expenses List & Table */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+        {/* Mobile & Tablet Expenses Cards */}
+        <div className="lg:hidden divide-y divide-[#F1F5F9]">
           {filteredExpenses.length === 0 ? (
-            <div className="py-8 text-center text-slate-400 text-xs">
+            <div className="py-10 text-center text-slate-400 text-xs">
               No operating expenses recorded matching the query.
             </div>
           ) : (
             filteredExpenses.map((exp) => (
-              <div key={exp.id} className="py-3.5 space-y-2">
+              <div key={exp.id} className="p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-sm text-[#0D2137]">{exp.description}</p>
+                    <p className="font-bold text-sm text-[#0D2137] truncate">{exp.description}</p>
                     <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                      {exp.date} {exp.reference ? `· ${exp.reference}` : ""}
+                      {exp.date}{exp.reference ? ` | ${exp.reference}` : ""}
                     </p>
                   </div>
                   <span className="font-mono tabular-nums font-bold text-sm text-[#0D2137] shrink-0">
@@ -253,17 +240,17 @@ export default function ExpensesPage() {
           )}
         </div>
 
-        {/* Expenses Table (Desktop/Tablet) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
+        {/* Expenses Table (Desktop) */}
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-slate-400 text-[11px] uppercase tracking-wider">
-                <th className="py-3 px-3">Date</th>
-                <th className="py-3 px-3">Category</th>
-                <th className="py-3 px-3">Description</th>
-                <th className="py-3 px-3">Reference / Bill #</th>
-                <th className="py-3 px-3">Recorded By</th>
-                <th className="py-3 px-3 text-right">Amount</th>
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-slate-500 text-[11px] uppercase tracking-wider">
+                <th className="py-3.5 px-5">Date</th>
+                <th className="py-3.5 px-4">Category</th>
+                <th className="py-3.5 px-4">Description</th>
+                <th className="py-3.5 px-4">Reference / Bill #</th>
+                <th className="py-3.5 px-4">Recorded By</th>
+                <th className="py-3.5 px-5 text-right">Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">

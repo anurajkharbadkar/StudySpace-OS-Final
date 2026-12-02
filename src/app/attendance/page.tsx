@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
+import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { QrTerminalModal } from "@/components/attendance/QrTerminalModal";
 import { ActiveSession, OverstayStatus, Student } from "@/types";
@@ -186,28 +187,13 @@ export default function AttendanceTerminalPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* Terminal Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0D2137]">
-            Attendance Terminal
-          </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] mt-0.5 font-mono tabular-nums">
-            {todayReadable ? `${todayReadable} | ` : ""}{activeShift?.name || "Active Shift"} |{" "}
-            <span className="font-semibold text-[#00A896]">
-              {activeCountDisplay} students currently inside
-            </span>
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-[#0D2137]">
+          Attendance Terminal
+        </h1>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => exportCsv("attendance")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#0D2137] text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-[#00A896]" />
-            <span>Export CSV</span>
-          </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <CsvActionIcon onExport={() => exportCsv("attendance")} />
 
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0] text-xs font-bold">
             <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
@@ -244,11 +230,11 @@ export default function AttendanceTerminalPage() {
       {criticalSessions.length > 0 && (
         <div
           role="status"
-          className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="p-3.5 sm:p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex flex-wrap items-center justify-between gap-2.5"
         >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" />
-            <div className="text-xs text-[#991B1B]">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5 text-[#DC2626] shrink-0" />
+            <div className="text-xs text-[#991B1B] min-w-0">
               <p className="font-bold">
                 Urgent Shift Overstay Alert ({criticalSessions.length} active over 45m)
               </p>
@@ -263,7 +249,7 @@ export default function AttendanceTerminalPage() {
           <button
             type="button"
             onClick={() => setOnlyOverstaying(true)}
-            className="px-3 py-1.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+            className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
             Isolate Overstaying
           </button>
@@ -275,7 +261,7 @@ export default function AttendanceTerminalPage() {
         <SearchInput
           value={searchQuery}
           onChange={setSearchQuery}
-          placeholder="Search student by name, phone number (e.g. 98765), or seat (e.g. S-012)..."
+          placeholder="Search name, phone, seat..."
           autoFocus
           endAdornment={
             <button
@@ -421,46 +407,46 @@ export default function AttendanceTerminalPage() {
                 Overstaying ({overstayingSessions.length})
               </button>
 
-              <div className="flex items-center gap-1.5 p-1 bg-[#F1F5F9] rounded-xl text-xs font-semibold">
+              <div className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-xl text-xs font-semibold shrink-0">
                 <button
                   type="button"
                   onClick={() => setFilterFloor("ALL")}
-                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                     filterFloor === "ALL"
                       ? "bg-white text-[#0D2137] shadow-xs"
                       : "text-[#64748B] hover:text-[#0D2137]"
                   }`}
                 >
-                  All Floors
+                  All
                 </button>
                 <button
                   type="button"
                   onClick={() => setFilterFloor(1)}
-                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                     filterFloor === 1
                       ? "bg-white text-[#0D2137] shadow-xs"
                       : "text-[#64748B] hover:text-[#0D2137]"
                   }`}
                 >
-                  Floor 1
+                  F1
                 </button>
                 <button
                   type="button"
                   onClick={() => setFilterFloor(2)}
-                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                     filterFloor === 2
                       ? "bg-white text-[#0D2137] shadow-xs"
                       : "text-[#64748B] hover:text-[#0D2137]"
                   }`}
                 >
-                  Floor 2
+                  F2
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Mobile Card List */}
-          <div className="md:hidden divide-y divide-[#F1F5F9]">
+          {/* Mobile & Tablet Card List */}
+          <div className="lg:hidden divide-y divide-[#F1F5F9]">
             {filteredSessions.length === 0 ? (
               <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
                 <p className="text-sm font-medium">
@@ -553,7 +539,7 @@ export default function AttendanceTerminalPage() {
           </div>
 
           {/* Table Content (Desktop/Tablet) */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-[#F8FAFC] text-[11px] font-bold text-[#64748B] uppercase tracking-wider border-b border-[#E2E8F0]">

@@ -258,8 +258,8 @@ export default function PlatformAdminPage() {
 
       {/* Tenant Directory */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
-        {/* Mobile Tenant Cards */}
-        <div className="md:hidden divide-y divide-[#F1F5F9]">
+        {/* Mobile & Tablet Tenant Cards */}
+        <div className="lg:hidden divide-y divide-[#F1F5F9]">
           {loading ? (
             <div className="py-6 text-center text-slate-500 text-xs">Loading tenants...</div>
           ) : (
@@ -309,7 +309,7 @@ export default function PlatformAdminPage() {
           )}
         </div>
 
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider">

@@ -10,14 +10,23 @@ import {
   Save,
   CheckCircle2,
   X,
+  Sun,
+  Moon,
+  Monitor,
+  Languages,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useTheme, type ThemePreference } from "@/context/ThemeContext";
+import { useLanguage } from "@/context/LanguageContext";
+import type { SupportedLocale } from "@/lib/i18n/translations";
 import { Badge } from "@/components/ui/Badge";
 import { StaffManagementCard } from "@/components/settings/StaffManagementCard";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 export default function SettingsPage() {
   const { currentTenantId, currentRole, plans, shifts, showToast } = useStudySpace();
+  const { theme, setTheme } = useTheme();
+  const { locale, setLocale } = useLanguage();
 
   const isZenith = currentTenantId === "tenant-zenith";
   const [libraryName, setLibraryName] = useState(isZenith ? "Zenith Reading Hall" : "Apex Study Library");
@@ -85,6 +94,94 @@ export default function SettingsPage() {
           <Save className="w-4 h-4" />
           {isSaving ? "Saving..." : "Save Changes"}
         </button>
+      </div>
+
+      {/* Appearance & Language Preferences */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-2 border-b border-[#F1F5F9]">
+          <Languages className="w-4 h-4 text-[#00A896]" />
+          <h2 className="text-sm font-bold text-[#0D2137]">
+            Appearance &amp; Language
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-600">
+              Interface Language
+            </label>
+            <div
+              role="group"
+              aria-label="Language selector"
+              className="inline-flex items-center rounded-xl border border-[#E2E8F0] bg-white p-1 text-xs font-semibold"
+            >
+              {(
+                [
+                  { code: "en", label: "English" },
+                  { code: "mr", label: "मराठी" },
+                  { code: "hi", label: "हिन्दी" },
+                ] as Array<{ code: SupportedLocale; label: string }>
+              ).map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => setLocale(lang.code)}
+                  aria-pressed={locale === lang.code}
+                  aria-label={`Switch language to ${lang.label}`}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    locale === lang.code
+                      ? "bg-[#0D2137] text-white"
+                      : "text-[#64748B] hover:text-[#0D2137]"
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-600">
+              Theme
+            </label>
+            <div
+              role="group"
+              aria-label="Theme selector"
+              className="inline-flex items-center rounded-xl border border-[#E2E8F0] bg-white p-1 text-xs font-semibold"
+            >
+              {(
+                [
+                  { value: "light", label: "Light", icon: Sun },
+                  { value: "dark", label: "Dark", icon: Moon },
+                  { value: "system", label: "System", icon: Monitor },
+                ] as Array<{
+                  value: ThemePreference;
+                  label: string;
+                  icon: React.ComponentType<{ className?: string }>;
+                }>
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = theme === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTheme(opt.value)}
+                    aria-pressed={active}
+                    aria-label={`Switch to ${opt.label} theme`}
+                    className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#00A896] text-white"
+                        : "text-[#64748B] hover:text-[#0D2137]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Library Branding & Tenant Profile */}

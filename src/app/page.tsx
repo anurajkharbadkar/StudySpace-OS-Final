@@ -348,10 +348,10 @@ export default function DashboardPage() {
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden flex flex-col">
           <div className="px-6 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
             {/* Tab switch */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 onClick={() => setAttentionTab("EXPIRING")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
                   attentionTab === "EXPIRING"
                     ? "bg-amber-50 text-amber-800 border border-amber-200"
                     : "text-slate-500 hover:text-slate-800"
@@ -361,7 +361,7 @@ export default function DashboardPage() {
               </button>
               <button
                 onClick={() => setAttentionTab("DUES")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
                   attentionTab === "DUES"
                     ? "bg-red-50 text-red-800 border border-red-200"
                     : "text-slate-500 hover:text-slate-800"
@@ -400,15 +400,14 @@ export default function DashboardPage() {
                           {student.activeMembership?.seatCode || "FLEX"}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-[#64748B] mt-0.5">
-                        <span className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#64748B] mt-0.5">
+                        <span className="flex items-center gap-1 whitespace-nowrap">
                           <Phone className="w-3 h-3" />
                           {student.phone}
                         </span>
-                        <span className="text-slate-300">|</span>
-                        <span className={attentionTab === "EXPIRING" ? "text-amber-700 font-semibold" : "text-red-700 font-semibold"}>
+                        <span className={`whitespace-nowrap ${attentionTab === "EXPIRING" ? "text-amber-700 font-semibold" : "text-red-700 font-semibold"}`}>
                           {attentionTab === "EXPIRING"
-                            ? `Expires: ${student.activeMembership?.endDate || "Soon"}`
+                            ? `Exp: ${student.activeMembership?.endDate || "Soon"}`
                             : `Due: ${formatPaise(student.activeMembership?.balanceDuePaise ?? rupeesToPaise(student.activeMembership?.balanceDue || 0))}`}
                         </span>
                       </div>

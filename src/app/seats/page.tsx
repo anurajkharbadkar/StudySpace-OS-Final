@@ -14,6 +14,7 @@ import {
   Eraser,
   Wand2,
   Grid3X3,
+  Calendar,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import type { LayoutCellType, RoomLayout, Seat } from "@/types";
@@ -67,6 +68,7 @@ export default function SeatMapPage() {
   useEffect(() => {
     setVacantDate(new Date().toISOString().slice(0, 10));
   }, []);
+  const [showVacantFinder, setShowVacantFinder] = useState(false);
   const [vacantResult, setVacantResult] = useState<{
     vacantCount: number;
     codes: string[];
@@ -404,8 +406,8 @@ export default function SeatMapPage() {
       {/* Unified Module Header */}
       <PageHeader
         title="Seat Map"
-        subtitle="Floor layout, shift-aware seat availability, lockers, and waitlist."
         icon={Grid3X3}
+        inlineOnMobile
         actions={
           <>
             {!isEditing && (
@@ -435,9 +437,10 @@ export default function SeatMapPage() {
         }
       />
 
-      {/* Compact Filter Strip */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-        <div className="flex items-center justify-between gap-2">
+      {/* Compact 2-Row Filter Strip */}
+      <div className="space-y-2">
+        {/* Row 1 on mobile: Floor + Status + Vacant Date toggle; single wrap row on sm+ */}
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
           <SegmentedControl
             ariaLabel="Select floor"
             value={selectedFloor}
@@ -449,6 +452,54 @@ export default function SeatMapPage() {
             ]}
           />
 
+          <div className="flex items-center gap-2 sm:hidden">
+            {activeTab === "map" && !isEditing && (
+              <>
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as SeatStatusFilterType)
+                  }
+                  aria-label="Filter seat status"
+                  className="shrink-0 whitespace-nowrap h-[38px] px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="AVAILABLE">Available</option>
+                  <option value="OCCUPIED">Occupied</option>
+                  <option value="EXPIRING">Expiring</option>
+                  <option value="MAINTENANCE">Blocked</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowVacantFinder((v) => !v)}
+                  aria-expanded={showVacantFinder}
+                  aria-label="Toggle vacant slot date finder"
+                  title="Find vacant seats by date"
+                  className={`h-[38px] w-[38px] flex items-center justify-center rounded-xl border shadow-2xs transition-colors cursor-pointer shrink-0 ${
+                    showVacantFinder || vacantResult
+                      ? "border-[#00A896] bg-[#E6F7F5] text-[#00A896]"
+                      : "border-[#E2E8F0] bg-white text-slate-600"
+                  }`}
+                >
+                  <Calendar className="w-4 h-4" />
+                </button>
+              </>
+            )}
+          </div>
+
+          <select
+            value={selectedShiftId}
+            onChange={(e) => setSelectedShiftId(e.target.value)}
+            aria-label="Select shift"
+            className="w-full sm:w-auto h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+          >
+            {shifts.map((sh) => (
+              <option key={sh.id} value={sh.id}>
+                {sh.name} ({sh.startTime} - {sh.endTime})
+              </option>
+            ))}
+          </select>
+
           {activeTab === "map" && !isEditing && (
             <select
               value={statusFilter}
@@ -456,7 +507,7 @@ export default function SeatMapPage() {
                 setStatusFilter(e.target.value as SeatStatusFilterType)
               }
               aria-label="Filter seat status"
-              className="sm:hidden min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+              className="hidden sm:block shrink-0 whitespace-nowrap h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896]"
             >
               <option value="ALL">All Statuses</option>
               <option value="AVAILABLE">Available</option>
@@ -465,30 +516,63 @@ export default function SeatMapPage() {
               <option value="MAINTENANCE">Blocked</option>
             </select>
           )}
+
+          {/* Desktop inline Vacant-Slot Finder */}
+          {activeTab === "map" && !isEditing && (
+            <div className="hidden sm:flex items-center gap-2">
+              <input
+                type="date"
+                aria-label="Vacant slot date"
+                value={vacantDate}
+                onChange={(e) => setVacantDate(e.target.value)}
+                className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+              />
+              <button
+                type="button"
+                disabled={isCheckingVacant}
+                onClick={async () => {
+                  setIsCheckingVacant(true);
+                  try {
+                    const res = await fetch(
+                      `/api/seats/vacant?shiftId=${encodeURIComponent(selectedShiftId)}&startDate=${encodeURIComponent(vacantDate)}&endDate=${encodeURIComponent(vacantDate)}&floor=${selectedFloor}`,
+                      {
+                        headers: {
+                          "x-tenant-id": currentTenantId,
+                          "x-user-role": currentRole,
+                        },
+                      }
+                    );
+                    if (res.ok) {
+                      const data = (await res.json()) as {
+                        vacantCount: number;
+                        vacantSeats: Array<{ seatCode: string }>;
+                      };
+                      setVacantResult({
+                        vacantCount: data.vacantCount,
+                        codes: data.vacantSeats.map((s) => s.seatCode),
+                      });
+                    }
+                  } finally {
+                    setIsCheckingVacant(false);
+                  }
+                }}
+                className="h-[38px] px-3.5 rounded-xl border border-[#00A896] bg-white text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {isCheckingVacant ? "Checking..." : "Find Vacant"}
+              </button>
+            </div>
+          )}
         </div>
 
-        <select
-          value={selectedShiftId}
-          onChange={(e) => setSelectedShiftId(e.target.value)}
-          aria-label="Select shift"
-          className="w-full sm:w-auto min-h-[38px] px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
-        >
-          {shifts.map((sh) => (
-            <option key={sh.id} value={sh.id}>
-              {sh.name} ({sh.startTime} - {sh.endTime})
-            </option>
-          ))}
-        </select>
-
-        {/* Vacant-Slot Finder (SEAT-10) */}
-        {activeTab === "map" && !isEditing && (
-          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+        {/* Collapsible Mobile Vacant-Slot Finder (SEAT-10) */}
+        {activeTab === "map" && !isEditing && showVacantFinder && (
+          <div className="sm:hidden flex items-center gap-2 w-full">
             <input
               type="date"
               aria-label="Vacant slot date"
               value={vacantDate}
               onChange={(e) => setVacantDate(e.target.value)}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] focus:outline-hidden focus:border-[#00A896]"
+              className="flex-1 min-w-0 h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
             />
             <button
               type="button"
@@ -519,28 +603,11 @@ export default function SeatMapPage() {
                   setIsCheckingVacant(false);
                 }
               }}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#00A896] text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="h-[38px] px-4 rounded-xl border border-[#00A896] bg-white text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {isCheckingVacant ? "Checking..." : "Find Vacant"}
             </button>
           </div>
-        )}
-
-        {activeTab === "map" && !isEditing && (
-          <select
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as SeatStatusFilterType)
-            }
-            aria-label="Filter seat status"
-            className="hidden sm:block min-h-[38px] px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896]"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="AVAILABLE">Available</option>
-            <option value="OCCUPIED">Occupied</option>
-            <option value="EXPIRING">Expiring</option>
-            <option value="MAINTENANCE">Blocked</option>
-          </select>
         )}
       </div>
 

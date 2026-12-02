@@ -2,21 +2,25 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 import { StudySpaceProvider } from "@/context/StudySpaceContext";
 import TopNavbar from "@/components/layout/TopNavbar";
+import SettingsPage from "@/app/settings/page";
 
-describe("Theme Switcher (Light / Dark / System) & Clean TopNavbar", () => {
+describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.classList.remove("dark");
   });
 
-  it("switches directly between Light, Dark, and System themes and updates html.dark + localStorage", () => {
+  it("switches directly between Light, Dark, and System themes in Settings and updates html.dark + localStorage", () => {
     render(
       <ThemeProvider>
-        <StudySpaceProvider>
-          <TopNavbar onMenuClick={() => {}} />
-        </StudySpaceProvider>
+        <LanguageProvider>
+          <StudySpaceProvider>
+            <SettingsPage />
+          </StudySpaceProvider>
+        </LanguageProvider>
       </ThemeProvider>
     );
 
@@ -41,9 +45,11 @@ describe("Theme Switcher (Light / Dark / System) & Clean TopNavbar", () => {
 
     render(
       <ThemeProvider>
-        <StudySpaceProvider>
-          <TopNavbar onMenuClick={() => {}} />
-        </StudySpaceProvider>
+        <LanguageProvider>
+          <StudySpaceProvider>
+            <SettingsPage />
+          </StudySpaceProvider>
+        </LanguageProvider>
       </ThemeProvider>
     );
 
@@ -55,12 +61,14 @@ describe("Theme Switcher (Light / Dark / System) & Clean TopNavbar", () => {
     expect(lightBtn.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("omits Role toggle, Terminal, New Admission, and Reset buttons from TopNavbar", () => {
+  it("keeps TopNavbar clean without Role toggle, theme toggle, language toggle, or location subtitle", () => {
     render(
       <ThemeProvider>
-        <StudySpaceProvider>
-          <TopNavbar onMenuClick={() => {}} />
-        </StudySpaceProvider>
+        <LanguageProvider>
+          <StudySpaceProvider>
+            <TopNavbar onMenuClick={() => {}} />
+          </StudySpaceProvider>
+        </LanguageProvider>
       </ThemeProvider>
     );
 
@@ -68,5 +76,8 @@ describe("Theme Switcher (Light / Dark / System) & Clean TopNavbar", () => {
     expect(screen.queryByText("Terminal")).toBeNull();
     expect(screen.queryByText("New Admission")).toBeNull();
     expect(screen.queryByTitle("Reset to fresh sample data")).toBeNull();
+    expect(screen.queryByRole("group", { name: /Theme selector/i })).toBeNull();
+    expect(screen.queryByRole("group", { name: /Language selector/i })).toBeNull();
+    expect(screen.queryByText(/Mukherjee Nagar/i)).toBeNull();
   });
 });

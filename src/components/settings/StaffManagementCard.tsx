@@ -203,8 +203,8 @@ export function StaffManagementCard({
         <p className="text-xs text-slate-500">No staff accounts found for this tenant.</p>
       ) : (
         <>
-          {/* Mobile Staff Cards */}
-          <div className="md:hidden divide-y divide-[#F1F5F9]">
+          {/* Mobile & Tablet Staff Cards */}
+          <div className="lg:hidden divide-y divide-[#F1F5F9]">
             {staff.map((u) => (
               <div key={u.id} className="py-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -242,7 +242,7 @@ export function StaffManagementCard({
             ))}
           </div>
 
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-400 text-[11px] uppercase tracking-wider">

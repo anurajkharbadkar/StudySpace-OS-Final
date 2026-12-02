@@ -9,7 +9,6 @@ import {
   Grid3X3,
   CheckSquare,
   CreditCard,
-  UserPlus,
   BookOpen,
   ChevronRight,
   ShieldCheck,
@@ -32,6 +31,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     totalSeatsCount,
     shifts,
     selectedShiftId,
+    setSelectedShiftId,
   } = useStudySpace();
 
   const isZenith = currentTenantId === "tenant-zenith";
@@ -41,7 +41,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const occupancyPct =
     totalSeatsCount > 0 ? Math.round((occupiedSeatsCount / totalSeatsCount) * 100) : 0;
 
-  const navItems = [
+  const navItems: Array<{
+    name: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    dotVariant?: "teal" | "amber" | "red";
+    dotLabel?: string;
+  }> = [
     {
       name: "Dashboard",
       href: "/",
@@ -51,8 +57,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Attendance",
       href: "/attendance",
       icon: CheckSquare,
-      badge: currentlyInsideCount > 0 ? `${currentlyInsideCount}` : undefined,
-      badgeVariant: "teal",
+      dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
+      dotLabel: currentlyInsideCount > 0 ? `${currentlyInsideCount} currently inside` : undefined,
     },
     {
       name: "Seat Map",
@@ -63,8 +69,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Students",
       href: "/students",
       icon: Users,
-      badge: expiringMembershipsCount > 0 ? `${expiringMembershipsCount} exp` : undefined,
-      badgeVariant: "amber",
+      dotVariant: expiringMembershipsCount > 0 ? "amber" : undefined,
+      dotLabel: expiringMembershipsCount > 0 ? `${expiringMembershipsCount} expiring` : undefined,
     },
     {
       name: "Memberships",
@@ -75,8 +81,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Payments & Ledger",
       href: "/payments",
       icon: CreditCard,
-      badge: duesOutstandingCount > 0 ? `${duesOutstandingCount} dues` : undefined,
-      badgeVariant: "red",
+      dotVariant: duesOutstandingCount > 0 ? "red" : undefined,
+      dotLabel: duesOutstandingCount > 0 ? `${duesOutstandingCount} pending dues` : undefined,
     },
     {
       name: "Expenses",
@@ -92,12 +98,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Settings & Roles",
       href: "/settings",
       icon: Settings,
-    },
-    {
-      name: "New Admission",
-      href: "/admissions/new",
-      icon: UserPlus,
-      highlight: true,
     },
   ];
 
@@ -162,55 +162,78 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all group ${
                   isActive
                     ? "bg-[#00A896] text-white shadow-md shadow-[#00A896]/25 font-semibold"
-                    : item.highlight
-                    ? "text-[#99E2D8] bg-[#00A896]/15 hover:bg-[#00A896]/25 border border-[#00A896]/30"
                     : "text-slate-300 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <Icon
                     className={`w-4 h-4 transition-transform group-hover:scale-110 ${
-                      isActive ? "text-white" : item.highlight ? "text-[#00A896]" : "text-slate-400"
+                      isActive ? "text-white" : "text-slate-400"
                     }`}
                   />
-                  <span>{item.name}</span>
-                </div>
-
-                {item.badge && (
-                  <span
-                    className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-                      item.badgeVariant === "teal"
-                        ? "bg-[#00A896]/20 text-[#99E2D8] border border-[#00A896]/30"
-                        : item.badgeVariant === "amber"
-                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                        : "bg-red-500/20 text-red-300 border border-red-500/30"
-                    }`}
-                  >
-                    {item.badge}
+                  <span className="relative inline-flex items-center">
+                    {item.dotVariant && (
+                      <span
+                        title={item.dotLabel}
+                        aria-label={item.dotLabel}
+                        className={`absolute -top-0.5 -left-2 w-1.5 h-1.5 rounded-full ${
+                          isActive
+                            ? "bg-white"
+                            : item.dotVariant === "teal"
+                            ? "bg-[#2DD4BF]"
+                            : item.dotVariant === "amber"
+                            ? "bg-amber-400"
+                            : "bg-rose-400"
+                        }`}
+                      />
+                    )}
+                    <span>{item.name}</span>
                   </span>
-                )}
+                </div>
               </Link>
             );
           })}
         </nav>
 
         {/* Shift Live Indicator */}
-        <div className="p-3 mx-3 mb-3 rounded-xl bg-white/5 border border-white/5">
+        <div className="p-3 mx-3 mb-3 rounded-xl bg-white/5 border border-white/10">
           <div className="flex items-center justify-between text-xs gap-2">
-            <span className="text-slate-400">Current Shift:</span>
-            <span className="font-semibold text-white truncate font-mono tabular-nums">
-              {activeShift ? `${activeShift.code} (${activeShift.startTime})` : "Morning"}
-            </span>
+            <label htmlFor="sidebar-shift-select" className="text-slate-400 shrink-0">
+              Current Shift:
+            </label>
+            <select
+              id="sidebar-shift-select"
+              aria-label="Current Shift"
+              value={activeShift?.id || selectedShiftId}
+              onChange={(e) => setSelectedShiftId(e.target.value)}
+              className="bg-transparent text-white font-semibold font-mono tabular-nums text-xs text-right truncate max-w-[140px] cursor-pointer rounded px-1 py-0.5 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00A896]"
+            >
+              {shifts.map((s) => (
+                <option key={s.id} value={s.id} className="bg-[#0D2137] text-white">
+                  {s.code} ({s.startTime})
+                </option>
+              ))}
+            </select>
           </div>
-          <div className="w-full bg-white/10 h-1.5 rounded-full mt-2 overflow-hidden">
-            <div className="bg-[#00A896] h-full transition-all duration-300" style={{ width: `${occupancyPct}%` }} />
-          </div>
-          <div className="flex justify-between text-[10px] text-slate-400 mt-1.5">
-            <span>Occupancy Rate</span>
-            <span className="font-mono tabular-nums text-[#00A896]">
-              {occupancyPct}% ({occupiedSeatsCount}/{totalSeatsCount})
-            </span>
-          </div>
+          <Link
+            href="/seats"
+            onClick={onClose}
+            className="block group mt-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00A896] rounded"
+            title="Open Seat Map for current shift"
+          >
+            <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-[#00A896] h-full transition-all duration-300 group-hover:bg-[#2DD4BF]"
+                style={{ width: `${occupancyPct}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] text-slate-400 group-hover:text-slate-200 transition-colors mt-1.5">
+              <span>Occupancy Rate</span>
+              <span className="font-mono tabular-nums text-[#00A896] group-hover:text-[#2DD4BF]">
+                {occupancyPct}% ({occupiedSeatsCount}/{totalSeatsCount})
+              </span>
+            </div>
+          </Link>
         </div>
 
         {/* Staff / Operator Profile Footer */}
