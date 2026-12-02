@@ -46,6 +46,7 @@ export type CanonicalUserRole =
   | 'FRONT_DESK_OPERATOR';
 export type LegacyUserRole = 'OWNER' | 'RECEPTIONIST';
 export type UserRole = CanonicalUserRole | LegacyUserRole;
+export type BranchAccessMode = 'LOCKED' | 'MULTI_BRANCH';
 export type OverstayStatus = 'ON_TIME' | 'GRACE_PERIOD' | 'OVERSTAY' | 'CRITICAL_OVERSTAY';
 export type PaymentTransactionType = 'ADMISSION' | 'DUES' | 'RENEWAL' | 'REFUND';
 
@@ -70,6 +71,7 @@ export interface Tenant {
   subscriptionPlan: 'BASIC' | 'PRO' | 'ENTERPRISE';
   timezone: string;
   receiptPrefix: string;
+  ownerPinHash?: string;
   createdAt: string;
 }
 
@@ -101,6 +103,9 @@ export interface User {
   fullName: string;
   role: UserRole;
   tenantId: string;
+  defaultBranchId?: string | null;
+  branchAccessMode?: BranchAccessMode;
+  permissionOverrides?: Record<string, boolean>;
   passwordHash?: string;
   tokenVersion?: number;
   status: 'ACTIVE' | 'INACTIVE';

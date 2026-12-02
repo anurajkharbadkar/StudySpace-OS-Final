@@ -13,7 +13,7 @@ import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { getSecurityContext, assertTenantIsolation } from "@/lib/auth";
+import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import type {
   PaymentTransaction,
@@ -28,13 +28,14 @@ function getIstTodayDate(): string {
 
 export async function GET(request?: Request) {
   try {
-    const context = getSecurityContext(request);
-    if (!context.isAuthorized) {
+    const auth = await authorizeRequest(request);
+    if (!auth.authorized) {
       return NextResponse.json(
-        { success: false, error: context.authError || "Access Denied: Invalid user role." },
-        { status: 403 }
+        { success: false, error: auth.error },
+        { status: auth.status }
       );
     }
+    const context = auth.context;
 
     const db = await getTenantDatabase(context.tenantId);
     return NextResponse.json({
@@ -56,13 +57,14 @@ export async function GET(request?: Request) {
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
     try {
-      const context = getSecurityContext(request);
-      if (!context.isAuthorized) {
+      const auth = await authorizeRequest(request, "PAYMENT_COLLECT");
+      if (!auth.authorized) {
         return NextResponse.json(
-          { success: false, error: context.authError || "Access Denied: Invalid user role." },
-          { status: 403 }
+          { success: false, error: auth.error },
+          { status: auth.status }
         );
       }
+      const context = auth.context;
 
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body || typeof body !== "object") {

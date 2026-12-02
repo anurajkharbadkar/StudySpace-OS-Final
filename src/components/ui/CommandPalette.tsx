@@ -41,6 +41,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
     setCurrentTenantId,
     currentRole,
     setCurrentRole,
+    sessionUser,
     showToast,
   } = useStudySpace();
 
@@ -278,24 +279,26 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                 </span>
               </button>
 
-              <button
-                onClick={handleToggleRole}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-blue-50 group transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
-                    <Sparkles className="w-4 h-4" />
+              {!sessionUser?.authenticatedByCookie && (
+                <button
+                  onClick={handleToggleRole}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-blue-50 group transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-blue-900 flex items-center gap-1.5">
+                      <span>Toggle Role (Owner</span>
+                      <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Receptionist)</span>
+                    </span>
                   </div>
-                  <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-blue-900 flex items-center gap-1.5">
-                    <span>Toggle Role (Owner</span>
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Receptionist)</span>
+                  <span className="text-[11px] font-mono text-blue-600 font-semibold">
+                    {currentRole}
                   </span>
-                </div>
-                <span className="text-[11px] font-mono text-blue-600 font-semibold">
-                  {currentRole}
-                </span>
-              </button>
+                </button>
+              )}
             </div>
           </div>
         </div>

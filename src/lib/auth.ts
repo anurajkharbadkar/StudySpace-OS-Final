@@ -1,5 +1,13 @@
-import type { CanonicalUserRole, UserRole } from "@/types";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
+import type { BranchAccessMode, CanonicalUserRole, UserRole } from "@/types";
+import {
+  SESSION_COOKIE_NAME,
+  hasPermission,
+  verifyOwnerOverrideToken,
+  verifyPassword,
+  verifySessionToken,
+  type PermissionAction,
+} from "@/lib/auth/session";
+import { sanitizePermissionOverrides } from "@/lib/auth/permissions";
 
 export interface RequestSecurityContext {
   tenantId: string;
@@ -12,6 +20,9 @@ export interface RequestSecurityContext {
   authError?: string;
   tokenVersion?: number;
   authenticatedByCookie?: boolean;
+  defaultBranchId?: string | null;
+  branchAccessMode?: BranchAccessMode;
+  permissionOverrides?: Record<string, boolean>;
 }
 
 const ROLE_TO_CANONICAL: Record<UserRole, CanonicalUserRole> = {
@@ -86,6 +97,13 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
       isAuthorized: true,
       tokenVersion: session.tokenVersion ?? 0,
       authenticatedByCookie: true,
+      defaultBranchId: session.defaultBranchId ?? null,
+      branchAccessMode:
+        session.branchAccessMode ??
+        (session.role === "LIBRARY_OWNER" || session.role === "PLATFORM_ADMIN"
+          ? "MULTI_BRANCH"
+          : "LOCKED"),
+      permissionOverrides: sanitizePermissionOverrides(session.permissionOverrides),
     };
   }
 
@@ -231,9 +249,56 @@ export function canIssueRefund(role: UserRole): boolean {
   );
 }
 
+export function contextHasPermission(
+  context: RequestSecurityContext,
+  action: PermissionAction
+): boolean {
+  if (!context.isAuthorized) return false;
+  return hasPermission(context.canonicalRole, action, context.permissionOverrides);
+}
+
+export async function authorizeRequest(
+  request?: Request,
+  requiredPermission?: PermissionAction
+): Promise<
+  | { authorized: true; context: RequestSecurityContext }
+  | { authorized: false; status: number; error: string }
+> {
+  const context = getSecurityContext(request);
+  if (!context.isAuthorized) {
+    const isMissingAuth =
+      context.authError?.includes("Authentication required") ||
+      context.authError?.includes("Invalid or expired session");
+    return {
+      authorized: false,
+      status: isMissingAuth ? 401 : 403,
+      error: context.authError || "Access Denied: Invalid user role.",
+    };
+  }
+
+  const active = await verifyActiveSession(context);
+  if (!active.active) {
+    return {
+      authorized: false,
+      status: 401,
+      error: active.error || "Session revoked. Please sign in again.",
+    };
+  }
+
+  if (requiredPermission && !contextHasPermission(context, requiredPermission)) {
+    return {
+      authorized: false,
+      status: 403,
+      error: `Forbidden: Role '${context.role}' lacks '${requiredPermission}' permission.`,
+    };
+  }
+
+  return { authorized: true, context };
+}
+
 /**
- * Verifies that a cookie-authenticated user is still active and their tokenVersion
- * has not been revoked by an owner/admin.
+ * Verifies that a cookie-authenticated user is still active, syncs live role/overrides,
+ * and confirms their tokenVersion has not been revoked by an owner/admin.
  */
 export async function verifyActiveSession(
   context: RequestSecurityContext
@@ -245,33 +310,119 @@ export async function verifyActiveSession(
     return { active: true };
   }
 
-  const { isPostgresConfigured } = await import("@/lib/db/adapter");
-  if (isPostgresConfigured()) {
-    const { createTenantPrismaClient } = await import("@/lib/db/prisma-tenant");
-    const prisma = createTenantPrismaClient(context.tenantId);
-    const user = await prisma.user.findFirst({
-      where: { id: context.userId },
-      select: { id: true, isActive: true, tokenVersion: true },
-    });
-    if (!user || !user.isActive) {
+  const { getDatabase } = await import("@/lib/db");
+  const db = await getDatabase();
+  const dbUser = (db.users ?? []).find(
+    (u) => u.id === context.userId && u.tenantId === context.tenantId
+  );
+
+  if (dbUser) {
+    if (dbUser.status === "INACTIVE") {
       return { active: false, error: "Account access has been revoked." };
     }
-    if ((user.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
+    if ((dbUser.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
       return { active: false, error: "Session has been revoked. Please sign in again." };
     }
+    context.role = dbUser.role;
+    context.canonicalRole = normalizeCanonicalRole(dbUser.role);
+    context.isOwnerOrAdmin =
+      context.canonicalRole === "LIBRARY_OWNER" ||
+      context.canonicalRole === "PLATFORM_ADMIN";
+    context.defaultBranchId = dbUser.defaultBranchId ?? context.defaultBranchId ?? null;
+    context.branchAccessMode = dbUser.branchAccessMode ?? context.branchAccessMode;
+    context.permissionOverrides =
+      sanitizePermissionOverrides(dbUser.permissionOverrides) ??
+      context.permissionOverrides;
     return { active: true };
   }
 
+  const { isPostgresConfigured } = await import("@/lib/db/adapter");
+  if (isPostgresConfigured()) {
+    try {
+      const { createTenantPrismaClient } = await import("@/lib/db/prisma-tenant");
+      const prisma = createTenantPrismaClient(context.tenantId);
+      const user = await prisma.user.findFirst({
+        where: { id: context.userId },
+        select: {
+          id: true,
+          isActive: true,
+          tokenVersion: true,
+          role: true,
+          defaultBranchId: true,
+        },
+      });
+      if (!user || !user.isActive) {
+        return { active: false, error: "Account access has been revoked." };
+      }
+      if ((user.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
+        return { active: false, error: "Session has been revoked. Please sign in again." };
+      }
+      context.role = user.role as UserRole;
+      context.canonicalRole = normalizeCanonicalRole(context.role);
+      context.isOwnerOrAdmin =
+        context.canonicalRole === "LIBRARY_OWNER" ||
+        context.canonicalRole === "PLATFORM_ADMIN";
+      if (user.defaultBranchId) {
+        context.defaultBranchId = user.defaultBranchId;
+      }
+      return { active: true };
+    } catch (err) {
+      if (process.env.NODE_ENV === "production") {
+        throw err;
+      }
+      console.warn("[VERIFY_ACTIVE_SESSION_PG_FALLBACK]", err);
+      return { active: false, error: "Account not found in active workspace." };
+    }
+  }
+
+  return { active: false, error: "Account access has been revoked." };
+}
+
+export async function verifyOwnerOverrideGrant(
+  context: RequestSecurityContext,
+  options: { overrideToken?: string; ownerPin?: string }
+): Promise<{ granted: boolean; configured: boolean; error?: string }> {
   const { getDatabase } = await import("@/lib/db");
   const db = await getDatabase();
-  const user = (db.users ?? []).find(
-    (u) => u.id === context.userId && u.tenantId === context.tenantId
-  );
-  if (!user || user.status === "INACTIVE") {
-    return { active: false, error: "Account access has been revoked." };
+  const tenant = (db.tenants ?? []).find((t) => t.id === context.tenantId);
+
+  if (!tenant?.ownerPinHash) {
+    return {
+      granted: context.isOwnerOrAdmin,
+      configured: false,
+      error: context.isOwnerOrAdmin
+        ? undefined
+        : "Owner Security PIN must be configured in Settings before staff overrides can be approved.",
+    };
   }
-  if ((user.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
-    return { active: false, error: "Session has been revoked. Please sign in again." };
+
+  if (options.overrideToken) {
+    const verified = verifyOwnerOverrideToken(options.overrideToken, context.tenantId);
+    if (verified) {
+      return { granted: true, configured: true };
+    }
+    return {
+      granted: false,
+      configured: true,
+      error: "Owner PIN override token expired or invalid. Re-enter Owner PIN.",
+    };
   }
-  return { active: true };
+
+  if (options.ownerPin && /^\d{4,6}$/.test(options.ownerPin.trim())) {
+    const matches = verifyPassword(options.ownerPin.trim(), tenant.ownerPinHash);
+    if (matches) {
+      return { granted: true, configured: true };
+    }
+    return {
+      granted: false,
+      configured: true,
+      error: "Incorrect Owner Security PIN.",
+    };
+  }
+
+  return {
+    granted: false,
+    configured: true,
+    error: "Owner PIN authorization required for this sensitive action.",
+  };
 }

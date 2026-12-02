@@ -189,13 +189,13 @@ export function ProductShowcaseSection() {
                   onClick={() => setActivePillar(key)}
                   className={`min-h-[48px] px-4 py-3 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
                     selected
-                      ? "bg-[#0D2137] text-white border-[#0D2137] shadow-md"
+                      ? "bg-[#00A896] text-white border-[#00A896] shadow-md"
                       : "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A896]"
                   }`}
                 >
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      selected ? "text-[#00A896]" : "text-[#64748B] dark:text-slate-400"
+                      selected ? "text-white" : "text-[#64748B] dark:text-slate-400"
                     }`}
                   />
                   <span className="text-xs sm:text-sm font-bold truncate">{item.label}</span>

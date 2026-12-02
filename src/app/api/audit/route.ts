@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
-import { hasPermission } from "@/lib/auth/session";
+import {
+  getSecurityContext,
+  verifyActiveSession,
+  contextHasPermission,
+} from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
 
 export async function GET(request: Request) {
@@ -11,8 +14,15 @@ export async function GET(request: Request) {
       { status: 401 }
     );
   }
+  const active = await verifyActiveSession(sec);
+  if (!active.active) {
+    return NextResponse.json(
+      { error: active.error ?? "Session revoked" },
+      { status: 401 }
+    );
+  }
 
-  if (!hasPermission(sec.canonicalRole, "AUDIT_VIEW")) {
+  if (!contextHasPermission(sec, "AUDIT_VIEW")) {
     return NextResponse.json(
       { error: "Forbidden: insufficient role permissions to view audit logs." },
       { status: 403 }

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
-import { hasPermission } from "@/lib/auth/session";
+import {
+  getSecurityContext,
+  verifyActiveSession,
+  contextHasPermission,
+} from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { AuditLog } from "@/types";
@@ -10,6 +13,13 @@ export async function GET(request: Request) {
   if (!sec.isAuthorized) {
     return NextResponse.json(
       { error: sec.authError ?? "Unauthorized" },
+      { status: 401 }
+    );
+  }
+  const active = await verifyActiveSession(sec);
+  if (!active.active) {
+    return NextResponse.json(
+      { error: active.error ?? "Session revoked" },
       { status: 401 }
     );
   }
@@ -37,8 +47,15 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  const active = await verifyActiveSession(sec);
+  if (!active.active) {
+    return NextResponse.json(
+      { error: active.error ?? "Session revoked" },
+      { status: 401 }
+    );
+  }
 
-  if (!hasPermission(sec.canonicalRole, "SETTINGS_MODIFY")) {
+  if (!contextHasPermission(sec, "SETTINGS_MODIFY")) {
     return NextResponse.json(
       { error: "Forbidden: only owners or platform admins can modify settings." },
       { status: 403 }

@@ -191,7 +191,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 onClick={() => setAnnualBilling(false)}
                 className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   !annualBilling
-                    ? "bg-[#0D2137] text-white"
+                    ? "bg-[#00A896] text-white"
                     : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white"
                 }`}
               >
@@ -288,7 +288,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                     className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       tier.popular
                         ? "bg-[#00A896] hover:bg-[#008f80] text-white"
-                        : "bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#0D2137] hover:text-white text-[#0D2137] dark:text-white border border-[#E2E8F0] dark:border-slate-700"
+                        : "bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#00A896] hover:border-[#00A896] hover:text-white text-[#0D2137] dark:text-white border border-[#E2E8F0] dark:border-slate-700"
                     }`}
                   >
                     <span>{tier.ctaLabel}</span>

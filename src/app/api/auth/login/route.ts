@@ -76,12 +76,21 @@ export async function POST(request: Request) {
     }
 
     const canonicalRole = normalizeCanonicalRole(user.role);
+    const defaultBranchAccess =
+      canonicalRole === "LIBRARY_OWNER" || canonicalRole === "PLATFORM_ADMIN"
+        ? "MULTI_BRANCH"
+        : "LOCKED";
+    const branchAccessMode = user.branchAccessMode ?? defaultBranchAccess;
+
     const token = signSessionToken({
       userId: user.id,
       tenantId: user.tenantId,
       role: canonicalRole,
       userName: user.fullName,
       tokenVersion: user.tokenVersion ?? 0,
+      defaultBranchId: user.defaultBranchId ?? null,
+      branchAccessMode,
+      permissionOverrides: user.permissionOverrides,
     });
 
     const response = NextResponse.json({
@@ -92,6 +101,9 @@ export async function POST(request: Request) {
         name: user.fullName,
         email: user.email,
         role: canonicalRole,
+        defaultBranchId: user.defaultBranchId ?? null,
+        branchAccessMode,
+        permissionOverrides: user.permissionOverrides ?? {},
       },
     });
 

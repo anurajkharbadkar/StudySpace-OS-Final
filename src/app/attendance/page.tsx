@@ -344,9 +344,9 @@ export default function AttendanceTerminalPage() {
                 <button
                   type="button"
                   onClick={() => handleCheckOut(matchedStudent.id)}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4 text-red-400" />
+                  <LogOut className="w-4 h-4 text-white" />
                   <span>CHECK OUT NOW</span>
                 </button>
               ) : (

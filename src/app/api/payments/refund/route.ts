@@ -11,7 +11,13 @@ import {
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { getSecurityContext, assertTenantIsolation, canIssueRefund } from "@/lib/auth";
+import {
+  getSecurityContext,
+  verifyActiveSession,
+  assertTenantIsolation,
+  contextHasPermission,
+  verifyOwnerOverrideGrant,
+} from "@/lib/auth";
 import type { PaymentTransaction, PaymentMethod, PastMembership } from "@/types";
 
 export async function POST(request: Request) {
@@ -24,8 +30,15 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+      const active = await verifyActiveSession(context);
+      if (!active.active) {
+        return NextResponse.json(
+          { success: false, error: active.error || "Session revoked" },
+          { status: 401 }
+        );
+      }
 
-      if (!canIssueRefund(context.role)) {
+      if (!contextHasPermission(context, "REFUND_ISSUE")) {
         return NextResponse.json(
           {
             success: false,
@@ -41,6 +54,24 @@ export async function POST(request: Request) {
           { success: false, error: "Invalid JSON request body" },
           { status: 400 }
         );
+      }
+
+      if (!context.isOwnerOrAdmin) {
+        const override = await verifyOwnerOverrideGrant(context, {
+          overrideToken:
+            typeof body.ownerOverrideToken === "string" ? body.ownerOverrideToken : undefined,
+          ownerPin: typeof body.ownerPin === "string" ? body.ownerPin : undefined,
+        });
+        if (override.configured && !override.granted) {
+          return NextResponse.json(
+            {
+              success: false,
+              requiresOwnerPin: true,
+              error: override.error || "Owner Security PIN authorization required for refund.",
+            },
+            { status: 403 }
+          );
+        }
       }
 
       const idempotencyKey = extractIdempotencyKey(request, body);

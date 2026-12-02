@@ -257,7 +257,7 @@ function NewAdmissionContent() {
                     isCompleted
                       ? "bg-[#00A896] text-white shadow-sm cursor-pointer"
                       : isCurrent
-                      ? "bg-[#0D2137] text-white ring-4 ring-[#E6F7F5]"
+                      ? "bg-[#00A896] text-white ring-4 ring-[#E6F7F5]"
                       : "bg-white border-2 border-slate-300 text-slate-500 cursor-not-allowed"
                   }`}
                 >

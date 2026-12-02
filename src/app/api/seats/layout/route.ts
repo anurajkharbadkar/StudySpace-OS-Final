@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
-import { hasPermission } from "@/lib/auth/session";
+import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
@@ -16,13 +15,11 @@ import type {
 } from "@/types";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
-    return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
-    );
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const sec = auth.context;
 
   const db = await getDatabase();
   const tenantSeats = db.seats.filter(
@@ -53,17 +50,18 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
-    return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
-    );
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const sec = auth.context;
 
-  if (!hasPermission(sec.canonicalRole, "SETTINGS_MODIFY")) {
+  if (
+    !contextHasPermission(sec, "SETTINGS_MODIFY") &&
+    !contextHasPermission(sec, "SEAT_LAYOUT_EDIT")
+  ) {
     return NextResponse.json(
-      { error: "Forbidden: only owners can modify floor layouts." },
+      { error: "Forbidden: insufficient permissions to modify floor layouts." },
       { status: 403 }
     );
   }

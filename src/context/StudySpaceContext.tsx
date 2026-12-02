@@ -16,7 +16,14 @@ import {
   Expense,
   ExpenseCategory,
   UserRole,
+  CanonicalUserRole,
+  BranchAccessMode,
 } from "@/types";
+import {
+  type PermissionAction,
+  hasPermission,
+  toCanonicalRoleSafe,
+} from "@/lib/auth/permissions";
 import {
   SHIFTS,
   PLANS,
@@ -85,7 +92,13 @@ export interface StudySpaceContextType {
     denominations: CashDenominations;
     reason?: string;
     idempotencyKey?: string;
-  }) => Promise<{ success: boolean; error?: string; closing?: DailyClosing }>;
+    ownerOverrideToken?: string;
+  }) => Promise<{
+    success: boolean;
+    error?: string;
+    requiresOwnerPin?: boolean;
+    closing?: DailyClosing;
+  }>;
 
   selectedShiftId: string;
   setSelectedShiftId: (id: string) => void;
@@ -141,6 +154,21 @@ export interface StudySpaceContextType {
   setCurrentTenantId: (id: string) => void;
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
+  sessionUser: {
+    id: string;
+    fullName: string;
+    tenantId: string;
+    role: UserRole;
+    canonicalRole: CanonicalUserRole;
+    defaultBranchId: string | null;
+    branchAccessMode: BranchAccessMode;
+    permissionOverrides: Record<string, boolean>;
+    effectivePermissions: PermissionAction[];
+    authenticatedByCookie: boolean;
+  } | null;
+  ownerPinConfigured: boolean;
+  hasUserPermission: (action: PermissionAction) => boolean;
+  refreshSessionUser: () => Promise<void>;
 
   // Expenses & Operating Ledgers
   expenses: Expense[];
@@ -202,6 +230,40 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
   const [currentTenantId, setCurrentTenantId] = useState<string>("tenant-apex");
   const [currentRole, setCurrentRole] = useState<UserRole>("OWNER");
+  const [sessionUser, setSessionUser] = useState<StudySpaceContextType["sessionUser"]>(null);
+  const [ownerPinConfigured, setOwnerPinConfigured] = useState<boolean>(false);
+
+  const hasUserPermission = useCallback(
+    (action: PermissionAction) =>
+      hasPermission(
+        toCanonicalRoleSafe(currentRole),
+        action,
+        sessionUser?.permissionOverrides
+      ),
+    [currentRole, sessionUser?.permissionOverrides]
+  );
+
+  const refreshSessionUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/session");
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        authenticated?: boolean;
+        ownerPinConfigured?: boolean;
+        user?: StudySpaceContextType["sessionUser"];
+      };
+      if (data.authenticated && data.user) {
+        setOwnerPinConfigured(Boolean(data.ownerPinConfigured));
+        setSessionUser(data.user);
+        if (data.user.authenticatedByCookie) {
+          setCurrentRole(data.user.canonicalRole);
+          setCurrentTenantId(data.user.tenantId);
+        }
+      }
+    } catch {
+      // Non-fatal in offline/demo environments
+    }
+  }, []);
 
   const [isHydrating, setIsHydrating] = useState<boolean>(true);
   const [hydrationError, setHydrationError] = useState<string | null>(null);
@@ -363,18 +425,19 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     await hydrateFromApi(true);
   }, [hydrateFromApi]);
 
-  // Initial Data Hydration from /api/data on Mount & Tenant/Role switch
+  // Initial Data Hydration & Session Sync
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
+        void refreshSessionUser();
         void hydrateFromApi(false);
       }
     });
     return () => {
       active = false;
     };
-  }, [hydrateFromApi]);
+  }, [hydrateFromApi, refreshSessionUser]);
 
   // Shift-aware seat resolution
   const getSeatForShift = (seat: Seat, shiftId?: string): Seat => {
@@ -1573,7 +1636,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     denominations: CashDenominations;
     reason?: string;
     idempotencyKey?: string;
-  }): Promise<{ success: boolean; error?: string; closing?: DailyClosing }> => {
+    ownerOverrideToken?: string;
+  }): Promise<{
+    success: boolean;
+    error?: string;
+    requiresOwnerPin?: boolean;
+    closing?: DailyClosing;
+  }> => {
     try {
       const headers = buildSecurityHeaders({
         "Content-Type": "application/json",
@@ -1588,6 +1657,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
           denominations: payload.denominations,
           reason: payload.reason,
           idempotencyKey: payload.idempotencyKey,
+          ownerOverrideToken: payload.ownerOverrideToken,
         }),
       });
 
@@ -1595,7 +1665,11 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       if (!res.ok || !data.success || !data.closing) {
         const errMsg = data.error || `Daily closing failed (HTTP ${res.status})`;
         setLastError({ title: "Daily Closing Error", message: errMsg, timestamp: Date.now() });
-        return { success: false, error: errMsg };
+        return {
+          success: false,
+          error: errMsg,
+          requiresOwnerPin: Boolean(data.requiresOwnerPin),
+        };
       }
 
       const committedClosing = data.closing as DailyClosing;
@@ -1855,6 +1929,10 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         setCurrentTenantId,
         currentRole,
         setCurrentRole,
+        sessionUser,
+        ownerPinConfigured,
+        hasUserPermission,
+        refreshSessionUser,
 
         selectedShiftId,
         setSelectedShiftId,

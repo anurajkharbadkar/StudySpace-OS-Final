@@ -32,6 +32,7 @@ export default function ReportsPage() {
     students,
     isHydrating,
     hydrationError,
+    hasUserPermission,
     retryHydration,
   } = useStudySpace();
   const { locale } = useLanguage();
@@ -249,13 +250,19 @@ export default function ReportsPage() {
                   All profiles, phone numbers, assigned seats, and balance dues.
                 </p>
               </div>
-              <button
-                onClick={() => exportCsv("students")}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download CSV
-              </button>
+              {hasUserPermission("CSV_EXPORT") ? (
+                <button
+                  onClick={() => exportCsv("students")}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download CSV
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-slate-400">
+                  Restricted by role
+                </span>
+              )}
             </div>
 
             {/* Financial Ledger Export */}
@@ -269,13 +276,19 @@ export default function ReportsPage() {
                   Monotonic receipt sequence, tender methods, reference numbers.
                 </p>
               </div>
-              <button
-                onClick={() => exportCsv("payments")}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download CSV
-              </button>
+              {hasUserPermission("REPORTS_FINANCIAL_VIEW") ? (
+                <button
+                  onClick={() => exportCsv("payments")}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download CSV
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-slate-400">
+                  Restricted by role
+                </span>
+              )}
             </div>
 
             {/* Attendance Log Export */}
@@ -289,13 +302,19 @@ export default function ReportsPage() {
                   Complete check-in/out timestamps, shift allocations, student codes.
                 </p>
               </div>
-              <button
-                onClick={() => exportCsv("attendance")}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download CSV
-              </button>
+              {hasUserPermission("CSV_EXPORT") ? (
+                <button
+                  onClick={() => exportCsv("attendance")}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download CSV
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-slate-400">
+                  Restricted by role
+                </span>
+              )}
             </div>
           </div>
         </div>

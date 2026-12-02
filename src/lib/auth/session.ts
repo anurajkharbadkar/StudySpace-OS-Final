@@ -1,8 +1,17 @@
 import crypto from "node:crypto";
-import type { CanonicalUserRole } from "@/types";
+import type { BranchAccessMode, CanonicalUserRole } from "@/types";
+import {
+  type PermissionAction,
+  hasPermission,
+  resolveEffectivePermissions,
+} from "./permissions";
+
+export type { PermissionAction };
+export { hasPermission, resolveEffectivePermissions };
 
 export const SESSION_COOKIE_NAME = "studyspace_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const OWNER_OVERRIDE_TTL_SECONDS = 60 * 5; // 5 minutes
 
 export interface SessionPayload {
   userId: string;
@@ -10,72 +19,17 @@ export interface SessionPayload {
   role: CanonicalUserRole;
   userName: string;
   tokenVersion?: number;
+  defaultBranchId?: string | null;
+  branchAccessMode?: BranchAccessMode;
+  permissionOverrides?: Record<string, boolean>;
   exp: number;
 }
 
-export type PermissionAction =
-  | "SEAT_ALLOCATE"
-  | "ADMISSION_CREATE"
-  | "ATTENDANCE_PUNCH"
-  | "PAYMENT_COLLECT"
-  | "DAILY_CLOSING_BLIND"
-  | "DAILY_CASH_TOTAL_VIEW"
-  | "DUES_WAIVE"
-  | "REFUND_ISSUE"
-  | "SETTINGS_MODIFY"
-  | "AUDIT_VIEW"
-  | "TENANT_MANAGE";
-
-const ROLE_PERMISSIONS: Record<CanonicalUserRole, ReadonlySet<PermissionAction>> = {
-  PLATFORM_ADMIN: new Set<PermissionAction>([
-    "SEAT_ALLOCATE",
-    "ADMISSION_CREATE",
-    "ATTENDANCE_PUNCH",
-    "PAYMENT_COLLECT",
-    "DAILY_CLOSING_BLIND",
-    "DAILY_CASH_TOTAL_VIEW",
-    "DUES_WAIVE",
-    "REFUND_ISSUE",
-    "SETTINGS_MODIFY",
-    "AUDIT_VIEW",
-    "TENANT_MANAGE",
-  ]),
-  LIBRARY_OWNER: new Set<PermissionAction>([
-    "SEAT_ALLOCATE",
-    "ADMISSION_CREATE",
-    "ATTENDANCE_PUNCH",
-    "PAYMENT_COLLECT",
-    "DAILY_CLOSING_BLIND",
-    "DAILY_CASH_TOTAL_VIEW",
-    "DUES_WAIVE",
-    "REFUND_ISSUE",
-    "SETTINGS_MODIFY",
-    "AUDIT_VIEW",
-  ]),
-  LIBRARY_MANAGER: new Set<PermissionAction>([
-    "SEAT_ALLOCATE",
-    "ADMISSION_CREATE",
-    "ATTENDANCE_PUNCH",
-    "PAYMENT_COLLECT",
-    "DAILY_CLOSING_BLIND",
-    "DAILY_CASH_TOTAL_VIEW",
-    "REFUND_ISSUE",
-    "AUDIT_VIEW",
-  ]),
-  FRONT_DESK_OPERATOR: new Set<PermissionAction>([
-    "SEAT_ALLOCATE",
-    "ADMISSION_CREATE",
-    "ATTENDANCE_PUNCH",
-    "PAYMENT_COLLECT",
-    "DAILY_CLOSING_BLIND",
-  ]),
-};
-
-export function hasPermission(
-  role: CanonicalUserRole,
-  action: PermissionAction
-): boolean {
-  return ROLE_PERMISSIONS[role]?.has(action) ?? false;
+export interface OwnerOverridePayload {
+  tenantId: string;
+  grantedByUserId: string;
+  scope: string;
+  exp: number;
 }
 
 function getSessionSecret(): string {
@@ -160,4 +114,69 @@ export function verifySessionToken(
   } catch {
     return null;
   }
+}
+
+export function signOwnerOverrideToken(
+  payload: Omit<OwnerOverridePayload, "exp">,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string {
+  const fullPayload: OwnerOverridePayload = {
+    ...payload,
+    exp: nowSeconds + OWNER_OVERRIDE_TTL_SECONDS,
+  };
+  const encoded = Buffer.from(JSON.stringify(fullPayload), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", `${getSessionSecret()}:owner-override`)
+    .update(encoded)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyOwnerOverrideToken(
+  token: string,
+  expectedTenantId: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): OwnerOverridePayload | null {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac("sha256", `${getSessionSecret()}:owner-override`)
+    .update(encoded)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf8")
+    ) as OwnerOverridePayload;
+    if (
+      !parsed.tenantId ||
+      parsed.tenantId !== expectedTenantId ||
+      !parsed.grantedByUserId ||
+      typeof parsed.exp !== "number"
+    ) {
+      return null;
+    }
+    if (parsed.exp < nowSeconds) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function generateTemporaryPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.randomBytes(10);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += chars[bytes[i] % chars.length];
+  }
+  return out;
 }

@@ -42,6 +42,7 @@ export default function SeatMapPage() {
     getSeatForShift,
     currentTenantId,
     currentRole,
+    hasUserPermission,
     retryHydration,
     showToast,
   } = useStudySpace();
@@ -423,7 +424,10 @@ export default function SeatMapPage() {
               />
             )}
 
-            {activeTab === "map" && !isEditing && (
+            {activeTab === "map" &&
+              !isEditing &&
+              (hasUserPermission("SEAT_LAYOUT_EDIT") ||
+                hasUserPermission("SETTINGS_MODIFY")) && (
               <button
                 type="button"
                 onClick={handleStartEdit}

@@ -78,7 +78,7 @@ export function SeatFilterBar({
             onClick={() => onSelectFloor(1)}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               selectedFloor === 1
-                ? "bg-[#0D2137] text-white shadow-xs"
+                ? "bg-[#00A896] text-white shadow-xs"
                 : "text-[#64748B] hover:text-[#0D2137]"
             }`}
           >
@@ -89,7 +89,7 @@ export function SeatFilterBar({
             onClick={() => onSelectFloor(2)}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               selectedFloor === 2
-                ? "bg-[#0D2137] text-white shadow-xs"
+                ? "bg-[#00A896] text-white shadow-xs"
                 : "text-[#64748B] hover:text-[#0D2137]"
             }`}
           >
@@ -112,7 +112,7 @@ export function SeatFilterBar({
                 onClick={() => onSelectStatusFilter(tab.id)}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
                   isActive
-                    ? "bg-[#0D2137] text-white border-[#0D2137] shadow-xs"
+                    ? "bg-[#00A896] text-white border-[#00A896] shadow-xs"
                     : "bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
                 }`}
               >

@@ -17,6 +17,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
+import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -60,6 +61,7 @@ export default function PaymentsPage() {
     duesOutstandingTotalPaise,
     setActiveReceipt,
     exportCsv,
+    hasUserPermission,
     showToast,
   } = useStudySpace();
 
@@ -68,6 +70,7 @@ export default function PaymentsPage() {
 
   // Daily Closing Modal state
   const [showClosingModal, setShowClosingModal] = useState(false);
+  const [showOwnerPinModal, setShowOwnerPinModal] = useState(false);
   const [denominations, setDenominations] = useState<CashDenominations>(INITIAL_DENOMINATIONS);
   const [varianceReason, setVarianceReason] = useState("");
   const [closingError, setClosingError] = useState<string | null>(null);
@@ -86,8 +89,7 @@ export default function PaymentsPage() {
     };
   }, []);
 
-  const isBlindOperator =
-    currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
+  const isBlindOperator = !hasUserPermission("DAILY_CASH_TOTAL_VIEW");
   const isBlindMode =
     targetDate && dailyClosingMeta?.date === targetDate
       ? dailyClosingMeta.blindMode && !dailyClosingMeta.alreadyClosed
@@ -137,17 +139,7 @@ export default function PaymentsPage() {
     if (closingError) setClosingError(null);
   };
 
-  const handleClosingSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setClosingError(null);
-
-    if (!isBlindMode && variancePaise !== 0 && varianceReason.trim().length < 10) {
-      setClosingError(
-        "Variance explanation of at least 10 characters is required when counted cash differs from system cash."
-      );
-      return;
-    }
-
+  const executeClosingSubmission = async (ownerOverrideToken?: string) => {
     setIsSubmittingClosing(true);
     try {
       const resolvedDate = targetDate || getIstTodayDate();
@@ -155,9 +147,14 @@ export default function PaymentsPage() {
         date: resolvedDate,
         denominations,
         reason: varianceReason.trim() || undefined,
+        ownerOverrideToken,
       });
 
       if (!result.success || !result.closing) {
+        if (result.requiresOwnerPin) {
+          setShowOwnerPinModal(true);
+          return;
+        }
         setClosingError(result.error || "Failed to commit daily cash closing.");
         return;
       }
@@ -172,6 +169,20 @@ export default function PaymentsPage() {
     } finally {
       setIsSubmittingClosing(false);
     }
+  };
+
+  const handleClosingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClosingError(null);
+
+    if (!isBlindMode && variancePaise !== 0 && varianceReason.trim().length < 10) {
+      setClosingError(
+        "Variance explanation of at least 10 characters is required when counted cash differs from system cash."
+      );
+      return;
+    }
+
+    await executeClosingSubmission();
   };
 
   // Filter payments
@@ -197,7 +208,9 @@ export default function PaymentsPage() {
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <CsvActionIcon onExport={() => exportCsv("payments")} />
+          {hasUserPermission("CSV_EXPORT") && (
+            <CsvActionIcon onExport={() => exportCsv("payments")} />
+          )}
 
           <button
             type="button"
@@ -545,9 +558,9 @@ export default function PaymentsPage() {
               <button
                 type="button"
                 onClick={handleOpenClosingModal}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D2137] hover:bg-[#081625] text-white text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
               >
-                <Lock className="w-3.5 h-3.5 text-[#00A896]" />
+                <Lock className="w-3.5 h-3.5 text-white" />
                 Close Today&apos;s Drawer
               </button>
             </div>
@@ -620,9 +633,9 @@ export default function PaymentsPage() {
                       <button
                         type="button"
                         onClick={handleOpenClosingModal}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D2137] hover:bg-[#081625] text-white text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
                       >
-                        <Lock className="w-3.5 h-3.5 text-[#00A896]" />
+                        <Lock className="w-3.5 h-3.5 text-white" />
                         Close Today&apos;s Drawer
                       </button>
                     </div>
@@ -870,6 +883,17 @@ export default function PaymentsPage() {
           </form>
         </div>
       )}
+
+      <OwnerPinPromptModal
+        isOpen={showOwnerPinModal}
+        onClose={() => setShowOwnerPinModal(false)}
+        tenantId={currentTenantId}
+        userRole={currentRole}
+        scope="CASH_VARIANCE_OVERRIDE"
+        title="Approve Cash Variance Override"
+        description="Counted drawer cash differs from system total. Enter the Owner Security PIN to commit this daily closing."
+        onApproved={(overrideToken) => executeClosingSubmission(overrideToken)}
+      />
     </div>
   );
 }

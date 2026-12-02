@@ -1,9 +1,42 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
-import { hasPermission, hashPassword } from "@/lib/auth/session";
+import {
+  getSecurityContext,
+  verifyActiveSession,
+  contextHasPermission,
+  normalizeCanonicalRole,
+} from "@/lib/auth";
+import { generateTemporaryPassword, hashPassword } from "@/lib/auth/session";
+import {
+  resolveEffectivePermissions,
+  sanitizePermissionOverrides,
+} from "@/lib/auth/permissions";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import type { AuditLog, User, UserRole } from "@/types";
+import type { AuditLog, BranchAccessMode, User, UserRole } from "@/types";
+
+function formatStaffResponse(user: User) {
+  const canonicalRole = normalizeCanonicalRole(user.role);
+  const overrides = sanitizePermissionOverrides(user.permissionOverrides);
+  const branchAccessMode: BranchAccessMode =
+    user.branchAccessMode ??
+    (canonicalRole === "LIBRARY_OWNER" || canonicalRole === "PLATFORM_ADMIN"
+      ? "MULTI_BRANCH"
+      : "LOCKED");
+
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    role: user.role,
+    canonicalRole,
+    tenantId: user.tenantId,
+    defaultBranchId: user.defaultBranchId ?? null,
+    branchAccessMode,
+    permissionOverrides: overrides ?? {},
+    effectivePermissions: resolveEffectivePermissions(canonicalRole, overrides),
+    status: user.status,
+  };
+}
 
 export async function GET(request: Request) {
   const sec = getSecurityContext(request);
@@ -14,9 +47,18 @@ export async function GET(request: Request) {
     );
   }
 
+  const active = await verifyActiveSession(sec);
+  if (!active.active) {
+    return NextResponse.json(
+      { error: active.error ?? "Session revoked" },
+      { status: 401 }
+    );
+  }
+
   if (
-    !hasPermission(sec.canonicalRole, "SETTINGS_MODIFY") &&
-    sec.canonicalRole !== "LIBRARY_MANAGER"
+    !contextHasPermission(sec, "STAFF_VIEW") &&
+    !contextHasPermission(sec, "STAFF_MANAGE") &&
+    !contextHasPermission(sec, "SETTINGS_MODIFY")
   ) {
     return NextResponse.json(
       { error: "Forbidden: insufficient permissions to view staff accounts." },
@@ -27,16 +69,13 @@ export async function GET(request: Request) {
   const db = await getDatabase();
   const staff = (db.users ?? [])
     .filter((u) => u.tenantId === sec.tenantId)
-    .map((u) => ({
-      id: u.id,
-      email: u.email,
-      fullName: u.fullName,
-      role: u.role,
-      tenantId: u.tenantId,
-      status: u.status,
-    }));
+    .map(formatStaffResponse);
 
-  return NextResponse.json({ tenantId: sec.tenantId, staff });
+  const branches = (db.branches ?? [])
+    .filter((b) => b.tenantId === sec.tenantId && b.isActive)
+    .map((b) => ({ id: b.id, name: b.name, code: b.code, isDefault: b.isDefault }));
+
+  return NextResponse.json({ tenantId: sec.tenantId, staff, branches });
 }
 
 export async function POST(request: Request) {
@@ -48,20 +87,34 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!hasPermission(sec.canonicalRole, "SETTINGS_MODIFY")) {
+  const active = await verifyActiveSession(sec);
+  if (!active.active) {
     return NextResponse.json(
-      { error: "Forbidden: only owners can invite staff." },
+      { error: active.error ?? "Session revoked" },
+      { status: 401 }
+    );
+  }
+
+  if (
+    !contextHasPermission(sec, "STAFF_MANAGE") &&
+    !contextHasPermission(sec, "SETTINGS_MODIFY")
+  ) {
+    return NextResponse.json(
+      { error: "Forbidden: insufficient permissions to invite staff." },
       { status: 403 }
     );
   }
 
   return withRouteMutex(async () => {
-    const body = (await request.json()) as {
+    const body = (await request.json().catch(() => ({}))) as {
       fullName?: string;
       email?: string;
       phone?: string;
       role?: UserRole;
       password?: string;
+      defaultBranchId?: string | null;
+      branchAccessMode?: BranchAccessMode;
+      permissionOverrides?: Record<string, boolean>;
     };
 
     const fullName = body.fullName?.trim();
@@ -76,12 +129,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const assignedRole: UserRole =
+    const requestedRole: UserRole =
       body.role === "LIBRARY_MANAGER" ||
       body.role === "LIBRARY_OWNER" ||
       body.role === "FRONT_DESK_OPERATOR"
         ? body.role
         : "FRONT_DESK_OPERATOR";
+
+    if (
+      requestedRole === "LIBRARY_OWNER" &&
+      sec.canonicalRole !== "LIBRARY_OWNER" &&
+      sec.canonicalRole !== "PLATFORM_ADMIN"
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: only Library Owners can invite another Owner." },
+        { status: 403 }
+      );
+    }
 
     const db = await getDatabase();
     const users = db.users ?? [];
@@ -99,13 +163,35 @@ export async function POST(request: Request) {
       );
     }
 
+    const defaultBranch = (db.branches ?? []).find(
+      (b) => b.tenantId === sec.tenantId && b.isDefault
+    );
+    const branchAccessMode: BranchAccessMode =
+      body.branchAccessMode === "MULTI_BRANCH" || body.branchAccessMode === "LOCKED"
+        ? body.branchAccessMode
+        : requestedRole === "LIBRARY_OWNER"
+        ? "MULTI_BRANCH"
+        : "LOCKED";
+
+    const assignedBranchId =
+      body.defaultBranchId === null
+        ? null
+        : body.defaultBranchId?.trim() || defaultBranch?.id || null;
+
+    const cleanOverrides = sanitizePermissionOverrides(body.permissionOverrides);
+    const plainPassword = body.password?.trim() || generateTemporaryPassword();
+
     const newUser: User = {
       id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       email: contactEmail,
       fullName,
-      role: assignedRole,
+      role: requestedRole,
       tenantId: sec.tenantId,
-      passwordHash: hashPassword(body.password || "studyspace123"),
+      defaultBranchId: assignedBranchId,
+      branchAccessMode,
+      permissionOverrides: cleanOverrides,
+      passwordHash: hashPassword(plainPassword),
+      tokenVersion: 0,
       status: "ACTIVE",
     };
 
@@ -118,8 +204,15 @@ export async function POST(request: Request) {
       action: "SETTINGS_UPDATE",
       entityType: "TENANT",
       entityId: newUser.id,
-      details: `Invited staff member ${fullName} (${assignedRole})`,
-      afterState: { id: newUser.id, email: newUser.email, role: assignedRole },
+      details: `Invited staff member ${fullName} (${requestedRole}, branchMode=${branchAccessMode})`,
+      afterState: {
+        id: newUser.id,
+        email: newUser.email,
+        role: requestedRole,
+        defaultBranchId: assignedBranchId,
+        branchAccessMode,
+        permissionOverrides: cleanOverrides ?? {},
+      },
       timestamp: new Date().toISOString(),
     };
 
@@ -130,14 +223,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: true,
-        user: {
-          id: newUser.id,
-          email: newUser.email,
-          fullName: newUser.fullName,
-          role: newUser.role,
-          tenantId: newUser.tenantId,
-          status: newUser.status,
-        },
+        temporaryPassword: body.password ? undefined : plainPassword,
+        user: formatStaffResponse(newUser),
       },
       { status: 201 }
     );
@@ -153,26 +240,38 @@ export async function PATCH(request: Request) {
     );
   }
 
-  if (!hasPermission(sec.canonicalRole, "SETTINGS_MODIFY")) {
+  const active = await verifyActiveSession(sec);
+  if (!active.active) {
     return NextResponse.json(
-      { error: "Forbidden: only owners can modify or revoke staff." },
+      { error: active.error ?? "Session revoked" },
+      { status: 401 }
+    );
+  }
+
+  if (
+    !contextHasPermission(sec, "STAFF_MANAGE") &&
+    !contextHasPermission(sec, "SETTINGS_MODIFY")
+  ) {
+    return NextResponse.json(
+      { error: "Forbidden: insufficient permissions to modify or revoke staff." },
       { status: 403 }
     );
   }
 
   return withRouteMutex(async () => {
-    const body = (await request.json()) as {
+    const body = (await request.json().catch(() => ({}))) as {
       userId?: string;
       status?: "ACTIVE" | "INACTIVE";
       role?: UserRole;
+      defaultBranchId?: string | null;
+      branchAccessMode?: BranchAccessMode;
+      permissionOverrides?: Record<string, boolean> | null;
       revokeSessions?: boolean;
+      resetPassword?: boolean;
     };
 
     if (!body.userId) {
-      return NextResponse.json(
-        { error: "userId is required." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "userId is required." }, { status: 400 });
     }
 
     const db = await getDatabase();
@@ -189,22 +288,100 @@ export async function PATCH(request: Request) {
     }
 
     const before = users[idx];
+    const beforeCanonical = normalizeCanonicalRole(before.role);
+
+    // Prevent non-owner from altering an Owner account or promoting anyone to Owner
+    if (
+      sec.canonicalRole !== "LIBRARY_OWNER" &&
+      sec.canonicalRole !== "PLATFORM_ADMIN" &&
+      (beforeCanonical === "LIBRARY_OWNER" ||
+        beforeCanonical === "PLATFORM_ADMIN" ||
+        body.role === "LIBRARY_OWNER" ||
+        body.role === "PLATFORM_ADMIN")
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: only Library Owners can modify or assign Owner accounts." },
+        { status: 403 }
+      );
+    }
+
+    const nextRole = body.role ?? before.role;
+    const nextCanonical = normalizeCanonicalRole(nextRole);
+    const nextStatus = body.status ?? before.status;
+
+    // Guard against removing or deactivating the last active Owner of the tenant
+    if (
+      beforeCanonical === "LIBRARY_OWNER" &&
+      before.status === "ACTIVE" &&
+      (nextStatus === "INACTIVE" || nextCanonical !== "LIBRARY_OWNER")
+    ) {
+      const activeOwnersCount = users.filter(
+        (u) =>
+          u.tenantId === sec.tenantId &&
+          u.status === "ACTIVE" &&
+          normalizeCanonicalRole(u.role) === "LIBRARY_OWNER"
+      ).length;
+
+      if (activeOwnersCount <= 1) {
+        return NextResponse.json(
+          {
+            error:
+              "Cannot deactivate or demote the last active Library Owner. Assign another Owner first.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const nextOverrides =
+      body.permissionOverrides === null
+        ? undefined
+        : body.permissionOverrides !== undefined
+        ? sanitizePermissionOverrides(body.permissionOverrides)
+        : before.permissionOverrides;
+
+    let newTemporaryPassword: string | undefined;
+    let nextPasswordHash = before.passwordHash;
+    if (body.resetPassword) {
+      newTemporaryPassword = generateTemporaryPassword();
+      nextPasswordHash = hashPassword(newTemporaryPassword);
+    }
+
     const shouldBumpTokenVersion =
-      Boolean(body.revokeSessions) || body.status === "INACTIVE";
+      Boolean(body.revokeSessions) ||
+      Boolean(body.resetPassword) ||
+      nextStatus === "INACTIVE" ||
+      nextCanonical !== beforeCanonical ||
+      body.permissionOverrides !== undefined ||
+      body.branchAccessMode !== undefined;
+
     const updated: User = {
       ...before,
-      status: body.status ?? before.status,
-      role: body.role ?? before.role,
+      status: nextStatus,
+      role: nextRole,
+      defaultBranchId:
+        body.defaultBranchId !== undefined
+          ? body.defaultBranchId
+          : before.defaultBranchId,
+      branchAccessMode:
+        body.branchAccessMode !== undefined
+          ? body.branchAccessMode
+          : before.branchAccessMode,
+      permissionOverrides: nextOverrides,
+      passwordHash: nextPasswordHash,
       tokenVersion: shouldBumpTokenVersion
         ? (before.tokenVersion ?? 0) + 1
         : before.tokenVersion ?? 0,
     };
+
     users[idx] = updated;
     db.users = users;
 
     const actionDesc = body.revokeSessions
       ? `Revoked all active sessions for ${updated.fullName}`
-      : `Updated staff ${updated.fullName} (status=${updated.status}, role=${updated.role})`;
+      : body.resetPassword
+      ? `Reset password & rotated sessions for ${updated.fullName}`
+      : `Updated staff ${updated.fullName} (role=${updated.role}, status=${updated.status})`;
 
     const auditEntry: AuditLog = {
       id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -216,11 +393,20 @@ export async function PATCH(request: Request) {
       entityType: "TENANT",
       entityId: updated.id,
       details: actionDesc,
-      beforeState: { status: before.status, role: before.role },
+      beforeState: {
+        status: before.status,
+        role: before.role,
+        defaultBranchId: before.defaultBranchId ?? null,
+        branchAccessMode: before.branchAccessMode ?? null,
+        permissionOverrides: before.permissionOverrides ?? {},
+      },
       afterState: {
         status: updated.status,
         role: updated.role,
-        sessionsRevoked: Boolean(body.revokeSessions),
+        defaultBranchId: updated.defaultBranchId ?? null,
+        branchAccessMode: updated.branchAccessMode ?? null,
+        permissionOverrides: updated.permissionOverrides ?? {},
+        sessionsRevoked: Boolean(body.revokeSessions || body.resetPassword),
       },
       timestamp: new Date().toISOString(),
     };
@@ -230,15 +416,9 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({
       success: true,
-      sessionsRevoked: Boolean(body.revokeSessions),
-      user: {
-        id: updated.id,
-        email: updated.email,
-        fullName: updated.fullName,
-        role: updated.role,
-        tenantId: updated.tenantId,
-        status: updated.status,
-      },
+      sessionsRevoked: Boolean(shouldBumpTokenVersion),
+      temporaryPassword: newTemporaryPassword,
+      user: formatStaffResponse(updated),
     });
   });
 }

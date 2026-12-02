@@ -10,7 +10,12 @@ import {
   upsertIdempotencyRecord,
 } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { getSecurityContext, isBlindClosingRole } from "@/lib/auth";
+import {
+  getSecurityContext,
+  verifyActiveSession,
+  contextHasPermission,
+  verifyOwnerOverrideGrant,
+} from "@/lib/auth";
 import {
   computeSystemCashBreakdownPaise,
   evaluateDailyClosing,
@@ -43,6 +48,13 @@ export async function GET(request: Request) {
         { status: 403 }
       );
     }
+    const active = await verifyActiveSession(context);
+    if (!active.active) {
+      return NextResponse.json(
+        { success: false, error: active.error || "Session revoked" },
+        { status: 401 }
+      );
+    }
 
     const url = new URL(request.url);
     const dateParam = url.searchParams.get("date");
@@ -59,7 +71,7 @@ export async function GET(request: Request) {
     const dailyClosings = db.dailyClosings || [];
     const closingForDate = dailyClosings.find((c) => c.date === targetDate) || null;
     const alreadyClosed = closingForDate !== null;
-    const blindMode = isBlindClosingRole(context.role);
+    const blindMode = !contextHasPermission(context, "DAILY_CASH_TOTAL_VIEW");
 
     const expectedSummary =
       blindMode && !alreadyClosed
@@ -95,6 +107,13 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { success: false, error: context.authError || "Access Denied: Invalid user role." },
           { status: 403 }
+        );
+      }
+      const active = await verifyActiveSession(context);
+      if (!active.active) {
+        return NextResponse.json(
+          { success: false, error: active.error || "Session revoked" },
+          { status: 401 }
         );
       }
 
@@ -162,6 +181,26 @@ export async function POST(request: Request) {
           },
           { status: 400 }
         );
+      }
+
+      if (evaluation.variancePaise !== 0 && !context.isOwnerOrAdmin) {
+        const override = await verifyOwnerOverrideGrant(context, {
+          overrideToken:
+            typeof body.ownerOverrideToken === "string" ? body.ownerOverrideToken : undefined,
+          ownerPin: typeof body.ownerPin === "string" ? body.ownerPin : undefined,
+        });
+        if (override.configured && !override.granted) {
+          return NextResponse.json(
+            {
+              success: false,
+              requiresOwnerPin: true,
+              error:
+                override.error ||
+                "Owner Security PIN authorization required for cash variance override.",
+            },
+            { status: 403 }
+          );
+        }
       }
 
       const nowIso = new Date().toISOString();

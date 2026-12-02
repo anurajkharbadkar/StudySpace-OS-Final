@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
+import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { parseAndValidateStudentCsv } from "@/lib/domain/bulk-import";
@@ -7,13 +7,11 @@ import { generateStudentCode } from "@/lib/domain/receipt-sequence";
 import type { AuditLog, Student } from "@/types";
 
 export async function POST(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
-    return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
-    );
+  const auth = await authorizeRequest(request, "ADMISSION_CREATE");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {

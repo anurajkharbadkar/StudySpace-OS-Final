@@ -36,6 +36,7 @@ export default function StudentsDirectoryPage() {
     hydrationError,
     retryHydration,
     exportCsv,
+    hasUserPermission,
     showToast,
   } = useStudySpace();
 
@@ -108,18 +109,26 @@ export default function StudentsDirectoryPage() {
         inlineOnMobile
         actions={
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <CsvActionIcon
-              onImport={() => setShowBulkImport(true)}
-              onExport={() => exportCsv("students")}
-            />
-            <Link
-              href="/admissions/new"
-              className="h-[40px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span className="sm:hidden">Admit</span>
-              <span className="hidden sm:inline">New Admission</span>
-            </Link>
+            {hasUserPermission("CSV_EXPORT") && (
+              <CsvActionIcon
+                onImport={
+                  hasUserPermission("ADMISSION_CREATE")
+                    ? () => setShowBulkImport(true)
+                    : undefined
+                }
+                onExport={() => exportCsv("students")}
+              />
+            )}
+            {hasUserPermission("ADMISSION_CREATE") && (
+              <Link
+                href="/admissions/new"
+                className="h-[40px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Admit</span>
+                <span className="hidden sm:inline">New Admission</span>
+              </Link>
+            )}
           </div>
         }
       />
