@@ -18,7 +18,7 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
     const moneyLink = screen.getByRole("link", { name: /Money/i });
     const moreBtn = screen.getByRole("button", { name: /More/i });
 
-    expect(homeLink.getAttribute("href")).toBe("/");
+    expect(homeLink.getAttribute("href")).toBe("/dashboard");
     expect(membersLink.getAttribute("href")).toBe("/students");
     expect(seatsLink.getAttribute("href")).toBe("/seats");
     expect(seatsLink.getAttribute("aria-current")).toBe("page");

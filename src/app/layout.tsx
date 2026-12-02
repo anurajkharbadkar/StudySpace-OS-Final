@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
-import { StudySpaceProvider } from "@/context/StudySpaceContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
-import AppShell from "@/components/layout/AppShell";
+import AppFrame from "@/components/layout/AppFrame";
 
 export const metadata: Metadata = {
-  title: "StudySpace OS — Study Library Management System",
-  description: "Next-generation operating system for reading rooms and study libraries.",
+  title: "StudySpace OS — Operating System for Reading Rooms & Study Libraries",
+  description:
+    "Manage multi-shift seat maps, UPI fee collection, daily cash closing, anti-proxy QR attendance, and multi-branch study libraries from one platform.",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var k="studyspace_theme";var t=localStorage.getItem(k)||"light";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;if(d){r.classList.add("dark");r.style.colorScheme="dark";}else{r.classList.remove("dark");r.style.colorScheme="light";}}catch(e){}})();`;
@@ -26,9 +26,7 @@ export default function RootLayout({
         </Script>
         <ThemeProvider>
           <LanguageProvider>
-            <StudySpaceProvider>
-              <AppShell>{children}</AppShell>
-            </StudySpaceProvider>
+            <AppFrame>{children}</AppFrame>
           </LanguageProvider>
         </ThemeProvider>
       </body>

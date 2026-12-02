@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
+  LayoutDashboard,
   UserPlus,
   Grid3X3,
   CheckSquare,
@@ -89,6 +90,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
 
   // Navigation actions
   const navActions = [
+    { label: "Operations Dashboard", icon: LayoutDashboard, href: "/dashboard", category: "Navigation" },
     { label: "New Student Admission", icon: UserPlus, href: "/admissions/new", category: "Actions" },
     { label: "Attendance Terminal (Fast Check-in/out)", icon: CheckSquare, href: "/attendance", category: "Actions" },
     { label: "Interactive Seat Map", icon: Grid3X3, href: "/seats", category: "Navigation" },

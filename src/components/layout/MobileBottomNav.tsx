@@ -21,7 +21,7 @@ export function MobileBottomNav({
   const { t } = useLanguage();
 
   const tabs = [
-    { label: t.nav.home, href: "/", icon: LayoutDashboard },
+    { label: t.nav.home, href: "/dashboard", icon: LayoutDashboard },
     { label: t.nav.members, href: "/students", icon: Users },
     { label: t.nav.seats, href: "/seats", icon: Grid3X3 },
     { label: t.nav.money, href: "/payments", icon: CreditCard },
@@ -34,10 +34,7 @@ export function MobileBottomNav({
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
-        const isActive =
-          tab.href === "/"
-            ? pathname === "/"
-            : pathname.startsWith(tab.href);
+        const isActive = pathname.startsWith(tab.href);
 
         return (
           <Link

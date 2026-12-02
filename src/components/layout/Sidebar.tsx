@@ -50,7 +50,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   }> = [
     {
       name: "Dashboard",
-      href: "/",
+      href: "/dashboard",
       icon: LayoutDashboard,
     },
     {
@@ -206,7 +206,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
               aria-label="Current Shift"
               value={activeShift?.id || selectedShiftId}
               onChange={(e) => setSelectedShiftId(e.target.value)}
-              className="bg-transparent text-white font-semibold font-mono tabular-nums text-xs text-right truncate max-w-[140px] cursor-pointer rounded px-1 py-0.5 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00A896]"
+              className="bg-transparent text-white font-semibold font-mono tabular-nums text-xs text-right min-w-0 flex-1 cursor-pointer rounded px-1 py-0.5 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00A896]"
             >
               {shifts.map((s) => (
                 <option key={s.id} value={s.id} className="bg-[#0D2137] text-white">

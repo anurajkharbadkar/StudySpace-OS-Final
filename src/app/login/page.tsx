@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Lock, Mail, AlertTriangle, ArrowRight } from "lucide-react";
 
@@ -39,7 +40,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       setError("Network error while signing in. Please try again.");
@@ -137,12 +138,21 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold transition-colors cursor-pointer"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold transition-colors cursor-pointer"
           >
             <span>{isSubmitting ? "Signing in..." : "Sign In"}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
+
+        <div className="pt-2 border-t border-slate-100 text-center">
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center min-h-[36px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
+          >
+            Back to StudySpace OS website
+          </Link>
+        </div>
       </div>
     </div>
   );

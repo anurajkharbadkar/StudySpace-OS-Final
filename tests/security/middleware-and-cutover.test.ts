@@ -32,8 +32,8 @@ describe("Sprint 8: Middleware Auth & PostgreSQL Runtime Cutover", () => {
     expect(resetRes.status).toBe(403);
   });
 
-  it("allows public endpoints (/login, /api/auth/login, /api/health) without session cookie", async () => {
-    for (const path of ["/login", "/api/auth/login", "/api/health"]) {
+  it("allows public endpoints (/, /login, /api/auth/login, /api/health, /api/leads) without session cookie", async () => {
+    for (const path of ["/", "/login", "/api/auth/login", "/api/health", "/api/leads"]) {
       const res = await evaluateMiddlewareAuth(
         new Request(`http://localhost${path}`),
         { nodeEnv: "production", enforceAuth: true }
@@ -49,12 +49,14 @@ describe("Sprint 8: Middleware Auth & PostgreSQL Runtime Cutover", () => {
     );
     expect(apiRes.status).toBe(401);
 
-    const uiRes = await evaluateMiddlewareAuth(
-      new Request("http://localhost/seats"),
-      { nodeEnv: "production", enforceAuth: true }
-    );
-    expect(uiRes.status).toBe(307);
-    expect(uiRes.headers.get("location")).toBe("http://localhost/login");
+    for (const protectedPath of ["/dashboard", "/seats"]) {
+      const uiRes = await evaluateMiddlewareAuth(
+        new Request(`http://localhost${protectedPath}`),
+        { nodeEnv: "production", enforceAuth: true }
+      );
+      expect(uiRes.status).toBe(307);
+      expect(uiRes.headers.get("location")).toBe("http://localhost/login");
+    }
   });
 
   it("allows authenticated requests carrying a valid signed studyspace_session cookie", async () => {

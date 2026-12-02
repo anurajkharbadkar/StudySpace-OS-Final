@@ -3,10 +3,12 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE_NAME = "studyspace_session";
 
 const PUBLIC_PATHS = new Set([
+  "/",
   "/login",
   "/api/auth/login",
   "/api/auth/logout",
   "/api/health",
+  "/api/leads",
 ]);
 
 function getEdgeSessionSecret(): string {
