@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { StudySpaceProvider } from "@/context/StudySpaceContext";
 import AppShell from "@/components/layout/AppShell";
 
-const STANDALONE_ROUTES = new Set(["/", "/login"]);
+const STANDALONE_ROUTES = new Set(["/", "/login", "/privacy"]);
 
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

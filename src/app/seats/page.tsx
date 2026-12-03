@@ -77,6 +77,42 @@ export default function SeatMapPage() {
   } | null>(null);
   const [isCheckingVacant, setIsCheckingVacant] = useState(false);
 
+  const handleFindVacant = useCallback(async () => {
+    setIsCheckingVacant(true);
+    try {
+      const res = await fetch(
+        `/api/seats/vacant?shiftId=${encodeURIComponent(selectedShiftId)}&startDate=${encodeURIComponent(vacantDate)}&endDate=${encodeURIComponent(vacantDate)}&floor=${selectedFloor}`,
+        {
+          headers: {
+            "x-tenant-id": currentTenantId,
+            "x-user-role": currentRole,
+          },
+        }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          vacantCount: number;
+          vacantSeats: Array<{ seatCode: string }>;
+        };
+        setVacantResult({
+          vacantCount: data.vacantCount,
+          codes: data.vacantSeats.map((s) => s.seatCode),
+        });
+      }
+    } finally {
+      setIsCheckingVacant(false);
+    }
+  }, [selectedShiftId, vacantDate, selectedFloor, currentTenantId, currentRole]);
+
+  useEffect(() => {
+    if (!showVacantFinder) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowVacantFinder(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showVacantFinder]);
+
   const currentShift = shifts.find((sh) => sh.id === selectedShiftId) || shifts[0];
   const rawFloorSeats = seats.filter((s) => s.floor === selectedFloor);
   const floorSeats = [
@@ -409,7 +445,6 @@ export default function SeatMapPage() {
       <PageHeader
         title="Seat Map"
         icon={Grid3X3}
-        inlineOnMobile
         actions={
           <>
             {!isEditing && (
@@ -432,7 +467,7 @@ export default function SeatMapPage() {
               <button
                 type="button"
                 onClick={handleStartEdit}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#0D2137] text-xs font-semibold shadow-2xs cursor-pointer"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#0D2137] text-xs font-semibold cursor-pointer"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A896]" />
                 <span>Customize</span>
@@ -533,90 +568,19 @@ export default function SeatMapPage() {
                 aria-label="Vacant slot date"
                 value={vacantDate}
                 onChange={(e) => setVacantDate(e.target.value)}
-                className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+                className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] focus:outline-hidden focus:border-[#00A896]"
               />
               <button
                 type="button"
                 disabled={isCheckingVacant}
-                onClick={async () => {
-                  setIsCheckingVacant(true);
-                  try {
-                    const res = await fetch(
-                      `/api/seats/vacant?shiftId=${encodeURIComponent(selectedShiftId)}&startDate=${encodeURIComponent(vacantDate)}&endDate=${encodeURIComponent(vacantDate)}&floor=${selectedFloor}`,
-                      {
-                        headers: {
-                          "x-tenant-id": currentTenantId,
-                          "x-user-role": currentRole,
-                        },
-                      }
-                    );
-                    if (res.ok) {
-                      const data = (await res.json()) as {
-                        vacantCount: number;
-                        vacantSeats: Array<{ seatCode: string }>;
-                      };
-                      setVacantResult({
-                        vacantCount: data.vacantCount,
-                        codes: data.vacantSeats.map((s) => s.seatCode),
-                      });
-                    }
-                  } finally {
-                    setIsCheckingVacant(false);
-                  }
-                }}
-                className="h-[38px] px-3.5 rounded-xl border border-[#00A896] bg-white text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                onClick={() => void handleFindVacant()}
+                className="h-[38px] px-3.5 rounded-xl border border-[#00A896] bg-white text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isCheckingVacant ? "Checking..." : "Find Vacant"}
               </button>
             </div>
           )}
         </div>
-
-        {/* Collapsible Mobile Vacant-Slot Finder (SEAT-10) */}
-        {activeTab === "map" && !isEditing && showVacantFinder && (
-          <div className="sm:hidden flex items-center gap-2 w-full">
-            <input
-              type="date"
-              aria-label="Vacant slot date"
-              value={vacantDate}
-              onChange={(e) => setVacantDate(e.target.value)}
-              className="flex-1 min-w-0 h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
-            />
-            <button
-              type="button"
-              disabled={isCheckingVacant}
-              onClick={async () => {
-                setIsCheckingVacant(true);
-                try {
-                  const res = await fetch(
-                    `/api/seats/vacant?shiftId=${encodeURIComponent(selectedShiftId)}&startDate=${encodeURIComponent(vacantDate)}&endDate=${encodeURIComponent(vacantDate)}&floor=${selectedFloor}`,
-                    {
-                      headers: {
-                        "x-tenant-id": currentTenantId,
-                        "x-user-role": currentRole,
-                      },
-                    }
-                  );
-                  if (res.ok) {
-                    const data = (await res.json()) as {
-                      vacantCount: number;
-                      vacantSeats: Array<{ seatCode: string }>;
-                    };
-                    setVacantResult({
-                      vacantCount: data.vacantCount,
-                      codes: data.vacantSeats.map((s) => s.seatCode),
-                    });
-                  }
-                } finally {
-                  setIsCheckingVacant(false);
-                }
-              }}
-              className="h-[38px] px-4 rounded-xl border border-[#00A896] bg-white text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {isCheckingVacant ? "Checking..." : "Find Vacant"}
-            </button>
-          </div>
-        )}
       </div>
 
       {vacantResult && activeTab === "map" && !isEditing && (
@@ -795,6 +759,120 @@ export default function SeatMapPage() {
           seat={inspectedSeat}
           onToggleMaintenance={handleToggleMaintenance}
         />
+      )}
+
+      {/* Mobile Find Vacant Bottom Sheet */}
+      {showVacantFinder && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0D2137]/50 backdrop-blur-xs p-0 sm:p-4"
+          onClick={() => setShowVacantFinder(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Find Vacant Seats"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom-4 duration-200"
+          >
+            <div
+              aria-hidden="true"
+              className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700 mx-auto sm:hidden"
+            />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#0D2137] dark:text-slate-100">
+                  Find Vacant Seats
+                </h3>
+                <p className="text-xs text-[#5E7279] dark:text-slate-400 mt-0.5">
+                  Check upcoming availability by date, shift, and floor.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowVacantFinder(false)}
+                aria-label="Close"
+                className="min-w-[44px] min-h-[44px] -mt-1 -mr-2 flex items-center justify-center rounded-xl text-[#64748B] hover:text-[#0D2137] hover:bg-[#F1F5F9] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  Target Date
+                </label>
+                <input
+                  type="date"
+                  aria-label="Vacant slot date"
+                  value={vacantDate}
+                  onChange={(e) => setVacantDate(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs font-mono text-[#0D2137] dark:text-slate-100 focus:outline-hidden focus:border-[#00A896]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  Shift
+                </label>
+                <SelectDropdown
+                  fullWidth
+                  value={selectedShiftId}
+                  onChange={(e) => setSelectedShiftId(e.target.value)}
+                  aria-label="Vacant sheet shift"
+                >
+                  {shifts.map((sh) => (
+                    <option key={sh.id} value={sh.id}>
+                      {sh.name} ({sh.startTime} - {sh.endTime})
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  Floor
+                </label>
+                <SegmentedControl
+                  ariaLabel="Vacant sheet floor"
+                  value={selectedFloor}
+                  onChange={(f) => setSelectedFloor(f)}
+                  fullWidthOnMobile
+                  options={[
+                    { value: 1, label: "Floor 1" },
+                    { value: 2, label: "Floor 2" },
+                  ]}
+                />
+              </div>
+            </div>
+
+            {vacantResult && (
+              <div className="p-3.5 rounded-xl bg-[#E6F7F5] border border-[#99E2D8] text-xs text-[#006B60] space-y-1">
+                <p className="font-semibold">
+                  {vacantResult.vacantCount} vacant seat(s) on{" "}
+                  <span className="font-mono">{vacantDate}</span>
+                </p>
+                {vacantResult.codes.length > 0 && (
+                  <p className="font-mono text-[11px] leading-relaxed">
+                    {vacantResult.codes.slice(0, 18).join(", ")}
+                    {vacantResult.codes.length > 18
+                      ? ` +${vacantResult.codes.length - 18} more`
+                      : ""}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={isCheckingVacant}
+              onClick={() => void handleFindVacant()}
+              className="w-full min-h-[46px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
+            >
+              {isCheckingVacant ? "Checking availability..." : "Find Vacant"}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
