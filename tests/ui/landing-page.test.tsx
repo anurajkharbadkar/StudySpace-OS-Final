@@ -1,11 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 import LandingPage from "@/app/page";
+
+const mockPush = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+  }),
+}));
 
 describe("LandingPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockPush.mockReset();
   });
 
   it("renders hero, interactive tabs, ₹499/₹999/₹1,999 pricing + add-ons, and avoids forbidden glyphs", () => {
@@ -39,44 +48,10 @@ describe("LandingPage", () => {
     expect(container.textContent).not.toMatch(/[·→]/);
   });
 
-  it("opens lead-capture modal pre-selected to clicked pricing tier and submits cleanly", async () => {
-    const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ success: true, leadId: "LD-TEST123" }), {
-        status: 201,
-        headers: { "Content-Type": "application/json" },
-      })
-    );
-
+  it("routes pricing CTA clicks to /start-trial with pre-selected plan", () => {
     render(<LandingPage />);
 
     fireEvent.click(screen.getByRole("button", { name: /Start Growth Trial/i }));
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toBeDefined();
-
-    const planSelect = screen.getByLabelText(/Plan \/ Service Interest/i) as HTMLSelectElement;
-    expect(planSelect.value).toBe("GROWTH_999");
-
-    fireEvent.change(screen.getByLabelText(/Your Name/i), {
-      target: { value: "Vikram Joshi" },
-    });
-    fireEvent.change(screen.getByLabelText(/WhatsApp \/ Mobile/i), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.change(screen.getByLabelText(/Library \/ Abhyasika Name/i), {
-      target: { value: "Vidya Study Point" },
-    });
-    fireEvent.change(screen.getByLabelText(/^City$/i), {
-      target: { value: "Pune" },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Book Free Setup & Trial/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Reference ID: LD-TEST123/i)).toBeDefined();
-    });
-    expect(fetchSpy).toHaveBeenCalledWith(
-      "/api/leads",
-      expect.objectContaining({ method: "POST" })
-    );
+    expect(mockPush).toHaveBeenCalledWith("/start-trial?plan=GROWTH_999&mode=demo");
   });
 });

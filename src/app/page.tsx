@@ -1,41 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
+import { useRouter } from "next/navigation";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { CapabilitiesAndComparison } from "@/components/landing/CapabilitiesAndComparison";
 import { ProductShowcaseSection } from "@/components/landing/ProductShowcaseSection";
 import { PricingAndFaqSection } from "@/components/landing/PricingAndFaqSection";
-import {
-  LeadCaptureModal,
-  type PlanInterestCode,
-} from "@/components/landing/LeadCaptureModal";
+import type { PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 
 export default function LandingPage() {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<PlanInterestCode>("DEMO");
+  const router = useRouter();
 
-  const openModalWithPlan = (plan: PlanInterestCode) => {
-    setSelectedPlan(plan);
-    setModalOpen(true);
+  const navigateToTrial = (plan: PlanInterestCode) => {
+    const mode = plan === "DEMO" ? "trial" : "demo";
+    router.push(`/start-trial?plan=${plan}&mode=${mode}`);
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0D2137] dark:text-slate-100">
-      <LandingNavbar onOpenLeadModal={() => openModalWithPlan("DEMO")} />
+      <LandingNavbar onOpenLeadModal={() => navigateToTrial("DEMO")} />
 
       <main className="flex-1">
-        <HeroSection onOpenLeadModal={() => openModalWithPlan("DEMO")} />
+        <HeroSection onOpenLeadModal={() => navigateToTrial("DEMO")} />
         <CapabilitiesAndComparison />
         <ProductShowcaseSection />
-        <PricingAndFaqSection onSelectPlan={openModalWithPlan} />
+        <PricingAndFaqSection onSelectPlan={navigateToTrial} />
       </main>
-
-      <LeadCaptureModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        defaultPlan={selectedPlan}
-      />
     </div>
   );
 }
