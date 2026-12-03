@@ -14,10 +14,12 @@ export async function POST(request: Request) {
       email?: string;
       password?: string;
       tenantId?: string;
+      tenantCode?: string;
     };
 
     const email = body.email?.trim().toLowerCase();
     const password = body.password ?? "";
+    const rawTenantCode = body.tenantCode?.trim().toUpperCase();
     if (!email || !password) {
       return NextResponse.json(
         { error: "Email and password are required." },
@@ -43,11 +45,34 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
-    const user = (db.users ?? []).find(
+    let resolvedTenantId = body.tenantId?.trim() || undefined;
+    if (!resolvedTenantId && rawTenantCode) {
+      const matchedTenant = (db.tenants ?? []).find(
+        (t) =>
+          t.id.toUpperCase() === rawTenantCode ||
+          t.receiptPrefix.toUpperCase() === rawTenantCode
+      );
+      if (!matchedTenant) {
+        return NextResponse.json(
+          { error: "Library code not found. Leave blank or verify your code." },
+          { status: 404 }
+        );
+      }
+      resolvedTenantId = matchedTenant.id;
+    }
+
+    const matchingUsers = (db.users ?? []).filter(
       (u) =>
         u.email.toLowerCase() === email &&
-        (!body.tenantId || u.tenantId === body.tenantId)
+        (!resolvedTenantId || u.tenantId === resolvedTenantId)
     );
+    if (matchingUsers.length > 1 && !resolvedTenantId) {
+      return NextResponse.json(
+        { error: "Multiple libraries found for this email. Please enter your Library Code." },
+        { status: 409 }
+      );
+    }
+    const user = matchingUsers[0];
 
     if (!user) {
       return NextResponse.json(

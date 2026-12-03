@@ -5,6 +5,7 @@ const SESSION_COOKIE_NAME = "studyspace_session";
 const PUBLIC_PATHS = new Set([
   "/",
   "/login",
+  "/privacy",
   "/api/auth/login",
   "/api/auth/logout",
   "/api/health",

@@ -9,7 +9,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantId, setTenantId] = useState("tenant-apex");
+  const [tenantCode, setTenantCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -30,7 +30,7 @@ export default function LoginPage() {
         body: JSON.stringify({
           email: email.trim(),
           password,
-          tenantId,
+          ...(tenantCode.trim() ? { tenantCode: tenantCode.trim() } : {}),
         }),
       });
 
@@ -51,7 +51,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-6">
+      <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#00A896] text-white flex items-center justify-center">
             <Building2 className="w-5 h-5" />
@@ -77,31 +77,13 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div>
             <label
-              htmlFor="login-tenant"
-              className="block font-semibold text-slate-700 mb-1"
-            >
-              Library Branch / Tenant
-            </label>
-            <select
-              id="login-tenant"
-              value={tenantId}
-              onChange={(e) => setTenantId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:border-[#00A896]"
-            >
-              <option value="tenant-apex">Apex Study Library (APX)</option>
-              <option value="tenant-zenith">Zenith Reading Hall (ZNT)</option>
-            </select>
-          </div>
-
-          <div>
-            <label
               htmlFor="login-email"
               className="block font-semibold text-slate-700 mb-1"
             >
               Staff Email
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="login-email"
                 type="email"
@@ -109,7 +91,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="owner@apexlibrary.in"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
               />
             </div>
           </div>
@@ -122,7 +104,7 @@ export default function LoginPage() {
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="login-password"
                 type="password"
@@ -130,9 +112,26 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
               />
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="login-tenant-code"
+              className="block font-semibold text-slate-700 mb-1"
+            >
+              Library Code <span className="font-normal text-slate-400">(optional)</span>
+            </label>
+            <input
+              id="login-tenant-code"
+              type="text"
+              value={tenantCode}
+              onChange={(e) => setTenantCode(e.target.value)}
+              placeholder="e.g. APX or ZNT"
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-300 font-mono uppercase text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+            />
           </div>
 
           <button
@@ -148,7 +147,7 @@ export default function LoginPage() {
         <div className="pt-2 border-t border-slate-100 text-center">
           <Link
             href="/"
-            className="inline-flex items-center justify-center min-h-[36px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
+            className="inline-flex items-center justify-center min-h-[44px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
           >
             Back to StudySpace OS website
           </Link>
