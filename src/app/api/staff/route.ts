@@ -9,6 +9,7 @@ import { generateTemporaryPassword, hashPassword } from "@/lib/auth/session";
 import {
   resolveEffectivePermissions,
   sanitizePermissionOverrides,
+  type PermissionAction,
 } from "@/lib/auth/permissions";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
@@ -179,6 +180,22 @@ export async function POST(request: Request) {
         : body.defaultBranchId?.trim() || defaultBranch?.id || null;
 
     const cleanOverrides = sanitizePermissionOverrides(body.permissionOverrides);
+    if (
+      sec.canonicalRole !== "LIBRARY_OWNER" &&
+      sec.canonicalRole !== "PLATFORM_ADMIN" &&
+      cleanOverrides
+    ) {
+      const forbiddenGrant = Object.entries(cleanOverrides).some(
+        ([action, allowed]) =>
+          allowed === true && !contextHasPermission(sec, action as PermissionAction)
+      );
+      if (forbiddenGrant) {
+        return NextResponse.json(
+          { error: "Forbidden: cannot grant permissions you do not possess." },
+          { status: 403 }
+        );
+      }
+    }
     const plainPassword = body.password?.trim() || generateTemporaryPassword();
 
     const newUser: User = {
@@ -339,6 +356,29 @@ export async function PATCH(request: Request) {
         : body.permissionOverrides !== undefined
         ? sanitizePermissionOverrides(body.permissionOverrides)
         : before.permissionOverrides;
+
+    if (
+      sec.canonicalRole !== "LIBRARY_OWNER" &&
+      sec.canonicalRole !== "PLATFORM_ADMIN" &&
+      body.permissionOverrides !== undefined
+    ) {
+      if (before.id === sec.userId) {
+        return NextResponse.json(
+          { error: "Forbidden: cannot modify your own permission overrides." },
+          { status: 403 }
+        );
+      }
+      const forbiddenGrant = Object.entries(nextOverrides ?? {}).some(
+        ([action, allowed]) =>
+          allowed === true && !contextHasPermission(sec, action as PermissionAction)
+      );
+      if (forbiddenGrant) {
+        return NextResponse.json(
+          { error: "Forbidden: cannot grant permissions you do not possess." },
+          { status: 403 }
+        );
+      }
+    }
 
     let newTemporaryPassword: string | undefined;
     let nextPasswordHash = before.passwordHash;

@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext, requireRole } from "@/lib/auth";
+import { authorizeRequest, requireRole } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { AuditLog, Branch } from "@/types";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   const db = await getDatabase();
   const branches = (db.branches ?? []).filter(
@@ -26,7 +27,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const sec = getSecurityContext(request);
+  const auth = await authorizeRequest(request, "SETTINGS_MODIFY");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const sec = auth.context;
   const roleCheck = requireRole(sec, ["LIBRARY_OWNER", "PLATFORM_ADMIN"]);
   if (!roleCheck.authorized) {
     return NextResponse.json(
@@ -115,7 +120,11 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const sec = getSecurityContext(request);
+  const auth = await authorizeRequest(request, "SETTINGS_MODIFY");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const sec = auth.context;
   const roleCheck = requireRole(sec, ["LIBRARY_OWNER", "PLATFORM_ADMIN"]);
   if (!roleCheck.authorized) {
     return NextResponse.json(

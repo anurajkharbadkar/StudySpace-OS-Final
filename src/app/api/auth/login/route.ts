@@ -54,8 +54,8 @@ export async function POST(request: Request) {
       );
       if (!matchedTenant) {
         return NextResponse.json(
-          { error: "Library code not found. Leave blank or verify your code." },
-          { status: 404 }
+          { error: "Invalid email or password." },
+          { status: 401 }
         );
       }
       resolvedTenantId = matchedTenant.id;

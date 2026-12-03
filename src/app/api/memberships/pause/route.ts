@@ -2,12 +2,19 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { assertTenantIsolation } from "@/lib/auth";
+import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import type { PauseRecord } from "@/types";
 
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
     try {
+      const auth = await authorizeRequest(request, "ADMISSION_CREATE");
+      if (!auth.authorized) {
+        return NextResponse.json(
+          { success: false, error: auth.error },
+          { status: auth.status }
+        );
+      }
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body || typeof body !== "object") {
         return NextResponse.json(

@@ -18,6 +18,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
 
@@ -64,6 +65,15 @@ export default function ReportsPage() {
   const totalSeats = seats.length;
   const occupiedSeats = seats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
   const occupancyRate = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
+
+  if (!hasUserPermission("REPORTS_FINANCIAL_VIEW") && !hasUserPermission("CSV_EXPORT")) {
+    return (
+      <AccessRestrictedCard
+        title="Reports Access Restricted"
+        description="Your role does not currently have permission to view financial reports or CSV exports."
+      />
+    );
+  }
 
   const exportRows = [
     {

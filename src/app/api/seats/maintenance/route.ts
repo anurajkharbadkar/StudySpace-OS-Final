@@ -7,7 +7,7 @@ import type { Seat } from "@/types";
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
     try {
-      const auth = await authorizeRequest(request);
+      const auth = await authorizeRequest(request, "SEAT_LAYOUT_EDIT");
       if (!auth.authorized) {
         return NextResponse.json(
           { success: false, error: auth.error },

@@ -24,6 +24,7 @@ import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { ExpenseCategory } from "@/types";
 import {
   formatExpenseCategoryLabel,
@@ -133,6 +134,15 @@ export default function ExpensesPage() {
         return <Badge variant="neutral">{cat}</Badge>;
     }
   };
+
+  if (!hasUserPermission("EXPENSE_CREATE") && !hasUserPermission("REPORTS_FINANCIAL_VIEW")) {
+    return (
+      <AccessRestrictedCard
+        title="Expenses Access Restricted"
+        description="Your role does not currently have permission to view or record facility expenses."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

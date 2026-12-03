@@ -1,19 +1,23 @@
 import { NextResponse } from "next/server";
 import { getTenantDatabase } from "@/lib/db";
-import { getSecurityContext } from "@/lib/auth";
+import { authorizeRequest } from "@/lib/auth";
 import { paiseToRupees } from "@/lib/money";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { computeDuesAgeing } from "@/lib/domain/dues-ageing";
 
 export async function GET(request: Request) {
   try {
-    const context = getSecurityContext(request);
-    if (!context.isAuthorized) {
+    const auth = await authorizeRequest(request, [
+      "REPORTS_FINANCIAL_VIEW",
+      "CSV_EXPORT",
+    ]);
+    if (!auth.authorized) {
       return NextResponse.json(
-        { success: false, error: context.authError || "Access Denied: Invalid user role." },
-        { status: 403 }
+        { success: false, error: auth.error },
+        { status: auth.status }
       );
     }
+    const context = auth.context;
 
     const db = await getTenantDatabase(context.tenantId);
 

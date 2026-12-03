@@ -259,7 +259,7 @@ export function contextHasPermission(
 
 export async function authorizeRequest(
   request?: Request,
-  requiredPermission?: PermissionAction
+  requiredPermission?: PermissionAction | PermissionAction[]
 ): Promise<
   | { authorized: true; context: RequestSecurityContext }
   | { authorized: false; status: number; error: string }
@@ -285,12 +285,20 @@ export async function authorizeRequest(
     };
   }
 
-  if (requiredPermission && !contextHasPermission(context, requiredPermission)) {
-    return {
-      authorized: false,
-      status: 403,
-      error: `Forbidden: Role '${context.role}' lacks '${requiredPermission}' permission.`,
-    };
+  if (requiredPermission) {
+    const requiredList = Array.isArray(requiredPermission)
+      ? requiredPermission
+      : [requiredPermission];
+    const hasAny = requiredList.some((perm) =>
+      contextHasPermission(context, perm)
+    );
+    if (!hasAny) {
+      return {
+        authorized: false,
+        status: 403,
+        error: `Forbidden: Role '${context.role}' lacks '${requiredList.join("' or '")}' permission.`,
+      };
+    }
   }
 
   return { authorized: true, context };

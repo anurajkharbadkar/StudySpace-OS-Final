@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
+import { authorizeRequest } from "@/lib/auth";
 import { getTenantDatabase } from "@/lib/db";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
@@ -12,13 +12,14 @@ function getIstTodayDate(): string {
 }
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "SEAT_ALLOCATE");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   const { searchParams } = new URL(request.url);
   const shiftId = searchParams.get("shiftId")?.trim() || "MORN";

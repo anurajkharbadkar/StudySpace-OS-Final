@@ -17,6 +17,7 @@ import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 
 interface AdminTenantRow {
   id: string;
@@ -39,7 +40,8 @@ interface HealthSummary {
 }
 
 export default function PlatformAdminPage() {
-  const { currentTenantId, showToast } = useStudySpace();
+  const { currentTenantId, hasUserPermission, showToast } = useStudySpace();
+  const canManageTenants = hasUserPermission("TENANT_MANAGE");
   const [tenants, setTenants] = useState<AdminTenantRow[]>([]);
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,7 @@ export default function PlatformAdminPage() {
   }, [currentTenantId]);
 
   useEffect(() => {
+    if (!canManageTenants) return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) void loadData();
@@ -89,7 +92,7 @@ export default function PlatformAdminPage() {
     return () => {
       active = false;
     };
-  }, [loadData]);
+  }, [canManageTenants, loadData]);
 
   const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,6 +175,15 @@ export default function PlatformAdminPage() {
       showToast("Failed to delete tenant.", "error");
     }
   };
+
+  if (!canManageTenants) {
+    return (
+      <AccessRestrictedCard
+        title="Platform Admin Access Required"
+        description="Only Platform Admin accounts can provision or manage SaaS tenants."
+      />
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl">

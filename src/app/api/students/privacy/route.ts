@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext, requireRole } from "@/lib/auth";
+import { authorizeRequest, requireRole } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { AuditLog } from "@/types";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "STUDENT_PII_UNMASK");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   const { searchParams } = new URL(request.url);
   const studentId = searchParams.get("studentId")?.trim();
@@ -51,7 +52,14 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const sec = getSecurityContext(request);
+  const auth = await authorizeRequest(request, "ADMISSION_CREATE");
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status }
+    );
+  }
+  const sec = auth.context;
   const roleCheck = requireRole(sec, [
     "LIBRARY_OWNER",
     "LIBRARY_MANAGER",
@@ -138,7 +146,14 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const sec = getSecurityContext(request);
+  const auth = await authorizeRequest(request, "ADMISSION_CREATE");
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status }
+    );
+  }
+  const sec = auth.context;
   const roleCheck = requireRole(sec, [
     "LIBRARY_OWNER",
     "LIBRARY_MANAGER",

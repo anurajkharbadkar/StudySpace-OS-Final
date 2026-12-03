@@ -1,23 +1,15 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
-import { hasPermission } from "@/lib/auth/session";
+import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { AuditLog, Tenant } from "@/types";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "TENANT_MANAGE");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
-    );
-  }
-
-  if (!hasPermission(sec.canonicalRole, "TENANT_MANAGE")) {
-    return NextResponse.json(
-      { error: "Forbidden: PLATFORM_ADMIN role required." },
-      { status: 403 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
 
@@ -71,20 +63,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "TENANT_MANAGE");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
-
-  if (!hasPermission(sec.canonicalRole, "TENANT_MANAGE")) {
-    return NextResponse.json(
-      { error: "Forbidden: PLATFORM_ADMIN role required." },
-      { status: 403 }
-    );
-  }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {
@@ -151,20 +137,14 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "TENANT_MANAGE");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
-
-  if (!hasPermission(sec.canonicalRole, "TENANT_MANAGE")) {
-    return NextResponse.json(
-      { error: "Forbidden: PLATFORM_ADMIN role required." },
-      { status: 403 }
-    );
-  }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {
@@ -221,20 +201,14 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "TENANT_MANAGE");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
-
-  if (!hasPermission(sec.canonicalRole, "TENANT_MANAGE")) {
-    return NextResponse.json(
-      { error: "Forbidden: PLATFORM_ADMIN role required." },
-      { status: 403 }
-    );
-  }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {

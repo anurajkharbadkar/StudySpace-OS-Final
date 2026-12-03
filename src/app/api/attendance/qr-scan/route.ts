@@ -9,7 +9,7 @@ import {
   upsertIdempotencyRecord,
 } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { getSecurityContext, assertTenantIsolation } from "@/lib/auth";
+import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import { verifyQrToken } from "@/lib/domain/qr-token";
 import {
   calculateSessionOverstay,
@@ -34,13 +34,14 @@ function getIstCurrentTime12h(): string {
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
     try {
-      const context = getSecurityContext(request);
-      if (!context.isAuthorized) {
+      const auth = await authorizeRequest(request, "ATTENDANCE_PUNCH");
+      if (!auth.authorized) {
         return NextResponse.json(
-          { success: false, error: context.authError || "Access Denied: Invalid user role." },
-          { status: 403 }
+          { success: false, error: auth.error },
+          { status: auth.status }
         );
       }
+      const context = auth.context;
 
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body || typeof body !== "object") {

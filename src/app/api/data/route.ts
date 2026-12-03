@@ -1,13 +1,48 @@
 import { NextResponse } from "next/server";
-import { getDatabase, saveDatabase } from "@/lib/db";
+import { getTenantDatabase, saveDatabase } from "@/lib/db";
+import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
-    const db = await getDatabase();
+    const auth = await authorizeRequest(request);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { success: false, error: auth.error },
+        { status: auth.status }
+      );
+    }
+    const sec = auth.context;
+    const tenantDb = await getTenantDatabase(sec.tenantId);
+
+    // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)
+    const safeSnapshot = {
+      tenantId: sec.tenantId,
+      branches: tenantDb.branches ?? [],
+      seats: tenantDb.seats,
+      shifts: tenantDb.shifts,
+      plans: tenantDb.plans,
+      students: tenantDb.students,
+      memberships: tenantDb.memberships,
+      payments: tenantDb.payments,
+      attendance: tenantDb.attendance,
+      attendances: tenantDb.attendances,
+      activeSessions: tenantDb.activeSessions,
+      dailyClosings: tenantDb.dailyClosings,
+      expenses: tenantDb.expenses ?? [],
+      roomLayouts: tenantDb.roomLayouts ?? [],
+      lockers: tenantDb.lockers ?? [],
+      waitlist: tenantDb.waitlist ?? [],
+      consentRecords: tenantDb.consentRecords ?? [],
+      auditLogs: contextHasPermission(sec, "AUDIT_VIEW")
+        ? tenantDb.auditLogs ?? []
+        : [],
+      lastUpdated: tenantDb.lastUpdated,
+    };
+
     return NextResponse.json({
       success: true,
-      data: db,
-      ...db,
+      data: safeSnapshot,
+      ...safeSnapshot,
     });
   } catch (error) {
     return NextResponse.json(
@@ -19,10 +54,18 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await authorizeRequest(request, "TENANT_MANAGE");
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { success: false, error: auth.error },
+        { status: auth.status }
+      );
+    }
+
     const body = await request.json();
     const payload = body.data || body;
     await saveDatabase(payload);
-    const updated = await getDatabase();
+    const updated = await getTenantDatabase(auth.context.tenantId);
     return NextResponse.json({
       success: true,
       data: updated,

@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
-import { hasPermission } from "@/lib/auth/session";
+import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { rupeesToPaise } from "@/lib/money";
 import type { AuditLog, Locker, LockerKeyStatus } from "@/types";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   const db = await getDatabase();
   const lockers = (db.lockers ?? []).filter(
@@ -24,20 +24,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "SETTINGS_MODIFY");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
-
-  if (!hasPermission(sec.canonicalRole, "SETTINGS_MODIFY")) {
-    return NextResponse.json(
-      { error: "Forbidden: only owners can generate lockers." },
-      { status: 403 }
-    );
-  }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {
@@ -101,13 +95,14 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, "LOCKER_MANAGE");
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {

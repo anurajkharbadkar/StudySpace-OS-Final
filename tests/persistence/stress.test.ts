@@ -232,7 +232,10 @@ describe('Milestone 1 Empirical Adversarial Stress Test Suite', () => {
     const routePromises = Array.from({ length: concurrency }, async (_, i) => {
       const mockReq = new Request('http://localhost:3000/api/data', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': 'PLATFORM_ADMIN',
+        },
         body: JSON.stringify({
           data: {
             lastUpdated: `Route-Test-${i}`,
@@ -296,7 +299,12 @@ describe('Milestone 1 Empirical Adversarial Stress Test Suite', () => {
     expect(cleanPristine.students.length).toBeGreaterThanOrEqual(10);
 
     // Route handler reset verification
-    const apiResetRes = await resetPostHandler();
+    const apiResetRes = await resetPostHandler(
+      new Request('http://localhost:3000/api/reset', {
+        method: 'POST',
+        headers: { 'x-user-role': 'PLATFORM_ADMIN' },
+      })
+    );
     const apiResetJson = await apiResetRes.json();
     expect(apiResetRes.status).toBe(200);
     expect(apiResetJson.success).toBe(true);

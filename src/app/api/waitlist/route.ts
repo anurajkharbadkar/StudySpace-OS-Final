@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
+import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { normalizeIndianPhone } from "@/lib/domain/bulk-import";
 import type { AuditLog, SeatZone, WaitlistEntry, WaitlistStatus } from "@/types";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   const db = await getDatabase();
   const entries = (db.waitlist ?? []).filter(
@@ -22,13 +23,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, ["LOCKER_MANAGE", "ADMISSION_CREATE"]);
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {
@@ -89,13 +91,14 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const sec = getSecurityContext(request);
-  if (!sec.isAuthorized) {
+  const auth = await authorizeRequest(request, ["LOCKER_MANAGE", "ADMISSION_CREATE"]);
+  if (!auth.authorized) {
     return NextResponse.json(
-      { error: sec.authError ?? "Unauthorized" },
-      { status: 401 }
+      { error: auth.error },
+      { status: auth.status }
     );
   }
+  const sec = auth.context;
 
   return withRouteMutex(async () => {
     const body = (await request.json()) as {

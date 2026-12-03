@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTenantDatabase } from "@/lib/db";
-import { getSecurityContext } from "@/lib/auth";
+import { authorizeRequest } from "@/lib/auth";
 import { createCsvResponse, type CsvCellValue } from "@/lib/csv";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import { rupeesToPaise } from "@/lib/money";
@@ -19,13 +19,14 @@ function getIstTodayDate(): string {
 
 export async function GET(request: Request) {
   try {
-    const context = getSecurityContext(request);
-    if (!context.isAuthorized) {
+    const auth = await authorizeRequest(request, "CSV_EXPORT");
+    if (!auth.authorized) {
       return NextResponse.json(
-        { success: false, error: context.authError || "Access Denied: Invalid user role." },
-        { status: 403 }
+        { success: false, error: auth.error },
+        { status: auth.status }
       );
     }
+    const context = auth.context;
 
     const url = new URL(request.url);
     const statusParam = url.searchParams.get("status")?.trim().toUpperCase() || undefined;

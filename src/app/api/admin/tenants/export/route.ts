@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext, requireRole } from "@/lib/auth";
+import { authorizeRequest, requireRole } from "@/lib/auth";
 import { getTenantDatabase } from "@/lib/db";
 
 export async function GET(request: Request) {
-  const sec = getSecurityContext(request);
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status }
+    );
+  }
+  const sec = auth.context;
   const roleCheck = requireRole(sec, ["LIBRARY_OWNER", "PLATFORM_ADMIN"]);
   if (!roleCheck.authorized) {
     return NextResponse.json(

@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
-import { getSecurityContext } from "@/lib/auth";
+import { authorizeRequest } from "@/lib/auth";
 import { generateQrToken } from "@/lib/domain/qr-token";
 
 export async function GET(request?: Request) {
   try {
-    const context = getSecurityContext(request);
-    if (!context.isAuthorized) {
+    const auth = await authorizeRequest(request, "ATTENDANCE_PUNCH");
+    if (!auth.authorized) {
       return NextResponse.json(
-        { success: false, error: context.authError || "Access Denied: Invalid user role." },
-        { status: 403 }
+        { success: false, error: auth.error },
+        { status: auth.status }
       );
     }
+    const context = auth.context;
 
     const issued = generateQrToken(context.tenantId);
 

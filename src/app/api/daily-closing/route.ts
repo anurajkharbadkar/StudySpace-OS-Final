@@ -11,8 +11,7 @@ import {
 } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
-  getSecurityContext,
-  verifyActiveSession,
+  authorizeRequest,
   contextHasPermission,
   verifyOwnerOverrideGrant,
 } from "@/lib/auth";
@@ -41,20 +40,14 @@ function isValidIsoCalendarDate(value: string): boolean {
 
 export async function GET(request: Request) {
   try {
-    const context = getSecurityContext(request);
-    if (!context.isAuthorized) {
+    const auth = await authorizeRequest(request);
+    if (!auth.authorized) {
       return NextResponse.json(
-        { success: false, error: context.authError || "Access Denied: Invalid user role." },
-        { status: 403 }
+        { success: false, error: auth.error },
+        { status: auth.status }
       );
     }
-    const active = await verifyActiveSession(context);
-    if (!active.active) {
-      return NextResponse.json(
-        { success: false, error: active.error || "Session revoked" },
-        { status: 401 }
-      );
-    }
+    const context = auth.context;
 
     const url = new URL(request.url);
     const dateParam = url.searchParams.get("date");
@@ -102,20 +95,14 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
     try {
-      const context = getSecurityContext(request);
-      if (!context.isAuthorized) {
+      const auth = await authorizeRequest(request, "DAILY_CLOSING_BLIND");
+      if (!auth.authorized) {
         return NextResponse.json(
-          { success: false, error: context.authError || "Access Denied: Invalid user role." },
-          { status: 403 }
+          { success: false, error: auth.error },
+          { status: auth.status }
         );
       }
-      const active = await verifyActiveSession(context);
-      if (!active.active) {
-        return NextResponse.json(
-          { success: false, error: active.error || "Session revoked" },
-          { status: 401 }
-        );
-      }
+      const context = auth.context;
 
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       if (!body || typeof body !== "object") {
