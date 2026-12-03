@@ -32,6 +32,7 @@ import {
 } from "./mock-data";
 import { rupeesToPaise, paiseToRupees } from "./money";
 import { backfillDefaultBranches } from "./domain/reconciliation";
+import { loadFromPostgres, saveToPostgres } from "./db/pg-store";
 
 const DB_DIR = process.env.VERCEL
   ? "/tmp/studyspace-data"
@@ -343,6 +344,76 @@ export function createInitialDatabase(): StudySpaceDatabase {
   return normalizeDatabaseRecord(raw);
 }
 
+function hashInitialPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+/**
+ * Generates a clean production database with zero mock tenants/students/seats.
+ * Seeds only the PLATFORM_ADMIN account so new libraries self-onboard via /start-trial.
+ */
+export function createCleanProductionDatabase(): StudySpaceDatabase {
+  const platformAdminTemplate = INITIAL_USERS.find(
+    (u) => u.role === "PLATFORM_ADMIN"
+  );
+  const platformAdmin = {
+    id: platformAdminTemplate?.id || "usr-platform-admin",
+    email: platformAdminTemplate?.email || "admin@studyspaceos.com",
+    fullName: platformAdminTemplate?.fullName || "Platform Admin",
+    role: "PLATFORM_ADMIN" as const,
+    tenantId: "platform",
+    passwordHash: hashInitialPassword(
+      process.env.PLATFORM_ADMIN_PASSWORD || "studyspace123"
+    ),
+    tokenVersion: 0,
+    status: "ACTIVE" as const,
+  };
+
+  const raw: StudySpaceDatabase = {
+    tenants: [],
+    leads: [],
+    branches: [],
+    consentRecords: [],
+    users: [platformAdmin],
+    seats: [],
+    students: [],
+    memberships: [],
+    attendances: [],
+    attendance: [],
+    payments: [],
+    activeSessions: [],
+    dailyClosings: [],
+    shifts: [],
+    plans: [],
+    expenses: [],
+    auditLogs: [],
+    seatAssignments: [],
+    roomLayouts: [],
+    lockers: [],
+    waitlist: [],
+    pauseRecords: [],
+    idempotencyRecords: [],
+    counters: {
+      receipts: {},
+      studentCodes: {},
+    },
+    lastUpdated: new Date().toISOString(),
+  };
+
+  return normalizeDatabaseRecord(raw);
+}
+
+function shouldUsePostgresStore(): boolean {
+  return Boolean(
+    process.env.DATABASE_URL &&
+      process.env.DATABASE_URL.trim() &&
+      !process.env.VITEST &&
+      process.env.NODE_ENV !== "test"
+  );
+}
+
 // In-memory cache & timestamp tracking for rehydration
 let memoryCache: StudySpaceDatabase | null = null;
 let lastLoadedMtimeMs = 0;
@@ -411,11 +482,37 @@ async function loadFromDisk(): Promise<StudySpaceDatabase> {
 }
 
 /**
- * Retrieves full database snapshot, rehydrating from disk as needed.
+ * Rehydrates database from Supabase PostgreSQL (when configured) or local disk.
+ */
+async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
+  if (shouldUsePostgresStore()) {
+    if (memoryCache) {
+      return memoryCache;
+    }
+    const remotePayload = await loadFromPostgres();
+    if (remotePayload) {
+      const normalized = normalizeDatabaseRecord(remotePayload);
+      memoryCache = normalized;
+      return normalized;
+    }
+    const initial =
+      process.env.SEED_MOCK_DATA === "true"
+        ? createInitialDatabase()
+        : createCleanProductionDatabase();
+    await saveToPostgres(initial);
+    memoryCache = initial;
+    return initial;
+  }
+
+  return loadFromDisk();
+}
+
+/**
+ * Retrieves full database snapshot, rehydrating from Supabase or disk as needed.
  */
 export async function getDatabase(): Promise<StudySpaceDatabase> {
   return withMutex(async () => {
-    return loadFromDisk();
+    return loadDatabaseInternal();
   });
 }
 
@@ -425,13 +522,13 @@ export async function getDatabase(): Promise<StudySpaceDatabase> {
 export const loadDatabase = getDatabase;
 
 /**
- * Persists full or partial database update atomically to disk and in-memory cache.
+ * Persists full or partial database update atomically to Supabase or disk and in-memory cache.
  */
 export async function saveDatabase(
   data: Partial<StudySpaceDatabase> | StudySpaceDatabase
 ): Promise<void> {
   return withMutex(async () => {
-    const current = await loadFromDisk();
+    const current = await loadDatabaseInternal();
 
     const attendanceRecords =
       data.attendance || data.attendances || current.attendance || current.attendances;
@@ -453,7 +550,11 @@ export async function saveDatabase(
 
     const normalized = normalizeDatabaseRecord(merged);
 
-    await atomicWriteFile(normalized);
+    if (shouldUsePostgresStore()) {
+      await saveToPostgres(normalized);
+    } else {
+      await atomicWriteFile(normalized);
+    }
     memoryCache = normalized;
   });
 }
