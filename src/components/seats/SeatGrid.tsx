@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { DoorOpen, Monitor, Columns3, Lock, GripVertical } from "lucide-react";
 import type { LayoutCellType, RoomLayout, Seat } from "@/types";
 import { SeatCard } from "./SeatCard";
+import { ElasticSeatCanvas } from "./ElasticSeatCanvas";
 import { SeatStatusFilterType } from "./SeatFilterBar";
 import {
   deriveDefaultRoomLayoutFromSeats,
@@ -162,11 +163,12 @@ export function SeatGrid({
           </p>
         </div>
       ) : (
-        <div
-          data-testid="seat-grid"
-          className="scroll-x w-full max-w-full pb-2 [--seat-w:64px] sm:[--seat-w:72px] [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:[mask-image:none]"
-        >
-          <div className="inline-flex flex-col gap-2 min-w-max">
+        <ElasticSeatCanvas disabledPan={isEditing}>
+          <div
+            data-testid="seat-grid"
+            className="w-full max-w-full"
+          >
+            <div className="inline-flex flex-col gap-2 min-w-max">
             {Array.from({ length: displayRows }, (_, r) => {
               const rowLabel = String.fromCharCode(65 + (r % 26));
               return (
@@ -335,8 +337,9 @@ export function SeatGrid({
                 </div>
               );
             })}
+            </div>
           </div>
-        </div>
+        </ElasticSeatCanvas>
       )}
     </div>
   );
