@@ -127,9 +127,17 @@ export async function POST(request: Request) {
   return withRouteMutex(async () => {
     const db = await getDatabase();
     const users = db.users ?? [];
-    if (users.some((u) => u.email.toLowerCase() === email)) {
+    if (
+      users.some(
+        (u) =>
+          u.email.toLowerCase() === email ||
+          (hasValidPhone &&
+            ((u.phone && u.phone.replace(/\D/g, "") === normalizedPhone) ||
+              u.email.replace(/\D/g, "") === normalizedPhone))
+      )
+    ) {
       return NextResponse.json(
-        { error: "An account with this email already exists. Please sign in instead." },
+        { error: "An account with this email or mobile number already exists. Please sign in instead." },
         { status: 409 }
       );
     }
@@ -213,6 +221,7 @@ export async function POST(request: Request) {
     const ownerUser: User = {
       id: `usr-${tenantId}-owner`,
       email,
+      ...(normalizedPhone ? { phone: normalizedPhone } : {}),
       fullName,
       role: "LIBRARY_OWNER",
       tenantId,

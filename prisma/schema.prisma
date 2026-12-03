@@ -94,6 +94,7 @@ model User {
   tenantId        String
   defaultBranchId String?
   email           String
+  phone           String   @default("")
   name            String
   passwordHash    String
   role            Role     @default(FRONT_DESK_OPERATOR)
@@ -107,6 +108,7 @@ model User {
 
   @@unique([tenantId, email])
   @@index([tenantId])
+  @@index([phone])
 }
 
 model Branch {

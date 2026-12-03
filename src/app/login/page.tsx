@@ -18,7 +18,7 @@ export default function LoginPage() {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError("Please enter both email and password.");
+      setError("Please enter your email or mobile number and password.");
       return;
     }
 
@@ -84,17 +84,17 @@ export default function LoginPage() {
               htmlFor="login-email"
               className="block font-semibold text-slate-700 mb-1"
             >
-              Staff Email
+              Email or Mobile Number
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="login-email"
-                type="email"
-                autoComplete="email"
+                type="text"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@apexlibrary.in"
+                placeholder="owner@apexlibrary.in or 9876543210"
                 className="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
               />
             </div>

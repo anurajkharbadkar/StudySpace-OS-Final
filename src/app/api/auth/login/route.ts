@@ -66,7 +66,8 @@ export async function POST(request: Request) {
       (u) =>
         (u.email.toLowerCase() === email ||
           (loginDigits.length >= 10 &&
-            u.email.replace(/\D/g, "") === loginDigits)) &&
+            (u.email.replace(/\D/g, "") === loginDigits ||
+              (u.phone && u.phone.replace(/\D/g, "") === loginDigits)))) &&
         (!resolvedTenantId || u.tenantId === resolvedTenantId)
     );
     if (matchingUsers.length > 1 && !resolvedTenantId) {
