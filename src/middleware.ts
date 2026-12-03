@@ -6,6 +6,7 @@ const PUBLIC_PATHS = new Set([
   "/",
   "/login",
   "/start-trial",
+  "/request-demo",
   "/privacy",
   "/api/auth/login",
   "/api/auth/logout",

@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Lock, Mail, AlertTriangle, ArrowRight } from "lucide-react";
-import { LeadCaptureModal } from "@/components/landing/LeadCaptureModal";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,7 +12,6 @@ export default function LoginPage() {
   const [tenantCode, setTenantCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,13 +155,12 @@ export default function LoginPage() {
           >
             New library? Start 14-day free trial
           </Link>
-          <button
-            type="button"
-            onClick={() => setShowDemoModal(true)}
-            className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors cursor-pointer"
+          <Link
+            href="/request-demo"
+            className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors"
           >
             Request Guided Demo
-          </button>
+          </Link>
           <Link
             href="/"
             className="inline-flex items-center justify-center min-h-[36px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
@@ -172,12 +169,6 @@ export default function LoginPage() {
           </Link>
         </div>
       </div>
-
-      <LeadCaptureModal
-        isOpen={showDemoModal}
-        onClose={() => setShowDemoModal(false)}
-        defaultPlan="DEMO"
-      />
     </div>
   );
 }

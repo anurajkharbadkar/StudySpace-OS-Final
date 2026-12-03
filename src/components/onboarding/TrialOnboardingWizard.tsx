@@ -15,10 +15,7 @@ import {
   MapPin,
   ShieldCheck,
 } from "lucide-react";
-import {
-  LeadCaptureModal,
-  type PlanInterestCode,
-} from "@/components/landing/LeadCaptureModal";
+import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 
 interface TrialOnboardingWizardProps {
   initialPlan?: PlanInterestCode;
@@ -114,7 +111,6 @@ export function TrialOnboardingWizard({
   initialPlan = "DEMO",
 }: TrialOnboardingWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [showDemoModal, setShowDemoModal] = useState(false);
 
   // Step 1: Owner Account & Library
   const [libraryName, setLibraryName] = useState("");
@@ -460,13 +456,12 @@ export function TrialOnboardingWizard({
                   </button>
 
                   <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => setShowDemoModal(true)}
-                      className="min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors cursor-pointer"
+                    <Link
+                      href="/request-demo"
+                      className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors"
                     >
                       Need a walkthrough first? Request Guided Demo
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -705,13 +700,6 @@ export function TrialOnboardingWizard({
           </div>
         </div>
       </main>
-
-      {/* Simple Guided Demo Popup Modal */}
-      <LeadCaptureModal
-        isOpen={showDemoModal}
-        onClose={() => setShowDemoModal(false)}
-        defaultPlan={planInterest}
-      />
     </div>
   );
 }
