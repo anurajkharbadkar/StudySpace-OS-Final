@@ -156,6 +156,12 @@ export default function LoginPage() {
             New library? Start 14-day free trial
           </Link>
           <Link
+            href="/start-trial?mode=demo"
+            className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors"
+          >
+            Request Guided Demo
+          </Link>
+          <Link
             href="/"
             className="inline-flex items-center justify-center min-h-[36px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
           >
