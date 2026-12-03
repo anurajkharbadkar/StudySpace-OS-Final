@@ -27,6 +27,7 @@ import { LockersAndWaitlistPanel } from "@/components/seats/LockersAndWaitlistPa
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useSheetDragToDismiss } from "@/components/ui/useSheetDragToDismiss";
 import { deriveDefaultRoomLayoutFromSeats } from "@/lib/domain/seat-layout";
 
 export default function SeatMapPage() {
@@ -71,6 +72,9 @@ export default function SeatMapPage() {
     setVacantDate(new Date().toISOString().slice(0, 10));
   }, []);
   const [showVacantFinder, setShowVacantFinder] = useState(false);
+  const vacantSheetDrag = useSheetDragToDismiss(showVacantFinder, () =>
+    setShowVacantFinder(false)
+  );
   const [vacantResult, setVacantResult] = useState<{
     vacantCount: number;
     codes: string[];
@@ -772,12 +776,16 @@ export default function SeatMapPage() {
             aria-modal="true"
             aria-label="Find Vacant Seats"
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom-4 duration-200"
+            style={vacantSheetDrag.sheetStyle}
+            className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom-4 duration-200"
           >
             <div
               aria-hidden="true"
-              className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700 mx-auto sm:hidden"
-            />
+              {...vacantSheetDrag.handleProps}
+              className="py-2 -mx-2 flex justify-center touch-none select-none cursor-grab active:cursor-grabbing sm:hidden"
+            >
+              <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700" />
+            </div>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[#0D2137] dark:text-slate-100">

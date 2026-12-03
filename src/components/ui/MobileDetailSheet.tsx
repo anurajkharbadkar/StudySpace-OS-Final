@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { X, ChevronRight } from "lucide-react";
+import { useSheetDragToDismiss } from "./useSheetDragToDismiss";
 
 export interface DetailField {
   label: string;
@@ -47,6 +48,7 @@ export function MobileDetailSheet({
 }: MobileDetailSheetProps) {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [confirmingAction, setConfirmingAction] = useState<DetailSheetAction | null>(null);
+  const { sheetStyle, handleProps } = useSheetDragToDismiss(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) {
@@ -78,13 +80,17 @@ export function MobileDetailSheet({
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
+        style={sheetStyle}
+        className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
       >
-        {/* Mobile grab bar */}
+        {/* Mobile drag-to-dismiss grab handle */}
         <div
           aria-hidden="true"
-          className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700 mx-auto mb-3 sm:hidden"
-        />
+          {...handleProps}
+          className="py-2 -mx-2 mb-1 flex justify-center touch-none select-none cursor-grab active:cursor-grabbing sm:hidden"
+        >
+          <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700" />
+        </div>
 
         {/* Header */}
         <div className="flex items-start justify-between gap-3 mb-4">
