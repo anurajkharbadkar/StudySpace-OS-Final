@@ -16,22 +16,10 @@ const VALID_PLANS = new Set<PlanInterestCode>([
 function StartTrialContent() {
   const searchParams = useSearchParams();
   const rawPlan = searchParams.get("plan") as PlanInterestCode | null;
-  const rawMode = searchParams.get("mode");
-
   const initialPlan: PlanInterestCode =
     rawPlan && VALID_PLANS.has(rawPlan) ? rawPlan : "DEMO";
-  const initialMode: "TRIAL" | "CALLBACK" =
-    rawMode === "demo"
-      ? "CALLBACK"
-      : rawMode === "trial"
-      ? "TRIAL"
-      : initialPlan === "DEMO"
-      ? "TRIAL"
-      : "CALLBACK";
 
-  return (
-    <TrialOnboardingWizard initialPlan={initialPlan} initialMode={initialMode} />
-  );
+  return <TrialOnboardingWizard initialPlan={initialPlan} />;
 }
 
 export default function StartTrialPage() {

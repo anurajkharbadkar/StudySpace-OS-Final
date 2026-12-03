@@ -61,9 +61,12 @@ export async function POST(request: Request) {
       resolvedTenantId = matchedTenant.id;
     }
 
+    const loginDigits = email.replace(/\D/g, "");
     const matchingUsers = (db.users ?? []).filter(
       (u) =>
-        u.email.toLowerCase() === email &&
+        (u.email.toLowerCase() === email ||
+          (loginDigits.length >= 10 &&
+            u.email.replace(/\D/g, "") === loginDigits)) &&
         (!resolvedTenantId || u.tenantId === resolvedTenantId)
     );
     if (matchingUsers.length > 1 && !resolvedTenantId) {

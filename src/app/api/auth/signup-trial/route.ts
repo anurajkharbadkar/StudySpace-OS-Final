@@ -53,9 +53,12 @@ export async function POST(request: Request) {
   const libraryName =
     typeof body.libraryName === "string" ? body.libraryName.trim() : "";
   const city = typeof body.city === "string" ? body.city.trim() : "";
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
   const normalizedPhone = rawPhone.replace(/\D/g, "");
+  const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail);
+  const hasValidPhone = normalizedPhone.length >= 10 && normalizedPhone.length <= 15;
+  const email = hasValidEmail ? rawEmail : hasValidPhone ? normalizedPhone : "";
   const password = typeof body.password === "string" ? body.password : "";
   const seatCount = typeof body.seatCount === "string" ? body.seatCount.trim() : "1-50";
   const planInterest =
@@ -79,13 +82,19 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!hasValidEmail && !hasValidPhone) {
+    return NextResponse.json(
+      { error: "Please enter a valid mobile number or email address." },
+      { status: 400 }
+    );
+  }
+  if (rawEmail && !hasValidEmail) {
     return NextResponse.json(
       { error: "Please enter a valid email address." },
       { status: 400 }
     );
   }
-  if (normalizedPhone.length < 10 || normalizedPhone.length > 15) {
+  if (rawPhone && !hasValidPhone) {
     return NextResponse.json(
       { error: "Please enter a valid 10-digit mobile number." },
       { status: 400 }
