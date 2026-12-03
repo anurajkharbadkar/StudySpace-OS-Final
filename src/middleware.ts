@@ -16,13 +16,17 @@ const PUBLIC_PATHS = new Set([
 ]);
 
 function getEdgeSessionSecret(): string {
-  const secret = process.env.SESSION_SECRET || process.env.QR_TOKEN_SECRET;
+  const secret =
+    process.env.SESSION_SECRET ||
+    process.env.AUTH_SESSION_SECRET ||
+    process.env.QR_TOKEN_SECRET ||
+    process.env.ATTENDANCE_HMAC_SECRET;
   if (secret && secret.trim()) {
     return secret;
   }
   if (process.env.NODE_ENV === "production") {
     throw new Error(
-      "SESSION_SECRET (or QR_TOKEN_SECRET) must be configured in production."
+      "SESSION_SECRET (or AUTH_SESSION_SECRET / QR_TOKEN_SECRET) must be configured in production."
     );
   }
   return "studyspace-dev-session-secret-change-in-production";
