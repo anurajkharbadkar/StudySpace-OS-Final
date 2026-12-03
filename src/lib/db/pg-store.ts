@@ -6,15 +6,28 @@ let tableInitialized = false;
 
 function getPool(): Pool {
   if (!pool) {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString || !connectionString.trim()) {
+    const rawConnectionString = process.env.DATABASE_URL;
+    if (!rawConnectionString || !rawConnectionString.trim()) {
       throw new Error("DATABASE_URL is not configured.");
     }
     const isLocal =
-      connectionString.includes("localhost") ||
-      connectionString.includes("127.0.0.1");
+      rawConnectionString.includes("localhost") ||
+      rawConnectionString.includes("127.0.0.1");
+
+    // Strip sslmode from URL so pg Pool honors our explicit ssl config across pg v8/Supabase pooler
+    let cleanConnectionString = rawConnectionString.trim();
+    if (!isLocal) {
+      try {
+        const parsed = new URL(cleanConnectionString);
+        parsed.searchParams.delete("sslmode");
+        cleanConnectionString = parsed.toString();
+      } catch {
+        // Keep raw string if URL parsing fails
+      }
+    }
+
     pool = new Pool({
-      connectionString,
+      connectionString: cleanConnectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
       max: 5,
     });

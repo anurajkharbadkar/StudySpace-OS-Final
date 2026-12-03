@@ -1,51 +1,68 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
 
 interface ElasticSeatCanvasProps {
   children: React.ReactNode;
   disabledPan?: boolean;
+  headerLeft?: React.ReactNode;
+  fitTriggerKey?: string | number;
 }
 
-const MIN_SCALE = 0.6;
-const MAX_SCALE = 2.4;
-const SPRING_TRANSITION = "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)";
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 2.0;
+const OVERSCROLL_MARGIN = 48;
+const SPRING_TRANSITION = "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)";
 
-function clampElastic(value: number, min: number, max: number, stiffness = 0.32): number {
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
+function rubberBand(value: number, min: number, max: number, stiffness = 0.28): number {
   if (value < min) return min - (min - value) * stiffness;
   if (value > max) return max + (value - max) * stiffness;
   return value;
 }
 
 function getTouchDistance(t1: React.Touch, t2: React.Touch): number {
-  const dx = t1.clientX - t2.clientX;
-  const dy = t1.clientY - t2.clientY;
-  return Math.hypot(dx, dy);
+  return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
 }
 
-function getTouchMidpoint(t1: React.Touch, t2: React.Touch): { x: number; y: number } {
-  return {
-    x: (t1.clientX + t2.clientX) / 2,
-    y: (t1.clientY + t2.clientY) / 2,
-  };
+function getTouchMidpoint(
+  t1: React.Touch,
+  t2: React.Touch,
+  rect: DOMRect | undefined
+): { x: number; y: number } {
+  const cx = (t1.clientX + t2.clientX) / 2;
+  const cy = (t1.clientY + t2.clientY) / 2;
+  if (!rect) return { x: cx, y: cy };
+  return { x: cx - rect.left, y: cy - rect.top };
 }
 
 export function ElasticSeatCanvas({
   children,
   disabledPan = false,
+  headerLeft,
+  fitTriggerKey,
 }: ElasticSeatCanvasProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isAnimating, setIsAnimating] = useState(false);
 
-  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scaleRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  scaleRef.current = scale;
+  panRef.current = pan;
+
+  const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pinchStateRef = useRef<{
     startDist: number;
     startScale: number;
-    startMid: { x: number; y: number };
-    startPan: { x: number; y: number };
+    worldFocus: { x: number; y: number };
   } | null>(null);
   const pointerPanRef = useRef<{
     pointerId: number;
@@ -55,129 +72,199 @@ export function ElasticSeatCanvas({
     moved: boolean;
   } | null>(null);
 
-  const clearResetTimer = useCallback(() => {
-    if (resetTimerRef.current) {
-      clearTimeout(resetTimerRef.current);
-      resetTimerRef.current = null;
+  const getPanBounds = useCallback((targetScale: number) => {
+    const vp = viewportRef.current;
+    const world = worldRef.current;
+    if (!vp || !world || vp.clientWidth === 0 || world.offsetWidth === 0) {
+      return { minX: -240, maxX: 240, minY: -180, maxY: 180 };
     }
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    const ww = world.offsetWidth * targetScale;
+    const wh = world.offsetHeight * targetScale;
+
+    // Allow centering when smaller than viewport, or panning across full world + margin
+    const minX = ww <= vw ? Math.max(0, (vw - ww) / 2) - OVERSCROLL_MARGIN : vw - ww - OVERSCROLL_MARGIN;
+    const maxX = ww <= vw ? Math.max(0, (vw - ww) / 2) + OVERSCROLL_MARGIN : OVERSCROLL_MARGIN;
+    const minY = wh <= vh ? Math.max(0, (vh - wh) / 2) - OVERSCROLL_MARGIN : vh - wh - OVERSCROLL_MARGIN;
+    const maxY = wh <= vh ? Math.max(0, (vh - wh) / 2) + OVERSCROLL_MARGIN : OVERSCROLL_MARGIN;
+    return { minX, maxX, minY, maxY };
   }, []);
 
-  const snapBackToOriginal = useCallback(() => {
-    clearResetTimer();
-    setIsAnimating(true);
-    setScale(1);
-    setPan({ x: 0, y: 0 });
-  }, [clearResetTimer]);
-
-  const scheduleAutoSnapBack = useCallback(
-    (delayMs: number) => {
-      clearResetTimer();
-      resetTimerRef.current = setTimeout(() => {
-        snapBackToOriginal();
-      }, delayMs);
+  const springIntoBounds = useCallback(
+    (nextScale?: number, nextPan?: { x: number; y: number }) => {
+      const targetScale = clamp(nextScale ?? scaleRef.current, MIN_SCALE, MAX_SCALE);
+      const bounds = getPanBounds(targetScale);
+      const curPan = nextPan ?? panRef.current;
+      const targetPan = {
+        x: clamp(curPan.x, bounds.minX, bounds.maxX),
+        y: clamp(curPan.y, bounds.minY, bounds.maxY),
+      };
+      setIsAnimating(true);
+      setScale(targetScale);
+      setPan(targetPan);
     },
-    [clearResetTimer, snapBackToOriginal]
+    [getPanBounds]
   );
 
-  useEffect(() => {
-    return () => clearResetTimer();
-  }, [clearResetTimer]);
+  const fitToViewport = useCallback(() => {
+    const vp = viewportRef.current;
+    const world = worldRef.current;
+    if (!vp || !world || vp.clientWidth === 0 || world.offsetWidth === 0) {
+      setIsAnimating(true);
+      setScale(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const vw = vp.clientWidth;
+    const ww = world.offsetWidth;
+    const rawScale = (vw - 16) / Math.max(1, ww);
+    const fitScale = Number(clamp(rawScale, MIN_SCALE, 1).toFixed(2));
+    const centeredX = Math.max(0, (vw - ww * fitScale) / 2);
 
-  // Trackpad pinch / Ctrl+Scroll elastic zoom -> auto-resets after idle
+    setIsAnimating(true);
+    setScale(fitScale);
+    setPan({ x: centeredX, y: 0 });
+  }, []);
+
+  const resetToOneHundred = useCallback(() => {
+    const vp = viewportRef.current;
+    const world = worldRef.current;
+    if (!vp || !world || vp.clientWidth === 0 || world.offsetWidth === 0) {
+      setIsAnimating(true);
+      setScale(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const vw = vp.clientWidth;
+    const ww = world.offsetWidth;
+    const centeredX = ww < vw ? (vw - ww) / 2 : 0;
+    setIsAnimating(true);
+    setScale(1);
+    setPan({ x: centeredX, y: 0 });
+  }, []);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      fitToViewport();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fitTriggerKey, fitToViewport]);
+
+  useEffect(() => {
+    return () => {
+      if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    };
+  }, []);
+
+  // Cursor-anchored wheel zoom (trackpad pinch or Ctrl/Cmd+Scroll) with elastic bounce back into valid bounds
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
 
-    const rect = containerRef.current?.getBoundingClientRect();
-    const cursorX = rect ? e.clientX - rect.left - rect.width / 2 : 0;
-    const cursorY = rect ? e.clientY - rect.top - rect.height / 2 : 0;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const cursorX = rect ? e.clientX - rect.left : 0;
+    const cursorY = rect ? e.clientY - rect.top : 0;
+
+    const prevScale = scaleRef.current;
+    const prevPan = panRef.current;
+    const nextRaw = prevScale * Math.exp(-e.deltaY * 0.008);
+    const nextScale = rubberBand(nextRaw, MIN_SCALE, MAX_SCALE, 0.25);
+
+    const worldX = (cursorX - prevPan.x) / prevScale;
+    const worldY = (cursorY - prevPan.y) / prevScale;
+    const nextPan = {
+      x: cursorX - worldX * nextScale,
+      y: cursorY - worldY * nextScale,
+    };
 
     setIsAnimating(false);
-    setScale((prev) => {
-      const nextRaw = prev * Math.exp(-e.deltaY * 0.008);
-      const next = clampElastic(nextRaw, MIN_SCALE, MAX_SCALE, 0.3);
-      const ratio = next / prev;
-      setPan((p) => ({
-        x: cursorX - (cursorX - p.x) * ratio,
-        y: cursorY - (cursorY - p.y) * ratio,
-      }));
-      return next;
-    });
+    setScale(nextScale);
+    setPan(nextPan);
 
-    scheduleAutoSnapBack(500);
+    if (wheelTimerRef.current) clearTimeout(wheelTimerRef.current);
+    wheelTimerRef.current = setTimeout(() => {
+      springIntoBounds();
+    }, 180);
   };
 
-  // Touch 2-finger pinch elastic zoom -> auto-resets on release
+  // Two-finger pinch-to-zoom + simultaneous pan
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length === 2) {
-      clearResetTimer();
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const mid = getTouchMidpoint(e.touches[0], e.touches[1], rect);
+      const curScale = scaleRef.current;
+      const curPan = panRef.current;
       setIsAnimating(false);
       pinchStateRef.current = {
-        startDist: getTouchDistance(e.touches[0], e.touches[1]),
-        startScale: scale,
-        startMid: getTouchMidpoint(e.touches[0], e.touches[1]),
-        startPan: pan,
+        startDist: Math.max(1, getTouchDistance(e.touches[0], e.touches[1])),
+        startScale: curScale,
+        worldFocus: {
+          x: (mid.x - curPan.x) / curScale,
+          y: (mid.y - curPan.y) / curScale,
+        },
       };
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length === 2 && pinchStateRef.current) {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const mid = getTouchMidpoint(e.touches[0], e.touches[1], rect);
       const dist = getTouchDistance(e.touches[0], e.touches[1]);
-      const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
-      const ratio = dist / Math.max(1, pinchStateRef.current.startDist);
-      const nextScale = clampElastic(
+      const ratio = dist / pinchStateRef.current.startDist;
+      const nextScale = rubberBand(
         pinchStateRef.current.startScale * ratio,
         MIN_SCALE,
         MAX_SCALE,
-        0.3
+        0.28
       );
+      const nextPan = {
+        x: mid.x - pinchStateRef.current.worldFocus.x * nextScale,
+        y: mid.y - pinchStateRef.current.worldFocus.y * nextScale,
+      };
       setIsAnimating(false);
       setScale(nextScale);
-      setPan({
-        x: pinchStateRef.current.startPan.x + (mid.x - pinchStateRef.current.startMid.x),
-        y: pinchStateRef.current.startPan.y + (mid.y - pinchStateRef.current.startMid.y),
-      });
+      setPan(nextPan);
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
     if (pinchStateRef.current && e.touches.length < 2) {
       pinchStateRef.current = null;
-      snapBackToOriginal();
+      springIntoBounds();
     }
   };
 
-  // Mouse / single-pointer elastic pan -> auto-resets on release
+  // Smooth 1-finger / mouse canvas pan with rubber-band overscroll bounce
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabledPan || e.button !== 0) return;
-    // Do not intercept clicks on interactive buttons/controls
     const target = e.target as HTMLElement;
-    if (target.closest("button, a, input, select, [data-canvas-control]")) {
+    if (target.closest("button, a, input, select, [draggable='true']")) {
       return;
     }
-    clearResetTimer();
     pointerPanRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      startPan: pan,
+      startPan: panRef.current,
       moved: false,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const active = pointerPanRef.current;
-    if (!active || active.pointerId !== e.pointerId) return;
+    if (!active || active.pointerId !== e.pointerId || pinchStateRef.current) return;
     const dx = e.clientX - active.startX;
     const dy = e.clientY - active.startY;
     if (!active.moved && Math.hypot(dx, dy) < 6) return;
 
     active.moved = true;
+    const bounds = getPanBounds(scaleRef.current);
     setIsAnimating(false);
     setPan({
-      x: clampElastic(active.startPan.x + dx, -180, 180, 0.35),
-      y: clampElastic(active.startPan.y + dy, -120, 120, 0.35),
+      x: rubberBand(active.startPan.x + dx, bounds.minX, bounds.maxX, 0.32),
+      y: rubberBand(active.startPan.y + dy, bounds.minY, bounds.maxY, 0.32),
     });
   };
 
@@ -187,90 +274,116 @@ export function ElasticSeatCanvas({
     const wasMoved = active.moved;
     pointerPanRef.current = null;
     if (wasMoved) {
-      snapBackToOriginal();
+      springIntoBounds();
     }
   };
 
-  // Button zoom (+/-) with elastic auto-return after brief inspection window
   const handleStepZoom = (delta: number) => {
-    setIsAnimating(true);
-    setScale((prev) => clampElastic(Number((prev + delta).toFixed(2)), 0.7, 2.0, 0.4));
-    scheduleAutoSnapBack(1400);
+    const nextScale = clamp(Number((scaleRef.current + delta).toFixed(2)), MIN_SCALE, MAX_SCALE);
+    const vp = viewportRef.current;
+    const cx = vp ? vp.clientWidth / 2 : 0;
+    const cy = vp ? vp.clientHeight / 2 : 0;
+    const prevScale = scaleRef.current;
+    const prevPan = panRef.current;
+    const worldX = (cx - prevPan.x) / prevScale;
+    const worldY = (cy - prevPan.y) / prevScale;
+
+    springIntoBounds(nextScale, {
+      x: cx - worldX * nextScale,
+      y: cy - worldY * nextScale,
+    });
   };
 
   const zoomPercent = Math.round(scale * 100);
-  const isModified = Math.abs(scale - 1) > 0.01 || Math.abs(pan.x) > 1 || Math.abs(pan.y) > 1;
 
   return (
-    <div
-      ref={containerRef}
-      data-testid="seat-canvas"
-      onWheel={handleWheel}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUpOrCancel}
-      onPointerCancel={handlePointerUpOrCancel}
-      onDoubleClick={snapBackToOriginal}
-      className="relative w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] select-none touch-pan-y"
-      style={{
-        backgroundImage: "radial-gradient(#CBD5E1 1px, transparent 1px)",
-        backgroundSize: "20px 20px",
-      }}
-    >
-      {/* Floating Canvas Zoom Controls */}
-      <div
-        data-canvas-control="true"
-        className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-0.5 p-1 rounded-xl bg-white/95 backdrop-blur border border-[#E2E8F0] shadow-xs"
-      >
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={() => handleStepZoom(-0.25)}
-          className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-slate-100 transition-colors cursor-pointer"
-        >
-          <Minus className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Reset zoom"
-          onClick={snapBackToOriginal}
-          className="min-h-[36px] px-2.5 rounded-lg font-mono tabular-nums text-xs font-semibold text-[#0D2137] hover:bg-slate-100 transition-colors inline-flex items-center gap-1 cursor-pointer"
-        >
-          <span>{zoomPercent}%</span>
-          {isModified && <RotateCcw className="w-3 h-3 text-[#00A896]" />}
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          onClick={() => handleStepZoom(0.25)}
-          className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-slate-100 transition-colors cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
+    <div className="w-full max-w-full min-w-0 rounded-2xl border border-[#E2E8F0] bg-white shadow-2xs overflow-hidden">
+      {/* Dedicated Non-Overlapping Canvas Top Bar */}
+      <div className="px-3 sm:px-4 py-2.5 border-b border-[#E2E8F0] bg-white flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">{headerLeft}</div>
+
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-50 border border-[#E2E8F0] shrink-0">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => handleStepZoom(-0.25)}
+            className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Reset zoom"
+            onClick={resetToOneHundred}
+            title="Reset to 100%"
+            className="min-h-[36px] px-2 rounded-lg font-mono tabular-nums text-xs font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{zoomPercent}%</span>
+            {zoomPercent !== 100 && <RotateCcw className="w-3 h-3 text-[#00A896]" />}
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => handleStepZoom(0.25)}
+            className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <div className="w-px h-4 bg-[#E2E8F0] mx-0.5" />
+          <button
+            type="button"
+            aria-label="Fit canvas"
+            onClick={fitToViewport}
+            title="Fit floor to view"
+            className="min-h-[36px] px-2 rounded-lg text-[11px] font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Maximize2 className="w-3 h-3 text-[#00A896]" />
+            <span>Fit</span>
+          </button>
+        </div>
       </div>
 
-      {/* Elastic Transformed Canvas Layer */}
+      {/* Viewport Layer (Never Overlaps Controls, True World Transform) */}
       <div
-        data-testid="seat-canvas-surface"
-        className="scroll-x w-full p-4 pt-14 sm:p-5 sm:pt-14 [--seat-w:64px] sm:[--seat-w:72px]"
+        ref={viewportRef}
+        data-testid="seat-canvas"
+        onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUpOrCancel}
+        onPointerCancel={handlePointerUpOrCancel}
+        onDoubleClick={fitToViewport}
+        className={`relative w-full min-h-[360px] sm:min-h-[440px] max-h-[68dvh] overflow-hidden bg-[#F8FAFC] select-none ${
+          disabledPan ? "touch-pan-y" : "touch-none cursor-grab active:cursor-grabbing"
+        }`}
         style={{
-          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
-          transformOrigin: "center center",
-          transition: isAnimating ? SPRING_TRANSITION : "none",
-          willChange: "transform",
+          backgroundImage: "radial-gradient(#CBD5E1 1px, transparent 1px)",
+          backgroundSize: "20px 20px",
         }}
       >
-        {children}
+        <div
+          ref={worldRef}
+          data-testid="seat-canvas-surface"
+          className="inline-block min-w-max p-4 sm:p-6"
+          style={{
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
+            transformOrigin: "0 0",
+            transition: isAnimating ? SPRING_TRANSITION : "none",
+            willChange: "transform",
+          }}
+        >
+          {children}
+        </div>
       </div>
 
-      {/* Subtle Canvas Hint */}
-      <div className="px-3 py-1.5 border-t border-[#E2E8F0]/80 bg-white/80 text-[11px] text-[#64748B] flex items-center justify-between gap-2">
-        <span>Pinch, drag, or Ctrl+Scroll to zoom (auto-resets)</span>
+      {/* Bottom Canvas Status Strip */}
+      <div className="px-3.5 py-2 border-t border-[#E2E8F0] bg-white text-[11px] text-[#64748B] flex flex-wrap items-center justify-between gap-2">
+        <span>Drag to pan canvas, pinch or Ctrl+Scroll to zoom</span>
         <span className="font-mono tabular-nums text-[#0D2137] font-medium">
-          {isModified ? "Elastic active" : "100% Fit"}
+          Double-tap to fit
         </span>
       </div>
     </div>

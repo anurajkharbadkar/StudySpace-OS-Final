@@ -7,9 +7,25 @@ const globalForPrisma = globalThis as unknown as {
 
 export function getPrismaClient(): PrismaClient {
   if (!globalForPrisma.prisma) {
-    const connectionString = process.env.DATABASE_URL;
-    if (connectionString && connectionString.trim()) {
-      const adapter = new PrismaPg({ connectionString });
+    const rawConnectionString = process.env.DATABASE_URL;
+    if (rawConnectionString && rawConnectionString.trim()) {
+      const isLocal =
+        rawConnectionString.includes("localhost") ||
+        rawConnectionString.includes("127.0.0.1");
+      let connectionString = rawConnectionString.trim();
+      if (!isLocal) {
+        try {
+          const parsed = new URL(connectionString);
+          parsed.searchParams.delete("sslmode");
+          connectionString = parsed.toString();
+        } catch {
+          // Keep raw string
+        }
+      }
+      const adapter = new PrismaPg({
+        connectionString,
+        ssl: isLocal ? undefined : { rejectUnauthorized: false },
+      });
       globalForPrisma.prisma = new PrismaClient({
         adapter,
         log:
