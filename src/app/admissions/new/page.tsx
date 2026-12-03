@@ -221,7 +221,7 @@ function NewAdmissionContent() {
 
   if (!canAdmitStudent) {
     return (
-      <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4 text-center">
+      <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 text-center">
         <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
         <div className="space-y-1">
           <h1 className="text-lg font-bold text-[#0D2137]">
@@ -261,7 +261,7 @@ function NewAdmissionContent() {
       </div>
 
       {/* Stepper Progress Bar */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
         <div className="flex items-center justify-between relative">
           <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-slate-200 z-0" />
           <div
@@ -314,7 +314,7 @@ function NewAdmissionContent() {
       {/* Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Step Form Container (8 Cols) */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-2xs space-y-6">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-6">
           {/* STEP 1 */}
           {currentStep === 1 && (
             <Step1StudentKYC
@@ -399,7 +399,7 @@ function NewAdmissionContent() {
                 type="button"
                 data-testid="admissions-back-btn"
                 onClick={handleBack}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
@@ -413,7 +413,7 @@ function NewAdmissionContent() {
                 type="button"
                 data-testid="admissions-continue-btn"
                 onClick={handleNext}
-                className="px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" />
@@ -424,7 +424,7 @@ function NewAdmissionContent() {
                 data-testid="admissions-submit-btn"
                 disabled={isSubmitting}
                 onClick={handleFinalSubmit}
-                className="px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-lg shadow-[#00A896]/20 cursor-pointer"
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {isSubmitting ? "Committing Admission..." : "Commit Admission & Print Receipt"}
@@ -434,7 +434,7 @@ function NewAdmissionContent() {
         </div>
 
         {/* Live Summary Sidebar (4 Cols) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-4 self-start">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 self-start">
           <h3 className="text-xs font-bold text-[#0D2137] uppercase tracking-wider pb-2 border-b border-slate-100">
             Intake Summary
           </h3>

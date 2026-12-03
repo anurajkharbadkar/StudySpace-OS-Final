@@ -3,18 +3,20 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   ShieldCheck,
-  Building2,
   Plus,
   Download,
   Trash2,
-  Activity,
   AlertTriangle,
   PauseCircle,
   PlayCircle,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
-import { MetricCard } from "@/components/ui/MetricCard";
+import { Section } from "@/components/ui/Section";
+import { SummaryBar } from "@/components/ui/SummaryBar";
+import { RecordRow } from "@/components/ui/RecordRow";
+import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { Dropdown } from "@/components/ui/Dropdown";
 
 interface AdminTenantRow {
   id: string;
@@ -47,6 +49,7 @@ export default function PlatformAdminPage() {
   const [newCode, setNewCode] = useState("");
   const [newPlan, setNewPlan] = useState<"BASIC" | "PRO" | "ENTERPRISE">("PRO");
   const [isCreating, setIsCreating] = useState(false);
+  const [selectedTenant, setSelectedTenant] = useState<AdminTenantRow | null>(null);
 
   const adminHeaders = {
     "x-tenant-id": currentTenantId,
@@ -187,67 +190,69 @@ export default function PlatformAdminPage() {
       </div>
 
       {/* Health Telemetry */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <MetricCard
-          label="System Health"
-          value={health ? health.status.toUpperCase() : "CHECKING"}
-          subValue={health ? `DB: ${health.database.mode}` : "Fetching telemetry"}
-          icon={Activity}
-          variant="success"
-        />
-        <MetricCard
-          label="Active Tenants"
-          value={tenants.filter((t) => t.status === "ACTIVE").length}
-          subValue={`${tenants.length} total provisioned`}
-          icon={Building2}
-          variant="default"
-        />
-        <MetricCard
-          label="API Latency & Heap"
-          value={health ? `${health.latencyMs} ms` : "-"}
-          subValue={health ? `Heap: ${health.memory.heapUsedMb} MB` : "Memory metrics"}
-          icon={ShieldCheck}
-          variant="warning"
-        />
-      </div>
+      <SummaryBar
+        items={[
+          {
+            label: "System Health",
+            value: health ? (health.status.toLowerCase() === "ok" ? "Healthy" : health.status) : "Checking",
+            subLabel: health ? `DB: ${health.database.mode}` : "Fetching telemetry",
+            tone: "ok",
+          },
+          {
+            label: "Active Tenants",
+            value: tenants.filter((t) => t.status === "ACTIVE").length,
+            subLabel: `${tenants.length} total provisioned`,
+          },
+          {
+            label: "API Latency",
+            value: health ? `${health.latencyMs} ms` : "-",
+            subLabel: health ? `Heap: ${health.memory.heapUsedMb} MB` : "Memory metrics",
+          },
+        ]}
+      />
 
       {/* Provision Tenant */}
-      <form
-        onSubmit={handleCreateTenant}
-        className="bg-white rounded-2xl border border-[#E2E8F0] p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
-      >
-        <input
-          type="text"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="New library name"
-          className="px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
-        />
-        <input
-          type="text"
-          value={newCode}
-          onChange={(e) => setNewCode(e.target.value)}
-          placeholder="Code / Prefix (e.g. KTH)"
-          className="px-3 py-2.5 rounded-xl border border-slate-300 font-mono uppercase focus:outline-hidden focus:border-[#00A896]"
-        />
-        <select
-          value={newPlan}
-          onChange={(e) => setNewPlan(e.target.value as "BASIC" | "PRO" | "ENTERPRISE")}
-          className="px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:border-[#00A896]"
+      <Section variant="card">
+        <form
+          onSubmit={handleCreateTenant}
+          className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
         >
-          <option value="BASIC">Starter / Basic</option>
-          <option value="PRO">Growth / Pro</option>
-          <option value="ENTERPRISE">Enterprise</option>
-        </select>
-        <button
-          type="submit"
-          disabled={isCreating}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isCreating ? "Provisioning..." : "Create Tenant"}</span>
-        </button>
-      </form>
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="New library name"
+            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896] text-base sm:text-xs"
+          />
+          <input
+            type="text"
+            value={newCode}
+            onChange={(e) => setNewCode(e.target.value)}
+            placeholder="Code / Prefix (e.g. KTH)"
+            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 font-mono uppercase focus:outline-hidden focus:border-[#00A896] text-base sm:text-xs"
+          />
+          <Dropdown
+            triggerVariant="field"
+            fullWidth
+            ariaLabel="Subscription plan"
+            value={newPlan}
+            onChange={(val) => setNewPlan(val as "BASIC" | "PRO" | "ENTERPRISE")}
+            options={[
+              { value: "BASIC", label: "Starter / Basic" },
+              { value: "PRO", label: "Growth / Pro" },
+              { value: "ENTERPRISE", label: "Enterprise" },
+            ]}
+          />
+          <button
+            type="submit"
+            disabled={isCreating}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isCreating ? "Provisioning..." : "Create Tenant"}</span>
+          </button>
+        </form>
+      </Section>
 
       {error && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center gap-2 text-xs text-red-700">
@@ -257,54 +262,31 @@ export default function PlatformAdminPage() {
       )}
 
       {/* Tenant Directory */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
-        {/* Mobile & Tablet Tenant Cards */}
-        <div className="lg:hidden divide-y divide-[#F1F5F9]">
+      <Section variant="bleed">
+        {/* Mobile & Tablet Tenant Rows */}
+        <div className="lg:hidden">
           {loading ? (
-            <div className="py-6 text-center text-slate-500 text-xs">Loading tenants...</div>
+            <div className="py-8 text-center text-slate-500 text-xs">Loading tenants...</div>
+          ) : tenants.length === 0 ? (
+            <div className="py-8 text-center text-slate-500 text-xs">No tenants provisioned yet.</div>
           ) : (
-            tenants.map((t) => (
-              <div key={t.id} className="p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-[#0D2137] truncate">{t.name}</div>
-                    <div className="text-xs font-mono text-slate-400 truncate">
-                      {t.id} | {t.receiptPrefix} | {t.subscriptionPlan}
-                    </div>
-                  </div>
-                  <Badge variant={t.status === "ACTIVE" ? "active" : "overdue"}>{t.status}</Badge>
-                </div>
-                <div className="text-xs font-mono tabular-nums text-slate-600">
-                  {t.seatsCount} seats | {t.studentsCount} students
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleStatus(t)}
-                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                  >
-                    {t.status === "ACTIVE" ? (
-                      <>
-                        <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Suspend</span>
-                      </>
-                    ) : (
-                      <>
-                        <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Activate</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleExportTenant(t.id)}
-                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#00A896]" />
-                    <span>Export</span>
-                  </button>
-                </div>
-              </div>
+            tenants.map((t, idx) => (
+              <RecordRow
+                key={t.id}
+                title={t.name}
+                avatarText=""
+                status={{
+                  tone: t.status === "ACTIVE" ? "ok" : "bad",
+                  label: t.status === "ACTIVE" ? "Active" : "Suspended",
+                }}
+                context={[t.receiptPrefix, t.subscriptionPlan]}
+                keyMetric={`${t.seatsCount}`}
+                keyUnit="seats"
+                subNote={`${t.studentsCount} students`}
+                onPress={() => setSelectedTenant(t)}
+                pressAriaLabel={`Inspect ${t.name}`}
+                showDivider={idx > 0}
+              />
             ))
           )}
         </div>
@@ -313,12 +295,12 @@ export default function PlatformAdminPage() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider">
-                <th className="py-3 px-4">Tenant</th>
+                <th className="py-3 px-6">Tenant</th>
                 <th className="py-3 px-4">Prefix</th>
                 <th className="py-3 px-4">Plan</th>
                 <th className="py-3 px-4 font-mono">Seats / Students</th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-6 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -330,8 +312,8 @@ export default function PlatformAdminPage() {
                 </tr>
               ) : (
                 tenants.map((t) => (
-                  <tr key={t.id}>
-                    <td className="py-3 px-4">
+                  <tr key={t.id} className="hover:bg-[#F8FAFC] transition-colors">
+                    <td className="py-3 px-6">
                       <div className="font-bold text-[#0D2137]">{t.name}</div>
                       <div className="text-[11px] font-mono text-slate-400">{t.id}</div>
                     </td>
@@ -342,10 +324,10 @@ export default function PlatformAdminPage() {
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant={t.status === "ACTIVE" ? "active" : "overdue"}>
-                        {t.status}
+                        {t.status === "ACTIVE" ? "Active" : "Suspended"}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
+                    <td className="py-3 px-6 text-right space-x-2 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => void handleToggleStatus(t)}
@@ -386,7 +368,58 @@ export default function PlatformAdminPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
+
+      {selectedTenant && (
+        <MobileDetailSheet
+          isOpen={true}
+          onClose={() => setSelectedTenant(null)}
+          title={selectedTenant.name}
+          subtitle={selectedTenant.id}
+          fields={[
+            { label: "Status", value: selectedTenant.status === "ACTIVE" ? "Active" : "Suspended" },
+            { label: "Plan", value: selectedTenant.subscriptionPlan },
+            { label: "Receipt Prefix", value: selectedTenant.receiptPrefix, mono: true },
+            { label: "Capacity", value: `${selectedTenant.seatsCount} seats`, mono: true },
+            { label: "Students", value: `${selectedTenant.studentsCount}`, mono: true },
+          ]}
+          primaryAction={{
+            label: selectedTenant.status === "ACTIVE" ? "Suspend Tenant" : "Activate Tenant",
+            tone: "soft",
+            onClick: () => {
+              const target = selectedTenant;
+              setSelectedTenant(null);
+              void handleToggleStatus(target);
+            },
+          }}
+          secondaryActions={[
+            {
+              id: "export",
+              label: "Export Tenant Archive",
+              icon: Download,
+              onClick: () => {
+                const id = selectedTenant.id;
+                setSelectedTenant(null);
+                void handleExportTenant(id);
+              },
+            },
+            {
+              id: "delete",
+              label: "Delete Tenant",
+              icon: Trash2,
+              danger: true,
+              confirmTitle: `Delete ${selectedTenant.name}?`,
+              confirmDescription: "This permanently removes the tenant and its records.",
+              confirmLabel: "Delete Tenant",
+              onClick: () => {
+                const target = selectedTenant;
+                setSelectedTenant(null);
+                void handleDeleteTenant(target);
+              },
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

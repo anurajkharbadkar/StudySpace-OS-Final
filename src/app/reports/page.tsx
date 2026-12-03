@@ -8,9 +8,6 @@ import {
   IndianRupee,
   CreditCard,
   Smartphone,
-  Wallet,
-  Users,
-  PieChart,
   AlertTriangle,
   RefreshCw,
   MessageCircle,
@@ -18,8 +15,9 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { MetricCard } from "@/components/ui/MetricCard";
-import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
+import { Section } from "@/components/ui/Section";
+import { SummaryBar } from "@/components/ui/SummaryBar";
+import { RecordRow } from "@/components/ui/RecordRow";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
 
@@ -67,6 +65,30 @@ export default function ReportsPage() {
   const occupiedSeats = seats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
   const occupancyRate = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
 
+  const exportRows = [
+    {
+      key: "students" as const,
+      title: "Student Register",
+      description: "All profiles, phone numbers, assigned seats, and balance dues.",
+      iconBg: "bg-emerald-50 text-emerald-700",
+      allowed: hasUserPermission("CSV_EXPORT"),
+    },
+    {
+      key: "payments" as const,
+      title: "Payments Ledger",
+      description: "Monotonic receipt sequence, tender methods, reference numbers.",
+      iconBg: "bg-teal-50 text-teal-700",
+      allowed: hasUserPermission("REPORTS_FINANCIAL_VIEW"),
+    },
+    {
+      key: "attendance" as const,
+      title: "Attendance Audit",
+      description: "Complete check-in/out timestamps, shift allocations, student codes.",
+      iconBg: "bg-blue-50 text-blue-700",
+      allowed: hasUserPermission("CSV_EXPORT"),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -77,7 +99,7 @@ export default function ReportsPage() {
               <BarChart3 className="w-4 h-4" />
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#0D2137]">
-              Reports & Data Exports
+              Reports &amp; Data Exports
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-[#64748B] mt-1">
@@ -99,7 +121,7 @@ export default function ReportsPage() {
           <button
             type="button"
             onClick={() => void retryHydration()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer shrink-0"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Retry
@@ -111,68 +133,51 @@ export default function ReportsPage() {
         <div
           data-testid="loading-skeleton"
           aria-busy="true"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-pulse"
-        >
-          {[0, 1, 2, 3].map((idx) => (
-            <div key={idx} className="h-24 rounded-xl bg-slate-200/70 border border-slate-200" />
-          ))}
-        </div>
+          className="h-20 rounded-2xl bg-slate-200/70 border border-slate-200 animate-pulse"
+        />
       )}
 
-      {/* Mobile Compact 2x2 KPIs */}
-      <MobileKpiGrid
+      {/* Financial Health Summary */}
+      <SummaryBar
         items={[
-          { label: "Gross Revenue", value: formatPaise(totalCollectionsPaise), tone: "success" },
-          { label: "Overhead", value: formatPaise(totalExpensesPaise), tone: "danger" },
-          { label: "Net Margin", value: formatPaise(netBalancePaise), tone: "warning" },
-          { label: "Occupancy", value: `${occupancyRate}%`, tone: "default" },
+          {
+            label: "Gross Revenue",
+            value: formatPaise(totalCollectionsPaise),
+            subLabel: "Admissions & renewals",
+            tone: "ok",
+          },
+          {
+            label: "Overhead",
+            value: formatPaise(totalExpensesPaise),
+            subLabel: "Rent, power & upkeep",
+            tone: totalExpensesPaise > 0 ? "bad" : "default",
+          },
+          {
+            label: "Net Margin",
+            value: formatPaise(netBalancePaise),
+            subLabel: "Collections minus expenses",
+            tone: netBalancePaise < 0 ? "bad" : "default",
+          },
+          {
+            label: "Occupancy",
+            value: `${occupancyRate}%`,
+            subLabel: `${occupiedSeats} of ${totalSeats} desks`,
+          },
         ]}
       />
 
-      {/* Financial Health Summary (Tablet/Desktop) */}
-      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <MetricCard
-          label="Total Gross Revenue"
-          value={formatPaise(totalCollectionsPaise)}
-          icon={IndianRupee}
-          variant="success"
-          subValue="Admissions & renewal collections"
-        />
-        <MetricCard
-          label="Total Facility Overhead"
-          value={formatPaise(totalExpensesPaise)}
-          icon={Wallet}
-          variant="danger"
-          subValue="Rent, power & maintenance"
-        />
-        <MetricCard
-          label="Net Operating Margin"
-          value={formatPaise(netBalancePaise)}
-          icon={PieChart}
-          variant="warning"
-          subValue="Collections minus operating expenses"
-        />
-        <MetricCard
-          label="Seat Occupancy Rate"
-          value={`${occupancyRate}%`}
-          icon={Users}
-          variant="default"
-          subValue={`${occupiedSeats} of ${totalSeats} desks occupied`}
-        />
-      </div>
-
-      {/* Detailed Collections Breakdown & Payment Method Split */}
+      {/* Detailed Collections Breakdown & CSV Data Exports */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Payment Methods Split */}
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4">
+        <Section variant="card" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-[#0D2137] text-sm">Collections by Tender Method</h2>
             <span className="text-[11px] text-slate-400 font-medium">All-time</span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <div>
-              <div className="flex items-center justify-between text-xs mb-1">
+              <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="flex items-center gap-1.5 font-medium text-slate-700">
                   <Smartphone className="w-3.5 h-3.5 text-[#00A896]" />
                   UPI / QR Transfers
@@ -190,7 +195,7 @@ export default function ReportsPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs mb-1">
+              <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="flex items-center gap-1.5 font-medium text-slate-700">
                   <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
                   Cash Drawer
@@ -208,10 +213,10 @@ export default function ReportsPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs mb-1">
+              <div className="flex items-center justify-between text-xs mb-1.5">
                 <span className="flex items-center gap-1.5 font-medium text-slate-700">
                   <CreditCard className="w-3.5 h-3.5 text-blue-600" />
-                  Card & POS Swipe
+                  Card &amp; POS Swipe
                 </span>
                 <span className="font-mono tabular-nums font-bold text-[#0D2137]">{formatPaise(cardCollectionsPaise)}</span>
               </div>
@@ -225,104 +230,55 @@ export default function ReportsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Section>
 
-        {/* 1-Click CSV Data Exports */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-[#0D2137] text-sm">One-Click CSV / Excel Exports</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Download raw operational tables formatted for Excel, accounting software, or CA filing.
-              </p>
-            </div>
+        {/* 1-Click CSV Data Exports (Flat list, zero nested borders) */}
+        <Section variant="bleed" className="lg:col-span-2">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
+            <h2 className="font-bold text-[#0D2137] text-sm">One-Click CSV / Excel Exports</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Download raw operational tables formatted for Excel, accounting software, or CA filing.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Student Register Export */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between">
-              <div>
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2">
-                  <FileSpreadsheet className="w-4 h-4" />
+          <div className="divide-y divide-[#F1F5F9]">
+            {exportRows.map((row) => (
+              <div
+                key={row.key}
+                className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${row.iconBg}`}>
+                    <FileSpreadsheet className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-sm text-[#0D2137]">{row.title}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">{row.description}</p>
+                  </div>
                 </div>
-                <h3 className="font-bold text-xs text-[#0D2137]">Student Register</h3>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  All profiles, phone numbers, assigned seats, and balance dues.
-                </p>
+                {row.allowed ? (
+                  <button
+                    type="button"
+                    onClick={() => exportCsv(row.key)}
+                    className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download CSV
+                  </button>
+                ) : (
+                  <span className="text-xs font-medium text-slate-400 shrink-0">
+                    Restricted by role
+                  </span>
+                )}
               </div>
-              {hasUserPermission("CSV_EXPORT") ? (
-                <button
-                  onClick={() => exportCsv("students")}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download CSV
-                </button>
-              ) : (
-                <span className="text-[11px] font-medium text-slate-400">
-                  Restricted by role
-                </span>
-              )}
-            </div>
-
-            {/* Financial Ledger Export */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between">
-              <div>
-                <div className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center mb-2">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-                <h3 className="font-bold text-xs text-[#0D2137]">Payments Ledger</h3>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Monotonic receipt sequence, tender methods, reference numbers.
-                </p>
-              </div>
-              {hasUserPermission("REPORTS_FINANCIAL_VIEW") ? (
-                <button
-                  onClick={() => exportCsv("payments")}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download CSV
-                </button>
-              ) : (
-                <span className="text-[11px] font-medium text-slate-400">
-                  Restricted by role
-                </span>
-              )}
-            </div>
-
-            {/* Attendance Log Export */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between">
-              <div>
-                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center mb-2">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-                <h3 className="font-bold text-xs text-[#0D2137]">Attendance Audit</h3>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Complete check-in/out timestamps, shift allocations, student codes.
-                </p>
-              </div>
-              {hasUserPermission("CSV_EXPORT") ? (
-                <button
-                  onClick={() => exportCsv("attendance")}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download CSV
-                </button>
-              ) : (
-                <span className="text-[11px] font-medium text-slate-400">
-                  Restricted by role
-                </span>
-              )}
-            </div>
+            ))}
           </div>
-        </div>
+        </Section>
       </div>
 
-      {/* Dues Ageing & One-Tap Multilingual WhatsApp Reminders (RPT-03, COM-01) */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Dues Ageing & One-Tap Multilingual WhatsApp Reminders */}
+      <Section variant="bleed">
+        <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-[#0D2137] flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-600" />
@@ -332,22 +288,22 @@ export default function ReportsPage() {
               Sorted oldest due first. Tap WhatsApp to send a pre-filled reminder in the selected language.
             </p>
           </div>
-          <span className="font-mono tabular-nums text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full self-start">
+          <span className="font-mono tabular-nums text-xs font-bold text-red-700 bg-red-50 px-3 py-1 rounded-full self-start sm:self-center">
             Total Dues: {formatPaise(duesAgeing.totalDuesPaise)}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        {/* Hairline-divided ageing buckets (no nested card borders) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#F1F5F9] border-b border-[#E2E8F0] bg-[#F8FAFC]/60">
           {(["0-7d", "8-15d", "16-30d", "30+d"] as const).map((bucket) => (
-            <div
-              key={bucket}
-              className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-0.5"
-            >
-              <span className="text-[11px] font-bold text-slate-500 uppercase">{bucket}</span>
+            <div key={bucket} className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                {bucket}
+              </span>
               <span className="font-mono tabular-nums text-sm font-bold text-[#0D2137]">
                 {formatPaise(duesAgeing.buckets[bucket].totalPaise)}
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 tabular-nums">
                 {duesAgeing.buckets[bucket].count} member(s)
               </span>
             </div>
@@ -355,39 +311,77 @@ export default function ReportsPage() {
         </div>
 
         {duesAgeing.items.length === 0 ? (
-          <p className="text-xs text-slate-500 py-2">No pending dues right now.</p>
+          <p className="px-4 sm:px-6 py-8 text-xs text-slate-500 text-center">
+            No pending dues right now.
+          </p>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {duesAgeing.items.slice(0, 10).map((item) => (
-              <div
-                key={item.studentId}
-                className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="font-bold text-[#0D2137] truncate">
-                    {item.studentName}{" "}
-                    <span className="font-mono text-slate-500 font-normal">
-                      ({item.seatCode} | {item.bucket})
-                    </span>
-                  </p>
-                  <p className="font-mono tabular-nums text-red-600 font-semibold">
-                    {formatPaise(item.balanceDuePaise)} due
-                  </p>
-                </div>
-                <a
-                  href={buildDuesReminderWhatsAppUrl(item, locale)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] font-semibold transition-colors shrink-0"
+          <>
+            {/* Mobile & Tablet Rows */}
+            <div className="lg:hidden">
+              {duesAgeing.items.slice(0, 10).map((item, idx) => (
+                <RecordRow
+                  key={item.studentId}
+                  title={item.studentName}
+                  avatarText=""
+                  status={{ tone: "bad", label: `Overdue ${item.bucket}` }}
+                  context={[item.seatCode]}
+                  keyMetric={formatPaise(item.balanceDuePaise)}
+                  keyUnit="due"
+                  keyTone="bad"
+                  primaryAction={{
+                    label: `Remind (${locale.toUpperCase()})`,
+                    tone: "soft",
+                    onClick: () =>
+                      window.open(
+                        buildDuesReminderWhatsAppUrl(item, locale),
+                        "_blank",
+                        "noopener,noreferrer"
+                      ),
+                  }}
+                  showDivider={idx > 0}
+                />
+              ))}
+            </div>
+
+            {/* Desktop Rows */}
+            <div className="hidden lg:block divide-y divide-[#F1F5F9]">
+              {duesAgeing.items.slice(0, 10).map((item) => (
+                <div
+                  key={item.studentId}
+                  className="px-6 py-3.5 flex items-center justify-between gap-4 text-xs hover:bg-[#F8FAFC] transition-colors"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Remind ({locale.toUpperCase()})</span>
-                </a>
-              </div>
-            ))}
-          </div>
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="font-bold text-[#0D2137] truncate">
+                      {item.studentName}
+                    </span>
+                    <span className="font-mono text-slate-500">
+                      {item.seatCode}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-red-700 font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                      Overdue {item.bucket}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span className="font-mono tabular-nums text-red-600 font-bold">
+                      {formatPaise(item.balanceDuePaise)} due
+                    </span>
+                    <a
+                      href={buildDuesReminderWhatsAppUrl(item, locale)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] font-semibold transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Remind ({locale.toUpperCase()})</span>
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
-      </div>
+      </Section>
     </div>
   );
 }

@@ -24,7 +24,8 @@ import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { SearchInput } from "@/components/ui/SearchInput";
-import { CashDenominations, PaymentMethod } from "@/types";
+import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { CashDenominations, DailyClosingRecord, PaymentMethod } from "@/types";
 import {
   extractTimePart,
   formatDayGroupLabel,
@@ -78,6 +79,7 @@ export default function PaymentsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState<"ALL" | PaymentMethod>("ALL");
   const [visibleLimit, setVisibleLimit] = useState(25);
+  const [selectedClosing, setSelectedClosing] = useState<DailyClosingRecord | null>(null);
 
   // Daily Closing Modal state
   const [showClosingModal, setShowClosingModal] = useState(false);
@@ -226,7 +228,7 @@ export default function PaymentsPage() {
           <button
             type="button"
             onClick={handleOpenClosingModal}
-            className="flex-1 sm:flex-none h-[40px] inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none h-[40px] inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Perform Daily Cash Closing</span>
@@ -554,7 +556,7 @@ export default function PaymentsPage() {
       )}
 
       {/* Daily Closings History Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+      <Section variant="bleed">
         <div className="p-4 sm:px-6 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-[#00A896]" />
@@ -565,8 +567,8 @@ export default function PaymentsPage() {
           </span>
         </div>
 
-        {/* Mobile & Tablet Closings Cards */}
-        <div className="lg:hidden divide-y divide-[#F1F5F9]">
+        {/* Mobile & Tablet Closings Rows */}
+        <div className="lg:hidden">
           {dailyClosings.length === 0 ? (
             <div className="py-10 px-4 text-center text-[#64748B] space-y-2.5">
               <p className="text-sm font-medium">No daily cash closings committed yet.</p>
@@ -580,45 +582,27 @@ export default function PaymentsPage() {
               </button>
             </div>
           ) : (
-            dailyClosings.map((dc) => {
+            dailyClosings.map((dc, idx) => {
               const sysPaise = dc.systemCashPaise ?? rupeesToPaise(dc.systemCash);
               const cntPaise = dc.countedCashPaise ?? rupeesToPaise(dc.countedCash);
               const varPaise = dc.variancePaise ?? rupeesToPaise(dc.variance);
+              const isReconciled = dc.status === "RECONCILED";
               return (
-                <div key={dc.id} className="p-4 space-y-3">
-                  {/* Row 1: Date & Closed By | Status */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="font-mono tabular-nums font-bold text-sm text-[#0D2137] block">
-                        {dc.date}
-                      </span>
-                      <span className="text-xs text-slate-500 block mt-0.5 truncate">
-                        Closed by {dc.closedBy}
-                      </span>
-                    </div>
-                    <Badge variant={dc.status === "RECONCILED" ? "active" : "expiring"}>
-                      {dc.status}
-                    </Badge>
-                  </div>
-
-                  {/* Row 2: System | Counted | Variance */}
-                  <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums pt-1">
-                    <div>
-                      <span className="text-[11px] font-sans text-slate-400 block">System</span>
-                      <span className="text-slate-700">{formatPaise(sysPaise)}</span>
-                    </div>
-                    <div>
-                      <span className="text-[11px] font-sans text-slate-400 block">Counted</span>
-                      <span className="font-bold text-[#0D2137]">{formatPaise(cntPaise)}</span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[11px] font-sans text-slate-400 block">Variance</span>
-                      <span className={varPaise === 0 ? "text-emerald-600 font-bold" : "text-amber-600 font-bold"}>
-                        {formatPaise(varPaise)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <RecordRow
+                  key={dc.id}
+                  title={formatShortDate(dc.date, targetDate || undefined)}
+                  status={{
+                    tone: isReconciled ? "ok" : "warn",
+                    label: isReconciled ? "Reconciled" : "Variance flagged",
+                  }}
+                  context={[`Counted ${formatPaise(cntPaise)}`]}
+                  keyMetric={formatPaise(varPaise)}
+                  keyUnit="variance"
+                  keyTone={varPaise === 0 ? "ok" : "warn"}
+                  onPress={() => setSelectedClosing(dc)}
+                  pressAriaLabel={`Inspect cash closing for ${formatShortDate(dc.date, targetDate || undefined)}`}
+                  showDivider={idx > 0}
+                />
               );
             })
           )}
@@ -661,11 +645,12 @@ export default function PaymentsPage() {
                   const sysPaise = dc.systemCashPaise ?? rupeesToPaise(dc.systemCash);
                   const cntPaise = dc.countedCashPaise ?? rupeesToPaise(dc.countedCash);
                   const varPaise = dc.variancePaise ?? rupeesToPaise(dc.variance);
+                  const isReconciled = dc.status === "RECONCILED";
 
                   return (
                     <tr key={dc.id} className="hover:bg-[#F8FAFC] transition-colors">
-                      <td className="py-3.5 px-6 font-mono tabular-nums font-bold text-xs text-[#0D2137]">
-                        {dc.date}
+                      <td className="py-3.5 px-6 tabular-nums font-semibold text-xs text-[#0D2137]">
+                        {formatShortDate(dc.date, targetDate || undefined)}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700">
                         {formatPaise(sysPaise)}
@@ -681,8 +666,8 @@ export default function PaymentsPage() {
                         {formatPaise(varPaise)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <Badge variant={dc.status === "RECONCILED" ? "active" : "expiring"}>
-                          {dc.status}
+                        <Badge variant={isReconciled ? "active" : "expiring"}>
+                          {isReconciled ? "Reconciled" : "Variance flagged"}
                         </Badge>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-700">{dc.closedBy}</td>
@@ -696,7 +681,47 @@ export default function PaymentsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
+
+      {selectedClosing && (
+        <MobileDetailSheet
+          isOpen={true}
+          onClose={() => setSelectedClosing(null)}
+          title={formatShortDate(selectedClosing.date, targetDate || undefined)}
+          subtitle={`Closed by ${selectedClosing.closedBy}`}
+          fields={[
+            {
+              label: "Status",
+              value: selectedClosing.status === "RECONCILED" ? "Reconciled" : "Variance flagged",
+            },
+            {
+              label: "System Cash",
+              value: formatPaise(
+                selectedClosing.systemCashPaise ?? rupeesToPaise(selectedClosing.systemCash)
+              ),
+              mono: true,
+            },
+            {
+              label: "Counted Cash",
+              value: formatPaise(
+                selectedClosing.countedCashPaise ?? rupeesToPaise(selectedClosing.countedCash)
+              ),
+              mono: true,
+            },
+            {
+              label: "Variance",
+              value: formatPaise(
+                selectedClosing.variancePaise ?? rupeesToPaise(selectedClosing.variance)
+              ),
+              mono: true,
+            },
+            {
+              label: "Audit Note",
+              value: selectedClosing.reason || "Matched exact drawer balance",
+            },
+          ]}
+        />
+      )}
 
       {/* Daily Cash Closing Modal */}
       {showClosingModal && (

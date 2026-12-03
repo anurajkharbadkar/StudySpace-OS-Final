@@ -304,7 +304,7 @@ export default function DashboardPage() {
         {/* Floor 1 Spatial Bar */}
         <Link
           href="/seats"
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#00A896] shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group"
+          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#00A896] transition-colors flex items-center justify-between group"
         >
           <div className="space-y-1.5 flex-1 pr-4">
             <div className="flex items-center justify-between">
@@ -333,7 +333,7 @@ export default function DashboardPage() {
         {/* Floor 2 Spatial Bar */}
         <Link
           href="/seats"
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#00A896] shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group"
+          className="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-[#00A896] transition-colors flex items-center justify-between group"
         >
           <div className="space-y-1.5 flex-1 pr-4">
             <div className="flex items-center justify-between">
@@ -363,7 +363,7 @@ export default function DashboardPage() {
       {/* Main Two Column Operational Panels */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Action Required Priority Queue (7 cols) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden flex flex-col">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden flex flex-col">
           <div className="px-6 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
             <FilterChips
               ariaLabel="Priority queue filter"
@@ -455,7 +455,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Right Column: Live Attendance Stream (5 cols) */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden flex flex-col">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#00A896]" />
@@ -520,7 +520,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick Action Navigation Dock */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-6 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-6">
         <h3 className="text-xs font-semibold text-[#64748B] uppercase tracking-wider mb-4">
           Quick Operational Shortcuts
         </h3>
