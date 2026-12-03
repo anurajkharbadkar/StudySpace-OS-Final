@@ -665,6 +665,14 @@ export const INITIAL_USERS: import("@/types").User[] = [
     tenantId: "tenant-zenith",
     status: "ACTIVE",
   },
+  {
+    id: "usr-platform-admin",
+    email: "admin@studyspaceos.com",
+    fullName: "Platform Admin",
+    role: "PLATFORM_ADMIN",
+    tenantId: "tenant-apex",
+    status: "ACTIVE",
+  },
 ];
 
 export const INITIAL_EXPENSES: import("@/types").Expense[] = [
