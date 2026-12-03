@@ -72,6 +72,7 @@ export interface Tenant {
   timezone: string;
   receiptPrefix: string;
   ownerPinHash?: string;
+  trialEndsAt?: string;
   createdAt: string;
 }
 
@@ -482,8 +483,25 @@ export interface ConsentRecord {
   withdrawnAt?: string;
 }
 
+export interface LeadRequest {
+  id: string;
+  type: 'TRIAL_SIGNUP' | 'DEMO_REQUEST' | 'CONTACT';
+  status: 'NEW' | 'CONTACTED' | 'CONVERTED' | 'ARCHIVED';
+  fullName: string;
+  libraryName: string;
+  city: string;
+  phone: string;
+  email?: string;
+  seatCount: string;
+  planInterest: string;
+  notes?: string;
+  tenantId?: string;
+  createdAt: string;
+}
+
 export interface StudySpaceDatabase {
   tenants?: Tenant[];
+  leads?: LeadRequest[];
   branches?: Branch[];
   users?: User[];
   consentRecords?: ConsentRecord[];

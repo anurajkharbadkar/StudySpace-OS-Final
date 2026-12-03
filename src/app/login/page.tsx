@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Lock, Mail, AlertTriangle, ArrowRight } from "lucide-react";
+import { LeadCaptureModal } from "@/components/landing/LeadCaptureModal";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [tenantCode, setTenantCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showTrialModal, setShowTrialModal] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,13 +36,17 @@ export default function LoginPage() {
         }),
       });
 
-      const data = (await res.json()) as { error?: string; success?: boolean };
+      const data = (await res.json()) as {
+        error?: string;
+        success?: boolean;
+        redirectTo?: string;
+      };
       if (!res.ok || !data.success) {
         setError(data.error || "Sign-in failed. Please verify your credentials.");
         return;
       }
 
-      router.push("/dashboard");
+      router.push(data.redirectTo || "/dashboard");
       router.refresh();
     } catch {
       setError("Network error while signing in. Please try again.");
@@ -144,15 +150,28 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="pt-2 border-t border-slate-100 text-center">
+        <div className="pt-3 border-t border-slate-100 flex flex-col items-center gap-2 text-center">
+          <button
+            type="button"
+            onClick={() => setShowTrialModal(true)}
+            className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] hover:border-[#00A896] text-xs font-semibold text-[#0D2137] hover:text-[#00A896] transition-colors cursor-pointer"
+          >
+            New library? Start 14-day free trial
+          </button>
           <Link
             href="/"
-            className="inline-flex items-center justify-center min-h-[44px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
+            className="inline-flex items-center justify-center min-h-[36px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
           >
             Back to StudySpace OS website
           </Link>
         </div>
       </div>
+
+      <LeadCaptureModal
+        isOpen={showTrialModal}
+        onClose={() => setShowTrialModal(false)}
+        defaultPlan="DEMO"
+      />
     </div>
   );
 }

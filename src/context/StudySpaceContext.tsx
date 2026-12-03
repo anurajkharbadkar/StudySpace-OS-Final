@@ -166,6 +166,13 @@ export interface StudySpaceContextType {
   // Multi-tenancy, Multi-Branch & Security
   currentTenantId: string;
   setCurrentTenantId: (id: string) => void;
+  tenantMeta: {
+    id: string;
+    name: string;
+    code: string;
+    receiptPrefix: string;
+    trialEndsAt?: string;
+  } | null;
   branches: Branch[];
   currentBranchId: string | "ALL";
   setCurrentBranchId: (id: string | "ALL") => void;
@@ -248,6 +255,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
 
   const [currentTenantId, setCurrentTenantId] = useState<string>("tenant-apex");
+  const [tenantMeta, setTenantMeta] = useState<StudySpaceContextType["tenantMeta"]>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [currentBranchId, setCurrentBranchId] = useState<string | "ALL">("ALL");
   const [currentRole, setCurrentRole] = useState<UserRole>("OWNER");
@@ -449,6 +457,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         return;
       }
       const payload = data.data || data;
+      if (payload.tenantMeta) {
+        setTenantMeta(payload.tenantMeta);
+      }
       const matchesTenant = (item: { tenantId?: string }) =>
         (item.tenantId || "tenant-apex") === currentTenantId;
 
@@ -2064,6 +2075,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
         currentTenantId,
         setCurrentTenantId: handleTenantSwitch,
+        tenantMeta,
         branches,
         currentBranchId,
         setCurrentBranchId,

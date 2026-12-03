@@ -257,6 +257,7 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
 
   const normalized: StudySpaceDatabase = {
     tenants,
+    leads: Array.isArray(input.leads) ? input.leads : [],
     branches: Array.isArray(input.branches) ? input.branches : [],
     consentRecords: Array.isArray(input.consentRecords) ? input.consentRecords : [],
     users,
@@ -315,6 +316,7 @@ export function createInitialDatabase(): StudySpaceDatabase {
 
   const raw: StudySpaceDatabase = {
     tenants: JSON.parse(JSON.stringify(INITIAL_TENANTS)),
+    leads: [],
     users: JSON.parse(JSON.stringify(INITIAL_USERS)),
     seats: JSON.parse(JSON.stringify(INITIAL_SEATS)),
     students: JSON.parse(JSON.stringify(INITIAL_STUDENTS)),

@@ -41,6 +41,11 @@ export function LeadCaptureModal({
   const [libraryName, setLibraryName] = useState("");
   const [city, setCity] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"TRIAL" | "CALLBACK">(
+    defaultPlan === "DEMO" ? "TRIAL" : "CALLBACK"
+  );
   const [seatCount, setSeatCount] = useState("51-150");
   const [planInterest, setPlanInterest] = useState<PlanInterestCode>(defaultPlan);
   const [notes, setNotes] = useState("");
@@ -50,6 +55,7 @@ export function LeadCaptureModal({
 
   useEffect(() => {
     setPlanInterest(defaultPlan);
+    setMode(defaultPlan === "DEMO" ? "TRIAL" : "CALLBACK");
   }, [defaultPlan]);
 
   useEffect(() => {
@@ -85,8 +91,49 @@ export function LeadCaptureModal({
       return;
     }
 
+    if (mode === "TRIAL") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        setError("Please enter a valid email address for your owner login.");
+        return;
+      }
+      if (password.length < 8) {
+        setError("Password must be at least 8 characters.");
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
+      if (mode === "TRIAL") {
+        const res = await fetch("/api/auth/signup-trial", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            libraryName: libraryName.trim(),
+            city: city.trim(),
+            email: email.trim(),
+            phone: digits,
+            password,
+            seatCount,
+            planInterest,
+          }),
+        });
+        const data = (await res.json()) as {
+          success?: boolean;
+          redirectTo?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.success) {
+          setError(data.error || "Unable to launch free trial. Please try again.");
+          return;
+        }
+        if (typeof window !== "undefined") {
+          window.location.assign(data.redirectTo || "/dashboard");
+        }
+        return;
+      }
+
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -199,6 +246,45 @@ export function LeadCaptureModal({
             </div>
           ) : (
             <form id="lead-capture-form" onSubmit={handleSubmit} className="space-y-4">
+              <div
+                role="tablist"
+                aria-label="Onboarding mode"
+                className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs font-semibold"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "TRIAL"}
+                  onClick={() => {
+                    setMode("TRIAL");
+                    setError(null);
+                  }}
+                  className={`min-h-[38px] rounded-lg transition-colors cursor-pointer ${
+                    mode === "TRIAL"
+                      ? "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white shadow-2xs"
+                      : "text-slate-600 dark:text-slate-400"
+                  }`}
+                >
+                  Instant Free Trial
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "CALLBACK"}
+                  onClick={() => {
+                    setMode("CALLBACK");
+                    setError(null);
+                  }}
+                  className={`min-h-[38px] rounded-lg transition-colors cursor-pointer ${
+                    mode === "CALLBACK"
+                      ? "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white shadow-2xs"
+                      : "text-slate-600 dark:text-slate-400"
+                  }`}
+                >
+                  Request Guided Demo
+                </button>
+              </div>
+
               {error && (
                 <div
                   role="alert"
@@ -326,26 +412,70 @@ export function LeadCaptureModal({
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="lead-notes"
-                  className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
-                >
-                  Additional Service Needs (Optional)
-                </label>
-                <input
-                  id="lead-notes"
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Excel data import, biometric hardware, multi-branch"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
-                />
-              </div>
+              {mode === "TRIAL" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label
+                      htmlFor="lead-email"
+                      className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    >
+                      Owner Email
+                    </label>
+                    <input
+                      id="lead-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="owner@yourlibrary.com"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="lead-password"
+                      className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    >
+                      Create Password
+                    </label>
+                    <input
+                      id="lead-password"
+                      type="password"
+                      required
+                      minLength={8}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Min 8 characters"
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="lead-notes"
+                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                  >
+                    Additional Service Needs (Optional)
+                  </label>
+                  <input
+                    id="lead-notes"
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="e.g. Excel data import, biometric hardware, multi-branch"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                  />
+                </div>
+              )}
 
               <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-slate-400">
                 <ShieldCheck className="w-4 h-4 text-[#00A896] shrink-0" />
-                <span>No credit card required | Your contact stays private</span>
+                <span>
+                  {mode === "TRIAL"
+                    ? "Instant workspace setup | 14-day free trial | No card required"
+                    : "No credit card required | Your contact stays private"}
+                </span>
               </div>
             </form>
           )}
@@ -366,7 +496,15 @@ export function LeadCaptureModal({
               disabled={isSubmitting}
               className="min-h-[44px] px-5 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
-              <span>{isSubmitting ? "Submitting..." : "Book Free Setup & Trial"}</span>
+              <span>
+                {isSubmitting
+                  ? mode === "TRIAL"
+                    ? "Creating Workspace..."
+                    : "Submitting..."
+                  : mode === "TRIAL"
+                  ? "Launch My Library Now"
+                  : "Book Free Setup & Trial"}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

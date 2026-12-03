@@ -17,7 +17,10 @@ import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { FilterChips } from "@/components/ui/FilterChips";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { formatShortDate } from "@/lib/domain/formatters";
+import type { LeadRequest } from "@/types";
 
 interface AdminTenantRow {
   id: string;
@@ -43,6 +46,8 @@ export default function PlatformAdminPage() {
   const { currentTenantId, hasUserPermission, showToast } = useStudySpace();
   const canManageTenants = hasUserPermission("TENANT_MANAGE");
   const [tenants, setTenants] = useState<AdminTenantRow[]>([]);
+  const [leads, setLeads] = useState<LeadRequest[]>([]);
+  const [adminTab, setAdminTab] = useState<"TENANTS" | "LEADS">("TENANTS");
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +57,7 @@ export default function PlatformAdminPage() {
   const [newPlan, setNewPlan] = useState<"BASIC" | "PRO" | "ENTERPRISE">("PRO");
   const [isCreating, setIsCreating] = useState(false);
   const [selectedTenant, setSelectedTenant] = useState<AdminTenantRow | null>(null);
+  const [selectedLead, setSelectedLead] = useState<LeadRequest | null>(null);
 
   const adminHeaders = {
     "x-tenant-id": currentTenantId,
@@ -62,9 +68,10 @@ export default function PlatformAdminPage() {
     setLoading(true);
     setError(null);
     try {
-      const [tRes, hRes] = await Promise.all([
+      const [tRes, hRes, lRes] = await Promise.all([
         fetch("/api/admin/tenants", { headers: { "x-tenant-id": currentTenantId, "x-user-role": "PLATFORM_ADMIN" } }),
         fetch("/api/health"),
+        fetch("/api/leads", { headers: { "x-tenant-id": currentTenantId, "x-user-role": "PLATFORM_ADMIN" } }),
       ]);
       const tData = (await tRes.json()) as { tenants?: AdminTenantRow[]; error?: string };
       if (!tRes.ok) {
@@ -75,6 +82,11 @@ export default function PlatformAdminPage() {
 
       if (hRes.ok) {
         setHealth((await hRes.json()) as HealthSummary);
+      }
+
+      if (lRes.ok) {
+        const lData = (await lRes.json()) as { leads?: LeadRequest[] };
+        setLeads(lData.leads ?? []);
       }
     } catch {
       setError("Network error while loading platform admin console.");
@@ -176,6 +188,25 @@ export default function PlatformAdminPage() {
     }
   };
 
+  const handleUpdateLeadStatus = async (
+    lead: LeadRequest,
+    status: LeadRequest["status"]
+  ) => {
+    const res = await fetch("/api/leads", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...adminHeaders },
+      body: JSON.stringify({ id: lead.id, status }),
+    });
+    if (res.ok) {
+      showToast(`Request ${lead.id} marked ${status}.`, "success");
+      await loadData();
+    } else {
+      showToast("Failed to update request status.", "error");
+    }
+  };
+
+  const newLeadsCount = leads.filter((l) => l.status === "NEW").length;
+
   if (!canManageTenants) {
     return (
       <AccessRestrictedCard
@@ -216,14 +247,27 @@ export default function PlatformAdminPage() {
             subLabel: `${tenants.length} total provisioned`,
           },
           {
-            label: "API Latency",
-            value: health ? `${health.latencyMs} ms` : "-",
-            subLabel: health ? `Heap: ${health.memory.heapUsedMb} MB` : "Memory metrics",
+            label: "Open Requests",
+            value: newLeadsCount,
+            subLabel: `${leads.length} total leads & signups`,
+            tone: newLeadsCount > 0 ? "warn" : "default",
           },
         ]}
       />
 
-      {/* Provision Tenant */}
+      <FilterChips
+        ariaLabel="Admin console sections"
+        value={adminTab}
+        onChange={setAdminTab}
+        options={[
+          { value: "TENANTS", label: "Tenants & Trials", count: tenants.length },
+          { value: "LEADS", label: "Requests & Leads", count: leads.length },
+        ]}
+      />
+
+      {adminTab === "TENANTS" && (
+        <>
+          {/* Provision Tenant */}
       <Section variant="card">
         <form
           onSubmit={handleCreateTenant}
@@ -381,6 +425,175 @@ export default function PlatformAdminPage() {
           </table>
         </div>
       </Section>
+        </>
+      )}
+
+      {adminTab === "LEADS" && (
+        <Section variant="bleed">
+          <div className="lg:hidden">
+            {loading ? (
+              <div className="py-8 text-center text-slate-500 text-xs">Loading requests...</div>
+            ) : leads.length === 0 ? (
+              <div className="py-8 text-center text-slate-500 text-xs">
+                No trial signups or callback requests yet.
+              </div>
+            ) : (
+              leads.map((lead, idx) => (
+                <RecordRow
+                  key={lead.id}
+                  title={lead.libraryName}
+                  avatarText=""
+                  status={{
+                    tone:
+                      lead.status === "CONVERTED"
+                        ? "ok"
+                        : lead.status === "NEW"
+                        ? "warn"
+                        : "neutral",
+                    label:
+                      lead.status === "NEW"
+                        ? "New"
+                        : lead.status === "CONTACTED"
+                        ? "Contacted"
+                        : lead.status === "CONVERTED"
+                        ? "Converted"
+                        : "Archived",
+                  }}
+                  context={[lead.fullName, lead.city, lead.seatCount]}
+                  keyMetric={formatShortDate(lead.createdAt)}
+                  subNote={lead.type === "TRIAL_SIGNUP" ? "Trial signup" : "Callback"}
+                  onPress={() => setSelectedLead(lead)}
+                  pressAriaLabel={`Inspect request from ${lead.libraryName}`}
+                  showDivider={idx > 0}
+                />
+              ))
+            )}
+          </div>
+
+          <div className="hidden lg:block overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider">
+                  <th className="py-3 px-6">Library &amp; Contact</th>
+                  <th className="py-3 px-4">Type</th>
+                  <th className="py-3 px-4">Seats / Plan</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {leads.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-slate-500">
+                      No trial signups or callback requests yet.
+                    </td>
+                  </tr>
+                ) : (
+                  leads.map((lead) => (
+                    <tr key={lead.id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="py-3 px-6">
+                        <div className="font-bold text-[#0D2137]">
+                          {lead.libraryName} ({lead.city})
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {lead.fullName} | <span className="font-mono">{lead.phone}</span>
+                          {lead.email ? ` | ${lead.email}` : ""}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-medium text-slate-700">
+                        {lead.type === "TRIAL_SIGNUP" ? "Free Trial" : "Demo / Contact"}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums">
+                        {lead.seatCount} | {lead.planInterest}
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge
+                          variant={
+                            lead.status === "CONVERTED"
+                              ? "active"
+                              : lead.status === "NEW"
+                              ? "expiring"
+                              : "neutral"
+                          }
+                        >
+                          {lead.status === "NEW"
+                            ? "New"
+                            : lead.status === "CONTACTED"
+                            ? "Contacted"
+                            : lead.status === "CONVERTED"
+                            ? "Converted"
+                            : "Archived"}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 tabular-nums text-slate-600">
+                        {formatShortDate(lead.createdAt)}
+                      </td>
+                      <td className="py-3 px-6 text-right space-x-2 whitespace-nowrap">
+                        {lead.status !== "CONTACTED" && (
+                          <button
+                            type="button"
+                            onClick={() => void handleUpdateLeadStatus(lead, "CONTACTED")}
+                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Mark Contacted
+                          </button>
+                        )}
+                        {lead.status !== "ARCHIVED" && (
+                          <button
+                            type="button"
+                            onClick={() => void handleUpdateLeadStatus(lead, "ARCHIVED")}
+                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Archive
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
+
+      {selectedLead && (
+        <MobileDetailSheet
+          isOpen={true}
+          onClose={() => setSelectedLead(null)}
+          title={selectedLead.libraryName}
+          subtitle={`${selectedLead.fullName} (${selectedLead.city})`}
+          fields={[
+            { label: "Phone", value: selectedLead.phone, mono: true },
+            { label: "Email", value: selectedLead.email || "Not provided" },
+            { label: "Type", value: selectedLead.type === "TRIAL_SIGNUP" ? "Free Trial" : "Demo / Contact" },
+            { label: "Seats / Plan", value: `${selectedLead.seatCount} | ${selectedLead.planInterest}` },
+            { label: "Status", value: selectedLead.status },
+            ...(selectedLead.notes ? [{ label: "Notes", value: selectedLead.notes }] : []),
+          ]}
+          primaryAction={{
+            label: "Mark Contacted",
+            tone: "soft",
+            onClick: () => {
+              const target = selectedLead;
+              setSelectedLead(null);
+              void handleUpdateLeadStatus(target, "CONTACTED");
+            },
+          }}
+          secondaryActions={[
+            {
+              id: "archive",
+              label: "Archive Request",
+              onClick: () => {
+                const target = selectedLead;
+                setSelectedLead(null);
+                void handleUpdateLeadStatus(target, "ARCHIVED");
+              },
+            },
+          ]}
+        />
+      )}
 
       {selectedTenant && (
         <MobileDetailSheet

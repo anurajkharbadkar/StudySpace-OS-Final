@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getTenantDatabase, saveDatabase } from "@/lib/db";
+import { getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 
 export async function GET(request?: Request) {
@@ -12,11 +12,24 @@ export async function GET(request?: Request) {
       );
     }
     const sec = auth.context;
-    const tenantDb = await getTenantDatabase(sec.tenantId);
+    const [fullDb, tenantDb] = await Promise.all([
+      getDatabase(),
+      getTenantDatabase(sec.tenantId),
+    ]);
+    const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
 
     // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)
     const safeSnapshot = {
       tenantId: sec.tenantId,
+      tenantMeta: currentTenant
+        ? {
+            id: currentTenant.id,
+            name: currentTenant.name,
+            code: currentTenant.code,
+            receiptPrefix: currentTenant.receiptPrefix,
+            trialEndsAt: currentTenant.trialEndsAt,
+          }
+        : null,
       branches: tenantDb.branches ?? [],
       seats: tenantDb.seats,
       shifts: tenantDb.shifts,

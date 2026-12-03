@@ -120,6 +120,7 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({
       success: true,
+      redirectTo: canonicalRole === "PLATFORM_ADMIN" ? "/admin" : "/dashboard",
       user: {
         id: user.id,
         tenantId: user.tenantId,

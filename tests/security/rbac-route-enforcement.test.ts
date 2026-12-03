@@ -12,6 +12,8 @@ import { GET as getAttendanceHandler } from "@/app/api/attendance/route";
 import { GET as getLockersHandler, PATCH as patchLockersHandler } from "@/app/api/lockers/route";
 import { POST as postStaffHandler } from "@/app/api/staff/route";
 import { GET as getMeHandler, PATCH as patchMeHandler } from "@/app/api/auth/me/route";
+import { POST as signupTrialHandler } from "@/app/api/auth/signup-trial/route";
+import { GET as getLeadsHandler, PATCH as patchLeadsHandler } from "@/app/api/leads/route";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 
@@ -231,5 +233,68 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
         body: JSON.stringify({ fullName: originalName }),
       })
     );
+  });
+
+  it("provisions instant self-serve free trial and exposes leads only to PLATFORM_ADMIN", async () => {
+    const uniqueEmail = `trial-${Date.now()}@newlib.in`;
+    const signupRes = await signupTrialHandler(
+      new Request("http://localhost:3000/api/auth/signup-trial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: "Meera Nair",
+          libraryName: "Saraswati Study Hub",
+          city: "Jaipur",
+          email: uniqueEmail,
+          phone: "9876543210",
+          password: "password123",
+          seatCount: "1-50",
+        }),
+      })
+    );
+    expect(signupRes.status).toBe(201);
+    const signupJson = (await signupRes.json()) as {
+      success: boolean;
+      tenantId: string;
+      redirectTo: string;
+    };
+    expect(signupJson.success).toBe(true);
+    expect(signupJson.redirectTo).toBe("/dashboard");
+    expect(signupRes.headers.get("set-cookie")).toContain(SESSION_COOKIE_NAME);
+
+    // Owner cannot read global leads
+    const ownerLeadsRes = await getLeadsHandler(
+      new Request("http://localhost:3000/api/leads", {
+        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "OWNER" },
+      })
+    );
+    expect(ownerLeadsRes.status).toBe(403);
+
+    // PLATFORM_ADMIN sees the trial signup in /api/leads
+    const adminLeadsRes = await getLeadsHandler(
+      new Request("http://localhost:3000/api/leads", {
+        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "PLATFORM_ADMIN" },
+      })
+    );
+    expect(adminLeadsRes.status).toBe(200);
+    const adminLeadsJson = (await adminLeadsRes.json()) as {
+      leads: Array<{ id: string; email?: string; status: string }>;
+    };
+    const match = adminLeadsJson.leads.find((l) => l.email === uniqueEmail);
+    expect(match).toBeDefined();
+
+    // PLATFORM_ADMIN can update lead status
+    const patchLeadRes = await patchLeadsHandler(
+      new Request("http://localhost:3000/api/leads", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "PLATFORM_ADMIN",
+        },
+        body: JSON.stringify({ id: match!.id, status: "CONTACTED" }),
+      })
+    );
+    expect(patchLeadRes.status).toBe(200);
   });
 });

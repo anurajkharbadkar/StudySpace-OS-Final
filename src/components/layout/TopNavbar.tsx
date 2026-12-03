@@ -14,7 +14,7 @@ export default function TopNavbar({
 }) {
   const {
     currentTenantId,
-    setCurrentTenantId,
+    tenantMeta,
     branches,
     currentBranchId,
     setCurrentBranchId,
@@ -32,20 +32,13 @@ export default function TopNavbar({
     sessionUser?.branchAccessMode === "LOCKED" &&
     Boolean(sessionUser?.defaultBranchId);
 
-  const canSwitchTenant = !isAuthenticatedCookie || isPlatformAdmin;
-
-  const handleToggleTenant = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextTenant = e.target.value;
-    setCurrentTenantId(nextTenant);
-    showToast(
-      `Switched active tenant to: ${
-        nextTenant === "tenant-zenith"
-          ? "Zenith Reading Hall"
-          : "Apex Study Library"
-      }`,
-      "info"
-    );
-  };
+  const libraryTitle = isPlatformAdmin
+    ? "StudySpace Platform HQ"
+    : tenantMeta
+    ? `${tenantMeta.name} (${tenantMeta.receiptPrefix})`
+    : currentTenantId === "tenant-zenith"
+    ? "Zenith Reading Hall (ZNT)"
+    : "Apex Study Library (APX)";
 
   const handleBranchChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const nextBranch = e.target.value;
@@ -82,28 +75,13 @@ export default function TopNavbar({
           <div className="w-7 h-7 rounded-lg bg-[#E6F7F5] border border-[#99E2D8] hidden sm:flex items-center justify-center text-[#00A896] shrink-0">
             <Building2 className="w-4 h-4" />
           </div>
-          {canSwitchTenant ? (
-            <SelectDropdown
-              variant="ghost"
-              value={currentTenantId}
-              onChange={handleToggleTenant}
-              aria-label="Select active library tenant"
-              className="max-w-[165px] sm:max-w-[230px] truncate"
-            >
-              <option value="tenant-apex">Apex Study Library (APX)</option>
-              <option value="tenant-zenith">Zenith Reading Hall (ZNT)</option>
-            </SelectDropdown>
-          ) : (
-            <span className="max-w-[165px] sm:max-w-none truncate text-xs sm:text-sm font-bold text-[#0D2137]">
-              {currentTenantId === "tenant-zenith"
-                ? "Zenith Reading Hall (ZNT)"
-                : "Apex Study Library (APX)"}
-            </span>
-          )}
+          <span className="max-w-[180px] sm:max-w-none truncate text-xs sm:text-sm font-bold text-[#0D2137]">
+            {libraryTitle}
+          </span>
         </div>
 
-        {/* Multi-Branch Switcher */}
-        {activeBranches.length > 0 && (
+        {/* Multi-Branch Switcher (Tenant operators only, not Platform Admin) */}
+        {!isPlatformAdmin && activeBranches.length > 0 && (
           <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-[#E2E8F0] min-w-0">
             {isBranchLocked ? (
               <span

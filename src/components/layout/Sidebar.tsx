@@ -28,6 +28,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentlyInsideCount,
     duesOutstandingCount,
     currentTenantId,
+    tenantMeta,
     branches,
     currentBranchId,
     setCurrentBranchId,
@@ -58,8 +59,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     };
   }, [isOpen, onClose]);
 
+  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const isZenith = currentTenantId === "tenant-zenith";
-  const tenantName = isZenith ? "Zenith Reading Hall" : "Apex Study Library";
+  const tenantName = isPlatformAdmin
+    ? "StudySpace Platform HQ"
+    : tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Apex Study Library");
   const tenantSeats = `${totalSeatsCount} Seats`;
   const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
   const occupancyPct =
@@ -86,13 +90,28 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     dotLabel?: string;
   };
 
-  const rawNavItems: SidebarNavItem[] = [
-    {
-      name: "Dashboard",
-      href: "/dashboard",
-      icon: LayoutDashboard,
-      visible: true,
-    },
+  const rawNavItems: SidebarNavItem[] = isPlatformAdmin
+    ? [
+        {
+          name: "Platform Console",
+          href: "/admin",
+          icon: ShieldCheck,
+          visible: true,
+        },
+        {
+          name: "Settings",
+          href: "/settings",
+          icon: Settings,
+          visible: true,
+        },
+      ]
+    : [
+        {
+          name: "Dashboard",
+          href: "/dashboard",
+          icon: LayoutDashboard,
+          visible: true,
+        },
     {
       name: "Attendance",
       href: "/attendance",
@@ -202,7 +221,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
               <p className="text-[11px] text-[#00A896] flex items-center gap-1 mt-0.5 truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
                 <span className="truncate">
-                  {activeBranchObj
+                  {isPlatformAdmin
+                    ? "SaaS Operations Console"
+                    : activeBranchObj
                     ? `${activeBranchObj.name} (${activeBranchObj.code})`
                     : activeBranches.length > 1
                     ? `All Branches (${activeBranches.length})`
@@ -210,12 +231,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                 </span>
               </p>
             </div>
-            <span className="text-[11px] text-slate-300 font-mono tabular-nums bg-white/10 px-1.5 py-0.5 rounded shrink-0">
-              {tenantSeats}
-            </span>
+            {!isPlatformAdmin && (
+              <span className="text-[11px] text-slate-300 font-mono tabular-nums bg-white/10 px-1.5 py-0.5 rounded shrink-0">
+                {tenantSeats}
+              </span>
+            )}
           </div>
 
-          {activeBranches.length > 0 && !isBranchLocked && (
+          {!isPlatformAdmin && activeBranches.length > 0 && !isBranchLocked && (
             <select
               aria-label="Sidebar active branch"
               value={currentBranchId}
@@ -289,8 +312,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
           })}
         </nav>
 
-        {/* Shift Live Indicator */}
-        <div className="p-3 mx-3 mb-3 rounded-xl bg-white/5 border border-white/10">
+        {/* Shift Live Indicator (Library operators only) */}
+        {!isPlatformAdmin && (
+          <div className="p-3 mx-3 mb-3 rounded-xl bg-white/5 border border-white/10">
           <div className="flex items-center justify-between text-xs gap-2">
             <label htmlFor="sidebar-shift-select" className="text-slate-400 shrink-0">
               Current Shift:
@@ -329,6 +353,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             </div>
           </Link>
         </div>
+        )}
 
         {/* Staff / Operator Profile Footer */}
         <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex items-center justify-between gap-2 shrink-0 bg-[#081625]">
