@@ -13,6 +13,7 @@ import {
   Wallet,
   BarChart3,
   Settings,
+  ShieldCheck,
   Users,
   Building2,
   X,
@@ -69,58 +70,127 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const cleanQuery = query.trim().toLowerCase();
+  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
-  // Search matched students
-  const matchedStudents = cleanQuery
-    ? students
-        .filter(
-          (s) =>
-            s.fullName.toLowerCase().includes(cleanQuery) ||
-            s.phone.includes(cleanQuery) ||
-            s.studentCode.toLowerCase().includes(cleanQuery) ||
-            (s.activeMembership?.seatCode && s.activeMembership.seatCode.toLowerCase().includes(cleanQuery))
-        )
-        .slice(0, 4)
-    : [];
+  // Search matched students (tenant operators only)
+  const matchedStudents =
+    !isPlatformAdmin && cleanQuery
+      ? students
+          .filter(
+            (s) =>
+              s.fullName.toLowerCase().includes(cleanQuery) ||
+              s.phone.includes(cleanQuery) ||
+              s.studentCode.toLowerCase().includes(cleanQuery) ||
+              (s.activeMembership?.seatCode &&
+                s.activeMembership.seatCode.toLowerCase().includes(cleanQuery))
+          )
+          .slice(0, 4)
+      : [];
 
-  // Search matched seats
-  const matchedSeats = cleanQuery
-    ? seats
-        .filter((seat) => seat.seatCode.toLowerCase().includes(cleanQuery))
-        .slice(0, 4)
-    : [];
+  // Search matched seats (tenant operators only)
+  const matchedSeats =
+    !isPlatformAdmin && cleanQuery
+      ? seats
+          .filter((seat) => seat.seatCode.toLowerCase().includes(cleanQuery))
+          .slice(0, 4)
+      : [];
 
   // Navigation actions gated by active user permissions
-  const navActions = [
-    { label: "Operations Dashboard", icon: LayoutDashboard, href: "/dashboard", category: "Navigation", visible: true },
-    { label: "New Student Admission", icon: UserPlus, href: "/admissions/new", category: "Actions", visible: hasUserPermission("ADMISSION_CREATE") },
-    { label: "Attendance Terminal (Fast Check-in/out)", icon: CheckSquare, href: "/attendance", category: "Actions", visible: true },
-    { label: "Interactive Seat Map", icon: Grid3X3, href: "/seats", category: "Navigation", visible: true },
-    { label: "Students Registry", icon: Users, href: "/students", category: "Navigation", visible: true },
-    { label: "Membership Lifecycles & Pause", icon: Receipt, href: "/memberships", category: "Navigation", visible: true },
-    { label: "Payments Ledger & Dues", icon: CreditCard, href: "/payments", category: "Navigation", visible: true },
-    {
-      label: "Operating Expenses",
-      icon: Wallet,
-      href: "/expenses",
-      category: "Navigation",
-      visible: hasUserPermission("EXPENSE_CREATE") || hasUserPermission("REPORTS_FINANCIAL_VIEW"),
-    },
-    {
-      label: "Reports & CSV Exports",
-      icon: BarChart3,
-      href: "/reports",
-      category: "Navigation",
-      visible: hasUserPermission("REPORTS_FINANCIAL_VIEW") || hasUserPermission("CSV_EXPORT"),
-    },
-    {
-      label: "Facility Settings & Policies",
-      icon: Settings,
-      href: "/settings",
-      category: "Navigation",
-      visible: hasUserPermission("STAFF_VIEW") || hasUserPermission("SETTINGS_MODIFY") || hasUserPermission("AUDIT_VIEW"),
-    },
-  ].filter((a) => a.visible);
+  const navActions = (
+    isPlatformAdmin
+      ? [
+          {
+            label: "Platform Console (Tenants & Leads)",
+            icon: ShieldCheck,
+            href: "/admin",
+            category: "Navigation",
+            visible: true,
+          },
+          {
+            label: "Account & Preferences (Settings)",
+            icon: Settings,
+            href: "/settings",
+            category: "Navigation",
+            visible: true,
+          },
+        ]
+      : [
+          {
+            label: "Operations Dashboard",
+            icon: LayoutDashboard,
+            href: "/dashboard",
+            category: "Navigation",
+            visible: true,
+          },
+          {
+            label: "New Student Admission",
+            icon: UserPlus,
+            href: "/admissions/new",
+            category: "Actions",
+            visible: hasUserPermission("ADMISSION_CREATE"),
+          },
+          {
+            label: "Attendance Terminal (Fast Check-in/out)",
+            icon: CheckSquare,
+            href: "/attendance",
+            category: "Actions",
+            visible: true,
+          },
+          {
+            label: "Interactive Seat Map",
+            icon: Grid3X3,
+            href: "/seats",
+            category: "Navigation",
+            visible: true,
+          },
+          {
+            label: "Students Registry",
+            icon: Users,
+            href: "/students",
+            category: "Navigation",
+            visible: true,
+          },
+          {
+            label: "Membership Lifecycles & Pause",
+            icon: Receipt,
+            href: "/memberships",
+            category: "Navigation",
+            visible: true,
+          },
+          {
+            label: "Payments Ledger & Dues",
+            icon: CreditCard,
+            href: "/payments",
+            category: "Navigation",
+            visible: true,
+          },
+          {
+            label: "Operating Expenses",
+            icon: Wallet,
+            href: "/expenses",
+            category: "Navigation",
+            visible:
+              hasUserPermission("EXPENSE_CREATE") ||
+              hasUserPermission("REPORTS_FINANCIAL_VIEW"),
+          },
+          {
+            label: "Reports & CSV Exports",
+            icon: BarChart3,
+            href: "/reports",
+            category: "Navigation",
+            visible:
+              hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
+              hasUserPermission("CSV_EXPORT"),
+          },
+          {
+            label: "Settings & Profile",
+            icon: Settings,
+            href: "/settings",
+            category: "Navigation",
+            visible: true,
+          },
+        ]
+  ).filter((a) => a.visible);
 
   const filteredNavActions = cleanQuery
     ? navActions.filter((a) => a.label.toLowerCase().includes(cleanQuery))
@@ -159,7 +229,11 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command, student name, seat (e.g. S-012), or page..."
+            placeholder={
+              isPlatformAdmin
+                ? "Jump to Platform Console or Settings..."
+                : "Type a command, student name, seat (e.g. S-012), or page..."
+            }
             className="w-full bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-hidden"
           />
           <button
@@ -278,25 +352,27 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                 );
               })}
 
-              {/* Instant Controls */}
-              <button
-                onClick={handleToggleTenant}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-purple-50 group transition-colors"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
-                    <Building2 className="w-4 h-4" />
+              {/* Instant Controls (Unauthenticated local demo only) */}
+              {!sessionUser?.authenticatedByCookie && (
+                <button
+                  onClick={handleToggleTenant}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-purple-50 group transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
+                      <Building2 className="w-4 h-4" />
+                    </div>
+                    <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-purple-900 flex items-center gap-1.5">
+                      <span>Switch Active Library (Apex</span>
+                      <ArrowLeftRight className="w-3.5 h-3.5 text-purple-600" />
+                      <span>Zenith)</span>
+                    </span>
                   </div>
-                  <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-purple-900 flex items-center gap-1.5">
-                    <span>Switch Active Library (Apex</span>
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Zenith)</span>
+                  <span className="text-[11px] font-mono text-purple-600 font-semibold">
+                    {currentTenantId === "tenant-apex" ? "Apex" : "Zenith"}
                   </span>
-                </div>
-                <span className="text-[11px] font-mono text-purple-600 font-semibold">
-                  {currentTenantId === "tenant-apex" ? "Apex" : "Zenith"}
-                </span>
-              </button>
+                </button>
+              )}
 
               {!sessionUser?.authenticatedByCookie && (
                 <button

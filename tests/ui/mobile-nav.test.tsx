@@ -3,12 +3,21 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 
+const mockUseStudySpace = vi.fn(() => ({
+  sessionUser: null as { canonicalRole?: string } | null,
+}));
+
+vi.mock("@/context/StudySpaceContext", () => ({
+  useStudySpace: () => mockUseStudySpace(),
+}));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/seats",
 }));
 
 describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
   it("renders all 5 tabs (Home, Members, Seats, Money, More) with >= 44px touch targets", () => {
+    mockUseStudySpace.mockReturnValue({ sessionUser: null });
     const onMoreClick = vi.fn();
     render(<MobileBottomNav onMoreClick={onMoreClick} />);
 
@@ -31,5 +40,23 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
 
     fireEvent.click(moreBtn);
     expect(onMoreClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders only Console, Settings, and More for PLATFORM_ADMIN", () => {
+    mockUseStudySpace.mockReturnValue({ sessionUser: { canonicalRole: "PLATFORM_ADMIN" } });
+    const onMoreClick = vi.fn();
+    render(<MobileBottomNav onMoreClick={onMoreClick} />);
+
+    const consoleLink = screen.getByRole("link", { name: /Console/i });
+    const settingsLink = screen.getByRole("link", { name: /Settings/i });
+    const moreBtn = screen.getByRole("button", { name: /More/i });
+
+    expect(consoleLink.getAttribute("href")).toBe("/admin");
+    expect(settingsLink.getAttribute("href")).toBe("/settings");
+    expect(screen.queryByRole("link", { name: /Home/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Members/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Seats/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Money/i })).toBeNull();
+    expect(moreBtn).toBeDefined();
   });
 });

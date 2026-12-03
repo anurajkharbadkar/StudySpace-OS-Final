@@ -60,7 +60,9 @@ export function MyProfileCard() {
   const canonicalRole = sessionUser?.canonicalRole ?? "LIBRARY_OWNER";
   const roleLabel = CANONICAL_ROLE_META[canonicalRole]?.label || currentRole;
   const branchLabel =
-    sessionUser?.branchAccessMode === "LOCKED" && sessionUser.defaultBranchId
+    canonicalRole === "PLATFORM_ADMIN"
+      ? "SaaS Platform"
+      : sessionUser?.branchAccessMode === "LOCKED" && sessionUser.defaultBranchId
       ? branches.find((b) => b.id === sessionUser.defaultBranchId)?.name ||
         sessionUser.defaultBranchId
       : "All branches";

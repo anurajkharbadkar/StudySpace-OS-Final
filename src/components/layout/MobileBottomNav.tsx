@@ -8,9 +8,12 @@ import {
   Users,
   Grid3X3,
   CreditCard,
+  ShieldCheck,
+  Settings,
   Menu,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useStudySpace } from "@/context/StudySpaceContext";
 
 export function MobileBottomNav({
   onMoreClick,
@@ -19,13 +22,21 @@ export function MobileBottomNav({
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
+  const { sessionUser } = useStudySpace();
 
-  const tabs = [
-    { label: t.nav.home, href: "/dashboard", icon: LayoutDashboard },
-    { label: t.nav.members, href: "/students", icon: Users },
-    { label: t.nav.seats, href: "/seats", icon: Grid3X3 },
-    { label: t.nav.money, href: "/payments", icon: CreditCard },
-  ];
+  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+
+  const tabs = isPlatformAdmin
+    ? [
+        { label: "Console", href: "/admin", icon: ShieldCheck },
+        { label: "Settings", href: "/settings", icon: Settings },
+      ]
+    : [
+        { label: t.nav.home, href: "/dashboard", icon: LayoutDashboard },
+        { label: t.nav.members, href: "/students", icon: Users },
+        { label: t.nav.seats, href: "/seats", icon: Grid3X3 },
+        { label: t.nav.money, href: "/payments", icon: CreditCard },
+      ];
 
   return (
     <nav
