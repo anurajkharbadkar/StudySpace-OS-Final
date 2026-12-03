@@ -57,6 +57,7 @@ interface SettingsMenuItem {
 export default function SettingsPage() {
   const {
     currentTenantId,
+    tenantMeta,
     currentRole,
     sessionUser,
     branches,
@@ -73,11 +74,14 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
+  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const isZenith = currentTenantId === "tenant-zenith";
   const [libraryName, setLibraryName] = useState(
-    isZenith ? "Zenith Reading Hall" : "Apex Study Library"
+    tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Apex Study Library")
   );
-  const [receiptPrefix, setReceiptPrefix] = useState(isZenith ? "ZNT" : "APX");
+  const [receiptPrefix, setReceiptPrefix] = useState(
+    tenantMeta?.receiptPrefix || (isZenith ? "ZNT" : "APX")
+  );
   const [address, setAddress] = useState(
     isZenith
       ? "Tower 4, North Campus, Metro Pillar 12"
@@ -89,11 +93,12 @@ export default function SettingsPage() {
   const timezone = "Asia/Kolkata (IST +05:30)";
   const [isSaving, setIsSaving] = useState(false);
 
-  const canModifySettings = hasUserPermission("SETTINGS_MODIFY");
+  const canModifySettings = !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
   const canViewTeam =
-    hasUserPermission("STAFF_VIEW") ||
-    hasUserPermission("STAFF_MANAGE") ||
-    canModifySettings;
+    !isPlatformAdmin &&
+    (hasUserPermission("STAFF_VIEW") ||
+      hasUserPermission("STAFF_MANAGE") ||
+      canModifySettings);
 
   const activeBranch = branches.find((b) => b.id === currentBranchId);
   const userName = sessionUser?.fullName || "StudySpace User";
@@ -283,13 +288,17 @@ export default function SettingsPage() {
             <div className="relative h-24 bg-gradient-to-br from-[#0D2137] via-[#133554] to-[#007A6E] px-4 pt-4 flex items-start justify-between">
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/15 text-[11px] font-mono font-semibold text-white">
-                  {receiptPrefix}
+                  {isPlatformAdmin ? "HQ" : tenantMeta?.receiptPrefix || receiptPrefix}
                 </span>
                 <p className="mt-1.5 text-sm font-bold text-white truncate">
-                  {libraryName}
+                  {isPlatformAdmin ? "StudySpace Platform HQ" : tenantMeta?.name || libraryName}
                 </p>
                 <p className="text-[11px] text-teal-100/90 truncate">
-                  {activeBranch ? activeBranch.name : "All Branches"}
+                  {isPlatformAdmin
+                    ? "SaaS Operations"
+                    : activeBranch
+                    ? activeBranch.name
+                    : "All Branches"}
                 </p>
               </div>
               <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white/80 shrink-0">
