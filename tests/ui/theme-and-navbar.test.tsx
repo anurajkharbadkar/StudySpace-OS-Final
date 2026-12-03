@@ -24,6 +24,8 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
       </ThemeProvider>
     );
 
+    fireEvent.click(screen.getByRole("tab", { name: /Appearance & Language/i }));
+
     const darkBtn = screen.getByRole("button", { name: /Switch to Dark theme/i });
     const lightBtn = screen.getByRole("button", { name: /Switch to Light theme/i });
     const systemBtn = screen.getByRole("button", { name: /Switch to System theme/i });
@@ -52,6 +54,8 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
         </LanguageProvider>
       </ThemeProvider>
     );
+
+    fireEvent.click(screen.getByRole("tab", { name: /Appearance & Language/i }));
 
     const darkBtn = screen.getByRole("button", { name: /Switch to Dark theme/i });
     const lightBtn = screen.getByRole("button", { name: /Switch to Light theme/i });

@@ -187,6 +187,7 @@ export interface StudySpaceContextType {
   ownerPinConfigured: boolean;
   hasUserPermission: (action: PermissionAction) => boolean;
   refreshSessionUser: () => Promise<void>;
+  logout: () => Promise<void>;
 
   // Expenses & Operating Ledgers
   expenses: Expense[];
@@ -297,6 +298,19 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       }
     } catch {
       // Non-fatal in offline/demo environments
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local state regardless of network hiccup
+    } finally {
+      setSessionUser(null);
+      if (typeof window !== "undefined") {
+        window.location.assign("/login");
+      }
     }
   }, []);
 
@@ -2060,6 +2074,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         ownerPinConfigured,
         hasUserPermission,
         refreshSessionUser,
+        logout,
 
         selectedShiftId,
         setSelectedShiftId,

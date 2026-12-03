@@ -16,6 +16,7 @@ import {
   Wallet,
   BarChart3,
   Settings,
+  LogOut,
   X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -38,6 +39,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     shifts,
     selectedShiftId,
     setSelectedShiftId,
+    logout,
     showToast,
   } = useStudySpace();
 
@@ -144,13 +146,10 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         hasUserPermission("CSV_EXPORT"),
     },
     {
-      name: "Settings & Roles",
+      name: "Settings",
       href: "/settings",
       icon: Settings,
-      visible:
-        hasUserPermission("STAFF_VIEW") ||
-        hasUserPermission("SETTINGS_MODIFY") ||
-        hasUserPermission("AUDIT_VIEW"),
+      visible: true,
     },
   ];
   const navItems = rawNavItems.filter((item) => item.visible !== false);
@@ -332,20 +331,40 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         </div>
 
         {/* Staff / Operator Profile Footer */}
-        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-white/10 flex items-center justify-between shrink-0 bg-[#081625]">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-[#132A45] border border-white/20 flex items-center justify-center font-bold text-xs text-[#00A896]">
-              {currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR" ? "OP" : "OW"}
+        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex items-center justify-between gap-2 shrink-0 bg-[#081625]">
+          <Link
+            href="/settings"
+            onClick={onClose}
+            className="flex items-center gap-3 min-w-0 flex-1 rounded-xl p-1.5 hover:bg-white/5 transition-colors"
+          >
+            <div className="w-8 h-8 rounded-full bg-[#132A45] border border-white/20 flex items-center justify-center font-bold text-xs text-[#00A896] shrink-0">
+              {(sessionUser?.fullName || "SD")
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((p) => p[0] ?? "")
+                .join("")
+                .toUpperCase() || "SD"}
             </div>
-            <div className="truncate">
-              <p className="text-xs font-semibold text-white">StudySpace Desk</p>
-              <p className="text-[11px] text-slate-400 flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-[#00A896]" />
-                {currentRole}
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white truncate">
+                {sessionUser?.fullName || "StudySpace Desk"}
+              </p>
+              <p className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
+                <ShieldCheck className="w-3 h-3 text-[#00A896] shrink-0" />
+                <span className="truncate">{currentRole}</span>
               </p>
             </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-500" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            aria-label="Sign out"
+            title="Sign out"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-rose-300 hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
     </>
