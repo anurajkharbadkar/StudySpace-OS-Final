@@ -30,7 +30,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E2E8F0] px-2 py-1 flex items-center justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -41,14 +41,14 @@ export function MobileBottomNav({
             key={tab.href}
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
-            className={`min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-colors ${
+            className={`min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
               isActive
                 ? "text-[#00A896] bg-[#E6F7F5]"
                 : "text-[#64748B] hover:text-[#0D2137]"
             }`}
           >
-            <Icon className="w-4 h-4" />
-            <span>{tab.label}</span>
+            <Icon className="w-5 h-5" />
+            <span className="truncate max-w-full">{tab.label}</span>
           </Link>
         );
       })}
@@ -57,10 +57,10 @@ export function MobileBottomNav({
         type="button"
         onClick={onMoreClick}
         aria-label="More navigation options"
-        className="min-h-[44px] min-w-[44px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold text-[#64748B] hover:text-[#0D2137] transition-colors cursor-pointer"
+        className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-xl text-xs font-semibold text-[#64748B] hover:text-[#0D2137] transition-colors cursor-pointer"
       >
-        <Menu className="w-4 h-4" />
-        <span>{t.nav.more}</span>
+        <Menu className="w-5 h-5" />
+        <span className="truncate max-w-full">{t.nav.more}</span>
       </button>
     </nav>
   );

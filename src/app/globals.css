@@ -323,3 +323,16 @@ html.dark .text-slate-500 {
     display: block !important;
   }
 }
+
+/* ---------- Mobile / tablet ergonomics ---------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Keep inline scrollers (seat map, wide tables) swipeable without bouncing the page. */
+.scroll-x {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}

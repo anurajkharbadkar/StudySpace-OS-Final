@@ -33,7 +33,7 @@ export function CsvActionIcon({ onExport, onImport }: CsvActionIconProps) {
         onClick={onExport}
         aria-label="Export CSV"
         title="Export CSV"
-        className="w-[40px] h-[40px] inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#00A896] shadow-2xs transition-colors cursor-pointer shrink-0"
+        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#00A896] shadow-2xs transition-colors cursor-pointer shrink-0"
       >
         <Download className="w-4 h-4" />
       </button>
@@ -48,7 +48,7 @@ export function CsvActionIcon({ onExport, onImport }: CsvActionIconProps) {
         aria-label="Import & Export CSV"
         aria-expanded={open}
         title="Import & Export CSV"
-        className="w-[40px] h-[40px] inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#00A896] shadow-2xs transition-colors cursor-pointer"
+        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#00A896] shadow-2xs transition-colors cursor-pointer"
       >
         <FileSpreadsheet className="w-4 h-4" />
       </button>

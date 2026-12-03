@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
   Wallet,
   BarChart3,
   Settings,
+  X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 
@@ -26,13 +27,34 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentlyInsideCount,
     duesOutstandingCount,
     currentTenantId,
+    branches,
+    currentBranchId,
+    setCurrentBranchId,
+    sessionUser,
     currentRole,
+    hasUserPermission,
     occupiedSeatsCount,
     totalSeatsCount,
     shifts,
     selectedShiftId,
     setSelectedShiftId,
+    showToast,
   } = useStudySpace();
+
+  // Drawer behaviour below lg: Escape closes, body scroll is locked while open.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen, onClose]);
 
   const isZenith = currentTenantId === "tenant-zenith";
   const tenantName = isZenith ? "Zenith Reading Hall" : "Apex Study Library";
@@ -41,22 +63,39 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const occupancyPct =
     totalSeatsCount > 0 ? Math.round((occupiedSeatsCount / totalSeatsCount) * 100) : 0;
 
-  const navItems: Array<{
+  const activeBranches = branches.filter((b) => b.isActive);
+  const activeBranchObj =
+    currentBranchId === "ALL"
+      ? null
+      : branches.find((b) => b.id === currentBranchId) || null;
+  const isBranchLocked =
+    Boolean(sessionUser?.authenticatedByCookie) &&
+    sessionUser?.canonicalRole !== "LIBRARY_OWNER" &&
+    sessionUser?.canonicalRole !== "PLATFORM_ADMIN" &&
+    sessionUser?.branchAccessMode === "LOCKED" &&
+    Boolean(sessionUser?.defaultBranchId);
+
+  type SidebarNavItem = {
     name: string;
     href: string;
     icon: React.ComponentType<{ className?: string }>;
+    visible?: boolean;
     dotVariant?: "teal" | "amber" | "red";
     dotLabel?: string;
-  }> = [
+  };
+
+  const rawNavItems: SidebarNavItem[] = [
     {
       name: "Dashboard",
       href: "/dashboard",
       icon: LayoutDashboard,
+      visible: true,
     },
     {
       name: "Attendance",
       href: "/attendance",
       icon: CheckSquare,
+      visible: true,
       dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
       dotLabel: currentlyInsideCount > 0 ? `${currentlyInsideCount} currently inside` : undefined,
     },
@@ -64,11 +103,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Seat Map",
       href: "/seats",
       icon: Grid3X3,
+      visible: true,
     },
     {
       name: "Students",
       href: "/students",
       icon: Users,
+      visible: true,
       dotVariant: expiringMembershipsCount > 0 ? "amber" : undefined,
       dotLabel: expiringMembershipsCount > 0 ? `${expiringMembershipsCount} expiring` : undefined,
     },
@@ -76,11 +117,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Memberships",
       href: "/memberships",
       icon: Receipt,
+      visible: true,
     },
     {
       name: "Payments & Ledger",
       href: "/payments",
       icon: CreditCard,
+      visible: true,
       dotVariant: duesOutstandingCount > 0 ? "red" : undefined,
       dotLabel: duesOutstandingCount > 0 ? `${duesOutstandingCount} pending dues` : undefined,
     },
@@ -88,18 +131,29 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       name: "Expenses",
       href: "/expenses",
       icon: Wallet,
+      visible:
+        hasUserPermission("EXPENSE_CREATE") ||
+        hasUserPermission("REPORTS_FINANCIAL_VIEW"),
     },
     {
       name: "Reports & Exports",
       href: "/reports",
       icon: BarChart3,
+      visible:
+        hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
+        hasUserPermission("CSV_EXPORT"),
     },
     {
       name: "Settings & Roles",
       href: "/settings",
       icon: Settings,
+      visible:
+        hasUserPermission("STAFF_VIEW") ||
+        hasUserPermission("SETTINGS_MODIFY") ||
+        hasUserPermission("AUDIT_VIEW"),
     },
   ];
+  const navItems = rawNavItems.filter((item) => item.visible !== false);
 
   return (
     <>
@@ -112,40 +166,81 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-64 bg-[#0D2137] text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 ${
+        aria-label="Main navigation"
+        className={`fixed top-0 bottom-0 left-0 z-40 w-[18rem] max-w-[85vw] lg:w-64 bg-[#0D2137] text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* Brand Header */}
-        <div className="h-16 flex items-center px-6 gap-3 border-b border-white/10 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-[#00A896] flex items-center justify-center shadow-lg shadow-[#00A896]/20">
+        <div className="h-16 flex items-center pl-6 pr-2 lg:pr-6 gap-3 border-b border-white/10 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#00A896] flex items-center justify-center shadow-lg shadow-[#00A896]/20 shrink-0">
             <BookOpen className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="flex-1 min-w-0">
             <div className="font-bold text-base tracking-tight flex items-center gap-1.5">
               <span>StudySpace</span>
               <span className="text-[10px] font-bold uppercase tracking-wider bg-[#00A896]/30 text-[#00A896] px-1.5 py-0.2 rounded border border-[#00A896]/40">
                 OS
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">Study Library Suite</p>
+            <p className="text-xs text-slate-400 font-medium">Study Library Suite</p>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation menu"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* Tenant Card */}
-        <div className="p-4 mx-3 my-3 rounded-xl bg-white/5 border border-white/10">
-          <div className="flex items-center justify-between">
+        {/* Tenant & Branch Card */}
+        <div className="p-4 mx-3 my-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="truncate">
               <p className="text-xs font-semibold text-white truncate">{tenantName}</p>
-              <p className="text-[11px] text-[#00A896] flex items-center gap-1 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
-                Branch #1 | Active
+              <p className="text-[11px] text-[#00A896] flex items-center gap-1 mt-0.5 truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
+                <span className="truncate">
+                  {activeBranchObj
+                    ? `${activeBranchObj.name} (${activeBranchObj.code})`
+                    : activeBranches.length > 1
+                    ? `All Branches (${activeBranches.length})`
+                    : "Main Branch | Active"}
+                </span>
               </p>
             </div>
-            <span className="text-[10px] text-slate-400 font-mono tabular-nums bg-white/10 px-1.5 py-0.5 rounded">
+            <span className="text-[11px] text-slate-300 font-mono tabular-nums bg-white/10 px-1.5 py-0.5 rounded shrink-0">
               {tenantSeats}
             </span>
           </div>
+
+          {activeBranches.length > 0 && !isBranchLocked && (
+            <select
+              aria-label="Sidebar active branch"
+              value={currentBranchId}
+              onChange={(e) => {
+                const next = e.target.value;
+                setCurrentBranchId(next);
+                const match = branches.find((b) => b.id === next);
+                showToast(
+                  next === "ALL"
+                    ? "Showing all branches across the library."
+                    : `Switched branch view to: ${match ? `${match.name} (${match.code})` : next}`,
+                  "info"
+                );
+              }}
+              className="w-full sm:hidden min-h-[36px] rounded-lg bg-[#081625] border border-white/15 px-2.5 text-xs text-white font-medium focus:outline-hidden"
+            >
+              <option value="ALL">All Branches ({activeBranches.length})</option>
+              {activeBranches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* Navigation Links */}
@@ -159,7 +254,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                 key={item.href}
                 href={item.href}
                 onClick={onClose}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all group ${
+                className={`flex items-center justify-between px-3.5 py-3 lg:py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all group ${
                   isActive
                     ? "bg-[#00A896] text-white shadow-md shadow-[#00A896]/25 font-semibold"
                     : "text-slate-300 hover:text-white hover:bg-white/10"
@@ -237,7 +332,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         </div>
 
         {/* Staff / Operator Profile Footer */}
-        <div className="p-4 border-t border-white/10 flex items-center justify-between shrink-0 bg-[#081625]">
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-white/10 flex items-center justify-between shrink-0 bg-[#081625]">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-[#132A45] border border-white/20 flex items-center justify-center font-bold text-xs text-[#00A896]">
               {currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR" ? "OP" : "OW"}

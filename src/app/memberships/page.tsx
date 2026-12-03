@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Receipt,
   PauseCircle,
@@ -15,8 +15,17 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
+import { Section } from "@/components/ui/Section";
+import { SummaryBar } from "@/components/ui/SummaryBar";
 import { SearchInput } from "@/components/ui/SearchInput";
+import {
+  formatRelativeMembershipEnd,
+  formatShortDate,
+  getTodayIstDateString,
+} from "@/lib/domain/formatters";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import type { ActiveMembership, StudentStatus } from "@/types";
 
@@ -34,16 +43,31 @@ export default function MembershipsPage() {
     students,
     pauseMembership,
     resumeMembership,
+    hasUserPermission,
     showToast,
   } = useStudySpace();
+
+  const canManageMembership = hasUserPermission("ADMISSION_CREATE");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "EXPIRING" | "PAUSED" | "OVERDUE">("ALL");
 
-  // Pause modal state
+  // Pause modal & Mobile detail sheet state
   const [pauseModalStudent, setPauseModalStudent] = useState<MembershipRowItem | null>(null);
+  const [selectedMembershipItem, setSelectedMembershipItem] = useState<MembershipRowItem | null>(null);
   const [pauseReason, setPauseReason] = useState("");
   const [expectedResumeDate, setExpectedResumeDate] = useState("");
+  const [todayIso, setTodayIso] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setTodayIso(getTodayIstDateString());
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Collect all students with memberships
   const membershipItems: MembershipRowItem[] = students.map((s) => ({
@@ -124,144 +148,141 @@ export default function MembershipsPage() {
         </div>
       </div>
 
-      {/* Mobile Compact 2x2 KPIs */}
-      <MobileKpiGrid
+      {/* Unified Calm Summary Bar across all viewports */}
+      <SummaryBar
         items={[
-          { label: "Active", value: activeCount, tone: "success" },
-          { label: "Paused", value: pausedCount, tone: "default" },
-          { label: "Expiring (3d)", value: expiringCount, tone: "warning" },
-          { label: "Overdue", value: overdueCount, tone: "danger" },
+          {
+            label: "Active",
+            value: activeCount,
+            subLabel: "Valid seated members",
+          },
+          {
+            label: "Paused / Banked",
+            value: pausedCount,
+            subLabel: "Validity days frozen",
+          },
+          {
+            label: "Expiring (3d)",
+            value: expiringCount,
+            subLabel: "Action required for renewal",
+            tone: expiringCount > 0 ? "warn" : "default",
+          },
+          {
+            label: "Overdue Dues",
+            value: overdueCount,
+            subLabel: "Pending fee balance",
+            tone: overdueCount > 0 ? "bad" : "default",
+          },
         ]}
       />
 
-      {/* Metrics Row (Tablet/Desktop) */}
-      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <MetricCard
-          label="Active Memberships"
-          value={activeCount}
-          icon={Receipt}
-          variant="success"
-          subValue="Valid seated members"
-        />
-        <MetricCard
-          label="Paused / Banked"
-          value={pausedCount}
-          icon={PauseCircle}
-          variant="default"
-          subValue="Validity days frozen"
-        />
-        <MetricCard
-          label="Expiring Within 3 Days"
-          value={expiringCount}
-          icon={Clock}
-          variant="warning"
-          subValue="Action required for renewal"
-        />
-        <MetricCard
-          label="Overdue Dues"
-          value={overdueCount}
-          icon={AlertTriangle}
-          variant="danger"
-          subValue="Pending fee balance"
-        />
-      </div>
-
       {/* Controls & Filter Tabs */}
       {/* Minimal Search & Status Filter Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search name, code, phone, seat..."
-          className="flex-1"
-        />
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search name, code, phone, seat..."
+            className="flex-1"
+          />
 
-        <SegmentedControl
-          ariaLabel="Filter membership status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          fullWidthOnMobile
-          options={[
-            { value: "ALL", label: "All" },
-            { value: "ACTIVE", label: "Active" },
-            { value: "EXPIRING", label: "Expiring" },
-            { value: "PAUSED", label: "Paused" },
-            { value: "OVERDUE", label: "Overdue" },
-          ]}
-        />
+          <FilterChips
+            ariaLabel="Filter passes"
+            className="sm:flex-wrap"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: "ALL", label: "All", count: membershipItems.filter((i) => i.membership).length },
+              { value: "EXPIRING", label: "Expiring", count: expiringCount },
+              { value: "OVERDUE", label: "Overdue", count: overdueCount },
+              { value: "ACTIVE", label: "Active", count: activeCount },
+              { value: "PAUSED", label: "Paused", count: pausedCount },
+            ]}
+          />
+        </div>
+
+        <p className="text-xs text-[#5E7279] px-0.5 tabular-nums">
+          <strong className="text-[#0D2137] font-semibold">{expiringCount}</strong> ending soon
+          {"  "}
+          <strong className={overdueCount > 0 ? "text-[#B91C1C] font-semibold" : "text-[#0D2137] font-semibold"}>
+            {overdueCount}
+          </strong>{" "}
+          with dues
+        </p>
       </div>
 
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-        {/* Mobile & Tablet Membership Cards */}
-        <div className="lg:hidden divide-y divide-[#F1F5F9]">
+      <Section variant="bleed">
+        {/* Mobile & Tablet 2-Line Pass Rows */}
+        <div className="lg:hidden">
           {filteredItems.length === 0 ? (
             <div className="py-10 text-center text-slate-400 text-xs">
               No memberships matching the current filter.
             </div>
           ) : (
-            filteredItems.map((item) => {
+            filteredItems.map((item, idx) => {
               const m = item.membership!;
               const isPaused = m.status === "PAUSED";
               const balanceDuePaise = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue);
-              return (
-                <div key={item.studentId} className="p-4 space-y-3">
-                  {/* Row 1: Identity + Seat + Status */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-[#0D2137] truncate">
-                          {item.studentName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono font-bold text-[11px] shrink-0">
-                          {m.seatCode}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-0.5 truncate">
-                        {m.planName} | {m.shiftName}
-                      </p>
-                    </div>
-                    {isPaused ? (
-                      <Badge variant="neutral">PAUSED</Badge>
-                    ) : item.studentStatus === "EXPIRING" ? (
-                      <Badge variant="expiring">EXPIRING</Badge>
-                    ) : balanceDuePaise > 0 ? (
-                      <Badge variant="overdue">OVERDUE</Badge>
-                    ) : (
-                      <Badge variant="active">ACTIVE</Badge>
-                    )}
-                  </div>
+              const relEnd = formatRelativeMembershipEnd(m.endDate, todayIso);
 
-                  {/* Row 2: Validity + Balance + Action */}
-                  <div className="flex items-center justify-between gap-3 pt-1">
-                    <div className="text-xs space-y-0.5">
-                      <p className="font-mono tabular-nums text-slate-500">
-                        Valid till <span className="text-[#0D2137] font-semibold">{m.endDate}</span>
-                      </p>
-                      <p className={`font-mono tabular-nums font-semibold ${balanceDuePaise > 0 ? "text-red-600" : "text-emerald-700"}`}>
-                        {balanceDuePaise > 0
-                          ? `${formatPaise(balanceDuePaise)} due`
-                          : `Paid ${formatPaise(m.paidAmountPaise ?? rupeesToPaise(m.paidAmount))}`}
-                      </p>
-                    </div>
-                    {isPaused ? (
-                      <button
-                        onClick={() => handleResume(item.studentId, item.studentName)}
-                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                      >
-                        <PlayCircle className="w-3.5 h-3.5" />
-                        Resume
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handleOpenPauseModal(item)}
-                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                      >
-                        <PauseCircle className="w-3.5 h-3.5" />
-                        Pause
-                      </button>
-                    )}
-                  </div>
-                </div>
+              const statusTone: RecordRowTone = isPaused
+                ? "neutral"
+                : balanceDuePaise > 0 || relEnd.isExpired
+                ? "bad"
+                : item.studentStatus === "EXPIRING" || relEnd.isExpiringSoon
+                ? "warn"
+                : "ok";
+              const statusLabel = isPaused
+                ? "Paused"
+                : balanceDuePaise > 0 || relEnd.isExpired
+                ? "Overdue"
+                : item.studentStatus === "EXPIRING" || relEnd.isExpiringSoon
+                ? "Expiring"
+                : "Active";
+
+              const keyMetric = isPaused
+                ? "Paused"
+                : m.endDate
+                ? relEnd.isExpired
+                  ? `Ended ${formatShortDate(m.endDate)}`
+                  : `Ends ${formatShortDate(m.endDate)}`
+                : "Active";
+
+              const primaryAction =
+                canManageMembership && isPaused
+                  ? {
+                      label: "Resume",
+                      tone: "soft" as const,
+                      onClick: () => handleResume(item.studentId, item.studentName),
+                      ariaLabel: `Resume pass for ${item.studentName}`,
+                    }
+                  : null;
+
+              return (
+                <RecordRow
+                  key={item.studentId}
+                  showDivider={idx > 0}
+                  avatarText=""
+                  title={item.studentName}
+                  status={{ tone: statusTone, label: statusLabel }}
+                  context={[m.planName, m.shiftName, m.seatCode]}
+                  keyMetric={keyMetric}
+                  keyTone={
+                    balanceDuePaise > 0 || relEnd.isExpired
+                      ? "bad"
+                      : item.studentStatus === "EXPIRING"
+                      ? "warn"
+                      : "default"
+                  }
+                  subNote={
+                    !primaryAction && balanceDuePaise > 0
+                      ? `${formatPaise(balanceDuePaise)} due`
+                      : undefined
+                  }
+                  onPress={() => setSelectedMembershipItem(item)}
+                  primaryAction={primaryAction}
+                />
               );
             })
           )}
@@ -293,9 +314,14 @@ export default function MembershipsPage() {
                   const m = item.membership!;
                   const isPaused = m.status === "PAUSED";
                   const balanceDuePaise = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue);
+                  const relEnd = formatRelativeMembershipEnd(m.endDate, todayIso);
 
                   return (
-                    <tr key={item.studentId} className="hover:bg-slate-50/60 transition-colors">
+                    <tr
+                      key={item.studentId}
+                      onClick={() => setSelectedMembershipItem(item)}
+                      className="hover:bg-slate-50/60 transition-colors cursor-pointer"
+                    >
                       <td className="py-3 px-3">
                         <div className="font-semibold text-[#0D2137]">{item.studentName}</div>
                         <div className="text-[11px] text-slate-400 font-mono tabular-nums">
@@ -312,12 +338,15 @@ export default function MembershipsPage() {
                         </span>
                       </td>
                       <td className="py-3 px-3">
-                        <div className="text-xs text-[#0D2137] flex items-center gap-1.5 font-mono tabular-nums">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{m.startDate}</span>
-                          <ArrowRight className="w-3 h-3 text-slate-400" />
-                          <span>{m.endDate}</span>
+                        <div className="text-xs text-[#0D2137] flex items-center gap-1.5 tabular-nums">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{m.startDate ? formatShortDate(m.startDate, todayIso) : "-"}</span>
+                          <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span>{m.endDate ? formatShortDate(m.endDate, todayIso) : "-"}</span>
                         </div>
+                        {m.endDate && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">{relEnd.summaryText}</div>
+                        )}
                       </td>
                       <td className="py-3 px-3">
                         <div className="text-xs text-[#0D2137] font-mono tabular-nums">
@@ -331,34 +360,41 @@ export default function MembershipsPage() {
                       </td>
                       <td className="py-3 px-3">
                         {isPaused ? (
-                          <Badge variant="neutral">PAUSED</Badge>
+                          <Badge variant="neutral">Paused</Badge>
                         ) : item.studentStatus === "EXPIRING" ? (
-                          <Badge variant="expiring">EXPIRING</Badge>
+                          <Badge variant="expiring">Expiring</Badge>
                         ) : balanceDuePaise > 0 ? (
-                          <Badge variant="overdue">OVERDUE</Badge>
+                          <Badge variant="overdue">Overdue</Badge>
                         ) : (
-                          <Badge variant="active">ACTIVE</Badge>
+                          <Badge variant="active">Active</Badge>
                         )}
                       </td>
                       <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {isPaused ? (
-                            <button
-                              onClick={() => handleResume(item.studentId, item.studentName)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors"
-                            >
-                              <PlayCircle className="w-3.5 h-3.5" />
-                              Resume
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => handleOpenPauseModal(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition-colors"
-                            >
-                              <PauseCircle className="w-3.5 h-3.5" />
-                              Pause
-                            </button>
-                          )}
+                          {canManageMembership &&
+                            (isPaused ? (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleResume(item.studentId, item.studentName);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                <PlayCircle className="w-3.5 h-3.5" />
+                                Resume
+                              </button>
+                            ) : (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenPauseModal(item);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                <PauseCircle className="w-3.5 h-3.5" />
+                                Pause
+                              </button>
+                            ))}
                         </div>
                       </td>
                     </tr>
@@ -368,7 +404,7 @@ export default function MembershipsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
 
       {/* Pause Modal */}
       {pauseModalStudent && (
@@ -438,6 +474,82 @@ export default function MembershipsPage() {
           </div>
         </div>
       )}
+
+      {/* Mobile Pass Detail Sheet (moves Pause/Resume off crowded rows) */}
+      <MobileDetailSheet
+        isOpen={Boolean(selectedMembershipItem)}
+        onClose={() => setSelectedMembershipItem(null)}
+        title={selectedMembershipItem?.studentName || "Membership Pass"}
+        subtitle={
+          selectedMembershipItem?.membership
+            ? `${selectedMembershipItem.membership.planName} (${selectedMembershipItem.membership.shiftName})`
+            : undefined
+        }
+        fields={
+          selectedMembershipItem?.membership
+            ? [
+                {
+                  label: "Seat",
+                  value: selectedMembershipItem.membership.seatCode,
+                  mono: true,
+                },
+                {
+                  label: "Ends",
+                  value: selectedMembershipItem.membership.endDate
+                    ? formatShortDate(selectedMembershipItem.membership.endDate)
+                    : "N/A",
+                },
+                {
+                  label: "Paid",
+                  value: formatPaise(
+                    selectedMembershipItem.membership.paidAmountPaise ??
+                      rupeesToPaise(selectedMembershipItem.membership.paidAmount)
+                  ),
+                },
+                {
+                  label: "Pending",
+                  value:
+                    (selectedMembershipItem.membership.balanceDuePaise ??
+                      rupeesToPaise(selectedMembershipItem.membership.balanceDue)) > 0
+                      ? formatPaise(
+                          selectedMembershipItem.membership.balanceDuePaise ??
+                            rupeesToPaise(selectedMembershipItem.membership.balanceDue)
+                        )
+                      : "Nothing due",
+                },
+              ]
+            : []
+        }
+        secondaryActions={
+          selectedMembershipItem?.membership && canManageMembership
+            ? selectedMembershipItem.membership.status === "PAUSED"
+              ? [
+                  {
+                    id: "resume-pass",
+                    label: "Resume pass",
+                    icon: PlayCircle,
+                    onClick: () => {
+                      const target = selectedMembershipItem;
+                      setSelectedMembershipItem(null);
+                      handleResume(target.studentId, target.studentName);
+                    },
+                  },
+                ]
+              : [
+                  {
+                    id: "pause-pass",
+                    label: "Pause / freeze pass",
+                    icon: PauseCircle,
+                    onClick: () => {
+                      const target = selectedMembershipItem;
+                      setSelectedMembershipItem(null);
+                      handleOpenPauseModal(target);
+                    },
+                  },
+                ]
+            : []
+        }
+      />
     </div>
   );
 }

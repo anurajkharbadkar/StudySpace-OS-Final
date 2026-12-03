@@ -30,7 +30,10 @@ function NewAdmissionContent() {
     plans,
     admitNewStudent,
     getSeatForShift,
+    hasUserPermission,
   } = useStudySpace();
+
+  const canAdmitStudent = hasUserPermission("ADMISSION_CREATE");
 
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -215,6 +218,30 @@ function NewAdmissionContent() {
     { num: 4, label: "Commercials" },
     { num: 5, label: "Review & Enact" },
   ];
+
+  if (!canAdmitStudent) {
+    return (
+      <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-4 text-center">
+        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+        <div className="space-y-1">
+          <h1 className="text-lg font-bold text-[#0D2137]">
+            Admission Access Restricted
+          </h1>
+          <p className="text-xs text-[#64748B]">
+            Your role does not currently have the ADMISSION_CREATE permission. Ask a Library Owner or Manager to enable it in Settings.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => router.push("/dashboard")}
+          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">

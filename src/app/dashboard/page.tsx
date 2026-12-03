@@ -22,6 +22,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
+import { FilterChips } from "@/components/ui/FilterChips";
 import { Badge } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
 import { Student } from "@/types";
@@ -52,8 +53,17 @@ export default function DashboardPage() {
     duesOutstandingCount,
     duesOutstandingTotalPaise,
     currentlyInsideCount,
+    hasUserPermission,
     showToast,
   } = useStudySpace();
+
+  const canAdmit = hasUserPermission("ADMISSION_CREATE");
+  const canPunchAttendance = hasUserPermission("ATTENDANCE_PUNCH");
+  const canRenew =
+    hasUserPermission("ADMISSION_CREATE") || hasUserPermission("PAYMENT_COLLECT");
+  const canViewFinancials =
+    hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
+    hasUserPermission("DAILY_CASH_TOTAL_VIEW");
 
   // Renewal drawer state
   const [selectedStudentForRenewal, setSelectedStudentForRenewal] = useState<Student | null>(null);
@@ -169,20 +179,24 @@ export default function DashboardPage() {
 
         {/* Quick action buttons */}
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/admissions/new"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-sm transition-all shadow-[#00A896]/20 cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            New Admission
-          </Link>
-          <Link
-            href="/attendance"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white text-[#0D2137] hover:bg-[#F8FAFC] text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#00A896]" />
-            Check In
-          </Link>
+          {canAdmit && (
+            <Link
+              href="/admissions/new"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-sm transition-all shadow-[#00A896]/20 cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              New Admission
+            </Link>
+          )}
+          {canPunchAttendance && (
+            <Link
+              href="/attendance"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white text-[#0D2137] hover:bg-[#F8FAFC] text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#00A896]" />
+              Check In
+            </Link>
+          )}
         </div>
       </div>
 
@@ -226,7 +240,7 @@ export default function DashboardPage() {
           },
           {
             label: "Collected Today",
-            value: formatPaise(todayCollectionTotalPaise),
+            value: canViewFinancials ? formatPaise(todayCollectionTotalPaise) : "Restricted",
             tone: "default",
           },
           {
@@ -255,8 +269,12 @@ export default function DashboardPage() {
 
         <MetricCard
           label="Today's Collections"
-          value={formatPaise(todayCollectionTotalPaise)}
-          subValue={`Cash: ${formatPaise(todayCashTotalPaise)} | UPI: ${formatPaise(todayUpiTotalPaise)}`}
+          value={canViewFinancials ? formatPaise(todayCollectionTotalPaise) : "Restricted"}
+          subValue={
+            canViewFinancials
+              ? `Cash: ${formatPaise(todayCashTotalPaise)} | UPI: ${formatPaise(todayUpiTotalPaise)}`
+              : "Requires financial view permission"
+          }
           trend={{ text: `${payments.length} ledger receipts`, positive: true }}
           icon={IndianRupee}
           variant="default"
@@ -346,32 +364,18 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Action Required Priority Queue (7 cols) */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden flex flex-col">
-          <div className="px-6 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
-            {/* Tab switch */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => setAttentionTab("EXPIRING")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-                  attentionTab === "EXPIRING"
-                    ? "bg-amber-50 text-amber-800 border border-amber-200"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Expiring ({expiringStudents.length})
-              </button>
-              <button
-                onClick={() => setAttentionTab("DUES")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
-                  attentionTab === "DUES"
-                    ? "bg-red-50 text-red-800 border border-red-200"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Pending Dues ({duesStudents.length})
-              </button>
-            </div>
+          <div className="px-6 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 bg-white">
+            <FilterChips
+              ariaLabel="Priority queue filter"
+              value={attentionTab}
+              onChange={setAttentionTab}
+              options={[
+                { value: "EXPIRING", label: "Expiring", count: expiringStudents.length },
+                { value: "DUES", label: "Pending Dues", count: duesStudents.length },
+              ]}
+            />
 
-            <span className="text-[11px] font-medium text-slate-400">
+            <span className="text-xs font-medium text-[#5E7279] tabular-nums">
               {displayList.length} requiring follow-up
             </span>
           </div>
@@ -387,16 +391,16 @@ export default function DashboardPage() {
                   key={student.id}
                   className="p-4 sm:px-6 hover:bg-[#F8FAFC] transition-colors flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-center gap-3 truncate">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-full bg-[#E6F7F5] text-[#00A896] font-bold text-sm flex items-center justify-center shrink-0 border border-[#99E2D8]">
                       {student.fullName.slice(0, 2).toUpperCase()}
                     </div>
-                    <div className="truncate">
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-[#0D2137] truncate">
                           {student.fullName}
                         </span>
-                        <span className="text-[11px] font-mono px-1.5 py-0.2 bg-slate-100 rounded text-slate-700 font-semibold">
+                        <span className="text-xs font-mono px-1.5 py-0.5 bg-slate-100 rounded text-slate-700 font-semibold whitespace-nowrap shrink-0">
                           {student.activeMembership?.seatCode || "FLEX"}
                         </span>
                       </div>
@@ -420,17 +424,19 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => handleOpenWhatsApp(student)}
                       title="Send WhatsApp renewal alert"
-                      className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 border border-emerald-200 transition-colors"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 border border-emerald-200 transition-colors cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
                     </button>
 
-                    <button
-                      onClick={() => setSelectedStudentForRenewal(student)}
-                      className="px-3 py-1.5 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      Renew
-                    </button>
+                    {canRenew && (
+                      <button
+                        onClick={() => setSelectedStudentForRenewal(student)}
+                        className="px-4 min-h-[44px] rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-semibold transition-colors cursor-pointer"
+                      >
+                        Renew
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
@@ -471,9 +477,9 @@ export default function DashboardPage() {
                   key={record.id}
                   className="p-3.5 sm:px-6 hover:bg-[#F8FAFC] transition-colors flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-center gap-2.5 truncate">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
-                    <div className="truncate">
+                    <div className="min-w-0">
                       <p className="font-semibold text-xs text-[#0D2137] truncate">
                         {record.studentName}
                       </p>
@@ -492,7 +498,7 @@ export default function DashboardPage() {
 
                   <button
                     onClick={() => handleQuickCheckOut(record.studentId)}
-                    className="px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition-colors cursor-pointer shrink-0"
+                    className="px-3 min-h-[44px] rounded-lg text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition-colors cursor-pointer shrink-0"
                   >
                     Out
                   </button>

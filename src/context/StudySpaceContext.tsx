@@ -17,6 +17,7 @@ import {
   ExpenseCategory,
   UserRole,
   CanonicalUserRole,
+  Branch,
   BranchAccessMode,
 } from "@/types";
 import {
@@ -131,8 +132,21 @@ export interface StudySpaceContextType {
   toggleSeatMaintenance: (seatId: string, reason?: string) => ActionPromise<{ success: boolean; message: string }>;
   refundDeposit: (
     studentId: string,
-    options?: { refundAmount?: number; refundAmountPaise?: number; reason?: string; method?: PaymentMethod; vacateSeat?: boolean }
-  ) => ActionPromise<{ success: boolean; message: string; refundPayment?: PaymentTransaction; seatReleased?: boolean }>;
+    options?: {
+      refundAmount?: number;
+      refundAmountPaise?: number;
+      reason?: string;
+      method?: PaymentMethod;
+      vacateSeat?: boolean;
+      ownerOverrideToken?: string;
+    }
+  ) => ActionPromise<{
+    success: boolean;
+    message: string;
+    requiresOwnerPin?: boolean;
+    refundPayment?: PaymentTransaction;
+    seatReleased?: boolean;
+  }>;
 
   getSeatForShift: (seat: Seat, shiftId?: string) => Seat;
   submitDailyClosing: (countedCash: number, reason?: string) => DailyClosing;
@@ -149,9 +163,13 @@ export interface StudySpaceContextType {
   lastError: { title: string; message: string; timestamp: number } | null;
   clearLastError: () => void;
 
-  // Multi-tenancy & Security
+  // Multi-tenancy, Multi-Branch & Security
   currentTenantId: string;
   setCurrentTenantId: (id: string) => void;
+  branches: Branch[];
+  currentBranchId: string | "ALL";
+  setCurrentBranchId: (id: string | "ALL") => void;
+  refreshBranches: () => Promise<void>;
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
   sessionUser: {
@@ -229,9 +247,16 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
 
   const [currentTenantId, setCurrentTenantId] = useState<string>("tenant-apex");
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [currentBranchId, setCurrentBranchId] = useState<string | "ALL">("ALL");
   const [currentRole, setCurrentRole] = useState<UserRole>("OWNER");
   const [sessionUser, setSessionUser] = useState<StudySpaceContextType["sessionUser"]>(null);
   const [ownerPinConfigured, setOwnerPinConfigured] = useState<boolean>(false);
+
+  const handleTenantSwitch = useCallback((id: string) => {
+    setCurrentTenantId(id);
+    setCurrentBranchId("ALL");
+  }, []);
 
   const hasUserPermission = useCallback(
     (action: PermissionAction) =>
@@ -258,6 +283,16 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         if (data.user.authenticatedByCookie) {
           setCurrentRole(data.user.canonicalRole);
           setCurrentTenantId(data.user.tenantId);
+          const isOwnerOrAdmin =
+            data.user.canonicalRole === "LIBRARY_OWNER" ||
+            data.user.canonicalRole === "PLATFORM_ADMIN";
+          if (
+            !isOwnerOrAdmin &&
+            data.user.branchAccessMode === "LOCKED" &&
+            data.user.defaultBranchId
+          ) {
+            setCurrentBranchId(data.user.defaultBranchId);
+          }
         }
       }
     } catch {
@@ -300,11 +335,29 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         "x-user-role": currentRole,
         "x-user-id": isOperator ? "usr-staff-1" : "usr-owner-1",
         "x-user-name": isOperator ? "Front Desk Operator" : "Library Owner",
+        ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
         ...(extra || {}),
       };
     },
-    [currentTenantId, currentRole]
+    [currentTenantId, currentRole, currentBranchId]
   );
+
+  const refreshBranches = useCallback(async () => {
+    try {
+      const res = await fetch("/api/branches", {
+        headers: buildSecurityHeaders(),
+      });
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        branches?: Branch[];
+      };
+      if (Array.isArray(data.branches)) {
+        setBranches(data.branches);
+      }
+    } catch {
+      // ignore initial fetch failure in unauthenticated test environments
+    }
+  }, [buildSecurityHeaders]);
 
   const refreshAttendance = useCallback(async () => {
     const startEpoch = mutationEpochRef.current;
@@ -385,6 +438,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       const matchesTenant = (item: { tenantId?: string }) =>
         (item.tenantId || "tenant-apex") === currentTenantId;
 
+      if (Array.isArray(payload.branches)) {
+        setBranches(payload.branches.filter(matchesTenant));
+      }
       if (Array.isArray(payload.students)) {
         setStudents(payload.students.filter(matchesTenant));
       }
@@ -1479,7 +1535,14 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   // =========================================================================
   const refundDeposit = (
     studentId: string,
-    options?: { refundAmount?: number; refundAmountPaise?: number; reason?: string; method?: PaymentMethod; vacateSeat?: boolean }
+    options?: {
+      refundAmount?: number;
+      refundAmountPaise?: number;
+      reason?: string;
+      method?: PaymentMethod;
+      vacateSeat?: boolean;
+      ownerOverrideToken?: string;
+    }
   ) => {
     const student = students.find((s) => s.id === studentId);
     if (!student) {
@@ -1554,15 +1617,53 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         reason: options?.reason,
         method: options?.method || "CASH",
         vacateSeat: options?.vacateSeat ?? true,
+        ownerOverrideToken: options?.ownerOverrideToken,
       }),
     })
       .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          error?: string;
+          requiresOwnerPin?: boolean;
+          message?: string;
+          refundPayment?: PaymentTransaction;
+          seatReleased?: boolean;
+        };
         if (!res.ok || !data.success) {
+          if (data.requiresOwnerPin) {
+            setStudents((prev) =>
+              prev.map((s) => (s.id === studentId ? student : s))
+            );
+            if (student.activeMembership?.seatId) {
+              setSeats((prev) =>
+                prev.map((s) =>
+                  s.id === student.activeMembership?.seatId
+                    ? {
+                        ...s,
+                        status: "OCCUPIED" as const,
+                        currentStudentId: student.id,
+                        currentStudentName: student.fullName,
+                        currentStudentPhone: student.phone,
+                      }
+                    : s
+                )
+              );
+            }
+            setPayments((prev) => prev.filter((p) => p.id !== tempReceipt.id));
+            return {
+              success: false,
+              requiresOwnerPin: true,
+              message:
+                data.error || "Owner Security PIN verification required for refund.",
+            };
+          }
           throw new Error(data.error || `Refund failed on server (HTTP ${res.status})`);
         }
-        if (data.refundPayment) {
-          setPayments((curr) => curr.map((p) => (p.id === tempReceipt.id ? data.refundPayment : p)));
+        const refundedPayment = data.refundPayment;
+        if (refundedPayment) {
+          setPayments((curr) =>
+            curr.map((p) => (p.id === tempReceipt.id ? refundedPayment : p))
+          );
         }
         return {
           success: true,
@@ -1707,19 +1808,41 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     });
   };
 
+  // Branch-scoped projection (records without explicit branchId map to the default branch)
+  const defaultBranchId =
+    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "branch-main";
+  const isBranchFiltered =
+    currentBranchId !== "ALL" && branches.some((b) => b.id === currentBranchId);
+  const matchesBranch = (item: object) => {
+    if (!isBranchFiltered) return true;
+    const bid =
+      "branchId" in item && typeof (item as { branchId?: unknown }).branchId === "string"
+        ? (item as { branchId: string }).branchId
+        : undefined;
+    return (bid || defaultBranchId) === currentBranchId;
+  };
+
+  const scopedStudents = students.filter(matchesBranch);
+  const scopedSeats = seats.filter(matchesBranch);
+  const scopedAttendance = attendance.filter(matchesBranch);
+  const scopedActiveSessions = activeSessions.filter(matchesBranch);
+  const scopedPayments = payments.filter(matchesBranch);
+  const scopedDailyClosings = dailyClosings.filter(matchesBranch);
+  const scopedExpenses = expenses.filter(matchesBranch);
+
   // Computed Financial Metrics in Integer Paise
-  const todayCollectionTotalPaise = payments.reduce(
+  const todayCollectionTotalPaise = scopedPayments.reduce(
     (acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)),
     0
   );
-  const todayCashTotalPaise = payments
+  const todayCashTotalPaise = scopedPayments
     .filter((p) => p.method === "CASH")
     .reduce((acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
-  const todayUpiTotalPaise = payments
+  const todayUpiTotalPaise = scopedPayments
     .filter((p) => p.method === "UPI" || p.method === "BANK_TRANSFER")
     .reduce((acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
 
-  const duesStudents = students.filter(
+  const duesStudents = scopedStudents.filter(
     (s) => (s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0)) > 0
   );
   const duesOutstandingCount = duesStudents.length;
@@ -1735,10 +1858,10 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const todayUpiTotal = paiseToRupees(todayUpiTotalPaise);
   const duesOutstandingTotal = paiseToRupees(duesOutstandingTotalPaise);
 
-  const occupiedSeatsCount = seats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
-  const totalSeatsCount = seats.length;
-  const expiringMembershipsCount = students.filter((s) => s.status === "EXPIRING").length;
-  const currentlyInsideCount = attendance.filter((a) => a.type === "CHECK_IN").length;
+  const occupiedSeatsCount = scopedSeats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
+  const totalSeatsCount = scopedSeats.length;
+  const expiringMembershipsCount = scopedStudents.filter((s) => s.status === "EXPIRING").length;
+  const currentlyInsideCount = scopedAttendance.filter((a) => a.type === "CHECK_IN").length;
 
   const addExpense = (expenseData: {
     category: ExpenseCategory;
@@ -1905,16 +2028,16 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   return (
     <StudySpaceContext.Provider
       value={{
-        students,
-        seats,
+        students: scopedStudents,
+        seats: scopedSeats,
         shifts,
         plans,
-        attendance,
-        activeSessions,
+        attendance: scopedAttendance,
+        activeSessions: scopedActiveSessions,
         overstaySummary,
-        payments,
-        dailyClosings,
-        expenses,
+        payments: scopedPayments,
+        dailyClosings: scopedDailyClosings,
+        expenses: scopedExpenses,
 
         isHydrating,
         hydrationError,
@@ -1926,7 +2049,11 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         submitServerDailyClosing,
 
         currentTenantId,
-        setCurrentTenantId,
+        setCurrentTenantId: handleTenantSwitch,
+        branches,
+        currentBranchId,
+        setCurrentBranchId,
+        refreshBranches,
         currentRole,
         setCurrentRole,
         sessionUser,

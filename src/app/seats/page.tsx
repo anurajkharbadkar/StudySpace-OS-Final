@@ -25,6 +25,7 @@ import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
 import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
 import { LockersAndWaitlistPanel } from "@/components/seats/LockersAndWaitlistPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { deriveDefaultRoomLayoutFromSeats } from "@/lib/domain/seat-layout";
 
@@ -459,27 +460,28 @@ export default function SeatMapPage() {
           <div className="flex items-center gap-2 sm:hidden">
             {activeTab === "map" && !isEditing && (
               <>
-                <select
+                <SelectDropdown
+                  variant="compact"
                   value={statusFilter}
                   onChange={(e) =>
                     setStatusFilter(e.target.value as SeatStatusFilterType)
                   }
                   aria-label="Filter seat status"
-                  className="shrink-0 whitespace-nowrap h-[38px] px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+                  containerClassName="shrink-0"
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="AVAILABLE">Available</option>
                   <option value="OCCUPIED">Occupied</option>
                   <option value="EXPIRING">Expiring</option>
                   <option value="MAINTENANCE">Blocked</option>
-                </select>
+                </SelectDropdown>
                 <button
                   type="button"
                   onClick={() => setShowVacantFinder((v) => !v)}
                   aria-expanded={showVacantFinder}
                   aria-label="Toggle vacant slot date finder"
                   title="Find vacant seats by date"
-                  className={`h-[38px] w-[38px] flex items-center justify-center rounded-xl border shadow-2xs transition-colors cursor-pointer shrink-0 ${
+                  className={`min-h-[44px] w-[44px] flex items-center justify-center rounded-xl border shadow-2xs transition-colors cursor-pointer shrink-0 ${
                     showVacantFinder || vacantResult
                       ? "border-[#00A896] bg-[#E6F7F5] text-[#00A896]"
                       : "border-[#E2E8F0] bg-white text-slate-600"
@@ -491,34 +493,36 @@ export default function SeatMapPage() {
             )}
           </div>
 
-          <select
+          <SelectDropdown
+            variant="compact"
             value={selectedShiftId}
             onChange={(e) => setSelectedShiftId(e.target.value)}
             aria-label="Select shift"
-            className="w-full sm:w-auto h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0D2137] shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+            containerClassName="w-full sm:w-auto"
           >
             {shifts.map((sh) => (
               <option key={sh.id} value={sh.id}>
                 {sh.name} ({sh.startTime} - {sh.endTime})
               </option>
             ))}
-          </select>
+          </SelectDropdown>
 
           {activeTab === "map" && !isEditing && (
-            <select
+            <SelectDropdown
+              variant="compact"
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(e.target.value as SeatStatusFilterType)
               }
               aria-label="Filter seat status"
-              className="hidden sm:block shrink-0 whitespace-nowrap h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896]"
+              containerClassName="hidden sm:block shrink-0"
             >
               <option value="ALL">All Statuses</option>
               <option value="AVAILABLE">Available</option>
               <option value="OCCUPIED">Occupied</option>
               <option value="EXPIRING">Expiring</option>
               <option value="MAINTENANCE">Blocked</option>
-            </select>
+            </SelectDropdown>
           )}
 
           {/* Desktop inline Vacant-Slot Finder */}

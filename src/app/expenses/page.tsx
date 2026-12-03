@@ -18,15 +18,27 @@ import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
+import { Section } from "@/components/ui/Section";
+import { SummaryBar } from "@/components/ui/SummaryBar";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { ExpenseCategory } from "@/types";
+import {
+  formatExpenseCategoryLabel,
+  formatShortDate,
+} from "@/lib/domain/formatters";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 export default function ExpensesPage() {
-  const { expenses, addExpense, showToast } = useStudySpace();
+  const { expenses, addExpense, hasUserPermission, showToast } = useStudySpace();
+  const canRecordExpense = hasUserPermission("EXPENSE_CREATE");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | ExpenseCategory>("ALL");
   const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<(typeof expenses)[number] | null>(null);
 
   // Form states
   const [formCategory, setFormCategory] = useState<ExpenseCategory>("ELECTRICITY");
@@ -130,113 +142,143 @@ export default function ExpensesPage() {
         icon={Wallet}
         inlineOnMobile
         actions={
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="sm:hidden">Record</span>
-            <span className="hidden sm:inline">Record Expense</span>
-          </button>
+          canRecordExpense ? (
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="sm:hidden">Record</span>
+              <span className="hidden sm:inline">Record Expense</span>
+            </button>
+          ) : null
         }
       />
 
-      {/* Mobile Compact 2x2 KPIs */}
-      <MobileKpiGrid
+      {/* Unified Calm Summary Bar across all viewports */}
+      <SummaryBar
         items={[
-          { label: "Total Expenses", value: formatPaise(totalExpensePaise), tone: "danger" },
-          { label: "Electricity", value: formatPaise(electricityPaise), tone: "warning" },
-          { label: "Broadband", value: formatPaise(internetPaise), tone: "default" },
-          { label: "Water & Pantry", value: formatPaise(refreshmentsPaise), tone: "success" },
+          {
+            label: "Total Expenses",
+            value: formatPaise(totalExpensePaise),
+            subLabel: "Facility operational costs",
+          },
+          {
+            label: "Electricity",
+            value: formatPaise(electricityPaise),
+            subLabel: "Lighting & AC",
+          },
+          {
+            label: "Broadband",
+            value: formatPaise(internetPaise),
+            subLabel: "Optical fiber lease",
+          },
+          {
+            label: "Water & Pantry",
+            value: formatPaise(refreshmentsPaise),
+            subLabel: "RO jars & supplies",
+          },
         ]}
       />
 
-      {/* Metrics Row (Tablet/Desktop) */}
-      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <MetricCard
-          label="Total Expenses"
-          value={formatPaise(totalExpensePaise)}
-          icon={Wallet}
-          variant="danger"
-          subValue="Total facility operational costs"
-        />
-        <MetricCard
-          label="Electricity & Power"
-          value={formatPaise(electricityPaise)}
-          icon={Zap}
-          variant="warning"
-          subValue="Lighting & air conditioning"
-        />
-        <MetricCard
-          label="Broadband Lease"
-          value={formatPaise(internetPaise)}
-          icon={Wifi}
-          variant="default"
-          subValue="High-speed optical fiber"
-        />
-        <MetricCard
-          label="Water & Supplies"
-          value={formatPaise(refreshmentsPaise)}
-          icon={Coffee}
-          variant="success"
-          subValue="RO jars & sanitization"
-        />
-      </div>
-
       {/* Minimal Search & Category Filter Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search description, bill ref, staff..."
-          className="flex-1"
-        />
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search description, bill ref, staff..."
+            className="flex-1"
+          />
 
-        <select
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value as "ALL" | ExpenseCategory)}
-          aria-label="Filter expense category"
-          className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-hidden focus:border-[#00A896] shrink-0"
-        >
-          <option value="ALL">All Categories</option>
-          <option value="ELECTRICITY">Electricity</option>
-          <option value="INTERNET">Internet</option>
-          <option value="RENT">Rent</option>
-          <option value="REFRESHMENTS">Refreshments</option>
-          <option value="MAINTENANCE">Maintenance</option>
-          <option value="STAFF">Staff</option>
-          <option value="OTHER">Other</option>
-        </select>
+          <FilterChips
+            ariaLabel="Filter expense category"
+            className="sm:flex-wrap"
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            options={[
+              { value: "ALL", label: "All", count: expenses.length },
+              {
+                value: "ELECTRICITY",
+                label: "Electricity",
+                count: expenses.filter((e) => e.category === "ELECTRICITY").length,
+              },
+              {
+                value: "INTERNET",
+                label: "Internet",
+                count: expenses.filter((e) => e.category === "INTERNET").length,
+              },
+              {
+                value: "RENT",
+                label: "Rent",
+                count: expenses.filter((e) => e.category === "RENT").length,
+              },
+              {
+                value: "REFRESHMENTS",
+                label: "Refreshments",
+                count: expenses.filter((e) => e.category === "REFRESHMENTS").length,
+              },
+              {
+                value: "MAINTENANCE",
+                label: "Maintenance",
+                count: expenses.filter((e) => e.category === "MAINTENANCE").length,
+              },
+              {
+                value: "OTHER",
+                label: "Other",
+                count: expenses.filter((e) => e.category === "OTHER").length,
+              },
+            ]}
+          />
+        </div>
+
+        <p className="text-xs text-[#5E7279] px-0.5 tabular-nums">
+          <strong className="text-[#0D2137] font-semibold">
+            {formatPaise(
+              filteredExpenses.reduce(
+                (acc, e) => acc + (e.amountPaise ?? rupeesToPaise(e.amount)),
+                0
+              )
+            )}
+          </strong>{" "}
+          total
+          {"  "}
+          <strong className="text-[#0D2137] font-semibold">{filteredExpenses.length}</strong> entries
+        </p>
       </div>
 
       {/* Expenses List & Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-        {/* Mobile & Tablet Expenses Cards */}
-        <div className="lg:hidden divide-y divide-[#F1F5F9]">
+      <Section variant="bleed">
+        {/* Mobile & Tablet 2-Line Expense Rows */}
+        <div className="lg:hidden">
           {filteredExpenses.length === 0 ? (
             <div className="py-10 text-center text-slate-400 text-xs">
               No operating expenses recorded matching the query.
             </div>
           ) : (
-            filteredExpenses.map((exp) => (
-              <div key={exp.id} className="p-4 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-bold text-sm text-[#0D2137] truncate">{exp.description}</p>
-                    <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
-                      {exp.date}{exp.reference ? ` | ${exp.reference}` : ""}
-                    </p>
-                  </div>
-                  <span className="font-mono tabular-nums font-bold text-sm text-[#0D2137] shrink-0">
-                    {formatPaise(exp.amountPaise ?? rupeesToPaise(exp.amount))}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  {getCategoryBadge(exp.category)}
-                  <span className="text-slate-500">By {exp.recordedBy}</span>
-                </div>
-              </div>
-            ))
+            filteredExpenses.map((exp, idx) => {
+              const catTone: RecordRowTone =
+                exp.category === "ELECTRICITY" || exp.category === "MAINTENANCE"
+                  ? "warn"
+                  : exp.category === "OTHER"
+                  ? "neutral"
+                  : "ok";
+              return (
+                <RecordRow
+                  key={exp.id}
+                  showDivider={idx > 0}
+                  twoLineTitle
+                  title={exp.description}
+                  status={{
+                    tone: catTone,
+                    label: formatExpenseCategoryLabel(exp.category),
+                  }}
+                  context={[formatShortDate(exp.date), exp.recordedBy]}
+                  keyMetric={formatPaise(exp.amountPaise ?? rupeesToPaise(exp.amount))}
+                  onPress={() => setSelectedExpense(exp)}
+                />
+              );
+            })
           )}
         </div>
 
@@ -262,8 +304,12 @@ export default function ExpensesPage() {
                 </tr>
               ) : (
                 filteredExpenses.map((exp) => (
-                  <tr key={exp.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3 px-3 font-mono tabular-nums text-slate-600">{exp.date}</td>
+                  <tr
+                    key={exp.id}
+                    onClick={() => setSelectedExpense(exp)}
+                    className="hover:bg-slate-50/60 transition-colors cursor-pointer"
+                  >
+                    <td className="py-3 px-3 tabular-nums text-slate-600">{formatShortDate(exp.date)}</td>
                     <td className="py-3 px-3">{getCategoryBadge(exp.category)}</td>
                     <td className="py-3 px-3 font-medium text-[#0D2137]">{exp.description}</td>
                     <td className="py-3 px-3 font-mono tabular-nums text-slate-500 text-xs">
@@ -279,7 +325,7 @@ export default function ExpensesPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
 
       {/* Record Expense Modal */}
       {showAddModal && (
@@ -305,10 +351,10 @@ export default function ExpensesPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Category
                 </label>
-                <select
+                <SelectDropdown
+                  fullWidth
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as ExpenseCategory)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
                 >
                   <option value="ELECTRICITY">Electricity & Power</option>
                   <option value="INTERNET">Broadband Internet</option>
@@ -317,7 +363,7 @@ export default function ExpensesPage() {
                   <option value="MAINTENANCE">Maintenance & Repairs</option>
                   <option value="STAFF">Staff Salaries & Honorarium</option>
                   <option value="OTHER">Other Operating Petty Cash</option>
-                </select>
+                </SelectDropdown>
               </div>
 
               <div>
@@ -399,6 +445,47 @@ export default function ExpensesPage() {
           </div>
         </div>
       )}
+
+      {/* Read-only Expense Voucher Detail Sheet */}
+      <MobileDetailSheet
+        isOpen={Boolean(selectedExpense)}
+        onClose={() => setSelectedExpense(null)}
+        title={selectedExpense?.description || "Expense Entry"}
+        subtitle={
+          selectedExpense
+            ? `${formatExpenseCategoryLabel(selectedExpense.category)} voucher`
+            : undefined
+        }
+        fields={
+          selectedExpense
+            ? [
+                {
+                  label: "Amount",
+                  value: formatPaise(
+                    selectedExpense.amountPaise ?? rupeesToPaise(selectedExpense.amount)
+                  ),
+                },
+                {
+                  label: "Category",
+                  value: formatExpenseCategoryLabel(selectedExpense.category),
+                },
+                {
+                  label: "Date",
+                  value: formatShortDate(selectedExpense.date),
+                },
+                {
+                  label: "Recorded by",
+                  value: selectedExpense.recordedBy,
+                },
+                {
+                  label: "Bill reference",
+                  value: selectedExpense.reference || "Not attached",
+                  mono: Boolean(selectedExpense.reference),
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

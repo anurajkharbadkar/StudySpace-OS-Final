@@ -16,9 +16,14 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
+import { Section } from "@/components/ui/Section";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { QrTerminalModal } from "@/components/attendance/QrTerminalModal";
 import { ActiveSession, OverstayStatus, Student } from "@/types";
+import { formatCompactDuration, formatShortDate } from "@/lib/domain/formatters";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { buildOverstayAlertWhatsAppLink } from "@/lib/whatsapp";
 
@@ -26,16 +31,37 @@ function getOverstayBadgeProps(status?: OverstayStatus, overstayMinutes = 0): {
   variant: "on_time" | "grace_period" | "overstay" | "critical_overstay";
   label: string;
 } {
+  const formatted = formatCompactDuration(overstayMinutes);
   switch (status) {
     case "CRITICAL_OVERSTAY":
-      return { variant: "critical_overstay", label: `+${overstayMinutes}m CRITICAL` };
+      return { variant: "critical_overstay", label: `+${formatted} CRITICAL` };
     case "OVERSTAY":
-      return { variant: "overstay", label: `+${overstayMinutes}m OVERSTAY` };
+      return { variant: "overstay", label: `+${formatted} OVERSTAY` };
     case "GRACE_PERIOD":
-      return { variant: "grace_period", label: `+${overstayMinutes}m GRACE` };
+      return { variant: "grace_period", label: `+${formatted} GRACE` };
     case "ON_TIME":
     default:
       return { variant: "on_time", label: "ON TIME" };
+  }
+}
+
+function getMobileAttendanceStatus(
+  status?: OverstayStatus,
+  overstayMinutes = 0
+): { tone: RecordRowTone; label: string } {
+  switch (status) {
+    case "CRITICAL_OVERSTAY":
+      return { tone: "bad", label: "Overstaying" };
+    case "OVERSTAY":
+      return {
+        tone: "warn",
+        label: overstayMinutes > 0 ? `Over ${formatCompactDuration(overstayMinutes)}` : "Past shift",
+      };
+    case "GRACE_PERIOD":
+      return { tone: "warn", label: "Grace" };
+    case "ON_TIME":
+    default:
+      return { tone: "ok", label: "Inside" };
   }
 }
 
@@ -57,14 +83,20 @@ export default function AttendanceTerminalPage() {
     currentlyInsideCount,
     currentTenantId,
     exportCsv,
+    hasUserPermission,
     showToast,
   } = useStudySpace();
+
+  const canPunchAttendance = hasUserPermission("ATTENDANCE_PUNCH");
+  const canExportCsv = hasUserPermission("CSV_EXPORT");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterFloor, setFilterFloor] = useState<number | "ALL">("ALL");
   const [onlyOverstaying, setOnlyOverstaying] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [todayReadable, setTodayReadable] = useState("");
+  const [selectedSession, setSelectedSession] = useState<ActiveSession | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(25);
 
   useEffect(() => {
     let active = true;
@@ -193,7 +225,9 @@ export default function AttendanceTerminalPage() {
         </h1>
 
         <div className="flex items-center gap-2 shrink-0">
-          <CsvActionIcon onExport={() => exportCsv("attendance")} />
+          {canExportCsv && (
+            <CsvActionIcon onExport={() => exportCsv("attendance")} />
+          )}
 
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0] text-xs font-bold">
             <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
@@ -264,14 +298,16 @@ export default function AttendanceTerminalPage() {
           placeholder="Search name, phone, seat..."
           autoFocus
           endAdornment={
-            <button
-              type="button"
-              onClick={() => setShowQrModal(true)}
-              className="px-2.5 py-1 rounded-lg bg-[#E6F7F5] hover:bg-[#99E2D8]/40 text-[#00877A] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#99E2D8]"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>Scan QR</span>
-            </button>
+            canPunchAttendance ? (
+              <button
+                type="button"
+                onClick={() => setShowQrModal(true)}
+                className="px-2.5 py-1 rounded-lg bg-[#E6F7F5] hover:bg-[#99E2D8]/40 text-[#00877A] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#99E2D8]"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Scan QR</span>
+              </button>
+            ) : undefined
           }
         />
 
@@ -339,27 +375,29 @@ export default function AttendanceTerminalPage() {
             </div>
 
             {/* Prominent Action Button */}
-            <div className="shrink-0 flex items-center gap-3">
-              {isInside ? (
-                <button
-                  type="button"
-                  onClick={() => handleCheckOut(matchedStudent.id)}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4 text-white" />
-                  <span>CHECK OUT NOW</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleCheckIn(matchedStudent.id)}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg shadow-[#00A896]/25 cursor-pointer transform hover:scale-[1.02]"
-                >
-                  <CheckCircle2 className="w-5 h-5 text-white" />
-                  <span>CHECK IN</span>
-                </button>
-              )}
-            </div>
+            {canPunchAttendance && (
+              <div className="shrink-0 flex items-center gap-3">
+                {isInside ? (
+                  <button
+                    type="button"
+                    onClick={() => handleCheckOut(matchedStudent.id)}
+                    className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 text-white" />
+                    <span>CHECK OUT NOW</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleCheckIn(matchedStudent.id)}
+                    className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg shadow-[#00A896]/25 cursor-pointer transform hover:scale-[1.02]"
+                  >
+                    <CheckCircle2 className="w-5 h-5 text-white" />
+                    <span>CHECK IN</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -377,76 +415,64 @@ export default function AttendanceTerminalPage() {
           <div className="h-12 w-full bg-slate-100 rounded-xl" />
         </div>
       ) : (
-        /* Currently Inside Active Roster Table */
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-          {/* Table Header Bar */}
-          <div className="p-4 sm:px-6 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
-            <div className="flex items-center gap-2.5">
-              <UserCheck className="w-5 h-5 text-[#00A896]" />
-              <h2 className="text-base font-bold text-[#0D2137]">
-                Currently Inside Library
-              </h2>
-              <span className="text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-full bg-[#E6F7F5] text-[#00877A] border border-[#99E2D8]">
-                {filteredSessions.length} Students
-              </span>
+        /* Currently Inside Active Roster: plain header + controls above edge-to-edge bleed list */
+        <div className="space-y-3">
+          {/* Plain Header & Filter Strip (no outer box) */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <UserCheck className="w-4 h-4 text-[#00A896]" />
+                <h2 className="text-base font-bold text-[#0D2137]">
+                  Currently Inside Library
+                </h2>
+                <span className="text-xs font-mono tabular-nums font-bold px-2 py-0.5 rounded-full bg-[#E6F7F5] text-[#00877A]">
+                  {filteredSessions.length}
+                </span>
+              </div>
+              <p className="text-xs text-[#5E7279] tabular-nums">
+                <strong className="text-[#0D2137] font-semibold">{resolvedSessions.length}</strong> inside
+                {"  "}
+                <strong className={overstayingSessions.length > 0 ? "text-[#B91C1C] font-semibold" : "text-[#0D2137] font-semibold"}>
+                  {overstayingSessions.length}
+                </strong>{" "}
+                past shift
+              </p>
             </div>
 
-            {/* Filter controls: Overstaying + Floor filter */}
+            {/* Unified 1-tap FilterChips + Overstaying toggle across Desktop & Mobile */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                aria-pressed={onlyOverstaying}
                 onClick={() => setOnlyOverstaying((prev) => !prev)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-mono tabular-nums font-bold border transition-colors cursor-pointer ${
+                className={`relative min-h-[36px] px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1 after:inset-x-0 ${
                   onlyOverstaying
-                    ? "bg-[#DC2626] text-white border-[#DC2626] shadow-xs"
+                    ? "bg-[#B91C1C] text-white"
                     : overstayingSessions.length > 0
-                    ? "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA] hover:bg-[#FEE2E2]"
-                    : "bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0] hover:text-[#0D2137]"
+                    ? "bg-[#FEF2F2] text-[#B91C1C] hover:bg-[#FEE2E2]"
+                    : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0D2137]"
                 }`}
               >
                 Overstaying ({overstayingSessions.length})
               </button>
 
-              <div className="flex items-center gap-1 p-1 bg-[#F1F5F9] rounded-xl text-xs font-semibold shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setFilterFloor("ALL")}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    filterFloor === "ALL"
-                      ? "bg-white text-[#0D2137] shadow-xs"
-                      : "text-[#64748B] hover:text-[#0D2137]"
-                  }`}
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterFloor(1)}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    filterFloor === 1
-                      ? "bg-white text-[#0D2137] shadow-xs"
-                      : "text-[#64748B] hover:text-[#0D2137]"
-                  }`}
-                >
-                  F1
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterFloor(2)}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    filterFloor === 2
-                      ? "bg-white text-[#0D2137] shadow-xs"
-                      : "text-[#64748B] hover:text-[#0D2137]"
-                  }`}
-                >
-                  F2
-                </button>
-              </div>
+              <FilterChips<number | "ALL">
+                ariaLabel="Filter active floor"
+                value={filterFloor}
+                onChange={setFilterFloor}
+                options={[
+                  { value: "ALL", label: "All Floors", count: resolvedSessions.length },
+                  { value: 1, label: "Floor 1" },
+                  { value: 2, label: "Floor 2" },
+                ]}
+              />
             </div>
           </div>
 
-          {/* Mobile & Tablet Card List */}
-          <div className="lg:hidden divide-y divide-[#F1F5F9]">
+          <Section variant="bleed">
+
+          {/* Mobile & Tablet 2-Line RecordRows */}
+          <div className="lg:hidden">
             {filteredSessions.length === 0 ? (
               <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
                 <p className="text-sm font-medium">
@@ -475,66 +501,61 @@ export default function AttendanceTerminalPage() {
                 )}
               </div>
             ) : (
-              filteredSessions.map((session) => {
-                const student = students.find((s) => s.id === session.studentId);
-                const badgeProps = getOverstayBadgeProps(
-                  session.overstayStatus,
-                  session.overstayMinutes ?? 0
-                );
-                const isOverstaying = Boolean(session.isOverstaying);
+              <>
+                {filteredSessions.slice(0, visibleLimit).map((session, idx) => {
+                  const mobileStatus = getMobileAttendanceStatus(
+                    session.overstayStatus,
+                    session.overstayMinutes ?? 0
+                  );
+                  const elapsedMins = session.elapsedMinutes ?? 0;
+                  const elapsedDisplay =
+                    elapsedMins > 0
+                      ? formatCompactDuration(elapsedMins)
+                      : session.checkInTime;
+                  const keyTone =
+                    session.overstayStatus === "CRITICAL_OVERSTAY"
+                      ? "bad"
+                      : session.overstayStatus === "OVERSTAY" ||
+                        session.overstayStatus === "GRACE_PERIOD"
+                      ? "warn"
+                      : "default";
 
-                return (
-                  <div key={`${session.studentId}-${session.seatCode}`} className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-[#E6F7F5] text-[#00A896] font-bold text-xs flex items-center justify-center shrink-0">
-                          {session.studentName.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-bold text-[#0D2137] text-sm truncate">
-                            {session.studentName}
-                          </p>
-                          <p className="text-xs text-[#64748B] font-mono tabular-nums">
-                            {student?.phone || session.studentId}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono tabular-nums font-bold text-xs shrink-0">
-                        {session.seatCode}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-slate-600 font-mono tabular-nums">
-                        In {session.checkInTime} | {session.shiftName}
-                      </span>
-                      <Badge variant={badgeProps.variant}>
-                        <span className="font-mono tabular-nums">{badgeProps.label}</span>
-                      </Badge>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isOverstaying && (
-                        <button
-                          type="button"
-                          onClick={() => handleNotifyOverstay(session)}
-                          className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          <span>Notify Overstay</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleCheckOut(session.studentId)}
-                        className={`${isOverstaying ? "flex-1" : "w-full"} min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:text-red-600 hover:border-red-300 hover:bg-red-50 text-xs font-semibold transition-colors cursor-pointer`}
-                      >
-                        Check Out
-                      </button>
-                    </div>
+                  return (
+                    <RecordRow
+                      key={`${session.studentId}-${session.seatCode}`}
+                      showDivider={idx > 0}
+                      avatarText=""
+                      title={session.studentName}
+                      status={mobileStatus}
+                      context={[session.seatCode, `In ${session.checkInTime}`]}
+                      keyMetric={elapsedDisplay}
+                      keyTone={keyTone}
+                      onPress={() => setSelectedSession(session)}
+                      primaryAction={
+                        canPunchAttendance
+                          ? {
+                              label: "Check out",
+                              tone: session.isOverstaying ? "primary" : "soft",
+                              onClick: () => handleCheckOut(session.studentId),
+                              ariaLabel: `Check out ${session.studentName}`,
+                            }
+                          : null
+                      }
+                    />
+                  );
+                })}
+                {filteredSessions.length > visibleLimit && (
+                  <div className="p-3 text-center border-t border-[#E2E8F0]">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((n) => n + 25)}
+                      className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#00877A] hover:bg-[#F8FAFC] cursor-pointer"
+                    >
+                      Load more ({filteredSessions.length - visibleLimit} remaining)
+                    </button>
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
 
@@ -584,7 +605,7 @@ export default function AttendanceTerminalPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredSessions.map((session) => {
+                  filteredSessions.slice(0, visibleLimit).map((session) => {
                     const student = students.find((s) => s.id === session.studentId);
                     const badgeProps = getOverstayBadgeProps(
                       session.overstayStatus,
@@ -595,7 +616,8 @@ export default function AttendanceTerminalPage() {
                     return (
                       <tr
                         key={`${session.studentId}-${session.seatCode}`}
-                        className="hover:bg-[#F8FAFC] transition-colors group"
+                        onClick={() => setSelectedSession(session)}
+                        className="hover:bg-[#F8FAFC] transition-colors group cursor-pointer"
                       >
                         <td className="py-3.5 px-6">
                           <div className="flex items-center gap-3">
@@ -623,15 +645,15 @@ export default function AttendanceTerminalPage() {
                             <span className="font-mono tabular-nums">{session.checkInTime}</span>
                           </div>
                           {typeof session.elapsedMinutes === "number" && (
-                            <p className="text-[10px] text-slate-400 font-mono tabular-nums mt-0.5">
-                              Elapsed: {session.elapsedMinutes}m
+                            <p className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5">
+                              Elapsed: {formatCompactDuration(session.elapsedMinutes)}
                             </p>
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-xs font-medium text-slate-600">
                           <div>{session.shiftName}</div>
                           {session.shiftEndTime && (
-                            <div className="text-[10px] text-slate-400 font-mono tabular-nums">
+                            <div className="text-[11px] text-slate-500 font-mono tabular-nums">
                               Ends {session.shiftEndTime}
                             </div>
                           )}
@@ -646,20 +668,28 @@ export default function AttendanceTerminalPage() {
                             {isOverstaying && (
                               <button
                                 type="button"
-                                onClick={() => handleNotifyOverstay(session)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleNotifyOverstay(session);
+                                }}
                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition-colors cursor-pointer"
                               >
                                 <MessageCircle className="w-3.5 h-3.5" />
                                 <span>Notify Overstay</span>
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => handleCheckOut(session.studentId)}
-                              className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-300 hover:bg-red-50 text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              Check Out
-                            </button>
+                            {canPunchAttendance && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCheckOut(session.studentId);
+                                }}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-300 hover:bg-red-50 text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                Check Out
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -669,11 +699,71 @@ export default function AttendanceTerminalPage() {
               </tbody>
             </table>
           </div>
+          </Section>
         </div>
       )}
 
       {/* Dynamic Rotating QR Terminal Modal */}
       <QrTerminalModal isOpen={showQrModal} onClose={() => setShowQrModal(false)} />
+
+      {/* Mobile Session Detail Sheet */}
+      <MobileDetailSheet
+        isOpen={Boolean(selectedSession)}
+        onClose={() => setSelectedSession(null)}
+        title={selectedSession?.studentName || "Session Details"}
+        subtitle={
+          selectedSession
+            ? `Checked in ${formatShortDate(selectedSession.date)} at ${selectedSession.checkInTime}`
+            : undefined
+        }
+        fields={
+          selectedSession
+            ? [
+                { label: "Seat", value: selectedSession.seatCode, mono: true },
+                { label: "Shift", value: selectedSession.shiftName },
+                {
+                  label: "Time inside",
+                  value: formatCompactDuration(selectedSession.elapsedMinutes ?? 0),
+                },
+                {
+                  label: "Status",
+                  value: getMobileAttendanceStatus(
+                    selectedSession.overstayStatus,
+                    selectedSession.overstayMinutes ?? 0
+                  ).label,
+                },
+              ]
+            : []
+        }
+        primaryAction={
+          selectedSession && canPunchAttendance
+            ? {
+                label: "Check out",
+                onClick: () => {
+                  const id = selectedSession.studentId;
+                  setSelectedSession(null);
+                  handleCheckOut(id);
+                },
+              }
+            : null
+        }
+        secondaryActions={
+          selectedSession && selectedSession.isOverstaying
+            ? [
+                {
+                  id: "notify-overstay",
+                  label: "Notify about overstay on WhatsApp",
+                  icon: MessageCircle,
+                  onClick: () => {
+                    const sess = selectedSession;
+                    setSelectedSession(null);
+                    handleNotifyOverstay(sess);
+                  },
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

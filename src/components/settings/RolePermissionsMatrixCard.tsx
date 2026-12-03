@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { Shield, CheckCircle2, X } from "lucide-react";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { Section } from "@/components/ui/Section";
 import {
   CANONICAL_ROLE_META,
   PERMISSION_CATALOG,
@@ -28,7 +30,7 @@ export function RolePermissionsMatrixCard({
   );
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
           <Shield className="w-4 h-4 text-[#00A896]" />
@@ -40,30 +42,42 @@ export function RolePermissionsMatrixCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-[#007A6E] dark:text-[#2DD4BF] bg-[#E6F7F5] dark:bg-[#00A896]/20 px-2.5 py-1 rounded-lg border border-[#99E2D8] dark:border-[#00A896]/40 font-semibold">
-            Active: {activeRoleLabel}
-          </span>
-          <select
-            aria-label="Filter permissions by category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-[#0D2137] dark:text-white"
-          >
-            <option value="ALL">All Categories</option>
-            <option value="Operations">Operations</option>
-            <option value="Finance & Ledger">Finance &amp; Ledger</option>
-            <option value="Privacy & Governance">Privacy &amp; Governance</option>
-          </select>
-        </div>
+        <span className="text-xs text-[#007A6E] dark:text-[#2DD4BF] bg-[#E6F7F5] dark:bg-[#00A896]/20 px-2.5 py-1 rounded-lg border border-[#99E2D8] dark:border-[#00A896]/40 font-semibold">
+          Active: {activeRoleLabel}
+        </span>
       </div>
+
+      <FilterChips
+        ariaLabel="Filter permissions by category"
+        className="sm:flex-wrap"
+        value={categoryFilter}
+        onChange={setCategoryFilter}
+        options={[
+          { value: "ALL", label: "All", count: PERMISSION_CATALOG.length },
+          {
+            value: "Operations",
+            label: "Operations",
+            count: PERMISSION_CATALOG.filter((d) => d.category === "Operations").length,
+          },
+          {
+            value: "Finance & Ledger",
+            label: "Finance & Ledger",
+            count: PERMISSION_CATALOG.filter((d) => d.category === "Finance & Ledger").length,
+          },
+          {
+            value: "Privacy & Governance",
+            label: "Privacy & Governance",
+            count: PERMISSION_CATALOG.filter((d) => d.category === "Privacy & Governance").length,
+          },
+        ]}
+      />
 
       {/* Role Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         {ORDERED_ROLES.map((r) => (
           <div
             key={r}
-            className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-950 border border-[#E2E8F0] dark:border-slate-800 space-y-1"
+            className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-1"
           >
             <p className="font-bold text-[#0D2137] dark:text-white">
               {CANONICAL_ROLE_META[r].label}
@@ -75,8 +89,9 @@ export function RolePermissionsMatrixCard({
         ))}
       </div>
 
-      {/* Mobile & Tablet Permission List */}
-      <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-800 rounded-xl">
+      {/* Permission Matrix List & Table */}
+      <Section variant="bleed">
+      <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800">
         {filteredDefs.map((def) => (
           <div key={def.action} className="p-3.5 space-y-2 text-xs">
             <div>
@@ -161,6 +176,7 @@ export function RolePermissionsMatrixCard({
           </tbody>
         </table>
       </div>
+      </Section>
     </div>
   );
 }

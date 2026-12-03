@@ -45,6 +45,9 @@ export function SeatDetailModal({
 }: SeatDetailModalProps) {
   const studySpace = useOptionalStudySpace();
   const attendance = studySpace?.attendance ?? [];
+  const canAllocateSeat = studySpace ? studySpace.hasUserPermission("SEAT_ALLOCATE") : true;
+  const canEditLayout = studySpace ? studySpace.hasUserPermission("SEAT_LAYOUT_EDIT") : true;
+  const canAdmitStudent = studySpace ? studySpace.hasUserPermission("ADMISSION_CREATE") : true;
   const [referenceNowMs, setReferenceNowMs] = React.useState<number>(0);
 
   React.useEffect(() => {
@@ -274,26 +277,32 @@ export function SeatDetailModal({
             </div>
 
             {/* Occupied Actions */}
-            <div className="space-y-2 pt-2 border-t border-slate-200">
-              <button
-                type="button"
-                data-testid="reassign-seat-action-btn"
-                onClick={onOpenReassign}
-                className="w-full py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-              >
-                <ArrowRightLeft className="w-4 h-4 text-[#00A896]" />
-                Reassign Student to Another Seat
-              </button>
+            {(canAllocateSeat || canEditLayout) && (
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                {canAllocateSeat && (
+                  <button
+                    type="button"
+                    data-testid="reassign-seat-action-btn"
+                    onClick={onOpenReassign}
+                    className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <ArrowRightLeft className="w-4 h-4 text-white" />
+                    Reassign Student to Another Seat
+                  </button>
+                )}
 
-              <button
-                type="button"
-                onClick={onOpenMaintenance}
-                className="w-full py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Wrench className="w-4 h-4 text-slate-500" />
-                Hold / Block for Maintenance
-              </button>
-            </div>
+                {canEditLayout && (
+                  <button
+                    type="button"
+                    onClick={onOpenMaintenance}
+                    className="w-full min-h-[44px] py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Wrench className="w-4 h-4 text-slate-500" />
+                    Hold / Block for Maintenance
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : isBlocked ? (
           /* Maintenance Blocked View */
@@ -310,15 +319,17 @@ export function SeatDetailModal({
                 {seat.blockedReason || "Maintenance & repair work in progress."}
               </p>
             </div>
-            <button
-              type="button"
-              data-testid="unblock-seat-action-btn"
-              onClick={onOpenMaintenance}
-              className="w-full py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              Release / Unblock Seat for Assignment
-            </button>
+            {canEditLayout && (
+              <button
+                type="button"
+                data-testid="unblock-seat-action-btn"
+                onClick={onOpenMaintenance}
+                className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Release / Unblock Seat for Assignment
+              </button>
+            )}
           </div>
         ) : (
           /* Vacant / Available View */
@@ -328,23 +339,27 @@ export function SeatDetailModal({
               <p>Ready for dedicated assignment in {shift.name}.</p>
             </div>
 
-            <Link
-              href={`/admissions/new?preselectSeat=${seat.id}`}
-              className="w-full py-3 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              Admit Student to Seat {seat.seatCode}
-            </Link>
+            {canAdmitStudent && (
+              <Link
+                href={`/admissions/new?preselectSeat=${seat.id}`}
+                className="w-full min-h-[44px] py-3 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Admit Student to Seat {seat.seatCode}
+              </Link>
+            )}
 
-            <button
-              type="button"
-              data-testid="block-seat-action-btn"
-              onClick={onOpenMaintenance}
-              className="w-full py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Wrench className="w-4 h-4 text-slate-500" />
-              Hold / Block for Maintenance
-            </button>
+            {canEditLayout && (
+              <button
+                type="button"
+                data-testid="block-seat-action-btn"
+                onClick={onOpenMaintenance}
+                className="w-full min-h-[44px] py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Wrench className="w-4 h-4 text-slate-500" />
+                Hold / Block for Maintenance
+              </button>
+            )}
           </div>
         )}
       </div>

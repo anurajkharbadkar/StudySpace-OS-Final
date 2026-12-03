@@ -294,6 +294,8 @@ export function createInitialDatabase(): StudySpaceDatabase {
     .map((s) => s.activeMembership)
     .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
+  const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
   const activeSessions: ActiveSession[] = INITIAL_ATTENDANCE
     .filter((a) => a.type === "CHECK_IN")
     .map((a) => ({
@@ -304,7 +306,7 @@ export function createInitialDatabase(): StudySpaceDatabase {
       shiftId: a.shiftId,
       shiftName: a.shiftName,
       checkInTime: a.timestamp,
-      date: a.date,
+      date: todayIst,
       elapsedMinutes: 90,
       isOverstaying: false,
       overstayStatus: "ON_TIME",

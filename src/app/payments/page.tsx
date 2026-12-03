@@ -19,9 +19,19 @@ import { MetricCard } from "@/components/ui/MetricCard";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { RecordRow } from "@/components/ui/RecordRow";
+import { Section } from "@/components/ui/Section";
+import { SummaryBar } from "@/components/ui/SummaryBar";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { CashDenominations, PaymentMethod } from "@/types";
+import {
+  extractTimePart,
+  formatDayGroupLabel,
+  formatPaymentMethodLabel,
+  formatShortDate,
+  formatShortDateTime,
+} from "@/lib/domain/formatters";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import {
   calculateDenominationsTotalPaise,
@@ -67,6 +77,7 @@ export default function PaymentsPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState<"ALL" | PaymentMethod>("ALL");
+  const [visibleLimit, setVisibleLimit] = useState(25);
 
   // Daily Closing Modal state
   const [showClosingModal, setShowClosingModal] = useState(false);
@@ -244,81 +255,68 @@ export default function PaymentsPage() {
         </div>
       )}
 
-      {/* Mobile Compact 2x2 KPIs */}
-      <MobileKpiGrid
+      {/* Unified Calm Summary Bar across all viewports */}
+      <SummaryBar
         items={[
-          { label: "Total Collected", value: formatPaise(todayCollectionTotalPaise), tone: "success" },
-          { label: "Cash Drawer", value: formatPaise(todayCashTotalPaise), tone: "default" },
-          { label: "UPI / Bank", value: formatPaise(todayUpiTotalPaise), tone: "default" },
+          {
+            label: "Total Collected",
+            value: formatPaise(todayCollectionTotalPaise),
+            subLabel: `${payments.length} ledger receipts`,
+          },
+          {
+            label: "Cash Drawer",
+            value: formatPaise(todayCashTotalPaise),
+            subLabel: "Physical cash ledger",
+          },
+          {
+            label: "UPI / Bank",
+            value: formatPaise(todayUpiTotalPaise),
+            subLabel: "Direct bank settlement",
+          },
           {
             label: "Pending Dues",
             value: formatPaise(duesOutstandingTotalPaise),
-            tone: duesOutstandingTotalPaise > 0 ? "danger" : "default",
+            subLabel: "Across all members",
+            tone: duesOutstandingTotalPaise > 0 ? "bad" : "default",
           },
         ]}
       />
 
-      {/* KPI Cards (Tablet/Desktop) */}
-      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          label="Total Collected"
-          value={formatPaise(todayCollectionTotalPaise)}
-          subValue="Ledger receipts"
-          trend={{ text: `${payments.length} transactions`, positive: true }}
-          icon={IndianRupee}
-          variant="success"
-        />
-
-        <MetricCard
-          label="Cash In Drawer"
-          value={formatPaise(todayCashTotalPaise)}
-          subValue="Physical cash ledger"
-          trend={{ text: "Ready to close", neutral: true }}
-          icon={CreditCard}
-          variant="default"
-        />
-
-        <MetricCard
-          label="UPI / Bank Digital"
-          value={formatPaise(todayUpiTotalPaise)}
-          subValue="Direct bank settlement"
-          trend={{ text: "All verified", positive: true }}
-          icon={CreditCard}
-          variant="default"
-        />
-
-        <MetricCard
-          label="Pending Member Dues"
-          value={formatPaise(duesOutstandingTotalPaise)}
-          subValue="Across all members"
-          trend={{ text: "Follow-up queue", positive: false }}
-          icon={AlertTriangle}
-          variant={duesOutstandingTotalPaise > 0 ? "danger" : "default"}
-        />
-      </div>
-
       {/* Minimal Search and Filter Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search receipt no, name, mobile..."
-          className="flex-1"
-        />
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search receipt no, name, mobile..."
+            className="flex-1"
+          />
 
-        <SegmentedControl
-          ariaLabel="Filter payment method"
-          value={methodFilter}
-          onChange={setMethodFilter}
-          fullWidthOnMobile
-          options={[
-            { value: "ALL", label: "All" },
-            { value: "UPI", label: "UPI" },
-            { value: "CASH", label: "Cash" },
-            { value: "CARD", label: "Card" },
-            { value: "BANK_TRANSFER", label: "Bank" },
-          ]}
-        />
+          <FilterChips
+            ariaLabel="Filter payment method"
+            className="sm:flex-wrap"
+            value={methodFilter}
+            onChange={setMethodFilter}
+            options={[
+              { value: "ALL", label: "All", count: payments.length },
+              { value: "UPI", label: "UPI", count: payments.filter((p) => p.method === "UPI").length },
+              { value: "CASH", label: "Cash", count: payments.filter((p) => p.method === "CASH").length },
+              { value: "CARD", label: "Card", count: payments.filter((p) => p.method === "CARD").length },
+              {
+                value: "BANK_TRANSFER",
+                label: "Bank",
+                count: payments.filter((p) => p.method === "BANK_TRANSFER").length,
+              },
+            ]}
+          />
+        </div>
+
+        <p className="text-xs text-[#5E7279] px-0.5 tabular-nums">
+          <strong className="text-[#0D2137] font-semibold">{formatPaise(todayCollectionTotalPaise)}</strong>{" "}
+          collected
+          {"  "}
+          <strong className="text-[#0D2137] font-semibold">{filteredPayments.length}</strong> receipts
+        </p>
       </div>
 
       {/* Loading Skeleton or Transaction Ledger */}
@@ -333,16 +331,18 @@ export default function PaymentsPage() {
           <div className="h-12 w-full bg-slate-100 rounded-xl" />
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-          <div className="p-4 sm:px-6 border-b border-[#E2E8F0] flex items-center justify-between bg-white">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#0D2137]">Transaction Ledger</h2>
             <span className="text-xs text-[#64748B] font-mono tabular-nums">
               Showing <strong className="text-[#0D2137]">{filteredPayments.length}</strong> receipts
             </span>
           </div>
 
-          {/* Mobile & Tablet Transaction Cards */}
-          <div className="lg:hidden divide-y divide-[#F1F5F9]">
+          <Section variant="bleed">
+
+          {/* Mobile & Tablet Grouped 2-Line Receipt Rows */}
+          <div className="lg:hidden">
             {filteredPayments.length === 0 ? (
               <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
                 <p className="text-sm font-medium">No transactions match your search.</p>
@@ -360,63 +360,68 @@ export default function PaymentsPage() {
                 )}
               </div>
             ) : (
-              filteredPayments.map((p) => {
-                const amtPaise = p.amountPaise !== undefined ? p.amountPaise : rupeesToPaise(p.amount);
-                const duePaise =
-                  p.balanceRemainingPaise !== undefined
-                    ? p.balanceRemainingPaise
-                    : rupeesToPaise(p.balanceRemaining);
+              (() => {
+                const sliced = filteredPayments.slice(0, visibleLimit);
+                let prevGroup = "";
                 return (
-                  <div key={p.id} className="p-4 space-y-3">
-                    {/* Row 1: Student + Seat | Amount (+ Due if > 0) */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="font-bold text-[#0D2137] text-sm truncate">{p.studentName}</p>
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono font-bold text-[11px] shrink-0">
-                            {p.seatCode}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#64748B] font-mono tabular-nums mt-0.5 truncate">
-                          {p.receiptNo} | {p.date}
-                        </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="font-mono tabular-nums font-bold text-sm text-[#00A896] block">
-                          {formatPaise(amtPaise)}
-                        </span>
-                        {duePaise > 0 && (
-                          <span className="text-[11px] font-mono tabular-nums font-semibold text-red-600 block mt-0.5">
-                            Due {formatPaise(duePaise)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                  <>
+                    {sliced.map((p) => {
+                      const amtPaise =
+                        p.amountPaise !== undefined ? p.amountPaise : rupeesToPaise(p.amount);
+                      const duePaise =
+                        p.balanceRemainingPaise !== undefined
+                          ? p.balanceRemainingPaise
+                          : rupeesToPaise(p.balanceRemaining);
+                      const groupLabel = formatDayGroupLabel(p.date, targetDate);
+                      const isNewGroup = groupLabel !== prevGroup;
+                      prevGroup = groupLabel;
+                      const timeStr =
+                        extractTimePart(p.date) || formatShortDate(p.date, targetDate);
 
-                    {/* Row 2: Method + Plan | Reprint */}
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Badge
-                          variant={
-                            p.method === "CASH" ? "cash" : p.method === "UPI" ? "upi" : "bank"
-                          }
+                      return (
+                        <React.Fragment key={p.id}>
+                          {isNewGroup && (
+                            <div className="sticky top-0 z-10 bg-[#F8FAFC] px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5E7279] border-y border-[#E2E8F0] first:border-t-0">
+                              {groupLabel}
+                            </div>
+                          )}
+                          <RecordRow
+                            showDivider={!isNewGroup}
+                            avatarText=""
+                            title={p.studentName}
+                            status={
+                              duePaise > 0 ? { tone: "warn", label: "Partial" } : null
+                            }
+                            context={[
+                              p.receiptNo,
+                              formatPaymentMethodLabel(p.method),
+                              timeStr,
+                            ]}
+                            keyMetric={formatPaise(amtPaise)}
+                            keyTone="default"
+                            subNote={
+                              duePaise > 0 ? `${formatPaise(duePaise)} due` : undefined
+                            }
+                            onPress={() => setActiveReceipt(p)}
+                            pressAriaLabel={`Open receipt ${p.receiptNo} for ${p.studentName}`}
+                          />
+                        </React.Fragment>
+                      );
+                    })}
+                    {filteredPayments.length > visibleLimit && (
+                      <div className="p-3 text-center border-t border-[#E2E8F0]">
+                        <button
+                          type="button"
+                          onClick={() => setVisibleLimit((n) => n + 25)}
+                          className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#00877A] hover:bg-[#F8FAFC] cursor-pointer"
                         >
-                          {p.method}
-                        </Badge>
-                        <span className="text-xs text-slate-500 truncate">{p.planName}</span>
+                          Load more ({filteredPayments.length - visibleLimit} remaining)
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveReceipt(p)}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 hover:border-[#00A896] hover:bg-[#E6F7F5] text-slate-700 hover:text-[#00877A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        Reprint
-                      </button>
-                    </div>
-                  </div>
+                    )}
+                  </>
                 );
-              })
+              })()
             )}
           </div>
 
@@ -457,11 +462,17 @@ export default function PaymentsPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredPayments.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#F8FAFC] transition-colors">
+                  filteredPayments.slice(0, visibleLimit).map((p) => (
+                    <tr
+                      key={p.id}
+                      onClick={() => setActiveReceipt(p)}
+                      className="hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                    >
                       <td className="py-3.5 px-6 font-mono tabular-nums font-bold text-xs text-[#0D2137]">
                         <div>{p.receiptNo}</div>
-                        <div className="text-[10px] font-normal text-slate-400">{p.date}</div>
+                        <div className="text-[11px] font-sans font-normal text-slate-500">
+                          {formatShortDateTime(p.date, targetDate)}
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -489,10 +500,10 @@ export default function PaymentsPage() {
                                 : "bank"
                             }
                           >
-                            {p.method}
+                            {formatPaymentMethodLabel(p.method)}
                           </Badge>
                           {p.refId && (
-                            <p className="text-[10px] font-mono tabular-nums text-slate-500 truncate max-w-[140px]">
+                            <p className="text-[11px] font-mono tabular-nums text-slate-500 truncate max-w-[140px]">
                               {p.refId}
                             </p>
                           )}
@@ -522,7 +533,10 @@ export default function PaymentsPage() {
                       <td className="py-3.5 px-6 text-right">
                         <button
                           type="button"
-                          onClick={() => setActiveReceipt(p)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveReceipt(p);
+                          }}
                           className="px-2.5 py-1 rounded-lg border border-slate-300 hover:border-[#00A896] hover:bg-[#E6F7F5] text-slate-700 hover:text-[#00877A] text-xs font-semibold flex items-center gap-1.5 ml-auto transition-colors cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -535,6 +549,7 @@ export default function PaymentsPage() {
               </tbody>
             </table>
           </div>
+          </Section>
         </div>
       )}
 

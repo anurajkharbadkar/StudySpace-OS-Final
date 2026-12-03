@@ -149,6 +149,33 @@ export async function PATCH(request: Request) {
     }
 
     const before = branches[idx];
+    const gracePeriodDays =
+      body.gracePeriodDays !== undefined
+        ? Number(body.gracePeriodDays)
+        : before.gracePeriodDays;
+    const expiringWindowDays =
+      body.expiringWindowDays !== undefined
+        ? Number(body.expiringWindowDays)
+        : before.expiringWindowDays;
+    const seatHoldMinutes =
+      body.seatHoldMinutes !== undefined
+        ? Number(body.seatHoldMinutes)
+        : before.seatHoldMinutes;
+
+    if (
+      !Number.isFinite(gracePeriodDays) ||
+      gracePeriodDays < 0 ||
+      !Number.isFinite(expiringWindowDays) ||
+      expiringWindowDays < 0 ||
+      !Number.isFinite(seatHoldMinutes) ||
+      seatHoldMinutes < 1
+    ) {
+      return NextResponse.json(
+        { error: "Grace days, expiring window, and seat hold minutes must be valid non-negative numbers." },
+        { status: 400 }
+      );
+    }
+
     const updated: Branch = {
       ...before,
       name: body.name?.trim() || before.name,
@@ -158,11 +185,22 @@ export async function PATCH(request: Request) {
       receiptPrefix: body.receiptPrefix?.trim().toUpperCase() || before.receiptPrefix,
       receiptFooter: body.receiptFooter ?? before.receiptFooter,
       gstin: body.gstin ?? before.gstin,
-      gracePeriodDays: body.gracePeriodDays ?? before.gracePeriodDays,
-      expiringWindowDays: body.expiringWindowDays ?? before.expiringWindowDays,
-      seatHoldMinutes: body.seatHoldMinutes ?? before.seatHoldMinutes,
+      gracePeriodDays,
+      expiringWindowDays,
+      seatHoldMinutes,
+      isDefault: body.isDefault === true ? true : before.isDefault,
       isActive: body.isActive ?? before.isActive,
     };
+
+    if (body.isDefault === true) {
+      for (let i = 0; i < branches.length; i++) {
+        if (branches[i].tenantId === sec.tenantId && branches[i].id !== updated.id) {
+          branches[i] = { ...branches[i], isDefault: false };
+        }
+      }
+      updated.isActive = true;
+    }
+
     branches[idx] = updated;
     db.branches = branches;
 

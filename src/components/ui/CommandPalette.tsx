@@ -41,6 +41,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
     setCurrentTenantId,
     currentRole,
     setCurrentRole,
+    hasUserPermission,
     sessionUser,
     showToast,
   } = useStudySpace();
@@ -89,19 +90,37 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
         .slice(0, 4)
     : [];
 
-  // Navigation actions
+  // Navigation actions gated by active user permissions
   const navActions = [
-    { label: "Operations Dashboard", icon: LayoutDashboard, href: "/dashboard", category: "Navigation" },
-    { label: "New Student Admission", icon: UserPlus, href: "/admissions/new", category: "Actions" },
-    { label: "Attendance Terminal (Fast Check-in/out)", icon: CheckSquare, href: "/attendance", category: "Actions" },
-    { label: "Interactive Seat Map", icon: Grid3X3, href: "/seats", category: "Navigation" },
-    { label: "Students Registry", icon: Users, href: "/students", category: "Navigation" },
-    { label: "Membership Lifecycles & Pause", icon: Receipt, href: "/memberships", category: "Navigation" },
-    { label: "Payments Ledger & Dues", icon: CreditCard, href: "/payments", category: "Navigation" },
-    { label: "Operating Expenses", icon: Wallet, href: "/expenses", category: "Navigation" },
-    { label: "Reports & CSV Exports", icon: BarChart3, href: "/reports", category: "Navigation" },
-    { label: "Facility Settings & Policies", icon: Settings, href: "/settings", category: "Navigation" },
-  ];
+    { label: "Operations Dashboard", icon: LayoutDashboard, href: "/dashboard", category: "Navigation", visible: true },
+    { label: "New Student Admission", icon: UserPlus, href: "/admissions/new", category: "Actions", visible: hasUserPermission("ADMISSION_CREATE") },
+    { label: "Attendance Terminal (Fast Check-in/out)", icon: CheckSquare, href: "/attendance", category: "Actions", visible: true },
+    { label: "Interactive Seat Map", icon: Grid3X3, href: "/seats", category: "Navigation", visible: true },
+    { label: "Students Registry", icon: Users, href: "/students", category: "Navigation", visible: true },
+    { label: "Membership Lifecycles & Pause", icon: Receipt, href: "/memberships", category: "Navigation", visible: true },
+    { label: "Payments Ledger & Dues", icon: CreditCard, href: "/payments", category: "Navigation", visible: true },
+    {
+      label: "Operating Expenses",
+      icon: Wallet,
+      href: "/expenses",
+      category: "Navigation",
+      visible: hasUserPermission("EXPENSE_CREATE") || hasUserPermission("REPORTS_FINANCIAL_VIEW"),
+    },
+    {
+      label: "Reports & CSV Exports",
+      icon: BarChart3,
+      href: "/reports",
+      category: "Navigation",
+      visible: hasUserPermission("REPORTS_FINANCIAL_VIEW") || hasUserPermission("CSV_EXPORT"),
+    },
+    {
+      label: "Facility Settings & Policies",
+      icon: Settings,
+      href: "/settings",
+      category: "Navigation",
+      visible: hasUserPermission("STAFF_VIEW") || hasUserPermission("SETTINGS_MODIFY") || hasUserPermission("AUDIT_VIEW"),
+    },
+  ].filter((a) => a.visible);
 
   const filteredNavActions = cleanQuery
     ? navActions.filter((a) => a.label.toLowerCase().includes(cleanQuery))

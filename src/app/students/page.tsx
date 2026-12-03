@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   UserPlus,
@@ -17,10 +17,18 @@ import { Badge } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
+import { Section } from "@/components/ui/Section";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
+import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { Student, AttendanceRecord } from "@/types";
+import {
+  formatRelativeMembershipEnd,
+  getTodayIstDateString,
+} from "@/lib/domain/formatters";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
 
@@ -28,6 +36,7 @@ export default function StudentsDirectoryPage() {
   const {
     students,
     recordPayment,
+    refundDeposit,
     payments,
     attendance,
     currentTenantId,
@@ -40,17 +49,40 @@ export default function StudentsDirectoryPage() {
     showToast,
   } = useStudySpace();
 
+  const canCollectPayments = hasUserPermission("PAYMENT_COLLECT");
+  const canIssueRefunds = hasUserPermission("REFUND_ISSUE");
+  const canUnmaskPii = hasUserPermission("STUDENT_PII_UNMASK");
+
   const [showBulkImport, setShowBulkImport] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "EXPIRING" | "OVERDUE">("ALL");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "memberships" | "payments" | "attendance">("overview");
+  const [visibleLimit, setVisibleLimit] = useState(25);
+  const [todayIso, setTodayIso] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setTodayIso(getTodayIstDateString());
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Payment modal in drawer
   const [showPaymentInput, setShowPaymentInput] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI">("UPI");
+
+  // Deposit refund + Owner PIN step-up state
+  const [showRefundInput, setShowRefundInput] = useState(false);
+  const [refundMethod, setRefundMethod] = useState<"CASH" | "UPI">("CASH");
+  const [refundReason, setRefundReason] = useState("Security Deposit Refund & Seat Vacate");
+  const [isRefunding, setIsRefunding] = useState(false);
+  const [showOwnerPinModal, setShowOwnerPinModal] = useState(false);
 
   // Filter students
   const filteredStudents = students.filter((s) => {
@@ -101,6 +133,35 @@ export default function StudentsDirectoryPage() {
     }
   };
 
+  const executeDepositRefund = async (ownerOverrideToken?: string) => {
+    if (!selectedStudent) return;
+    setIsRefunding(true);
+    try {
+      const res = await refundDeposit(selectedStudent.id, {
+        method: refundMethod,
+        reason: refundReason.trim() || "Security Deposit Refund & Seat Vacate",
+        vacateSeat: true,
+        ownerOverrideToken,
+      });
+      if (!res.success) {
+        if (res.requiresOwnerPin) {
+          setShowOwnerPinModal(true);
+          return;
+        }
+        showToast(res.message || "Unable to process deposit refund.", "error");
+        return;
+      }
+      showToast(
+        res.message || `Refunded deposit for ${selectedStudent.fullName}.`,
+        "success"
+      );
+      setShowRefundInput(false);
+      setSelectedStudent(null);
+    } finally {
+      setIsRefunding(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Title & Minimal Actions */}
@@ -122,7 +183,7 @@ export default function StudentsDirectoryPage() {
             {hasUserPermission("ADMISSION_CREATE") && (
               <Link
                 href="/admissions/new"
-                className="h-[40px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span className="sm:hidden">Admit</span>
@@ -155,39 +216,56 @@ export default function StudentsDirectoryPage() {
       )}
 
       {/* Minimal Filter and Search Strip */}
-      <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          {/* Search input */}
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search name, mobile, ID, seat..."
-            className="flex-1"
-          />
+      {(() => {
+        const expiringCount = students.filter((s) => s.status === "EXPIRING").length;
+        const overdueCount = students.filter((s) => s.status === "OVERDUE").length;
+        const activeCount = students.filter((s) => s.status === "ACTIVE").length;
+        const totalDuePaise = students.reduce((acc, s) => {
+          const bal = s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0);
+          return acc + (bal > 0 ? bal : 0);
+        }, 0);
 
-          {/* Status chips */}
-          <SegmentedControl
-            ariaLabel="Filter student status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            fullWidthOnMobile
-            options={[
-              { value: "ALL", label: "All" },
-              { value: "ACTIVE", label: "Active" },
-              { value: "EXPIRING", label: "Expiring" },
-              { value: "OVERDUE", label: "Overdue" },
-            ]}
-          />
-        </div>
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search name, mobile, ID, seat..."
+                className="flex-1"
+              />
 
-        <div className="flex items-center justify-between text-[11px] text-[#64748B] px-0.5">
-          <span className="font-mono tabular-nums">
-            Showing <strong className="text-[#0D2137]">{filteredStudents.length}</strong> of{" "}
-            {students.length} students
-          </span>
-          <span className="hidden sm:inline text-slate-400">Click any row to open 360° Profile</span>
-        </div>
-      </div>
+              {/* Unified 1-tap FilterChips with counts on all viewports */}
+              <FilterChips
+                ariaLabel="Filter members"
+                className="sm:flex-wrap"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: "ALL", label: "All", count: students.length },
+                  { value: "EXPIRING", label: "Expiring", count: expiringCount },
+                  { value: "OVERDUE", label: "Overdue", count: overdueCount },
+                  { value: "ACTIVE", label: "Active", count: activeCount },
+                ]}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-[#5E7279] px-0.5 tabular-nums">
+              <span>
+                <strong className="text-[#0D2137] font-semibold">{expiringCount}</strong> expiring
+                {"  "}
+                <strong className={totalDuePaise > 0 ? "text-[#B91C1C] font-semibold" : "text-[#0D2137] font-semibold"}>
+                  {formatPaise(totalDuePaise)}
+                </strong>{" "}
+                due
+              </span>
+              <span className="text-slate-400">
+                Showing {filteredStudents.length} of {students.length} students
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Students Data Table or Loading Skeleton */}
       {isHydrating ? (
@@ -201,9 +279,9 @@ export default function StudentsDirectoryPage() {
           <div className="h-12 w-full bg-slate-100 rounded-xl" />
         </div>
       ) : (
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-        {/* Mobile & Tablet Student Cards */}
-        <div className="lg:hidden divide-y divide-[#F1F5F9]">
+      <Section variant="bleed">
+        {/* Mobile & Tablet 2-Line RecordRows */}
+        <div className="lg:hidden">
           {filteredStudents.length === 0 ? (
             <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
               <p className="text-sm font-medium">No students found matching your criteria.</p>
@@ -229,62 +307,91 @@ export default function StudentsDirectoryPage() {
               )}
             </div>
           ) : (
-            filteredStudents.map((student) => {
-              const balance = student.activeMembership?.balanceDue || 0;
-              return (
-                <div
-                  key={student.id}
-                  onClick={() => {
-                    setSelectedStudent(student);
-                    setActiveTab("overview");
-                  }}
-                  className="p-4 space-y-2.5 active:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-[#E6F7F5] text-[#00A896] font-bold text-xs flex items-center justify-center shrink-0 border border-[#99E2D8]">
-                        {student.fullName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="font-bold text-[#0D2137] text-sm truncate">{student.fullName}</p>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-bold text-[11px] shrink-0">
-                            {student.activeMembership?.seatCode || "FLEX"}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#64748B] truncate mt-0.5">
-                          {student.activeMembership?.planName || "No active plan"}
-                          {student.activeMembership?.endDate ? ` | Exp ${student.activeMembership.endDate}` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant={
-                        student.status === "ACTIVE"
-                          ? "active"
-                          : student.status === "EXPIRING"
-                          ? "expiring"
-                          : "overdue"
-                      }
-                    >
-                      {student.status}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between pt-0.5 text-xs pl-12">
-                    <span className={`font-mono tabular-nums font-semibold ${balance > 0 ? "text-red-600" : "text-emerald-700"}`}>
-                      {balance > 0
-                        ? `Due: ${
-                            student.activeMembership?.balanceDuePaise !== undefined
-                              ? formatPaise(student.activeMembership.balanceDuePaise)
-                              : formatPaise(rupeesToPaise(balance))
-                          }`
-                        : "Paid in full"}
-                    </span>
-                    <span className="text-[#00A896] font-semibold">View 360°</span>
-                  </div>
+            <>
+              {filteredStudents.slice(0, visibleLimit).map((student, idx) => {
+                const balancePaise =
+                  student.activeMembership?.balanceDuePaise ??
+                  rupeesToPaise(student.activeMembership?.balanceDue || 0);
+                const relEnd = formatRelativeMembershipEnd(
+                  student.activeMembership?.endDate,
+                  todayIso
+                );
+                const statusTone: RecordRowTone =
+                  student.status === "OVERDUE"
+                    ? "bad"
+                    : student.status === "EXPIRING"
+                    ? "warn"
+                    : "ok";
+                const statusLabel =
+                  student.status === "OVERDUE"
+                    ? "Overdue"
+                    : student.status === "EXPIRING"
+                    ? "Expiring"
+                    : "Active";
+
+                const needsRenewal =
+                  student.status === "EXPIRING" || student.status === "OVERDUE";
+                const hasDues = balancePaise > 0;
+
+                const primaryAction = needsRenewal
+                  ? {
+                      label: "Renew",
+                      tone: "primary" as const,
+                      onClick: () => {
+                        setSelectedStudent(student);
+                        setActiveTab("memberships");
+                      },
+                      ariaLabel: `Renew ${student.fullName}`,
+                    }
+                  : hasDues
+                  ? {
+                      label: "Remind",
+                      tone: "soft" as const,
+                      onClick: () => handleSendWhatsAppReminder(student),
+                      ariaLabel: `Remind ${student.fullName}`,
+                    }
+                  : null;
+
+                return (
+                  <RecordRow
+                    key={student.id}
+                    showDivider={idx > 0}
+                    avatarText=""
+                    title={student.fullName}
+                    status={{ tone: statusTone, label: statusLabel }}
+                    context={[
+                      student.activeMembership?.seatCode || "FLEX",
+                      student.activeMembership?.planName || "No active plan",
+                    ]}
+                    keyMetric={hasDues ? formatPaise(balancePaise) : relEnd.keyValue}
+                    keyUnit={hasDues ? "due" : relEnd.keyUnit}
+                    keyTone={
+                      student.status === "OVERDUE"
+                        ? "bad"
+                        : student.status === "EXPIRING" || hasDues
+                        ? "warn"
+                        : "default"
+                    }
+                    onPress={() => {
+                      setSelectedStudent(student);
+                      setActiveTab("overview");
+                    }}
+                    primaryAction={primaryAction}
+                  />
+                );
+              })}
+              {filteredStudents.length > visibleLimit && (
+                <div className="p-3 text-center border-t border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((n) => n + 25)}
+                    className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#00877A] hover:bg-[#F8FAFC] cursor-pointer"
+                  >
+                    Load more ({filteredStudents.length - visibleLimit} remaining)
+                  </button>
                 </div>
-              );
-            })
+              )}
+            </>
           )}
         </div>
 
@@ -333,8 +440,12 @@ export default function StudentsDirectoryPage() {
                   </td>
                 </tr>
               ) : (
-                filteredStudents.map((student) => {
+                filteredStudents.slice(0, visibleLimit).map((student) => {
                   const balance = student.activeMembership?.balanceDue || 0;
+                  const relEnd = formatRelativeMembershipEnd(
+                    student.activeMembership?.endDate,
+                    todayIso
+                  );
                   return (
                     <tr
                       key={student.id}
@@ -387,12 +498,16 @@ export default function StudentsDirectoryPage() {
                               : "overdue"
                           }
                         >
-                          {student.status}
+                          {student.status === "ACTIVE"
+                            ? "Active"
+                            : student.status === "EXPIRING"
+                            ? "Expiring"
+                            : "Overdue"}
                         </Badge>
                       </td>
 
-                      <td className="py-3.5 px-4 text-xs font-mono tabular-nums font-medium text-slate-700">
-                        {student.activeMembership?.endDate || "-"}
+                      <td className="py-3.5 px-4 text-xs tabular-nums font-medium text-slate-700">
+                        {student.activeMembership?.endDate ? relEnd.summaryText : "-"}
                       </td>
 
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-xs">
@@ -423,7 +538,7 @@ export default function StudentsDirectoryPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
       )}
 
       {/* Student 360° Profile Drawer */}
@@ -441,30 +556,29 @@ export default function StudentsDirectoryPage() {
           <div className="space-y-6">
             {/* Header card with avatar & quick tags */}
             <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#0D2137] text-white font-bold text-xl flex items-center justify-center shrink-0 shadow-sm">
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#0D2137] text-white font-bold text-lg sm:text-xl flex items-center justify-center shrink-0 shadow-sm">
                   {selectedStudent.fullName.slice(0, 2).toUpperCase()}
                 </div>
-                <div className="flex-1 truncate">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-[#0D2137] truncate">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-bold text-[#0D2137] truncate">
                       {selectedStudent.fullName}
                     </h3>
                     <Badge variant={selectedStudent.status === "ACTIVE" ? "active" : "expiring"}>
                       {selectedStudent.status}
                     </Badge>
                   </div>
-                  <p className="text-xs text-[#64748B] flex items-center gap-2 mt-0.5">
-                    <span className="flex items-center gap-1 font-mono">
-                      <Phone className="w-3.5 h-3.5" />
+                  <div className="text-xs text-[#64748B] flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+                    <span className="inline-flex items-center gap-1 font-mono whitespace-nowrap">
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
                       {selectedStudent.phone}
                     </span>
-                    <span className="text-slate-300">|</span>
-                    <span className="flex items-center gap-1">
-                      <Mail className="w-3.5 h-3.5" />
-                      {selectedStudent.email}
+                    <span className="inline-flex items-center gap-1 min-w-0 break-all">
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      <span>{selectedStudent.email}</span>
                     </span>
-                  </p>
+                  </div>
                 </div>
               </div>
 
@@ -503,7 +617,7 @@ export default function StudentsDirectoryPage() {
                 <button
                   type="button"
                   onClick={() => handleSendWhatsAppReminder(selectedStudent)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   <span>Send Reminder</span>
@@ -512,19 +626,19 @@ export default function StudentsDirectoryPage() {
             </div>
 
             {/* Tab Navigation */}
-            <div className="flex items-center gap-1 border-b border-[#E2E8F0]">
+            <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#E2E8F0]">
               {(
                 [
                   { id: "overview", label: "Overview" },
                   { id: "memberships", label: "Memberships" },
                   { id: "payments", label: "Ledger & Dues" },
-                  { id: "attendance", label: "Attendance Heatmap" },
+                  { id: "attendance", label: "Attendance" },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 text-xs font-bold border-b-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     activeTab === tab.id
                       ? "border-[#00A896] text-[#00A896]"
                       : "border-transparent text-[#64748B] hover:text-[#0D2137]"
@@ -548,8 +662,10 @@ export default function StudentsDirectoryPage() {
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-[#64748B]">Emergency Contact:</span>
-                    <span className="font-medium text-[#0D2137]">
-                      {selectedStudent.emergencyContact || "+91 98111 22334 (Guardian)"}
+                    <span className="font-medium text-[#0D2137] font-mono">
+                      {canUnmaskPii
+                        ? selectedStudent.emergencyContact || "+91 98111 22334 (Guardian)"
+                        : "****** (Requires PII Unmask)"}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
@@ -650,55 +766,129 @@ export default function StudentsDirectoryPage() {
                         : formatPaise(rupeesToPaise(selectedStudent.activeMembership?.balanceDue || 0))}
                     </p>
                   </div>
-                  {(selectedStudent.activeMembership?.balanceDue || 0) > 0 && (
-                    <button
-                      onClick={() => {
-                        setPaymentAmount(selectedStudent.activeMembership?.balanceDue || 0);
-                        setShowPaymentInput(true);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs transition-colors cursor-pointer"
-                    >
-                      Clear Dues
-                    </button>
-                  )}
+                  {canCollectPayments &&
+                    (selectedStudent.activeMembership?.balanceDue || 0) > 0 && (
+                      <button
+                        onClick={() => {
+                          setPaymentAmount(selectedStudent.activeMembership?.balanceDue || 0);
+                          setShowPaymentInput(true);
+                        }}
+                        className="min-h-[44px] px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs transition-colors cursor-pointer"
+                      >
+                        Clear Dues
+                      </button>
+                    )}
                 </div>
 
-                {showPaymentInput && (
+                {canCollectPayments && showPaymentInput && (
                   <div className="p-4 rounded-xl border-2 border-[#00A896] bg-[#E6F7F5]/30 space-y-3">
                     <h4 className="font-bold text-[#0D2137]">Record Dues Payment</h4>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="number"
+                        inputMode="numeric"
                         value={paymentAmount}
                         onChange={(e) => setPaymentAmount(Number(e.target.value))}
                         placeholder="Amount to collect..."
-                        className="flex-1 px-3 py-2 bg-white rounded-lg border border-slate-300 text-xs font-bold outline-none"
+                        className="flex-1 min-h-[44px] px-3 py-2 bg-white rounded-lg border border-slate-300 text-base sm:text-xs font-bold outline-none"
                       />
-                      <select
+                      <SelectDropdown
                         value={paymentMethod}
                         onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI")}
-                        className="px-3 py-2 bg-white rounded-lg border border-slate-300 text-xs font-medium"
+                        aria-label="Payment method"
                       >
                         <option value="UPI">UPI</option>
                         <option value="CASH">Cash</option>
-                      </select>
+                      </SelectDropdown>
                     </div>
                     <div className="flex gap-2">
                       <button
                         onClick={handleRecordPayment}
-                        className="flex-1 py-2 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-bold transition-colors cursor-pointer"
+                        className="flex-1 min-h-[44px] py-2 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-bold transition-colors cursor-pointer"
                       >
                         Commit & Issue Receipt
                       </button>
                       <button
                         onClick={() => setShowPaymentInput(false)}
-                        className="px-3 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium cursor-pointer"
+                        className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium cursor-pointer"
                       >
                         Cancel
                       </button>
                     </div>
                   </div>
                 )}
+
+                {canIssueRefunds &&
+                  (selectedStudent.depositPaise ?? rupeesToPaise(selectedStudent.deposit || 0)) > 0 && (
+                    <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-rose-700 text-[11px] uppercase font-bold tracking-wider">
+                            Refundable Security Deposit
+                          </span>
+                          <p className="text-base font-bold font-mono tabular-nums text-[#0D2137]">
+                            {formatPaise(
+                              selectedStudent.depositPaise ??
+                                rupeesToPaise(selectedStudent.deposit || 0)
+                            )}
+                          </p>
+                        </div>
+                        {!showRefundInput && (
+                          <button
+                            type="button"
+                            onClick={() => setShowRefundInput(true)}
+                            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Refund Deposit &amp; Vacate
+                          </button>
+                        )}
+                      </div>
+
+                      {showRefundInput && (
+                        <div className="space-y-2.5 pt-2 border-t border-rose-200">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <SelectDropdown
+                              fullWidth
+                              aria-label="Refund method"
+                              value={refundMethod}
+                              onChange={(e) =>
+                                setRefundMethod(e.target.value as "CASH" | "UPI")
+                              }
+                            >
+                              <option value="CASH">Cash Payout</option>
+                              <option value="UPI">UPI Refund</option>
+                            </SelectDropdown>
+                            <input
+                              type="text"
+                              value={refundReason}
+                              onChange={(e) => setRefundReason(e.target.value)}
+                              placeholder="Reason for deposit refund..."
+                              className="min-h-[44px] px-3 py-2 bg-white rounded-lg border border-slate-300 text-base sm:text-xs"
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isRefunding}
+                              onClick={() => void executeDepositRefund()}
+                              className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer"
+                            >
+                              {isRefunding
+                                ? "Processing..."
+                                : "Confirm Refund & Release Seat"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowRefundInput(false)}
+                              className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 <div>
                   <h4 className="font-bold text-[#0D2137] mb-2">Transaction History</h4>
@@ -815,6 +1005,24 @@ export default function StudentsDirectoryPage() {
         onImported={(count) => {
           showToast(`Successfully imported ${count} students into registry.`, "success");
           void retryHydration();
+        }}
+      />
+
+      <OwnerPinPromptModal
+        isOpen={showOwnerPinModal}
+        tenantId={currentTenantId}
+        userRole={currentRole}
+        scope="REFUND_OVERRIDE"
+        title="Authorize Deposit Refund"
+        description={
+          selectedStudent
+            ? `Deposit refund & seat release for ${selectedStudent.fullName} requires Owner Security PIN verification.`
+            : "This refund requires Owner Security PIN verification."
+        }
+        onClose={() => setShowOwnerPinModal(false)}
+        onApproved={(token: string) => {
+          setShowOwnerPinModal(false);
+          void executeDepositRefund(token);
         }}
       />
     </div>

@@ -105,12 +105,12 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       data-seat-id={seat.id}
       data-seat-status={seat.status}
       onClick={() => onClick(seat)}
-      className={`group relative w-full h-[56px] flex flex-col justify-between p-2 rounded-xl border text-left transition-all cursor-pointer ${bgStyles}`}
+      className={`group relative w-full h-[60px] flex flex-col justify-between p-2 rounded-xl border text-left transition-all cursor-pointer ${bgStyles}`}
       title={`Seat ${seat.seatCode} | ${zoneName} (${seat.status})`}
     >
       {/* Top Header: Seat Code and Status Icon */}
       <div className="w-full flex justify-between items-center">
-        <span className="text-[11px] font-bold font-mono tracking-tight text-slate-800">
+        <span className="text-xs font-bold font-mono tracking-tight text-slate-800">
           {seat.seatCode.replace("S-", "")}
         </span>
         {isBlocked ? (
@@ -123,7 +123,7 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       {/* Bottom: Occupant name or Status label */}
       <div className="w-full">
         <span
-          className={`text-[10px] font-semibold block truncate max-w-full ${
+          className={`text-[11px] font-semibold block truncate max-w-full ${
             isAvailable
               ? "text-emerald-700"
               : isBlocked

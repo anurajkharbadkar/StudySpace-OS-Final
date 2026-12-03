@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { Section } from "@/components/ui/Section";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import {
   CANONICAL_ROLE_META,
   PERMISSION_CATALOG,
@@ -327,7 +329,7 @@ export function StaffManagementCard({
   const permissionCategories = ["Operations", "Finance & Ledger", "Privacy & Governance"] as const;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
           <Users className="w-4 h-4 text-[#00A896]" />
@@ -386,7 +388,7 @@ export function StaffManagementCard({
       {/* Invite Form */}
       <form
         onSubmit={handleInvite}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs bg-[#F8FAFC] dark:bg-slate-950 p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-800"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#E2E8F0] dark:border-slate-800"
       >
         <input
           type="text"
@@ -402,7 +404,8 @@ export function StaffManagementCard({
           placeholder="Email or 10-digit mobile"
           className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
         />
-        <select
+        <SelectDropdown
+          fullWidth
           aria-label="Staff role"
           value={role}
           onChange={(e) => {
@@ -412,17 +415,16 @@ export function StaffManagementCard({
               nextRole === "LIBRARY_OWNER" ? "MULTI_BRANCH" : "LOCKED"
             );
           }}
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
         >
           <option value="FRONT_DESK_OPERATOR">Front-Desk Operator</option>
           <option value="LIBRARY_MANAGER">Library Manager</option>
           <option value="LIBRARY_OWNER">Library Owner</option>
-        </select>
-        <select
+        </SelectDropdown>
+        <SelectDropdown
+          fullWidth
           aria-label="Assigned branch"
           value={inviteBranchId}
           onChange={(e) => setInviteBranchId(e.target.value)}
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
         >
           <option value="">Default Branch</option>
           {branches.map((b) => (
@@ -430,17 +432,17 @@ export function StaffManagementCard({
               {b.name} ({b.code})
             </option>
           ))}
-        </select>
-        <select
+        </SelectDropdown>
+        <SelectDropdown
+          fullWidth
           aria-label="Branch switching access"
           value={role === "LIBRARY_OWNER" ? "MULTI_BRANCH" : inviteBranchMode}
           disabled={role === "LIBRARY_OWNER"}
           onChange={(e) => setInviteBranchMode(e.target.value as BranchAccessMode)}
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white disabled:opacity-60 focus:outline-hidden focus:border-[#00A896]"
         >
           <option value="LOCKED">Locked to Branch</option>
           <option value="MULTI_BRANCH">Can Switch Branches</option>
-        </select>
+        </SelectDropdown>
         <button
           type="submit"
           disabled={isInviting}
@@ -459,17 +461,17 @@ export function StaffManagementCard({
           placeholder="Search staff by name or email..."
           className="flex-1"
         />
-        <select
+        <SelectDropdown
+          variant="compact"
           aria-label="Filter staff by role"
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#0D2137] dark:text-white"
         >
           <option value="ALL">All Roles</option>
           <option value="LIBRARY_OWNER">Library Owners</option>
           <option value="LIBRARY_MANAGER">Library Managers</option>
           <option value="FRONT_DESK_OPERATOR">Front-Desk Operators</option>
-        </select>
+        </SelectDropdown>
       </div>
 
       {error ? (
@@ -490,9 +492,9 @@ export function StaffManagementCard({
           No staff accounts matching your search criteria.
         </div>
       ) : (
-        <>
+        <Section variant="bleed">
           {/* Mobile & Tablet 2-Row Staff Cards */}
-          <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800">
+          <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
             {filteredStaff.map((member) => {
               const overrideCount = Object.keys(member.permissionOverrides ?? {}).length;
               return (
@@ -649,7 +651,7 @@ export function StaffManagementCard({
               </tbody>
             </table>
           </div>
-        </>
+        </Section>
       )}
 
       {/* Manage Access, Branch Lock & Custom Permission Overrides Modal */}
@@ -694,7 +696,8 @@ export function StaffManagementCard({
                   <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
                     Baseline Role
                   </label>
-                  <select
+                  <SelectDropdown
+                    fullWidth
                     aria-label="Edit staff role"
                     value={editRole}
                     onChange={(e) => {
@@ -704,22 +707,21 @@ export function StaffManagementCard({
                         setEditBranchMode("MULTI_BRANCH");
                       }
                     }}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-[#0D2137] dark:text-white"
                   >
                     <option value="FRONT_DESK_OPERATOR">Front-Desk Operator</option>
                     <option value="LIBRARY_MANAGER">Library Manager</option>
                     <option value="LIBRARY_OWNER">Library Owner</option>
-                  </select>
+                  </SelectDropdown>
                 </div>
                 <div>
                   <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
                     Assigned Branch
                   </label>
-                  <select
+                  <SelectDropdown
+                    fullWidth
                     aria-label="Edit assigned branch"
                     value={editBranchId}
                     onChange={(e) => setEditBranchId(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-[#0D2137] dark:text-white"
                   >
                     <option value="">Default Branch</option>
                     {branches.map((b) => (
@@ -727,13 +729,14 @@ export function StaffManagementCard({
                         {b.name} ({b.code})
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </div>
                 <div>
                   <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
                     Branch Access Policy
                   </label>
-                  <select
+                  <SelectDropdown
+                    fullWidth
                     aria-label="Edit branch access policy"
                     value={
                       toCanonicalRoleSafe(editRole) === "LIBRARY_OWNER"
@@ -744,11 +747,10 @@ export function StaffManagementCard({
                     onChange={(e) =>
                       setEditBranchMode(e.target.value as BranchAccessMode)
                     }
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-[#0D2137] dark:text-white disabled:opacity-60"
                   >
                     <option value="LOCKED">Locked to Assigned Branch</option>
                     <option value="MULTI_BRANCH">Allow Branch Switching</option>
-                  </select>
+                  </SelectDropdown>
                 </div>
               </div>
 

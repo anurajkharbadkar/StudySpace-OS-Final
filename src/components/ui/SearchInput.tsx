@@ -31,7 +31,7 @@ export function SearchInput({
         autoFocus={autoFocus}
         className={`w-full min-h-[44px] pl-9 ${
           endAdornment ? "pr-28" : "pr-4"
-        } py-2.5 bg-white rounded-xl border border-[#E2E8F0] focus:border-[#00A896] focus:ring-1 focus:ring-[#00A896] text-[#0D2137] placeholder-[#94A3B8] text-base sm:text-sm font-medium shadow-2xs transition-colors outline-none`}
+        } py-2.5 bg-[#F1F5F9] dark:bg-slate-800/80 rounded-xl border border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-[#00A896] text-[#0D2137] dark:text-slate-100 placeholder-[#64748B] dark:placeholder-slate-400 text-base sm:text-sm font-medium transition-colors outline-none`}
       />
       {endAdornment && <div className="absolute right-2">{endAdornment}</div>}
     </div>

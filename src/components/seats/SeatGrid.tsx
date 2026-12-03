@@ -117,19 +117,19 @@ export function SeatGrid({
             Array.from(zoneCounts.entries()).map(([zoneKey, count]) => (
               <span
                 key={zoneKey}
-                className="text-[11px] text-slate-500 font-medium"
+                className="text-xs text-slate-500 font-medium"
               >
                 {ZONE_LABELS[zoneKey as keyof typeof ZONE_LABELS] ?? zoneKey} ({count})
               </span>
             ))
           ) : (
-            <span className="text-[11px] text-slate-500 font-medium">
+            <span className="text-xs text-slate-500 font-medium">
               {floor === 1 ? "Silent Study Hall" : "Reading Room"}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             Available
@@ -149,6 +149,8 @@ export function SeatGrid({
         </div>
       </div>
 
+      <p className="sm:hidden text-xs text-slate-500">Swipe sideways to see all seats</p>
+
       {/* Grid or Empty State */}
       {!isEditing && filteredSeatIds.size === 0 ? (
         <div className="p-10 text-center rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-1.5">
@@ -162,20 +164,20 @@ export function SeatGrid({
       ) : (
         <div
           data-testid="seat-grid"
-          className="w-full max-w-full overflow-x-auto pb-2"
+          className="scroll-x w-full max-w-full pb-2 [--seat-w:64px] sm:[--seat-w:72px] [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] sm:[mask-image:none]"
         >
           <div className="inline-flex flex-col gap-2 min-w-max">
             {Array.from({ length: displayRows }, (_, r) => {
               const rowLabel = String.fromCharCode(65 + (r % 26));
               return (
                 <div key={r} className="flex items-center gap-2">
-                  <div className="w-6 text-center font-mono text-[11px] font-bold text-slate-400 select-none shrink-0">
+                  <div className="w-6 text-center font-mono text-xs font-bold text-slate-400 select-none shrink-0">
                     {rowLabel}
                   </div>
                   <div
                     className="grid gap-2"
                     style={{
-                      gridTemplateColumns: `repeat(${displayCols}, 68px)`,
+                      gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
                     }}
                   >
                     {Array.from({ length: displayCols }, (_, c) => {

@@ -27,18 +27,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+    <div className="min-h-dvh flex flex-col bg-[#F8FAFC]">
       {/* Modern Sidebar */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {/* Main Container offset by sidebar width on large viewports */}
-      <div className="lg:pl-64 flex flex-col flex-1">
+      <div className="lg:pl-64 flex flex-col flex-1 min-w-0">
         <TopNavbar
           onMenuClick={() => setSidebarOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200">
+        <main className="flex-1 min-w-0 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200">
           {children}
         </main>
       </div>
@@ -56,7 +56,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {toast && (
         <div
           role="alert"
-          className={`fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all duration-200 animate-in slide-in-from-bottom-2 ${
+          className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-md z-[60] flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all duration-200 animate-in slide-in-from-bottom-2 ${
             toast.type === "error"
               ? "bg-red-950 text-red-100 border-red-700 shadow-red-950/20"
               : toast.type === "success"
@@ -78,7 +78,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <span className="flex-1">{toast.message}</span>
           <button
             onClick={clearToast}
-            className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+            className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer"
             aria-label="Dismiss notification"
           >
             <X className="w-4 h-4" />

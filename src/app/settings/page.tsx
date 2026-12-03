@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   Settings,
   Building2,
@@ -12,23 +12,25 @@ import {
   Moon,
   Monitor,
   Languages,
-  ChevronDown,
-  Check,
   ShieldCheck,
   Lock,
+  Building,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useTheme, type ThemePreference } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import type { SupportedLocale } from "@/lib/i18n/translations";
 import { Badge } from "@/components/ui/Badge";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Section } from "@/components/ui/Section";
 import { StaffManagementCard } from "@/components/settings/StaffManagementCard";
 import { RolePermissionsMatrixCard } from "@/components/settings/RolePermissionsMatrixCard";
 import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard";
+import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
-type SettingsTab = "general" | "access" | "plans";
+type SettingsTab = "general" | "branches" | "access" | "plans";
 type AccessSubView = "staff" | "roles" | "security";
 
 export default function SettingsPage() {
@@ -40,35 +42,6 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [accessSubView, setAccessSubView] = useState<AccessSubView>("staff");
   const [accessMenuOpen, setAccessMenuOpen] = useState(false);
-  const accessMenuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!accessMenuOpen) return;
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (
-        accessMenuRef.current &&
-        !accessMenuRef.current.contains(event.target as Node)
-      ) {
-        setAccessMenuOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setAccessMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [accessMenuOpen]);
 
   const isZenith = currentTenantId === "tenant-zenith";
   const [libraryName, setLibraryName] = useState(
@@ -120,22 +93,22 @@ export default function SettingsPage() {
   };
 
   const accessViews: Array<{
-    id: AccessSubView;
+    value: AccessSubView;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     {
-      id: "staff",
+      value: "staff",
       label: "Staff Directory",
       icon: Users,
     },
     {
-      id: "roles",
+      value: "roles",
       label: "Roles & Permissions",
       icon: ShieldCheck,
     },
     {
-      id: "security",
+      value: "security",
       label: "Security & PIN",
       icon: Lock,
     },
@@ -188,84 +161,48 @@ export default function SettingsPage() {
           <span>General</span>
         </button>
 
-        {/* Tab itself acts as the dropdown trigger */}
-        <div ref={accessMenuRef} className="sm:relative shrink-0">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "access"}
-            aria-haspopup="menu"
-            aria-expanded={accessMenuOpen}
-            onClick={() => {
-              if (activeTab !== "access") {
-                setActiveTab("access");
-                setAccessMenuOpen(true);
-              } else {
-                setAccessMenuOpen((prev) => !prev);
-              }
-            }}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeTab === "access"
-                ? "bg-[#00A896] text-white shadow-2xs"
-                : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <Users className={`w-3.5 h-3.5 ${activeTab === "access" ? "text-white" : ""}`} />
-            <span>Users &amp; Access</span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform ${
-                accessMenuOpen ? "rotate-180" : ""
-              } ${activeTab === "access" ? "text-white" : ""}`}
-            />
-          </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "branches"}
+          onClick={() => {
+            setActiveTab("branches");
+            setAccessMenuOpen(false);
+          }}
+          className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            activeTab === "branches"
+              ? "bg-[#00A896] text-white shadow-2xs"
+              : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+          }`}
+        >
+          <Building className={`w-3.5 h-3.5 ${activeTab === "branches" ? "text-white" : ""}`} />
+          <span>Branches</span>
+        </button>
 
-          {accessMenuOpen && (
-            <div
-              role="menu"
-              aria-label="Users & Access views"
-              className="absolute left-0 right-0 top-full mt-2 sm:right-auto sm:w-56 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg p-1.5 z-40 space-y-1"
-            >
-              {accessViews.map((item) => {
-                const ItemIcon = item.icon;
-                const isSelected = activeTab === "access" && accessSubView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={isSelected}
-                    onClick={() => {
-                      setActiveTab("access");
-                      setAccessSubView(item.id);
-                      setAccessMenuOpen(false);
-                    }}
-                    className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                      isSelected
-                        ? "bg-[#E6F7F5] dark:bg-[#00A896]/15 text-[#007A6E] dark:text-[#2DD4BF]"
-                        : "text-[#0D2137] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <ItemIcon
-                        className={`w-4 h-4 shrink-0 ${
-                          isSelected
-                            ? "text-[#00A896]"
-                            : "text-[#64748B] dark:text-slate-400"
-                        }`}
-                      />
-                      <span className="text-xs font-semibold truncate">
-                        {item.label}
-                      </span>
-                    </div>
-                    {isSelected && (
-                      <Check className="w-4 h-4 shrink-0 text-[#00A896]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {/* Shared Dropdown component acting directly as the tab trigger */}
+        <Dropdown<AccessSubView>
+          triggerRole="tab"
+          triggerLabel="Users & Access"
+          triggerIcon={Users}
+          active={activeTab === "access"}
+          open={activeTab === "access" && accessMenuOpen}
+          onOpenChange={(nextOpen) => {
+            if (nextOpen) {
+              setActiveTab("access");
+            }
+            setAccessMenuOpen(nextOpen);
+          }}
+          menuAriaLabel="Users & Access views"
+          menuAlign="responsive"
+          menuWidthClassName="sm:w-56"
+          options={accessViews}
+          value={accessSubView}
+          onChange={(nextView) => {
+            setActiveTab("access");
+            setAccessSubView(nextView);
+            setAccessMenuOpen(false);
+          }}
+        />
 
         <button
           type="button"
@@ -290,7 +227,7 @@ export default function SettingsPage() {
       {activeTab === "general" && (
         <div className="space-y-5">
           {/* Appearance & Language Preferences */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <Section variant="card" className="space-y-4">
             <div className="flex items-center gap-2 pb-2 border-b border-[#F1F5F9] dark:border-slate-800">
               <Languages className="w-4 h-4 text-[#00A896]" />
               <h2 className="text-sm font-bold text-[#0D2137] dark:text-white">
@@ -375,10 +312,10 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </Section>
 
           {/* Library Branding & Tenant Profile */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-4">
+          <Section variant="card" className="space-y-4">
             <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
               <Building2 className="w-4 h-4 text-[#00A896]" />
               <h2 className="font-bold text-sm">Library Identity &amp; Multi-Tenant Scope</h2>
@@ -441,11 +378,14 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
-          </div>
+          </Section>
         </div>
       )}
 
-      {/* Tab 2: Users, Roles & Permissions (Controlled via tab dropdown) */}
+      {/* Tab 2: Multi-Branch Console */}
+      {activeTab === "branches" && <BranchManagementCard />}
+
+      {/* Tab 3: Users, Roles & Permissions (Controlled via tab dropdown) */}
       {activeTab === "access" && (
         <div className="space-y-5">
           {accessSubView === "staff" && (
@@ -472,134 +412,138 @@ export default function SettingsPage() {
 
       {/* Tab 5: Shifts & Membership Plans */}
       {activeTab === "plans" && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {/* Shift Operating Hours */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
               <Clock className="w-4 h-4 text-[#00A896]" />
               <h2 className="font-bold text-sm">Shift Schedules &amp; Slot Definitions</h2>
             </div>
 
-            <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800">
-              {shifts.map((sh) => (
-                <div key={sh.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-sm text-[#0D2137] dark:text-white truncate">
-                      {sh.name}{" "}
-                      <span className="font-mono text-xs text-slate-500">({sh.code})</span>
+            <Section variant="bleed">
+              <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
+                {shifts.map((sh) => (
+                  <div key={sh.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-[#0D2137] dark:text-white truncate">
+                        {sh.name}{" "}
+                        <span className="font-mono text-xs text-slate-500">({sh.code})</span>
+                      </div>
+                      <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5">
+                        {sh.startTime} - {sh.endTime}
+                        {sh.crossesMidnight ? " | Overnight" : ""}
+                      </div>
                     </div>
-                    <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5">
-                      {sh.startTime} - {sh.endTime}
-                      {sh.crossesMidnight ? " | Overnight" : ""}
-                    </div>
+                    <Badge variant="active">Active</Badge>
                   </div>
-                  <Badge variant="active">ACTIVE</Badge>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
 
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
-                    <th className="py-2.5 px-3">Shift Name</th>
-                    <th className="py-2.5 px-3">Code</th>
-                    <th className="py-2.5 px-3">Operating Window</th>
-                    <th className="py-2.5 px-3">Midnight Crossing</th>
-                    <th className="py-2.5 px-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {shifts.map((sh) => (
-                    <tr key={sh.id}>
-                      <td className="py-3 px-3 font-semibold text-[#0D2137] dark:text-white">
-                        {sh.name}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-slate-500">{sh.code}</td>
-                      <td className="py-3 px-3 font-mono text-slate-700 dark:text-slate-300">
-                        {sh.startTime} – {sh.endTime}
-                      </td>
-                      <td className="py-3 px-3">
-                        {sh.crossesMidnight ? (
-                          <span className="text-amber-600 font-semibold text-[11px]">
-                            Yes (22:00 – 06:00)
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">No</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3">
-                        <Badge variant="active">ACTIVE</Badge>
-                      </td>
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] uppercase tracking-wider">
+                      <th className="py-3 px-4">Shift Name</th>
+                      <th className="py-3 px-4">Code</th>
+                      <th className="py-3 px-4">Operating Window</th>
+                      <th className="py-3 px-4">Midnight Crossing</th>
+                      <th className="py-3 px-4">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {shifts.map((sh) => (
+                      <tr key={sh.id}>
+                        <td className="py-3 px-4 font-semibold text-[#0D2137] dark:text-white">
+                          {sh.name}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-slate-500">{sh.code}</td>
+                        <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-300">
+                          {sh.startTime} – {sh.endTime}
+                        </td>
+                        <td className="py-3 px-4">
+                          {sh.crossesMidnight ? (
+                            <span className="text-amber-600 font-semibold text-[11px]">
+                              Yes (22:00 – 06:00)
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">No</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <Badge variant="active">Active</Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
           </div>
 
           {/* Membership Plans Configuration */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-4">
+          <div className="space-y-3">
             <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
               <Receipt className="w-4 h-4 text-[#00A896]" />
               <h2 className="font-bold text-sm">Membership Plans &amp; Pricing</h2>
             </div>
 
-            <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800">
-              {plans.map((pl) => (
-                <div key={pl.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-sm text-[#0D2137] dark:text-white truncate">
-                      {pl.name}
-                    </div>
-                    <div className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
-                      {pl.durationDays} Days
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0 space-y-1">
-                    <div className="font-bold font-mono tabular-nums text-sm text-[#0D2137] dark:text-white">
-                      {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
-                    </div>
-                    {pl.popular && <Badge variant="available">POPULAR</Badge>}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
-                    <th className="py-2.5 px-3">Plan Name</th>
-                    <th className="py-2.5 px-3">Duration (Days)</th>
-                    <th className="py-2.5 px-3">Base Fee</th>
-                    <th className="py-2.5 px-3">Popular Tag</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {plans.map((pl) => (
-                    <tr key={pl.id}>
-                      <td className="py-3 px-3 font-semibold text-[#0D2137] dark:text-white">
+            <Section variant="bleed">
+              <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
+                {plans.map((pl) => (
+                  <div key={pl.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-[#0D2137] dark:text-white truncate">
                         {pl.name}
-                      </td>
-                      <td className="py-3 px-3 text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                      </div>
+                      <div className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
                         {pl.durationDays} Days
-                      </td>
-                      <td className="py-3 px-3 font-bold font-mono tabular-nums text-[#0D2137] dark:text-white">
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 space-y-1">
+                      <div className="font-bold font-mono tabular-nums text-sm text-[#0D2137] dark:text-white">
                         {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
-                      </td>
-                      <td className="py-3 px-3">
-                        {pl.popular ? (
-                          <Badge variant="available">POPULAR</Badge>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </td>
+                      </div>
+                      {pl.popular && <Badge variant="available">Popular</Badge>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] uppercase tracking-wider">
+                      <th className="py-3 px-4">Plan Name</th>
+                      <th className="py-3 px-4">Duration (Days)</th>
+                      <th className="py-3 px-4">Base Fee</th>
+                      <th className="py-3 px-4">Popular Tag</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {plans.map((pl) => (
+                      <tr key={pl.id}>
+                        <td className="py-3 px-4 font-semibold text-[#0D2137] dark:text-white">
+                          {pl.name}
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                          {pl.durationDays} Days
+                        </td>
+                        <td className="py-3 px-4 font-bold font-mono tabular-nums text-[#0D2137] dark:text-white">
+                          {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
+                        </td>
+                        <td className="py-3 px-4">
+                          {pl.popular ? (
+                            <Badge variant="available">Popular</Badge>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
           </div>
         </div>
       )}

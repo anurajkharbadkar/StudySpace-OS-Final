@@ -6,6 +6,7 @@ import type { Locker, Seat, Shift, Student, WaitlistEntry } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 import { formatPaise } from "@/lib/money";
 import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
+import { useOptionalStudySpace } from "@/context/StudySpaceContext";
 
 export function LockersAndWaitlistPanel({
   tenantId,
@@ -24,6 +25,10 @@ export function LockersAndWaitlistPanel({
   students: Student[];
   onNotify: (msg: string, type?: "success" | "error" | "info" | "warning") => void;
 }) {
+  const studySpace = useOptionalStudySpace();
+  const canManageLockers = studySpace
+    ? studySpace.hasUserPermission("LOCKER_MANAGE")
+    : true;
   const [activeTab, setActiveTab] = useState<"lockers" | "waitlist">("lockers");
   const [lockers, setLockers] = useState<Locker[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
@@ -216,30 +221,32 @@ export function LockersAndWaitlistPanel({
 
       {activeTab === "lockers" ? (
         <div className="space-y-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-600">Assign to:</span>
-              <select
-                value={assignStudentId}
-                onChange={(e) => setAssignStudentId(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+          {canManageLockers && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-600">Assign to:</span>
+                <select
+                  value={assignStudentId}
+                  onChange={(e) => setAssignStudentId(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                >
+                  {students.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.fullName} ({st.studentCode})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleGenerateLockers()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0D2137] font-semibold cursor-pointer"
               >
-                {students.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.fullName} ({st.studentCode})
-                  </option>
-                ))}
-              </select>
+                <Plus className="w-3.5 h-3.5 text-[#00A896]" />
+                <span>Add 6 Lockers</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleGenerateLockers()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0D2137] font-semibold cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#00A896]" />
-              <span>Add 6 Lockers</span>
-            </button>
-          </div>
+          )}
 
           {floorLockers.length === 0 ? (
             <p className="text-slate-500 py-4">
@@ -280,25 +287,27 @@ export function LockersAndWaitlistPanel({
                       {lk.assignedStudentName}
                     </div>
                   )}
-                  <div className="pt-1">
-                    {lk.status === "AVAILABLE" ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleLockerAction(lk.id, "ASSIGN")}
-                        className="w-full py-1 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white text-[11px] font-semibold cursor-pointer"
-                      >
-                        Assign
-                      </button>
-                    ) : lk.status === "ASSIGNED" ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleLockerAction(lk.id, "RELEASE")}
-                        className="w-full py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                      >
-                        Release Key
-                      </button>
-                    ) : null}
-                  </div>
+                  {canManageLockers && (
+                    <div className="pt-1">
+                      {lk.status === "AVAILABLE" ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleLockerAction(lk.id, "ASSIGN")}
+                          className="w-full py-1 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Assign
+                        </button>
+                      ) : lk.status === "ASSIGNED" ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleLockerAction(lk.id, "RELEASE")}
+                          className="w-full py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Release Key
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -306,10 +315,11 @@ export function LockersAndWaitlistPanel({
         </div>
       ) : (
         <div className="space-y-4 text-xs">
-          <form
-            onSubmit={handleAddWaitlist}
-            className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200"
-          >
+          {canManageLockers && (
+            <form
+              onSubmit={handleAddWaitlist}
+              className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200"
+            >
             <input
               type="text"
               value={wlName}
@@ -339,6 +349,7 @@ export function LockersAndWaitlistPanel({
               <span>Add to Waitlist</span>
             </button>
           </form>
+          )}
 
           {waitlist.length === 0 ? (
             <p className="text-slate-500 py-4">No students on the waitlist.</p>
