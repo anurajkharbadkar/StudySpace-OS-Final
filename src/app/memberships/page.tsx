@@ -148,8 +148,9 @@ export default function MembershipsPage() {
         </div>
       </div>
 
-      {/* Unified Calm Summary Bar across all viewports */}
+      {/* Calm Summary Bar on sm+ (on mobile, FilterChips + status summary carry the counts cleanly) */}
       <SummaryBar
+        className="hidden sm:grid"
         items={[
           {
             label: "Active",
