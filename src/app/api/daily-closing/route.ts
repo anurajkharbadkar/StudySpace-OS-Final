@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import {
+  appendAuditLog,
   getDatabase,
   getTenantDatabase,
   saveDatabase,
-  logAuditEvent,
   extractIdempotencyKey,
   findIdempotencyRecord,
   upsertIdempotencyRecord,
@@ -232,9 +232,7 @@ export async function POST(request: Request) {
         });
       }
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: context.tenantId,
         actorId: context.userId,
         actorName: context.userName,
@@ -253,6 +251,8 @@ export async function POST(request: Request) {
         },
         reason: closing.reason,
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json(responseBody, { status: 201 });
     } catch (error: unknown) {

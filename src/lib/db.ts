@@ -32,7 +32,11 @@ import {
 } from "./mock-data";
 import { rupeesToPaise, paiseToRupees } from "./money";
 import { backfillDefaultBranches } from "./domain/reconciliation";
-import { loadDatabaseFromPrisma, saveDatabaseToPrisma } from "./db/prisma-repo";
+import {
+  hasPrismaBaseline,
+  loadDatabaseFromPrisma,
+  saveDatabaseToPrisma,
+} from "./db/prisma-repo";
 
 const DB_DIR = process.env.VERCEL
   ? "/tmp/studyspace-data"
@@ -518,7 +522,24 @@ export async function saveDatabase(
   data: Partial<StudySpaceDatabase> | StudySpaceDatabase
 ): Promise<void> {
   return withMutex(async () => {
-    const current = await loadDatabaseInternal();
+    const hasAllCoreArrays =
+      Array.isArray(data.tenants) &&
+      Array.isArray(data.users) &&
+      Array.isArray(data.branches) &&
+      Array.isArray(data.seats) &&
+      Array.isArray(data.students) &&
+      Array.isArray(data.payments) &&
+      Array.isArray(data.shifts) &&
+      Array.isArray(data.plans) &&
+      Array.isArray(data.dailyClosings) &&
+      Array.isArray(data.expenses) &&
+      Array.isArray(data.auditLogs) &&
+      Array.isArray(data.activeSessions);
+
+    const current =
+      shouldUsePostgresStore() && hasPrismaBaseline() && hasAllCoreArrays
+        ? (data as StudySpaceDatabase)
+        : await loadDatabaseInternal();
 
     const attendanceRecords =
       data.attendance || data.attendances || current.attendance || current.attendances;
@@ -669,16 +690,38 @@ export async function getTenantDatabase(tenantId: string): Promise<StudySpaceDat
 }
 
 /**
+ * Creates a complete immutable audit log record with generated ID and timestamp.
+ */
+export function buildAuditLogEntry(
+  event: Omit<AuditLog, "id" | "timestamp">
+): AuditLog {
+  return {
+    ...event,
+    id: `aud-${crypto.randomUUID()}`,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+/**
+ * Prepends an immutable audit log entry into an in-memory database snapshot
+ * so callers can persist both domain changes and audit logs in a single transaction.
+ */
+export function appendAuditLog(
+  db: StudySpaceDatabase,
+  event: Omit<AuditLog, "id" | "timestamp">
+): AuditLog {
+  const fullLog = buildAuditLogEntry(event);
+  db.auditLogs = [fullLog, ...(db.auditLogs ?? [])];
+  return fullLog;
+}
+
+/**
  * Appends an immutable audit log entry atomically to the persistent database.
  */
 export async function logAuditEvent(
   event: Omit<AuditLog, "id" | "timestamp">
 ): Promise<AuditLog> {
-  const fullLog: AuditLog = {
-    ...event,
-    id: `aud-${crypto.randomUUID()}`,
-    timestamp: new Date().toISOString(),
-  };
+  const fullLog = buildAuditLogEntry(event);
 
   await updateEntity("auditLogs", (logs) => [fullLog, ...(logs ?? [])]);
   return fullLog;

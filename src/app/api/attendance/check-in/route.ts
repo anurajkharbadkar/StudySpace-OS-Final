@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
+import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import {
@@ -198,9 +198,7 @@ export async function POST(request: Request) {
       db.attendances = db.attendance;
       db.activeSessions = [session, ...(db.activeSessions || [])];
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: effectiveTenantId,
         actorId: context.userId,
         actorName: context.userName,
@@ -218,6 +216,8 @@ export async function POST(request: Request) {
         },
         reason: "Manual attendance check-in",
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json(
         {

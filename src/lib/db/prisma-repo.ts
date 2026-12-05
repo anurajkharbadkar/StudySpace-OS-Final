@@ -144,6 +144,10 @@ export function resetPrismaRepoBaselineForTest(): void {
   confirmedEmptyDb = false;
 }
 
+export function hasPrismaBaseline(): boolean {
+  return hasLoadedBaseline;
+}
+
 export function setPrismaClientForTest(
   client: ReturnType<typeof getPrismaClient> | null
 ): void {
@@ -169,6 +173,10 @@ function toDateOrNow(value?: string | Date | null): Date {
     }
   }
   return new Date();
+}
+
+function toIsoString(value?: string | Date | null): string {
+  return toDateOrNow(value).toISOString();
 }
 
 function safeParseJson<T>(raw?: string | null): T | undefined {
@@ -674,8 +682,11 @@ function canonicalString(obj: unknown): string {
 export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | null> {
   const prisma = getRepoPrisma();
 
-  const [
-    tenantRows,
+  const canUseSingleSnapshotQuery =
+    !prismaOverrideForTest &&
+    typeof (prisma as { $queryRaw?: unknown }).$queryRaw === "function";
+
+  let tenantRows,
     userRows,
     branchRows,
     shiftRows,
@@ -697,32 +708,112 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     counterRows,
     seatAssignmentRows,
     pauseRecordRows,
-    activeSessionRows,
-  ] = await Promise.all([
-    prisma.tenant.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.user.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.branch.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.shift.findMany({ orderBy: { id: "asc" } }),
-    prisma.plan.findMany({ orderBy: { durationDays: "asc" } }),
-    prisma.seat.findMany({ orderBy: [{ floor: "asc" }, { seatCode: "asc" }] }),
-    prisma.roomLayout.findMany({ orderBy: [{ floor: "asc" }, { id: "asc" }] }),
-    prisma.student.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.membership.findMany({ orderBy: { createdAt: "asc" } }),
-    prisma.payment.findMany({ orderBy: { recordedAt: "desc" } }),
-    prisma.attendance.findMany({ orderBy: { timestamp: "desc" } }),
-    prisma.expense.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.dailyClosing.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.locker.findMany({ orderBy: { lockerCode: "asc" } }),
-    prisma.waitlistEntry.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.consentRecord.findMany({ orderBy: { givenAt: "desc" } }),
-    prisma.auditLog.findMany({ orderBy: { timestamp: "desc" } }),
-    prisma.idempotencyRecord.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.leadRequest.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.tenantCounter.findMany({ orderBy: { id: "asc" } }),
-    prisma.seatAssignment.findMany({ orderBy: { assignedAt: "desc" } }),
-    prisma.pauseRecord.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.activeSession.findMany({ orderBy: { date: "desc" } }),
-  ]);
+    activeSessionRows;
+
+  if (canUseSingleSnapshotQuery) {
+    type RawBundle = Record<string, unknown[]>;
+    const rawResult = await prisma.$queryRaw<Array<{ snapshot: RawBundle }>>`
+      SELECT json_build_object(
+        'tenants', COALESCE((SELECT json_agg(t ORDER BY t."createdAt" ASC) FROM "Tenant" t), '[]'::json),
+        'users', COALESCE((SELECT json_agg(u ORDER BY u."createdAt" ASC) FROM "User" u), '[]'::json),
+        'branches', COALESCE((SELECT json_agg(b ORDER BY b."createdAt" ASC) FROM "Branch" b), '[]'::json),
+        'shifts', COALESCE((SELECT json_agg(s ORDER BY s."id" ASC) FROM "Shift" s), '[]'::json),
+        'plans', COALESCE((SELECT json_agg(p ORDER BY p."durationDays" ASC) FROM "Plan" p), '[]'::json),
+        'seats', COALESCE((SELECT json_agg(se ORDER BY se."floor" ASC, se."seatCode" ASC) FROM "Seat" se), '[]'::json),
+        'roomLayouts', COALESCE((SELECT json_agg(rl ORDER BY rl."floor" ASC, rl."id" ASC) FROM "RoomLayout" rl), '[]'::json),
+        'students', COALESCE((SELECT json_agg(st ORDER BY st."createdAt" ASC) FROM "Student" st), '[]'::json),
+        'memberships', COALESCE((SELECT json_agg(m ORDER BY m."createdAt" ASC) FROM "Membership" m), '[]'::json),
+        'payments', COALESCE((SELECT json_agg(pm ORDER BY pm."recordedAt" DESC) FROM "Payment" pm), '[]'::json),
+        'attendances', COALESCE((SELECT json_agg(a ORDER BY a."timestamp" DESC) FROM "Attendance" a), '[]'::json),
+        'expenses', COALESCE((SELECT json_agg(e ORDER BY e."createdAt" DESC) FROM "Expense" e), '[]'::json),
+        'closings', COALESCE((SELECT json_agg(dc ORDER BY dc."createdAt" DESC) FROM "DailyClosing" dc), '[]'::json),
+        'lockers', COALESCE((SELECT json_agg(l ORDER BY l."lockerCode" ASC) FROM "Locker" l), '[]'::json),
+        'waitlist', COALESCE((SELECT json_agg(w ORDER BY w."createdAt" DESC) FROM "WaitlistEntry" w), '[]'::json),
+        'consents', COALESCE((SELECT json_agg(c ORDER BY c."givenAt" DESC) FROM "ConsentRecord" c), '[]'::json),
+        'auditLogs', COALESCE((SELECT json_agg(al ORDER BY al."timestamp" DESC) FROM "AuditLog" al), '[]'::json),
+        'idempotency', COALESCE((SELECT json_agg(ir ORDER BY ir."createdAt" DESC) FROM "IdempotencyRecord" ir), '[]'::json),
+        'leads', COALESCE((SELECT json_agg(lr ORDER BY lr."createdAt" DESC) FROM "LeadRequest" lr), '[]'::json),
+        'counters', COALESCE((SELECT json_agg(tc ORDER BY tc."id" ASC) FROM "TenantCounter" tc), '[]'::json),
+        'seatAssignments', COALESCE((SELECT json_agg(sa ORDER BY sa."assignedAt" DESC) FROM "SeatAssignment" sa), '[]'::json),
+        'pauseRecords', COALESCE((SELECT json_agg(pr ORDER BY pr."createdAt" DESC) FROM "PauseRecord" pr), '[]'::json),
+        'activeSessions', COALESCE((SELECT json_agg(asess ORDER BY asess."date" DESC) FROM "ActiveSession" asess), '[]'::json)
+      ) AS snapshot
+    `;
+    const snap = (rawResult[0]?.snapshot ?? {}) as Record<string, never[]>;
+    tenantRows = snap.tenants ?? [];
+    userRows = snap.users ?? [];
+    branchRows = snap.branches ?? [];
+    shiftRows = snap.shifts ?? [];
+    planRows = snap.plans ?? [];
+    seatRows = snap.seats ?? [];
+    roomLayoutRows = snap.roomLayouts ?? [];
+    studentRows = snap.students ?? [];
+    membershipRows = snap.memberships ?? [];
+    paymentRows = snap.payments ?? [];
+    attendanceRows = snap.attendances ?? [];
+    expenseRows = snap.expenses ?? [];
+    closingRows = snap.closings ?? [];
+    lockerRows = snap.lockers ?? [];
+    waitlistRows = snap.waitlist ?? [];
+    consentRows = snap.consents ?? [];
+    auditLogRows = snap.auditLogs ?? [];
+    idempotencyRows = snap.idempotency ?? [];
+    leadRows = snap.leads ?? [];
+    counterRows = snap.counters ?? [];
+    seatAssignmentRows = snap.seatAssignments ?? [];
+    pauseRecordRows = snap.pauseRecords ?? [];
+    activeSessionRows = snap.activeSessions ?? [];
+  } else {
+    [
+      tenantRows,
+      userRows,
+      branchRows,
+      shiftRows,
+      planRows,
+      seatRows,
+      roomLayoutRows,
+      studentRows,
+      membershipRows,
+      paymentRows,
+      attendanceRows,
+      expenseRows,
+      closingRows,
+      lockerRows,
+      waitlistRows,
+      consentRows,
+      auditLogRows,
+      idempotencyRows,
+      leadRows,
+      counterRows,
+      seatAssignmentRows,
+      pauseRecordRows,
+      activeSessionRows,
+    ] = await Promise.all([
+      prisma.tenant.findMany({ orderBy: { createdAt: "asc" } }),
+      prisma.user.findMany({ orderBy: { createdAt: "asc" } }),
+      prisma.branch.findMany({ orderBy: { createdAt: "asc" } }),
+      prisma.shift.findMany({ orderBy: { id: "asc" } }),
+      prisma.plan.findMany({ orderBy: { durationDays: "asc" } }),
+      prisma.seat.findMany({ orderBy: [{ floor: "asc" }, { seatCode: "asc" }] }),
+      prisma.roomLayout.findMany({ orderBy: [{ floor: "asc" }, { id: "asc" }] }),
+      prisma.student.findMany({ orderBy: { createdAt: "asc" } }),
+      prisma.membership.findMany({ orderBy: { createdAt: "asc" } }),
+      prisma.payment.findMany({ orderBy: { recordedAt: "desc" } }),
+      prisma.attendance.findMany({ orderBy: { timestamp: "desc" } }),
+      prisma.expense.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.dailyClosing.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.locker.findMany({ orderBy: { lockerCode: "asc" } }),
+      prisma.waitlistEntry.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.consentRecord.findMany({ orderBy: { givenAt: "desc" } }),
+      prisma.auditLog.findMany({ orderBy: { timestamp: "desc" } }),
+      prisma.idempotencyRecord.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.leadRequest.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.tenantCounter.findMany({ orderBy: { id: "asc" } }),
+      prisma.seatAssignment.findMany({ orderBy: { assignedAt: "desc" } }),
+      prisma.pauseRecord.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.activeSession.findMany({ orderBy: { date: "desc" } }),
+    ]);
+  }
 
   if (tenantRows.length === 0 && userRows.length === 0) {
     baselineSnapshot = createEmptySnapshot();
@@ -750,7 +841,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       receiptPrefix: row.receiptPrefix || row.code || "LIB",
       ...(row.ownerPinHash ? { ownerPinHash: row.ownerPinHash } : {}),
       ...(row.trialEndsAt ? { trialEndsAt: row.trialEndsAt } : {}),
-      createdAt: row.createdAt.toISOString(),
+      createdAt: toIsoString(row.createdAt),
     };
     nextSnapshot.tenants.set(t.id, canonicalString(buildTenantPayload(t)));
     return t;
@@ -801,7 +892,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...(row.refundPolicy ? { refundPolicy: row.refundPolicy } : {}),
       isDefault: row.isDefault,
       isActive: row.isActive,
-      createdAt: row.createdAt.toISOString(),
+      createdAt: toIsoString(row.createdAt),
     };
     nextSnapshot.branches.set(b.id, canonicalString(buildBranchPayload(b)));
     return b;
@@ -873,7 +964,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       cols: row.cols,
       aisleAfterCols: safeParseJsonArray<number>(row.aisleAfterColsJson),
       cells: safeParseJsonArray<RoomLayoutCell>(row.cellsJson),
-      updatedAt: row.updatedAt.toISOString(),
+      updatedAt: toIsoString(row.updatedAt),
     };
     nextSnapshot.roomLayouts.set(
       r.id,
@@ -985,7 +1076,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...(row.originalPaymentId ? { originalPaymentId: row.originalPaymentId } : {}),
       ...(row.idempotencyKey ? { idempotencyKey: row.idempotencyKey } : {}),
       ...(row.refId ? { refId: row.refId } : {}),
-      date: row.recordedAt.toISOString(),
+      date: toIsoString(row.recordedAt),
       ...(row.notes ? { notes: row.notes } : {}),
       planName: row.planName,
       seatCode: row.seatCode,
@@ -1005,8 +1096,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       shiftId: row.shiftId || "",
       shiftName: row.shiftName,
       type: row.type,
-      timestamp: row.timeLabel || row.timestamp.toISOString(),
-      date: row.date || row.timestamp.toISOString().slice(0, 10),
+      timestamp: row.timeLabel || toIsoString(row.timestamp),
+      date: row.date || toIsoString(row.timestamp).slice(0, 10),
       ...(row.overstayStatus ? { overstayStatus: row.overstayStatus as OverstayStatus } : {}),
       ...(row.overstayMinutes !== null ? { overstayMinutes: row.overstayMinutes } : {}),
       source: row.source === "QR_SCAN" ? "QR_SCAN" : "MANUAL",
@@ -1052,8 +1143,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       closedBy: row.closedBy,
       ...(row.operatorId ? { closedByUserId: row.operatorId } : {}),
       ...(row.closedByRole ? { closedByRole: row.closedByRole as UserRole } : {}),
-      timestamp: row.createdAt.toISOString(),
-      createdAt: row.createdAt.toISOString(),
+      timestamp: toIsoString(row.createdAt),
+      createdAt: toIsoString(row.createdAt),
       ...(row.idempotencyKey ? { idempotencyKey: row.idempotencyKey } : {}),
       status:
         row.status === "VARIANCE_FLAGGED" ? "VARIANCE_FLAGGED" : "RECONCILED",
@@ -1077,7 +1168,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       keyStatus: (row.keyStatus as LockerKeyStatus) || "AT_DESK",
       ...(row.studentId ? { assignedStudentId: row.studentId } : {}),
       ...(row.assignedStudentName ? { assignedStudentName: row.assignedStudentName } : {}),
-      ...(row.assignedAt ? { assignedAt: row.assignedAt.toISOString() } : {}),
+      ...(row.assignedAt ? { assignedAt: toIsoString(row.assignedAt) } : {}),
     };
     nextSnapshot.lockers.set(l.id, canonicalString(buildLockerPayload(l, row.tenantId)));
     return l;
@@ -1094,7 +1185,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...(row.preferredZone ? { preferredZone: row.preferredZone as SeatZone } : {}),
       status: (row.status as WaitlistStatus) || "WAITING",
       ...(row.notes ? { notes: row.notes } : {}),
-      createdAt: row.createdAt.toISOString(),
+      createdAt: toIsoString(row.createdAt),
       ...(row.offeredAt ? { offeredAt: row.offeredAt } : {}),
     };
     nextSnapshot.waitlist.set(w.id, canonicalString(buildWaitlistPayload(w, row.tenantId)));
@@ -1111,8 +1202,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       givenBy: row.givenBy,
       isGuardian: row.isGuardian,
       ...(row.guardianPhone ? { guardianPhone: row.guardianPhone } : {}),
-      givenAt: row.givenAt.toISOString(),
-      ...(row.withdrawnAt ? { withdrawnAt: row.withdrawnAt.toISOString() } : {}),
+      givenAt: toIsoString(row.givenAt),
+      ...(row.withdrawnAt ? { withdrawnAt: toIsoString(row.withdrawnAt) } : {}),
     };
     nextSnapshot.consentRecords.set(
       c.id,
@@ -1141,7 +1232,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       action: row.action as AuditAction,
       entityType: row.entityName as AuditLog["entityType"],
       entityId: row.entityId,
-      timestamp: row.timestamp.toISOString(),
+      timestamp: toIsoString(row.timestamp),
       details,
       ...(safeParseJson<Record<string, unknown>>(row.beforeState)
         ? { beforeState: safeParseJson<Record<string, unknown>>(row.beforeState) }
@@ -1166,8 +1257,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...(row.requestHash ? { requestHash: row.requestHash } : {}),
       statusCode: row.statusCode,
       responseBody: safeParseJson<Record<string, unknown>>(row.responseJson) ?? {},
-      createdAt: row.createdAt.toISOString(),
-      expiresAt: row.expiresAt ? row.expiresAt.toISOString() : row.createdAt.toISOString(),
+      createdAt: toIsoString(row.createdAt),
+      expiresAt: toIsoString(row.expiresAt ?? row.createdAt),
     };
     nextSnapshot.idempotencyRecords.set(
       `${rec.tenantId}:${rec.scope}:${rec.key}`,
@@ -1190,7 +1281,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       planInterest: row.planInterest,
       ...(row.notes ? { notes: row.notes } : {}),
       ...(row.tenantId ? { tenantId: row.tenantId } : {}),
-      createdAt: row.createdAt.toISOString(),
+      createdAt: toIsoString(row.createdAt),
     };
     nextSnapshot.leads.set(l.id, canonicalString(buildLeadPayload(l)));
     return l;

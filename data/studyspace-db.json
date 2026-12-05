@@ -27,6 +27,7 @@
       "createdAt": "2026-03-01T00:00:00.000Z"
     }
   ],
+  "leads": [],
   "branches": [
     {
       "id": "branch-tenant-apex-main",
@@ -61,7 +62,7 @@
       "createdAt": "2026-03-01T00:00:00.000Z"
     },
     {
-      "id": "branch-tenant-apex-1796209777742",
+      "id": "branch-tenant-apex-1796502517665",
       "tenantId": "tenant-apex",
       "name": "Kothrud Branch",
       "code": "KTH",
@@ -75,7 +76,7 @@
       "seatHoldMinutes": 10,
       "isDefault": false,
       "isActive": true,
-      "createdAt": "2026-12-02T11:09:37.742Z"
+      "createdAt": "2026-12-05T20:28:37.665Z"
     }
   ],
   "consentRecords": [],
@@ -94,7 +95,8 @@
       "fullName": "Rahul Staff",
       "role": "RECEPTIONIST",
       "tenantId": "tenant-apex",
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "tokenVersion": 1
     },
     {
       "id": "usr-zenith-owner",
@@ -102,6 +104,14 @@
       "fullName": "Vikram Owner",
       "role": "OWNER",
       "tenantId": "tenant-zenith",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "usr-platform-admin",
+      "email": "admin@studyspaceos.com",
+      "fullName": "Platform Admin",
+      "role": "PLATFORM_ADMIN",
+      "tenantId": "tenant-apex",
       "status": "ACTIVE"
     }
   ],
@@ -139,8 +149,7 @@
       "seatCode": "S-003",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "OCCUPIED",
-      "currentStudentId": "stu-3",
+      "status": "AVAILABLE",
       "currentStudentName": "Rahul Varma",
       "currentStudentPhone": "+91 98123 45678",
       "currentShiftId": "shift-morning",
@@ -198,8 +207,7 @@
       "seatCode": "S-007",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "EXPIRING",
-      "currentStudentId": "stu-2",
+      "status": "AVAILABLE",
       "currentStudentName": "Priya Sharma",
       "currentStudentPhone": "+91 98765 11223",
       "currentShiftId": "shift-morning",
@@ -228,8 +236,7 @@
       "seatCode": "S-009",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "OCCUPIED",
-      "currentStudentId": "stu-9",
+      "status": "AVAILABLE",
       "currentStudentName": "Aditya Chopra",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-10-05",
@@ -271,8 +278,7 @@
       "seatCode": "S-012",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "OCCUPIED",
-      "currentStudentId": "stu-1",
+      "status": "AVAILABLE",
       "currentStudentName": "Arjun Kumar",
       "currentStudentPhone": "+91 98765 43210",
       "currentShiftId": "shift-morning",
@@ -301,8 +307,7 @@
       "seatCode": "S-014",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "EXPIRING",
-      "currentStudentId": "stu-10",
+      "status": "AVAILABLE",
       "currentStudentName": "Rohan Deshmukh",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-10-16",
@@ -414,8 +419,7 @@
       "seatCode": "S-022",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "OCCUPIED",
-      "currentStudentId": "stu-5",
+      "status": "AVAILABLE",
       "currentStudentName": "Divya Lal",
       "currentStudentPhone": "+91 97654 32190",
       "currentShiftId": "shift-morning",
@@ -536,8 +540,7 @@
       "seatCode": "S-031",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "OCCUPIED",
-      "currentStudentId": "stu-6",
+      "status": "AVAILABLE",
       "currentStudentName": "Meena Reddy",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-11-30",
@@ -666,7 +669,7 @@
       "seatCode": "S-041",
       "floor": 2,
       "type": "DEDICATED",
-      "status": "EXPIRING",
+      "status": "AVAILABLE",
       "currentStudentName": "Kunal Mehra",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-10-15",
@@ -1201,14 +1204,14 @@
         "seatId": "seat-12",
         "seatCode": "S-012",
         "startDate": "2026-09-21",
-        "endDate": "2026-10-20",
+        "endDate": "2020-01-01",
         "fee": 1200,
         "feePaise": 120000,
         "paidAmount": 1200,
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "ACTIVE",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "pastMemberships": [
@@ -1255,7 +1258,7 @@
         "paidAmountPaise": 100000,
         "balanceDue": 200,
         "balanceDuePaise": 20000,
-        "status": "EXPIRING",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1291,7 +1294,7 @@
         "paidAmountPaise": 320000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "ACTIVE",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1358,7 +1361,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "ACTIVE",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1391,7 +1394,7 @@
         "paidAmountPaise": 320000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "ACTIVE",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1424,7 +1427,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "EXPIRING",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1490,7 +1493,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "ACTIVE",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1523,7 +1526,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "EXPIRING",
+        "status": "OVERDUE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1548,8 +1551,7 @@
       "paidAmountPaise": 120000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "ACTIVE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "ACTIVE"
     },
     {
       "id": "mem-2",
@@ -1567,8 +1569,7 @@
       "paidAmountPaise": 100000,
       "balanceDue": 200,
       "balanceDuePaise": 20000,
-      "status": "EXPIRING",
-      "branchId": "branch-tenant-apex-main"
+      "status": "EXPIRING"
     },
     {
       "id": "mem-3",
@@ -1586,8 +1587,7 @@
       "paidAmountPaise": 320000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "ACTIVE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "ACTIVE"
     },
     {
       "id": "mem-4",
@@ -1605,8 +1605,7 @@
       "paidAmountPaise": 60000,
       "balanceDue": 600,
       "balanceDuePaise": 60000,
-      "status": "OVERDUE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "OVERDUE"
     },
     {
       "id": "mem-5",
@@ -1624,8 +1623,7 @@
       "paidAmountPaise": 120000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "ACTIVE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "ACTIVE"
     },
     {
       "id": "mem-6",
@@ -1643,8 +1641,7 @@
       "paidAmountPaise": 320000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "ACTIVE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "ACTIVE"
     },
     {
       "id": "mem-7",
@@ -1662,8 +1659,7 @@
       "paidAmountPaise": 120000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "EXPIRING",
-      "branchId": "branch-tenant-apex-main"
+      "status": "EXPIRING"
     },
     {
       "id": "mem-8",
@@ -1681,8 +1677,7 @@
       "paidAmountPaise": 580000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "ACTIVE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "ACTIVE"
     },
     {
       "id": "mem-9",
@@ -1700,8 +1695,7 @@
       "paidAmountPaise": 120000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "ACTIVE",
-      "branchId": "branch-tenant-apex-main"
+      "status": "ACTIVE"
     },
     {
       "id": "mem-10",
@@ -1719,8 +1713,7 @@
       "paidAmountPaise": 120000,
       "balanceDue": 0,
       "balanceDuePaise": 0,
-      "status": "EXPIRING",
-      "branchId": "branch-tenant-apex-main"
+      "status": "EXPIRING"
     }
   ],
   "attendances": [
@@ -2005,7 +1998,7 @@
       "shiftId": "shift-morning",
       "shiftName": "Morning Shift",
       "checkInTime": "07:45 AM",
-      "date": "2026-10-13",
+      "date": "2026-12-06",
       "elapsedMinutes": 90,
       "isOverstaying": false,
       "overstayStatus": "ON_TIME",
@@ -2019,7 +2012,7 @@
       "shiftId": "shift-fullday",
       "shiftName": "Full Day Pass",
       "checkInTime": "08:02 AM",
-      "date": "2026-10-13",
+      "date": "2026-12-06",
       "elapsedMinutes": 90,
       "isOverstaying": false,
       "overstayStatus": "ON_TIME",
@@ -2033,7 +2026,7 @@
       "shiftId": "shift-morning",
       "shiftName": "Morning Shift",
       "checkInTime": "08:15 AM",
-      "date": "2026-10-13",
+      "date": "2026-12-06",
       "elapsedMinutes": 90,
       "isOverstaying": false,
       "overstayStatus": "ON_TIME",
@@ -2047,7 +2040,7 @@
       "shiftId": "shift-fullday",
       "shiftName": "Full Day Pass",
       "checkInTime": "08:30 AM",
-      "date": "2026-10-13",
+      "date": "2026-12-06",
       "elapsedMinutes": 90,
       "isOverstaying": false,
       "overstayStatus": "ON_TIME",
@@ -2061,7 +2054,7 @@
       "shiftId": "shift-morning",
       "shiftName": "Morning Shift",
       "checkInTime": "08:42 AM",
-      "date": "2026-10-13",
+      "date": "2026-12-06",
       "elapsedMinutes": 90,
       "isOverstaying": false,
       "overstayStatus": "ON_TIME",
@@ -2075,7 +2068,7 @@
       "shiftId": "shift-morning",
       "shiftName": "Morning Shift",
       "checkInTime": "09:05 AM",
-      "date": "2026-10-13",
+      "date": "2026-12-06",
       "elapsedMinutes": 90,
       "isOverstaying": false,
       "overstayStatus": "ON_TIME",
@@ -2244,20 +2237,207 @@
   ],
   "auditLogs": [
     {
-      "id": "aud-branch-1796209777742-moffo",
+      "id": "aud-branch-1796502517665-zzwl8",
       "tenantId": "tenant-apex",
       "actorId": "usr-apex-owner",
       "actorName": "Anuraj (Owner)",
       "actorRole": "LIBRARY_OWNER",
       "action": "SETTINGS_UPDATE",
       "entityType": "TENANT",
-      "entityId": "branch-tenant-apex-1796209777742",
+      "entityId": "branch-tenant-apex-1796502517665",
       "details": "Created branch Kothrud Branch (KTH)",
       "afterState": {
-        "branchId": "branch-tenant-apex-1796209777742",
+        "branchId": "branch-tenant-apex-1796502517665",
         "code": "KTH"
       },
-      "timestamp": "2026-12-02T11:09:37.742Z"
+      "timestamp": "2026-12-05T20:28:37.665Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-giy1b",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-1",
+      "details": "Auto-transitioned Arjun Kumar from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "ACTIVE"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-8oxmh",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-2",
+      "details": "Auto-transitioned Priya Sharma from EXPIRING to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "EXPIRING"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-g2tmu",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-3",
+      "details": "Auto-transitioned Rahul Varma from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "ACTIVE"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-pxbpk",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-5",
+      "details": "Auto-transitioned Divya Lal from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "ACTIVE"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-jtzd9",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-6",
+      "details": "Auto-transitioned Meena Reddy from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "ACTIVE"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-f9gvk",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-7",
+      "details": "Auto-transitioned Kunal Mehra from EXPIRING to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "EXPIRING"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-yt1ws",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-9",
+      "details": "Auto-transitioned Aditya Chopra from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "ACTIVE"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-cron-1796502516260-sjln8",
+      "tenantId": "tenant-apex",
+      "actorId": "system-lifecycle-cron",
+      "actorName": "Lifecycle Scheduler",
+      "actorRole": "PLATFORM_ADMIN",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "STUDENT",
+      "entityId": "stu-10",
+      "details": "Auto-transitioned Rohan Deshmukh from EXPIRING to OVERDUE (EXPIRED) on 2026-12-06",
+      "beforeState": {
+        "status": "EXPIRING"
+      },
+      "afterState": {
+        "status": "OVERDUE",
+        "lifecycleState": "EXPIRED",
+        "releasedSeat": true
+      },
+      "timestamp": "2026-12-05T20:28:36.260Z"
+    },
+    {
+      "id": "aud-1796502516252-2l6xa",
+      "tenantId": "tenant-apex",
+      "actorId": "usr-apex-owner",
+      "actorName": "Anuraj (Owner)",
+      "actorRole": "LIBRARY_OWNER",
+      "action": "SETTINGS_UPDATE",
+      "entityType": "TENANT",
+      "entityId": "usr-apex-recp",
+      "details": "Revoked all active sessions for Rahul Staff",
+      "beforeState": {
+        "status": "ACTIVE",
+        "role": "RECEPTIONIST",
+        "defaultBranchId": null,
+        "branchAccessMode": null,
+        "permissionOverrides": {}
+      },
+      "afterState": {
+        "status": "ACTIVE",
+        "role": "RECEPTIONIST",
+        "defaultBranchId": null,
+        "branchAccessMode": null,
+        "permissionOverrides": {},
+        "sessionsRevoked": true
+      },
+      "timestamp": "2026-12-05T20:28:36.252Z"
     },
     {
       "id": "aud-1",
@@ -2286,140 +2466,7 @@
   ],
   "seatAssignments": [],
   "roomLayouts": [],
-  "lockers": [
-    {
-      "id": "locker-tenant-apex-1",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-01",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-2",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-02",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-3",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-03",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-4",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-04",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-5",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-05",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-6",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-06",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-7",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-07",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-8",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-08",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-9",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-09",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-10",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-10",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-11",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-11",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    },
-    {
-      "id": "locker-tenant-apex-12",
-      "tenantId": "tenant-apex",
-      "lockerCode": "L-12",
-      "floor": 1,
-      "rentPaise": 15000,
-      "depositPaise": 20000,
-      "status": "AVAILABLE",
-      "keyStatus": "AT_DESK",
-      "branchId": "branch-tenant-apex-main"
-    }
-  ],
+  "lockers": [],
   "waitlist": [],
   "pauseRecords": [],
   "idempotencyRecords": [],
@@ -2427,5 +2474,5 @@
     "receipts": {},
     "studentCodes": {}
   },
-  "lastUpdated": "2026-12-02T11:09:37.742Z"
+  "lastUpdated": "2026-12-05T20:28:37.665Z"
 }

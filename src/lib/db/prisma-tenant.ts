@@ -24,7 +24,7 @@ export function getPrismaClient(): PrismaClient {
       }
       const adapter = new PrismaPg({
         connectionString,
-        max: 25,
+        max: 5,
         ssl: isLocal ? undefined : { rejectUnauthorized: false },
       });
       globalForPrisma.prisma = new PrismaClient({

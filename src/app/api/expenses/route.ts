@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
+import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
@@ -124,9 +124,7 @@ export async function POST(request: Request) {
       if (!db.expenses) db.expenses = [];
       db.expenses.unshift(newExpense);
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: context.tenantId,
         actorId: context.userId,
         actorName: context.userName,
@@ -143,6 +141,8 @@ export async function POST(request: Request) {
         },
         reason: description.trim(),
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json({
         success: true,
