@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 
 interface ElasticSeatCanvasProps {
   children: React.ReactNode;
   disabledPan?: boolean;
   headerLeft?: React.ReactNode;
-  footerLeft?: React.ReactNode;
-  footerRight?: React.ReactNode;
   fitTriggerKey?: string | number;
 }
 
@@ -46,8 +44,6 @@ export function ElasticSeatCanvas({
   children,
   disabledPan = false,
   headerLeft,
-  footerLeft,
-  footerRight,
   fitTriggerKey,
 }: ElasticSeatCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -301,53 +297,11 @@ export function ElasticSeatCanvas({
   const zoomPercent = Math.round(scale * 100);
 
   return (
-    <div className="w-full max-w-full min-w-0 rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden">
-      {/* Dedicated Non-Overlapping Canvas Top Bar */}
-      <div className="px-3 sm:px-4 py-2 border-b border-[#F1F5F9] bg-white flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">{headerLeft}</div>
-
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-50 border border-[#E2E8F0] shrink-0">
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => handleStepZoom(-0.25)}
-            className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
-          >
-            <Minus className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Reset zoom"
-            onClick={resetToOneHundred}
-            title="Reset to 100%"
-            className="min-h-[36px] px-2 rounded-lg font-mono tabular-nums text-xs font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
-          >
-            <span>{zoomPercent}%</span>
-            {zoomPercent !== 100 && <RotateCcw className="w-3 h-3 text-[#00A896]" />}
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => handleStepZoom(0.25)}
-            className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-          <div className="w-px h-4 bg-[#E2E8F0] mx-0.5" />
-          <button
-            type="button"
-            aria-label="Fit canvas"
-            onClick={fitToViewport}
-            title="Fit floor to view"
-            className="min-h-[36px] px-2 rounded-lg text-[11px] font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Maximize2 className="w-3 h-3 text-[#00A896]" />
-            <span>Fit</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Viewport Layer (Never Overlaps Controls, True World Transform) */}
+    <div className="relative -mx-4 sm:-mx-6 lg:-mx-8 bg-white dark:bg-slate-950 border-t border-[#E2E8F0] dark:border-slate-800">
+      {headerLeft && (
+        <div className="px-4 sm:px-8 pt-3 text-xs text-[#64748B]">{headerLeft}</div>
+      )}
+      {/* Open Unboxed Pan/Zoom Canvas */}
       <div
         ref={viewportRef}
         data-testid="seat-canvas"
@@ -360,14 +314,14 @@ export function ElasticSeatCanvas({
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
         onDoubleClick={fitToViewport}
-        className={`relative w-full min-h-[380px] sm:min-h-[480px] max-h-[70dvh] overflow-hidden bg-white select-none ${
+        className={`relative w-full min-h-[calc(100dvh-280px)] overflow-hidden bg-white dark:bg-slate-950 select-none ${
           disabledPan ? "touch-pan-y" : "touch-none cursor-grab active:cursor-grabbing"
         }`}
       >
         <div
           ref={worldRef}
           data-testid="seat-canvas-surface"
-          className="inline-block min-w-max p-4 sm:p-6"
+          className="inline-block min-w-max px-4 sm:px-8 py-6 pb-16"
           style={{
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
             transformOrigin: "0 0",
@@ -377,19 +331,37 @@ export function ElasticSeatCanvas({
         >
           {children}
         </div>
-      </div>
 
-      {/* Bottom Sticky Legend & Minimal Counter */}
-      <div className="sticky bottom-0 z-20 px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs text-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          {footerLeft ?? (
-            <span className="text-[11px] text-[#64748B]">
-              Drag to pan, pinch or Ctrl+Scroll to zoom
-            </span>
-          )}
-        </div>
-        <div className="ml-auto font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100">
-          {footerRight ?? "Double-tap to fit"}
+        {/* Minimal Floating Vertical Zoom Controls */}
+        <div className="fixed right-3 sm:right-6 bottom-[calc(112px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-xl border border-[#E2E8F0] bg-white/95 shadow-xs overflow-hidden divide-y divide-[#F1F5F9]">
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => handleStepZoom(0.25)}
+            title="Zoom in"
+            className="w-10 h-10 flex items-center justify-center text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <ZoomIn className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Reset zoom"
+            onClick={resetToOneHundred}
+            title="Reset to 100%"
+            className="w-10 h-8 flex items-center justify-center font-mono tabular-nums text-[11px] font-semibold text-[#475569] hover:text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <span>{zoomPercent}%</span>
+            {zoomPercent !== 100 && <RotateCcw className="w-2.5 h-2.5 ml-0.5 text-[#00A896] hidden" />}
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => handleStepZoom(-0.25)}
+            title="Zoom out"
+            className="w-10 h-10 flex items-center justify-center text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <ZoomOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </div>

@@ -147,9 +147,6 @@ export function SeatGrid({
       matchesFilters(s)
   );
   const filteredSeatIds = new Set(scopedSeats.map((s) => s.id));
-  const vacantInScope = scopedSeats.filter(
-    (s) => s.status === "AVAILABLE"
-  ).length;
 
   const seatMap = new Map(activeSeats.map((s) => [s.id, s]));
 
@@ -180,65 +177,6 @@ export function SeatGrid({
     );
   };
 
-  const canvasHeaderLeft = (
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="font-bold text-[#0D2137] dark:text-slate-100">
-        Floor {floor}
-      </span>
-      {zoneCounts.size > 0 ? (
-        Array.from(zoneCounts.entries()).map(([zoneKey, count]) => (
-          <span
-            key={zoneKey}
-            className="text-xs text-[#64748B] dark:text-slate-400 font-medium"
-          >
-            {ZONE_LABELS[zoneKey as keyof typeof ZONE_LABELS] ?? zoneKey} ({count})
-          </span>
-        ))
-      ) : (
-        <span className="text-xs text-[#64748B] dark:text-slate-400 font-medium">
-          {floor === 1 ? "Silent Study Hall" : "Reading Room"}
-        </span>
-      )}
-    </div>
-  );
-
-  const legendFooterLeft = (
-    <>
-      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
-        Vacant
-      </span>
-      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
-        Selected
-      </span>
-      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
-        Occupied
-      </span>
-      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
-        Expiring
-      </span>
-      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
-        Blocked / Not Available
-      </span>
-      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
-        FLEXIBLE
-      </span>
-    </>
-  );
-
-  const minimalCountFooterRight = isEditing ? (
-    <span>{activeSeats.length} desks on floor</span>
-  ) : (
-    <span>
-      {vacantInScope} / {scopedSeats.length} Vacant
-    </span>
-  );
-
   if (!isEditing && filteredSeatIds.size === 0 && activeSeats.length > 0) {
     return (
       <div className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-6 text-center space-y-1.5">
@@ -255,11 +193,13 @@ export function SeatGrid({
   return (
     <ElasticSeatCanvas
       disabledPan={isEditing}
-      headerLeft={canvasHeaderLeft}
-      footerLeft={legendFooterLeft}
-      footerRight={minimalCountFooterRight}
       fitTriggerKey={`${floor}-${floorRooms.length}-${roomFilter}-${isEditing ? "edit" : "view"}`}
     >
+      {zoneCounts.size === 0 && (
+        <p className="text-center text-[11px] font-medium text-[#94A3B8] mb-3">
+          {floor === 1 ? "Silent Study Hall" : "Reading Room"}
+        </p>
+      )}
       <div
         data-testid="seat-grid"
         className={`flex flex-col items-start gap-7 ${

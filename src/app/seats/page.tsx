@@ -158,6 +158,40 @@ export default function SeatMapPage() {
     }
   }, [roomFilter, activeFloorLayouts]);
 
+  const scopedCounts = useMemo(() => {
+    const visibleRoomLayouts =
+      !isEditing && roomFilter !== "ALL"
+        ? activeFloorLayouts.filter((r) => r.id === roomFilter)
+        : activeFloorLayouts;
+    const roomSeatIds = new Set(
+      visibleRoomLayouts.flatMap((r) =>
+        r.cells.filter((c) => c.cellType === "SEAT" && c.seatId).map((c) => c.seatId!)
+      )
+    );
+    const matching = floorSeats.filter((s) => {
+      if (roomFilter !== "ALL" && !roomSeatIds.has(s.id)) return false;
+      if (statusFilter === "AVAILABLE" && s.status !== "AVAILABLE") return false;
+      if (statusFilter === "OCCUPIED" && s.status !== "OCCUPIED") return false;
+      if (statusFilter === "EXPIRING" && s.status !== "EXPIRING") return false;
+      if (statusFilter === "MAINTENANCE" && s.status !== "BLOCKED") return false;
+      if (typeFilter !== "ALL" && s.type !== typeFilter) return false;
+      if (zoneFilter !== "ALL" && s.zone !== zoneFilter) return false;
+      return true;
+    });
+    return {
+      total: matching.length,
+      vacant: matching.filter((s) => s.status === "AVAILABLE").length,
+    };
+  }, [
+    floorSeats,
+    activeFloorLayouts,
+    isEditing,
+    roomFilter,
+    statusFilter,
+    typeFilter,
+    zoneFilter,
+  ]);
+
   const counts = useMemo(() => {
     return {
       total: floorSeats.length,
@@ -908,7 +942,7 @@ export default function SeatMapPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16 lg:pb-14">
       {/* Unified Module Header */}
       <PageHeader
         title="Seat Matrix"
@@ -1368,6 +1402,47 @@ export default function SeatMapPage() {
           </div>
         </form>
       </Drawer>
+
+      {/* Fixed Bottom Legend Bar (Outside Map Component: Bottom on Desktop, Above BottomNav on Mobile) */}
+      {activeTab === "map" && (
+        <div
+          data-testid="seat-legend-bar"
+          className="fixed inset-x-0 lg:left-64 bottom-[calc(58px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#475569] dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
+              Vacant
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
+              Selected
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
+              Occupied
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
+              Expiring
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
+              Blocked / Not Available
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
+              FLEXIBLE
+            </span>
+          </div>
+
+          <div className="ml-auto font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100 whitespace-nowrap">
+            {isEditing
+              ? `${floorSeats.length} desks`
+              : `${scopedCounts.vacant} / ${scopedCounts.total} Vacant`}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
