@@ -24,7 +24,10 @@ export function getPrismaClient(): PrismaClient {
       }
       const adapter = new PrismaPg({
         connectionString,
-        max: 5,
+        max: process.env.VERCEL ? 2 : 5,
+        idleTimeoutMillis: 15000,
+        connectionTimeoutMillis: 8000,
+        keepAlive: true,
         ssl: isLocal ? undefined : { rejectUnauthorized: false },
       });
       globalForPrisma.prisma = new PrismaClient({

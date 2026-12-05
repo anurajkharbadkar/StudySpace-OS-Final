@@ -116,6 +116,7 @@ export interface User {
 export interface Shift {
   id: string;
   tenantId?: string;
+  branchId?: string;
   name: string;
   code: string;
   startTime: string; // e.g. "06:00 AM"
@@ -126,6 +127,7 @@ export interface Shift {
 export interface Seat {
   id: string;
   tenantId?: string;
+  branchId?: string;
   roomId?: string;
   seatCode: string; // e.g. "S-001" or "A-01"
   floor: number;     // 1 or 2
@@ -201,6 +203,7 @@ export interface RoomLayout {
 export interface MembershipPlan {
   id: string;
   tenantId?: string;
+  branchId?: string;
   name: string;
   durationDays: number;
   basePrice: number;

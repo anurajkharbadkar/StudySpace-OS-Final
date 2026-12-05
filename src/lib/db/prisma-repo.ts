@@ -902,6 +902,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const s: Shift = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       name: row.name,
       code: row.code,
       startTime: row.startTime,
@@ -916,6 +917,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const p: MembershipPlan = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       name: row.name,
       durationDays: row.durationDays,
       basePrice: paiseToRupees(row.basePricePaise),
@@ -931,6 +933,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const s: Seat = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       ...(row.roomId ? { roomId: row.roomId } : {}),
       seatCode: row.seatCode,
       floor: row.floor,
@@ -1462,8 +1465,12 @@ async function applyDiffWrites<T extends { id: string }>(
   if (diff.toCreate.length > 0) {
     await delegate.createMany({ data: diff.toCreate, skipDuplicates: true });
   }
-  for (const row of diff.toUpsert) {
-    await delegate.upsert({ where: { id: row.id }, create: row, update: row });
+  if (diff.toUpsert.length > 0) {
+    await Promise.all(
+      diff.toUpsert.map((row) =>
+        delegate.upsert({ where: { id: row.id }, create: row, update: row })
+      )
+    );
   }
 }
 

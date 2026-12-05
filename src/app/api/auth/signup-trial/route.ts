@@ -192,12 +192,14 @@ export async function POST(request: Request) {
       ...s,
       id: `${s.id}-${suffix}`,
       tenantId,
+      branchId: mainBranch.id,
     }));
 
     const starterPlans: MembershipPlan[] = STARTER_PLANS.map((p) => ({
       ...p,
       id: `${p.id}-${suffix}`,
       tenantId,
+      branchId: mainBranch.id,
     }));
 
     const starterSeats: Seat[] = Array.from({ length: 20 }, (_, i) => {

@@ -20,8 +20,21 @@ export async function GET(request: Request) {
     );
   }
 
-  const db = await getDatabase();
-  const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+  let ownerPinConfigured = false;
+  const { isPostgresConfigured } = await import("@/lib/db/adapter");
+  if (isPostgresConfigured()) {
+    const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
+    const tenant = await getPrismaClient().tenant.findUnique({
+      where: { id: sec.tenantId },
+      select: { ownerPinHash: true },
+    });
+    ownerPinConfigured = Boolean(tenant?.ownerPinHash);
+  } else {
+    const db = await getDatabase();
+    const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+    ownerPinConfigured = Boolean(tenant?.ownerPinHash);
+  }
+
   const permissions = resolveEffectivePermissions(
     sec.canonicalRole,
     sec.permissionOverrides
@@ -29,7 +42,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     authenticated: true,
-    ownerPinConfigured: Boolean(tenant?.ownerPinHash),
+    ownerPinConfigured,
     user: {
       id: sec.userId,
       fullName: sec.userName,
