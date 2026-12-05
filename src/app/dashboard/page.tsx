@@ -67,8 +67,14 @@ export default function DashboardPage() {
 
   // Renewal drawer state
   const [selectedStudentForRenewal, setSelectedStudentForRenewal] = useState<Student | null>(null);
-  const [renewPlanId, setRenewPlanId] = useState("plan-monthly");
+  const [renewPlanId, setRenewPlanId] = useState(() => plans[0]?.id || "");
   const [renewMethod, setRenewMethod] = useState<"CASH" | "UPI">("UPI");
+
+  useEffect(() => {
+    if (plans.length > 0 && !plans.some((p) => p.id === renewPlanId)) {
+      setRenewPlanId(plans[0].id);
+    }
+  }, [plans, renewPlanId]);
   const [attentionTab, setAttentionTab] = useState<"EXPIRING" | "DUES">("EXPIRING");
   const [todayReadable, setTodayReadable] = useState("");
 
@@ -136,18 +142,19 @@ export default function DashboardPage() {
   // Recent attendance entries
   const recentAttendance = attendance.slice(0, 6);
 
-  const handleQuickCheckOut = (studentId: string) => {
-    const res = checkOutStudent(studentId);
+  const handleQuickCheckOut = async (studentId: string) => {
+    const res = await checkOutStudent(studentId);
     showToast(res.message, res.success ? "success" : "error");
   };
 
-  const handleConfirmRenewal = () => {
+  const handleConfirmRenewal = async () => {
     if (!selectedStudentForRenewal || !selectedStudentForRenewal.activeMembership) return;
-    const selectedPlan = plans.find((p) => p.id === renewPlanId);
-    const renewAmount = selectedPlan?.basePrice || 1200;
-    const res = renewMembership(
+    const selectedPlan = plans.find((p) => p.id === renewPlanId) || plans[0];
+    if (!selectedPlan) return;
+    const renewAmount = selectedPlan.basePrice || 1200;
+    const res = await renewMembership(
       selectedStudentForRenewal.id,
-      renewPlanId,
+      selectedPlan.id,
       selectedStudentForRenewal.activeMembership.shiftId,
       selectedStudentForRenewal.activeMembership.seatId,
       renewAmount,
@@ -156,6 +163,8 @@ export default function DashboardPage() {
     if (res.success) {
       showToast(`Renewed membership for ${selectedStudentForRenewal.fullName}!`, "success");
       setSelectedStudentForRenewal(null);
+    } else if (res.message) {
+      showToast(res.message, "error");
     }
   };
 
@@ -610,10 +619,7 @@ export default function DashboardPage() {
                 Renewal Duration
               </label>
               <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { id: "plan-monthly", name: "Monthly (30 Days)", pricePaise: 120000 },
-                  { id: "plan-quarterly", name: "Quarterly (90 Days)", pricePaise: 320000 },
-                ].map((p) => (
+                {plans.slice(0, 4).map((p) => (
                   <button
                     key={p.id}
                     type="button"
@@ -624,8 +630,12 @@ export default function DashboardPage() {
                         : "border-[#E2E8F0] hover:border-slate-300 bg-white"
                     }`}
                   >
-                    <p className="text-xs font-semibold">{p.name}</p>
-                    <p className="text-sm font-bold text-[#00A896] mt-0.5">{formatPaise(p.pricePaise)}</p>
+                    <p className="text-xs font-semibold">
+                      {p.name} ({p.durationDays} Days)
+                    </p>
+                    <p className="text-sm font-bold text-[#00A896] mt-0.5 tabular-nums">
+                      {formatPaise(p.basePricePaise ?? p.basePrice * 100)}
+                    </p>
                   </button>
                 ))}
               </div>

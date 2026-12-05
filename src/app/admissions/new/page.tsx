@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -53,9 +53,21 @@ function NewAdmissionContent() {
   });
 
   // Form State: Step 2 (Plan & Shift)
-  const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0].id);
-  const [selectedShiftId, setSelectedShiftId] = useState<string>(shifts[0].id);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || "");
+  const [selectedShiftId, setSelectedShiftId] = useState<string>(shifts[0]?.id || "");
   const [startDate, setStartDate] = useState<string>(new Date().toISOString().split("T")[0]);
+
+  useEffect(() => {
+    if (plans.length > 0 && !plans.some((p) => p.id === selectedPlanId)) {
+      setSelectedPlanId(plans[0].id);
+    }
+  }, [plans, selectedPlanId]);
+
+  useEffect(() => {
+    if (shifts.length > 0 && !shifts.some((s) => s.id === selectedShiftId)) {
+      setSelectedShiftId(shifts[0].id);
+    }
+  }, [shifts, selectedShiftId]);
 
   // Form State: Step 3 (Seat)
   const [selectedSeatId, setSelectedSeatId] = useState<string>(preselectSeatId || "");
@@ -76,7 +88,7 @@ function NewAdmissionContent() {
   // Resolving selected objects
   const plan = plans.find((p) => p.id === selectedPlanId) || plans[0];
   const shift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
-  const totalCharge = plan.basePrice + deposit;
+  const totalCharge = (plan?.basePrice ?? 0) + deposit;
   const paidAmount = customPaidAmount !== null ? customPaidAmount : totalCharge;
 
   // Shift-aware seats for the picker
@@ -86,7 +98,7 @@ function NewAdmissionContent() {
   // Compute End Date
   const computeEndDate = () => {
     const d = new Date(startDate || new Date().toISOString().split("T")[0]);
-    d.setDate(d.getDate() + plan.durationDays);
+    d.setDate(d.getDate() + (plan?.durationDays ?? 30));
     return d.toISOString().split("T")[0];
   };
 
@@ -158,12 +170,17 @@ function NewAdmissionContent() {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
   };
 
-  const handleFinalSubmit = () => {
+  const handleFinalSubmit = async () => {
     setValidationError(null);
     const err1 = validateStep1();
     if (err1) {
       setValidationError(err1);
       setCurrentStep(1);
+      return;
+    }
+    if (!plan || !shift) {
+      setValidationError("Plans and shifts are still loading from the database. Please try again.");
+      setCurrentStep(2);
       return;
     }
     const err3 = validateStep3();
@@ -183,14 +200,14 @@ function NewAdmissionContent() {
         ? `[Goal: ${kycData.academicGoal}] ${kycData.notes || ""}`.trim()
         : kycData.notes;
 
-      const res = admitNewStudent({
+      const res = await admitNewStudent({
         fullName: kycData.fullName.trim(),
         phone: cleanPhone,
         email: generatedEmail,
         kycType: kycData.kycType,
         emergencyContact: kycData.emergencyContact,
-        planId: selectedPlanId,
-        shiftId: selectedShiftId,
+        planId: plan.id,
+        shiftId: shift.id,
         seatId: selectedSeatId,
         startDate,
         fee: plan.basePrice,

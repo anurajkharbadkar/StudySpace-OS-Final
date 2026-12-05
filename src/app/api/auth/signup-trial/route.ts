@@ -7,7 +7,7 @@ import {
   hashPassword,
   signSessionToken,
 } from "@/lib/auth/session";
-import { PLANS, SHIFTS } from "@/lib/mock-data";
+import { STARTER_PLANS, STARTER_SHIFTS } from "@/lib/domain/starter-catalog";
 import type {
   AuditLog,
   Branch,
@@ -188,13 +188,13 @@ export async function POST(request: Request) {
       createdAt: now.toISOString(),
     };
 
-    const starterShifts: Shift[] = SHIFTS.map((s) => ({
+    const starterShifts: Shift[] = STARTER_SHIFTS.map((s) => ({
       ...s,
       id: `${s.id}-${suffix}`,
       tenantId,
     }));
 
-    const starterPlans: MembershipPlan[] = PLANS.map((p) => ({
+    const starterPlans: MembershipPlan[] = STARTER_PLANS.map((p) => ({
       ...p,
       id: `${p.id}-${suffix}`,
       tenantId,

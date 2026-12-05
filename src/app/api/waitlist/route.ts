@@ -44,7 +44,6 @@ export async function POST(request: Request) {
 
     const studentName = body.studentName?.trim();
     const normalizedPhone = normalizeIndianPhone(body.phone || "");
-    const preferredShiftId = body.preferredShiftId?.trim() || "shift-morning";
 
     if (!studentName || !/^[6-9]\d{9}$/.test(normalizedPhone)) {
       return NextResponse.json(
@@ -54,6 +53,11 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
+    const preferredShiftId =
+      body.preferredShiftId?.trim() ||
+      db.shifts.find((s) => (s.tenantId || "tenant-apex") === sec.tenantId)?.id ||
+      db.shifts[0]?.id ||
+      "shift-morning";
     const waitlist = db.waitlist ?? [];
 
     const duplicate = waitlist.find(

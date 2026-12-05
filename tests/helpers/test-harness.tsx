@@ -21,9 +21,7 @@ export function setupStudySpaceHarness() {
     ...hook,
     resetStorage: () => {
       localStorage.clear();
-      act(() => {
-        hook.result.current.resetAllData();
-      });
+      void fetch('/api/reset', { method: 'POST' });
     },
   };
 }

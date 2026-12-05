@@ -121,15 +121,17 @@ export default function StudentsDirectoryPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  const handleRecordPayment = () => {
+  const handleRecordPayment = async () => {
     if (!selectedStudent || paymentAmount <= 0) return;
-    const res = recordPayment(selectedStudent.id, paymentAmount, paymentMethod);
+    const res = await recordPayment(selectedStudent.id, paymentAmount, paymentMethod);
     if (res.success) {
       showToast(`Recorded payment of ${formatPaise(rupeesToPaise(paymentAmount))} for ${selectedStudent.fullName}`, "success");
       setShowPaymentInput(false);
       // Refresh local selected student
       const updated = students.find((s) => s.id === selectedStudent.id);
       if (updated) setSelectedStudent(updated);
+    } else if (res.message) {
+      showToast(res.message, "error");
     }
   };
 

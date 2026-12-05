@@ -1,5 +1,5 @@
 import type { OverstayStatus, Shift } from "@/types";
-import { SHIFTS } from "@/lib/mock-data";
+import { STARTER_SHIFTS } from "./starter-catalog";
 import { CANONICAL_SHIFTS, normalizeShiftCode } from "./shift-collision";
 
 export type { OverstayStatus };
@@ -146,11 +146,11 @@ function parseCheckInMinutes(checkInTime: string, offsetMinutes: number): number
 
 /**
  * Resolves a shift ID, code, or name into a shift time window.
- * Checks provided shifts (or SHIFTS from mock-data) first, then falls back to CANONICAL_SHIFTS.
+ * Checks provided shifts (or STARTER_SHIFTS) first, then falls back to CANONICAL_SHIFTS.
  */
 export function resolveShiftWindow(
   shiftIdOrName?: string,
-  shifts: Shift[] = SHIFTS
+  shifts: Shift[] = STARTER_SHIFTS
 ): OverstayShiftInput {
   if (!shiftIdOrName || typeof shiftIdOrName !== "string" || !shiftIdOrName.trim()) {
     throw new Error("Shift identifier or name is required.");

@@ -49,13 +49,13 @@ const MAX_IDEMPOTENCY_RECORDS = 500;
  */
 export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   if (!raw || typeof raw !== "object") {
-    return createInitialDatabase();
+    return createCleanProductionDatabase();
   }
 
   const input = raw as Partial<StudySpaceDatabase>;
 
   // Normalize plans
-  const rawPlans = Array.isArray(input.plans) ? input.plans : PLANS;
+  const rawPlans = Array.isArray(input.plans) ? input.plans : [];
   const plans: MembershipPlan[] = rawPlans.map((p) => {
     const basePricePaise =
       typeof p.basePricePaise === "number"
@@ -71,7 +71,7 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   });
 
   // Normalize students and active/past memberships
-  const rawStudents = Array.isArray(input.students) ? input.students : INITIAL_STUDENTS;
+  const rawStudents = Array.isArray(input.students) ? input.students : [];
   const students: Student[] = rawStudents.map((s) => {
     let activeMembership: ActiveMembership | undefined = s.activeMembership;
     if (activeMembership) {
@@ -124,7 +124,7 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   });
 
   // Normalize seats
-  const rawSeats = Array.isArray(input.seats) ? input.seats : INITIAL_SEATS;
+  const rawSeats = Array.isArray(input.seats) ? input.seats : [];
   const seats: Seat[] = rawSeats.map((seat) => {
     const balanceDuePaise =
       typeof seat.balanceDuePaise === "number"
@@ -139,7 +139,7 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   });
 
   // Normalize payments (preserves transactionType, originalPaymentId, idempotencyKey)
-  const rawPayments = Array.isArray(input.payments) ? input.payments : INITIAL_PAYMENTS;
+  const rawPayments = Array.isArray(input.payments) ? input.payments : [];
   const payments: PaymentTransaction[] = rawPayments.map((p) => {
     const amountPaise =
       typeof p.amountPaise === "number" ? p.amountPaise : rupeesToPaise(p.amount || 0);
@@ -160,7 +160,7 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   // Normalize daily closings (preserves denominations, breakdowns, user metadata, idempotencyKey)
   const rawClosings = Array.isArray(input.dailyClosings)
     ? input.dailyClosings
-    : INITIAL_DAILY_CLOSINGS;
+    : [];
   const dailyClosings: DailyClosing[] = rawClosings.map((c) => {
     const systemCashPaise =
       typeof c.systemCashPaise === "number"
@@ -189,7 +189,7 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   });
 
   // Normalize expenses
-  const rawExpenses = Array.isArray(input.expenses) ? input.expenses : INITIAL_EXPENSES;
+  const rawExpenses = Array.isArray(input.expenses) ? input.expenses : [];
   const expenses: Expense[] = rawExpenses.map((e) => {
     const amountPaise =
       typeof e.amountPaise === "number" ? e.amountPaise : rupeesToPaise(e.amount || 0);
@@ -205,13 +205,13 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
     ? input.attendance
     : Array.isArray(input.attendances)
       ? input.attendances
-      : INITIAL_ATTENDANCE;
+      : [];
   const attendanceRecords: AttendanceRecord[] = rawAttendance.map((a) => ({
     ...a,
     tenantId: a.tenantId || "tenant-apex",
   }));
 
-  const rawShifts = Array.isArray(input.shifts) ? input.shifts : SHIFTS;
+  const rawShifts = Array.isArray(input.shifts) ? input.shifts : [];
   const shifts: Shift[] = rawShifts.map((sh) => ({
     ...sh,
     tenantId: sh.tenantId || "tenant-apex",
@@ -228,25 +228,14 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
     studentCodes: {},
   };
 
-  const tenants = Array.isArray(input.tenants) ? input.tenants : INITIAL_TENANTS;
-  const users = Array.isArray(input.users) ? input.users : INITIAL_USERS;
+  const tenants = Array.isArray(input.tenants) ? input.tenants : [];
+  const users = Array.isArray(input.users) ? input.users : [];
   const auditLogs: AuditLog[] = Array.isArray(input.auditLogs)
     ? input.auditLogs
-    : INITIAL_AUDIT_LOGS;
+    : [];
   const seatAssignments = Array.isArray(input.seatAssignments) ? input.seatAssignments : [];
   const roomLayouts = Array.isArray(input.roomLayouts) ? input.roomLayouts : [];
-  const lockers = Array.isArray(input.lockers)
-    ? input.lockers
-    : Array.from({ length: 12 }, (_, idx) => ({
-        id: `locker-tenant-apex-${idx + 1}`,
-        tenantId: "tenant-apex",
-        lockerCode: `L-${String(idx + 1).padStart(2, "0")}`,
-        floor: 1,
-        rentPaise: 15000,
-        depositPaise: 20000,
-        status: "AVAILABLE" as const,
-        keyStatus: "AT_DESK" as const,
-      }));
+  const lockers = Array.isArray(input.lockers) ? input.lockers : [];
   const waitlist = Array.isArray(input.waitlist) ? input.waitlist : [];
   const pauseRecords = Array.isArray(input.pauseRecords) ? input.pauseRecords : [];
   const idempotencyRecords: IdempotencyRecord[] = Array.isArray(input.idempotencyRecords)
@@ -355,13 +344,10 @@ function hashInitialPassword(password: string): string {
  * Seeds only the PLATFORM_ADMIN account so new libraries self-onboard via /start-trial.
  */
 export function createCleanProductionDatabase(): StudySpaceDatabase {
-  const platformAdminTemplate = INITIAL_USERS.find(
-    (u) => u.role === "PLATFORM_ADMIN"
-  );
   const platformAdmin = {
-    id: platformAdminTemplate?.id || "usr-platform-admin",
-    email: platformAdminTemplate?.email || "admin@studyspaceos.com",
-    fullName: platformAdminTemplate?.fullName || "Platform Admin",
+    id: "usr-platform-admin",
+    email: "admin@studyspaceos.com",
+    fullName: "Platform Admin",
     role: "PLATFORM_ADMIN" as const,
     tenantId: "platform",
     passwordHash: hashInitialPassword(
@@ -406,12 +392,16 @@ export function createCleanProductionDatabase(): StudySpaceDatabase {
 }
 
 function shouldUsePostgresStore(): boolean {
-  return Boolean(
-    process.env.DATABASE_URL &&
-      process.env.DATABASE_URL.trim() &&
-      !process.env.VITEST &&
-      process.env.NODE_ENV !== "test"
-  );
+  if (process.env.VITEST || process.env.NODE_ENV === "test") {
+    return false;
+  }
+  const hasDbUrl = Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim());
+  if (!hasDbUrl && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "DATABASE_URL is required in production. Local JSON file fallback is disabled."
+    );
+  }
+  return hasDbUrl;
 }
 
 // In-memory cache & timestamp tracking for rehydration
@@ -562,6 +552,9 @@ export async function saveDatabase(
  * Resets database to pristine initial seed data and overwrites Postgres/disk.
  */
 export async function resetDatabase(): Promise<StudySpaceDatabase> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("resetDatabase is disabled in production.");
+  }
   return withMutex(async () => {
     const pristine = createInitialDatabase();
     if (shouldUsePostgresStore()) {
@@ -582,7 +575,7 @@ export async function updateEntity<K extends keyof StudySpaceDatabase>(
   updater: (items: StudySpaceDatabase[K]) => StudySpaceDatabase[K]
 ): Promise<StudySpaceDatabase> {
   return withMutex(async () => {
-    const current = await loadFromDisk();
+    const current = await loadDatabaseInternal();
     const updatedCollection = updater(current[collection]);
 
     const merged: StudySpaceDatabase = {
@@ -599,7 +592,11 @@ export async function updateEntity<K extends keyof StudySpaceDatabase>(
 
     const normalized = normalizeDatabaseRecord(merged);
 
-    await atomicWriteFile(normalized);
+    if (shouldUsePostgresStore()) {
+      await saveDatabaseToPrisma(normalized);
+    } else {
+      await atomicWriteFile(normalized);
+    }
     memoryCache = normalized;
     return normalized;
   });

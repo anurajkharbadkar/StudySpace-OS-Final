@@ -1,5 +1,9 @@
 import { beforeEach, afterEach } from 'vitest';
+import * as mockSeedData from '@/lib/mock-data';
 import { getDatabase, saveDatabase, resetDatabase } from '@/lib/db';
+
+(globalThis as { __STUDYSPACE_TEST_SEED__?: typeof mockSeedData }).__STUDYSPACE_TEST_SEED__ =
+  mockSeedData;
 import { POST as admissionsPostHandler } from '@/app/api/admissions/route';
 import { GET as attendanceGetHandler } from '@/app/api/attendance/route';
 import { POST as checkInPostHandler } from '@/app/api/attendance/check-in/route';

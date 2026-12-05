@@ -161,16 +161,16 @@ export default function AttendanceTerminalPage() {
       attendance.some((a) => a.studentId === matchedStudent.id && a.type === "CHECK_IN")
     : false;
 
-  const handleCheckIn = (studentId: string) => {
-    const res = checkInStudent(studentId);
+  const handleCheckIn = async (studentId: string) => {
+    const res = await checkInStudent(studentId);
     showToast(res.message, res.success ? "success" : "error");
     if (res.success) {
       setSearchQuery("");
     }
   };
 
-  const handleCheckOut = (studentId: string) => {
-    const res = checkOutStudent(studentId);
+  const handleCheckOut = async (studentId: string) => {
+    const res = await checkOutStudent(studentId);
     showToast(res.message, res.success ? "success" : "error");
     if (res.success) {
       setSearchQuery("");

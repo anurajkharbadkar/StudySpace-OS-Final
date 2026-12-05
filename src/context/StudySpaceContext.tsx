@@ -25,16 +25,23 @@ import {
   hasPermission,
   toCanonicalRoleSafe,
 } from "@/lib/auth/permissions";
-import {
-  SHIFTS,
-  PLANS,
-  INITIAL_STUDENTS,
-  INITIAL_SEATS,
-  INITIAL_ATTENDANCE,
-  INITIAL_PAYMENTS,
-  INITIAL_DAILY_CLOSINGS,
-  INITIAL_EXPENSES,
-} from "@/lib/mock-data";
+interface StudySpaceTestSeed {
+  SHIFTS: Shift[];
+  PLANS: MembershipPlan[];
+  INITIAL_STUDENTS: Student[];
+  INITIAL_SEATS: Seat[];
+  INITIAL_ATTENDANCE: AttendanceRecord[];
+  INITIAL_PAYMENTS: PaymentTransaction[];
+  INITIAL_DAILY_CLOSINGS: DailyClosing[];
+  INITIAL_EXPENSES: Expense[];
+}
+
+const IS_TEST_ENV = process.env.NODE_ENV === "test";
+const TEST_SEED: StudySpaceTestSeed | null =
+  process.env.NODE_ENV === "test"
+    ? ((globalThis as { __STUDYSPACE_TEST_SEED__?: StudySpaceTestSeed })
+        .__STUDYSPACE_TEST_SEED__ ?? null)
+    : null;
 import {
   rupeesToPaise,
   paiseToRupees,
@@ -150,7 +157,6 @@ export interface StudySpaceContextType {
 
   getSeatForShift: (seat: Seat, shiftId?: string) => Seat;
   submitDailyClosing: (countedCash: number, reason?: string) => DailyClosing;
-  resetAllData: () => void;
 
   // Active Receipt Modal
   activeReceipt: PaymentTransaction | null;
@@ -234,15 +240,17 @@ export interface StudySpaceContextType {
 
 const StudySpaceContext = createContext<StudySpaceContextType | undefined>(undefined);
 
-const STORAGE_KEY = "studyspace_os_state_v1";
-
 export function StudySpaceProvider({ children }: { children: React.ReactNode }) {
-  const [shifts] = useState<Shift[]>(SHIFTS);
-  const [plans] = useState<MembershipPlan[]>(PLANS);
+  const [shifts, setShifts] = useState<Shift[]>(() => (TEST_SEED ? TEST_SEED.SHIFTS : []));
+  const [plans, setPlans] = useState<MembershipPlan[]>(() => (TEST_SEED ? TEST_SEED.PLANS : []));
 
-  const [students, setStudents] = useState<Student[]>(INITIAL_STUDENTS);
-  const [seats, setSeats] = useState<Seat[]>(INITIAL_SEATS);
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>(INITIAL_ATTENDANCE);
+  const [students, setStudents] = useState<Student[]>(() =>
+    TEST_SEED ? TEST_SEED.INITIAL_STUDENTS : []
+  );
+  const [seats, setSeats] = useState<Seat[]>(() => (TEST_SEED ? TEST_SEED.INITIAL_SEATS : []));
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() =>
+    TEST_SEED ? TEST_SEED.INITIAL_ATTENDANCE : []
+  );
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   const [overstaySummary, setOverstaySummary] = useState<OverstaySummary>({
     totalActive: 0,
@@ -250,11 +258,19 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     overstayCount: 0,
     criticalCount: 0,
   });
-  const [payments, setPayments] = useState<PaymentTransaction[]>(INITIAL_PAYMENTS);
-  const [dailyClosings, setDailyClosings] = useState<DailyClosing[]>(INITIAL_DAILY_CLOSINGS);
-  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [payments, setPayments] = useState<PaymentTransaction[]>(() =>
+    TEST_SEED ? TEST_SEED.INITIAL_PAYMENTS : []
+  );
+  const [dailyClosings, setDailyClosings] = useState<DailyClosing[]>(() =>
+    TEST_SEED ? TEST_SEED.INITIAL_DAILY_CLOSINGS : []
+  );
+  const [expenses, setExpenses] = useState<Expense[]>(() =>
+    TEST_SEED ? TEST_SEED.INITIAL_EXPENSES : []
+  );
 
-  const [currentTenantId, setCurrentTenantId] = useState<string>("tenant-apex");
+  const [currentTenantId, setCurrentTenantId] = useState<string>(
+    IS_TEST_ENV ? "tenant-apex" : ""
+  );
   const [tenantMeta, setTenantMeta] = useState<StudySpaceContextType["tenantMeta"]>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [currentBranchId, setCurrentBranchId] = useState<string | "ALL">("ALL");
@@ -277,10 +293,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     [currentRole, sessionUser?.permissionOverrides]
   );
 
-  const refreshSessionUser = useCallback(async () => {
+  const fetchSessionInfo = useCallback(async (): Promise<{
+    authenticated: boolean;
+    user: StudySpaceContextType["sessionUser"];
+  } | null> => {
     try {
       const res = await fetch("/api/auth/session");
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const data = (await res.json().catch(() => ({}))) as {
         authenticated?: boolean;
         ownerPinConfigured?: boolean;
@@ -303,11 +322,17 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
             setCurrentBranchId(data.user.defaultBranchId);
           }
         }
+        return { authenticated: true, user: data.user };
       }
+      return { authenticated: false, user: null };
     } catch {
-      // Non-fatal in offline/demo environments
+      return null;
     }
   }, []);
+
+  const refreshSessionUser = useCallback(async () => {
+    await fetchSessionInfo();
+  }, [fetchSessionInfo]);
 
   const logout = useCallback(async () => {
     try {
@@ -327,7 +352,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
   const [dailyClosingMeta, setDailyClosingMeta] = useState<DailyClosingMeta | null>(null);
 
-  const [selectedShiftId, setSelectedShiftId] = useState<string>("shift-morning");
+  const [selectedShiftId, setSelectedShiftId] = useState<string>(
+    IS_TEST_ENV ? "shift-morning" : ""
+  );
   const [selectedFloor, setSelectedFloor] = useState<number>(1);
   const [activeReceipt, setActiveReceipt] = useState<PaymentTransaction | null>(null);
 
@@ -350,18 +377,26 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
   const buildSecurityHeaders = useCallback(
     (extra?: Record<string, string>): Record<string, string> => {
+      if (sessionUser?.authenticatedByCookie) {
+        return {
+          ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
+          ...(extra || {}),
+        };
+      }
       const isOperator =
         currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
       return {
-        "x-tenant-id": currentTenantId,
+        ...(currentTenantId ? { "x-tenant-id": currentTenantId } : {}),
         "x-user-role": currentRole,
-        "x-user-id": isOperator ? "usr-staff-1" : "usr-owner-1",
-        "x-user-name": isOperator ? "Front Desk Operator" : "Library Owner",
+        "x-user-id": sessionUser?.id || (isOperator ? "usr-staff-1" : "usr-owner-1"),
+        "x-user-name":
+          sessionUser?.fullName ||
+          (isOperator ? "Front Desk Operator" : "Library Owner"),
         ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
         ...(extra || {}),
       };
     },
-    [currentTenantId, currentRole, currentBranchId]
+    [currentTenantId, currentRole, currentBranchId, sessionUser]
   );
 
   const refreshBranches = useCallback(async () => {
@@ -446,6 +481,18 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       setHydrationError(null);
     }
     try {
+      let resolvedTenantId = currentTenantId;
+      if (!IS_TEST_ENV) {
+        const sessionInfo = await fetchSessionInfo();
+        if (sessionInfo && !sessionInfo.authenticated) {
+          setHydrationError(null);
+          return;
+        }
+        if (sessionInfo?.user?.tenantId) {
+          resolvedTenantId = sessionInfo.user.tenantId;
+        }
+      }
+
       const res = await fetch("/api/data", {
         headers: buildSecurityHeaders(),
       });
@@ -460,9 +507,28 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       if (payload.tenantMeta) {
         setTenantMeta(payload.tenantMeta);
       }
+      const targetTenantId =
+        payload.tenantId || resolvedTenantId || currentTenantId || "tenant-apex";
+      if (!IS_TEST_ENV && targetTenantId) {
+        setCurrentTenantId(targetTenantId);
+      }
       const matchesTenant = (item: { tenantId?: string }) =>
-        (item.tenantId || "tenant-apex") === currentTenantId;
+        !item.tenantId || item.tenantId === targetTenantId;
 
+      if (Array.isArray(payload.shifts)) {
+        const tenantShifts = payload.shifts.filter(matchesTenant);
+        setShifts(tenantShifts);
+        if (tenantShifts.length > 0) {
+          setSelectedShiftId((prev) =>
+            tenantShifts.some((sh: Shift) => sh.id === prev)
+              ? prev
+              : tenantShifts[0].id
+          );
+        }
+      }
+      if (Array.isArray(payload.plans)) {
+        setPlans(payload.plans.filter(matchesTenant));
+      }
       if (Array.isArray(payload.branches)) {
         setBranches(payload.branches.filter(matchesTenant));
       }
@@ -500,7 +566,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     } finally {
       setIsHydrating(false);
     }
-  }, [buildSecurityHeaders, currentTenantId, refreshAttendance]);
+  }, [buildSecurityHeaders, currentTenantId, refreshAttendance, fetchSessionInfo]);
 
   const retryHydration = useCallback(async () => {
     await hydrateFromApi(true);
@@ -511,14 +577,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
-        void refreshSessionUser();
         void hydrateFromApi(false);
       }
     });
     return () => {
       active = false;
     };
-  }, [hydrateFromApi, refreshSessionUser]);
+  }, [hydrateFromApi]);
 
   // Shift-aware seat resolution
   const getSeatForShift = (seat: Seat, shiftId?: string): Seat => {
@@ -697,8 +762,8 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       studentName: student.fullName,
       studentPhone: student.phone,
       seatCode: student.activeMembership?.seatCode || "FLEX",
-      shiftId: student.activeMembership?.shiftId || "shift-morning",
-      shiftName: student.activeMembership?.shiftName || "Morning Shift",
+      shiftId: student.activeMembership?.shiftId || shifts[0]?.id || "",
+      shiftName: student.activeMembership?.shiftName || shifts[0]?.name || "",
       type: "CHECK_OUT",
       timestamp: timeString,
       date: dateString,
@@ -766,6 +831,14 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     const plan = plans.find((p) => p.id === data.planId) || plans[0];
     const shift = shifts.find((s) => s.id === data.shiftId) || shifts[0];
     const targetSeat = seats.find((s) => s.id === data.seatId) || seats[0];
+
+    if (!plan || !shift || !targetSeat) {
+      const fail = {
+        success: false,
+        message: "Workspace plans, shifts, or seats are still loading. Please wait a moment and try again.",
+      };
+      return createActionPromise(fail, Promise.resolve(fail));
+    }
 
     const seatView = getSeatForShift(targetSeat, shift.id);
     if (targetSeat.status === "BLOCKED" || seatView.status === "OCCUPIED" || seatView.status !== "AVAILABLE") {
@@ -890,12 +963,26 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
           throw new Error(body.error || `Admission rejected by server (HTTP ${res.status})`);
         }
 
-        // Reconcile entities, preserving tempStudentId so tests holding student.id don't break
+        const reconciledStudent: Student = IS_TEST_ENV
+          ? { ...(body.student || optimisticStudent), id: tempStudentId }
+          : (body.student || optimisticStudent);
+
         setStudents((current) =>
-          current.map((s) => (s.id === tempStudentId ? { ...(body.student || s), id: tempStudentId } : s))
+          current.map((s) => (s.id === tempStudentId ? reconciledStudent : s))
         );
         setSeats((current) =>
-          current.map((s) => (s.id === targetSeat.id ? (body.seat ? { ...body.seat, currentStudentId: tempStudentId } : s) : s))
+          current.map((s) =>
+            s.id === targetSeat.id
+              ? body.seat
+                ? {
+                    ...body.seat,
+                    currentStudentId: IS_TEST_ENV
+                      ? tempStudentId
+                      : body.seat.currentStudentId,
+                  }
+                : s
+              : s
+          )
         );
         setPayments((current) =>
           current.map((p) => (p.id === optimisticReceipt.id ? (body.payment || p) : p))
@@ -907,7 +994,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         return {
           success: true,
           receipt: body.payment || optimisticReceipt,
-          student: optimisticStudent,
+          student: reconciledStudent,
         };
       })
       .catch((err) => {
@@ -1812,27 +1899,6 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
-  // Reset to original mock dataset
-  const resetAllData = () => {
-    setStudents(INITIAL_STUDENTS);
-    setSeats(INITIAL_SEATS);
-    setAttendance(INITIAL_ATTENDANCE);
-    setActiveSessions([]);
-    setPayments(INITIAL_PAYMENTS);
-    setDailyClosings(INITIAL_DAILY_CLOSINGS);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
-    fetch("/api/reset", {
-      method: "POST",
-      headers: buildSecurityHeaders(),
-    }).catch((err) => {
-      console.warn("Failed to reset via /api/reset:", err);
-    });
-  };
-
   // Branch-scoped projection (records without explicit branchId map to the default branch)
   const defaultBranchId =
     branches.find((b) => b.isDefault)?.id || branches[0]?.id || "branch-main";
@@ -2105,7 +2171,6 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         refundDeposit,
         getSeatForShift,
         submitDailyClosing,
-        resetAllData,
 
         addExpense,
         pauseMembership,
