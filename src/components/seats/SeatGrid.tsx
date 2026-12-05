@@ -181,24 +181,10 @@ export function SeatGrid({
   };
 
   const canvasHeaderLeft = (
-    <div className="flex flex-wrap items-center gap-2 text-xs">
+    <div className="flex items-center gap-2 text-xs">
       <span className="font-bold text-[#0D2137] dark:text-slate-100">
         Floor {floor}
       </span>
-      {zoneCounts.size > 0 ? (
-        Array.from(zoneCounts.entries()).map(([zoneKey, count]) => (
-          <span
-            key={zoneKey}
-            className="text-xs text-[#64748B] dark:text-slate-400 font-medium"
-          >
-            {ZONE_LABELS[zoneKey as keyof typeof ZONE_LABELS] ?? zoneKey} ({count})
-          </span>
-        ))
-      ) : (
-        <span className="text-xs text-[#64748B] dark:text-slate-400 font-medium">
-          {floor === 1 ? "Silent Study Hall" : "Reading Room"}
-        </span>
-      )}
     </div>
   );
 
@@ -258,7 +244,7 @@ export function SeatGrid({
     >
       <div
         data-testid="seat-grid"
-        className="flex flex-wrap items-start gap-8 [--seat-w:58px] sm:[--seat-w:64px]"
+        className="flex flex-wrap items-start gap-4 [--seat-w:54px] sm:[--seat-w:60px]"
       >
         {floorRooms.map((room) => {
           const isActiveRoom = !activeRoomId || activeRoomId === room.id;
@@ -277,7 +263,7 @@ export function SeatGrid({
                   onSelectRoom(room.id);
                 }
               }}
-              className={`rounded-2xl border bg-white/95 dark:bg-slate-900/95 p-3.5 sm:p-4 transition-colors space-y-3 ${
+              className={`rounded-lg border bg-white/95 dark:bg-slate-900/95 p-2.5 sm:p-3 transition-colors space-y-2 ${
                 isEditing && isActiveRoom
                   ? "border-[#00A896] ring-2 ring-[#00A896]/15"
                   : isEditing
@@ -379,16 +365,16 @@ export function SeatGrid({
               </div>
 
               {/* Heatmap Grid */}
-              <div className="inline-flex flex-col gap-2">
+              <div className="inline-flex flex-col gap-1.5">
                 {Array.from({ length: displayRows }, (_, r) => {
                   const rowLabel = String.fromCharCode(65 + (r % 26));
                   return (
-                    <div key={r} className="flex items-center gap-2">
+                    <div key={r} className="flex items-center gap-1.5">
                       <div className="w-4 text-center font-mono text-[11px] font-bold text-[#94A3B8] select-none shrink-0">
                         {rowLabel}
                       </div>
                       <div
-                        className="grid gap-1.5 sm:gap-2"
+                        className="grid gap-1.5"
                         style={{
                           gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
                         }}

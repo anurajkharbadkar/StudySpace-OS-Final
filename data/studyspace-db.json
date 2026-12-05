@@ -62,7 +62,7 @@
       "createdAt": "2026-03-01T00:00:00.000Z"
     },
     {
-      "id": "branch-tenant-apex-1796508113471",
+      "id": "branch-tenant-apex-1796508967745",
       "tenantId": "tenant-apex",
       "name": "Kothrud Branch",
       "code": "KTH",
@@ -76,7 +76,7 @@
       "seatHoldMinutes": 10,
       "isDefault": false,
       "isActive": true,
-      "createdAt": "2026-12-05T22:01:53.471Z"
+      "createdAt": "2026-12-05T22:16:07.745Z"
     }
   ],
   "consentRecords": [],
@@ -2237,23 +2237,23 @@
   ],
   "auditLogs": [
     {
-      "id": "aud-branch-1796508113471-rcobc",
+      "id": "aud-branch-1796508967745-jvdh0",
       "tenantId": "tenant-apex",
       "actorId": "usr-apex-owner",
       "actorName": "Anuraj (Owner)",
       "actorRole": "LIBRARY_OWNER",
       "action": "SETTINGS_UPDATE",
       "entityType": "TENANT",
-      "entityId": "branch-tenant-apex-1796508113471",
+      "entityId": "branch-tenant-apex-1796508967745",
       "details": "Created branch Kothrud Branch (KTH)",
       "afterState": {
-        "branchId": "branch-tenant-apex-1796508113471",
+        "branchId": "branch-tenant-apex-1796508967745",
         "code": "KTH"
       },
-      "timestamp": "2026-12-05T22:01:53.471Z"
+      "timestamp": "2026-12-05T22:16:07.745Z"
     },
     {
-      "id": "aud-cron-1796508112103-z3ror",
+      "id": "aud-cron-1796508966804-74r0s",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2270,10 +2270,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.103Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112103-1y9gx",
+      "id": "aud-cron-1796508966804-bz55k",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2290,10 +2290,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.103Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112103-udndt",
+      "id": "aud-cron-1796508966804-tlu7l",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2310,10 +2310,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.103Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112103-iecn0",
+      "id": "aud-cron-1796508966804-896nf",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2330,10 +2330,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.103Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112103-qlp53",
+      "id": "aud-cron-1796508966804-sxioc",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2350,10 +2350,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.103Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112103-7ur33",
+      "id": "aud-cron-1796508966804-gejp8",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2370,10 +2370,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.103Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112103-yt0gg",
+      "id": "aud-cron-1796508966804-odv57",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2390,10 +2390,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.104Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-cron-1796508112104-rh2u6",
+      "id": "aud-cron-1796508966804-7zkic",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2410,10 +2410,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T22:01:52.104Z"
+      "timestamp": "2026-12-05T22:16:06.804Z"
     },
     {
-      "id": "aud-1796508112100-v59qu",
+      "id": "aud-1796508966800-lybpw",
       "tenantId": "tenant-apex",
       "actorId": "usr-apex-owner",
       "actorName": "Anuraj (Owner)",
@@ -2437,7 +2437,7 @@
         "permissionOverrides": {},
         "sessionsRevoked": true
       },
-      "timestamp": "2026-12-05T22:01:52.100Z"
+      "timestamp": "2026-12-05T22:16:06.800Z"
     },
     {
       "id": "aud-1",
@@ -2474,5 +2474,5 @@
     "receipts": {},
     "studentCodes": {}
   },
-  "lastUpdated": "2026-12-05T22:01:53.471Z"
+  "lastUpdated": "2026-12-05T22:16:07.745Z"
 }

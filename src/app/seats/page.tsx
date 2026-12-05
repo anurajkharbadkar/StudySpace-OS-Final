@@ -908,7 +908,7 @@ export default function SeatMapPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* Unified Module Header */}
       <PageHeader
         title="Seat Matrix"

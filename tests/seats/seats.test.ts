@@ -333,7 +333,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       })
     );
 
-    expect(screen.getByText('Silent Study Hall')).toBeDefined();
+    expect(screen.getByText('Floor 1')).toBeDefined();
     expect(screen.getAllByTestId('seat-card-S-001').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('seat-card-S-002').length).toBeGreaterThan(0);
 

@@ -134,7 +134,7 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
       title={`${seat.seatCode} • ${seat.type} • ${zoneName} • ${statusText}`}
       onClick={() => onClick(seat)}
-      className={`w-full min-h-[46px] h-[46px] rounded-lg border ${borderStyle} flex items-center justify-center px-1.5 font-mono text-xs font-bold tabular-nums tracking-tight transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${heatStyles} ${selectedRing}`}
+      className={`w-full min-h-[44px] h-[44px] rounded-md border ${borderStyle} flex items-center justify-center px-1 font-mono text-xs font-bold tabular-nums tracking-tight transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${heatStyles} ${selectedRing}`}
     >
       <span className="truncate">{seat.seatCode}</span>
     </button>

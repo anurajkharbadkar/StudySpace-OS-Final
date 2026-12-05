@@ -5,7 +5,7 @@ import { ElasticSeatCanvas } from "@/components/seats/ElasticSeatCanvas";
 import { SeatGrid } from "@/components/seats/SeatGrid";
 
 describe("ElasticSeatCanvas & Multi-Room SeatGrid", () => {
-  it("zooms smoothly toward bounds and resets via 100% / Fit controls", () => {
+  it("zooms smoothly toward bounds and resets via Fit controls", () => {
     render(
       <ElasticSeatCanvas headerLeft={<span>Floor 1 Canvas</span>}>
         <div>S-001</div>
@@ -13,23 +13,22 @@ describe("ElasticSeatCanvas & Multi-Room SeatGrid", () => {
     );
 
     const surface = screen.getByTestId("seat-canvas-surface");
-    expect(screen.getByRole("button", { name: /Reset zoom/i }).textContent).toContain("100%");
+    expect(screen.queryByRole("button", { name: /Reset zoom/i })).toBeNull();
     expect(surface.style.transform).toContain("scale(1)");
 
-    // Zoom in stays at 125% cleanly without jumping back mid-inspection
+    // Zoom in stays at 1.25 cleanly without jumping back mid-inspection
     fireEvent.click(screen.getByRole("button", { name: /Zoom in/i }));
-    expect(screen.getByRole("button", { name: /Reset zoom/i }).textContent).toContain("125%");
     expect(surface.style.transform).toContain("scale(1.25)");
 
-    // Clicking Reset returns to 100%
-    fireEvent.click(screen.getByRole("button", { name: /Reset zoom/i }));
-    expect(screen.getByRole("button", { name: /Reset zoom/i }).textContent).toContain("100%");
+    // Clicking Fit returns to scale(1)
+    fireEvent.click(screen.getByRole("button", { name: /Fit canvas/i }));
+    expect(surface.style.transform).toContain("scale(1)");
 
     // Zoom out and double-click canvas to fit
     fireEvent.click(screen.getByRole("button", { name: /Zoom out/i }));
-    expect(screen.getByRole("button", { name: /Reset zoom/i }).textContent).toContain("75%");
+    expect(surface.style.transform).toContain("scale(0.75)");
     fireEvent.doubleClick(screen.getByTestId("seat-canvas"));
-    expect(screen.getByRole("button", { name: /Reset zoom/i }).textContent).toContain("100%");
+    expect(surface.style.transform).toContain("scale(1)");
   });
 
   it("renders multiple rooms on a single floor canvas and exposes inline row/col steppers in edit mode", () => {
