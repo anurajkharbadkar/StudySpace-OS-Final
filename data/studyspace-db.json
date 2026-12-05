@@ -62,7 +62,7 @@
       "createdAt": "2026-03-01T00:00:00.000Z"
     },
     {
-      "id": "branch-tenant-apex-1796504916817",
+      "id": "branch-tenant-apex-1796505250970",
       "tenantId": "tenant-apex",
       "name": "Kothrud Branch",
       "code": "KTH",
@@ -76,7 +76,7 @@
       "seatHoldMinutes": 10,
       "isDefault": false,
       "isActive": true,
-      "createdAt": "2026-12-05T21:08:36.817Z"
+      "createdAt": "2026-12-05T21:14:10.970Z"
     }
   ],
   "consentRecords": [],
@@ -2237,23 +2237,23 @@
   ],
   "auditLogs": [
     {
-      "id": "aud-branch-1796504916817-hwtaa",
+      "id": "aud-branch-1796505250970-il3b9",
       "tenantId": "tenant-apex",
       "actorId": "usr-apex-owner",
       "actorName": "Anuraj (Owner)",
       "actorRole": "LIBRARY_OWNER",
       "action": "SETTINGS_UPDATE",
       "entityType": "TENANT",
-      "entityId": "branch-tenant-apex-1796504916817",
+      "entityId": "branch-tenant-apex-1796505250970",
       "details": "Created branch Kothrud Branch (KTH)",
       "afterState": {
-        "branchId": "branch-tenant-apex-1796504916817",
+        "branchId": "branch-tenant-apex-1796505250970",
         "code": "KTH"
       },
-      "timestamp": "2026-12-05T21:08:36.817Z"
+      "timestamp": "2026-12-05T21:14:10.970Z"
     },
     {
-      "id": "aud-cron-1796504916361-baw76",
+      "id": "aud-cron-1796505249566-53o88",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2270,10 +2270,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-d55ab",
+      "id": "aud-cron-1796505249566-qj5gn",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2290,10 +2290,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-mfrm6",
+      "id": "aud-cron-1796505249566-ok62s",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2310,10 +2310,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-z0ph6",
+      "id": "aud-cron-1796505249566-kedqw",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2330,10 +2330,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-rm3lt",
+      "id": "aud-cron-1796505249566-lj51j",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2350,10 +2350,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-51390",
+      "id": "aud-cron-1796505249566-8zsin",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2370,10 +2370,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-rrxu3",
+      "id": "aud-cron-1796505249566-mnwjf",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2390,10 +2390,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-cron-1796504916361-tlw7p",
+      "id": "aud-cron-1796505249566-8geox",
       "tenantId": "tenant-apex",
       "actorId": "system-lifecycle-cron",
       "actorName": "Lifecycle Scheduler",
@@ -2410,10 +2410,10 @@
         "lifecycleState": "EXPIRED",
         "releasedSeat": true
       },
-      "timestamp": "2026-12-05T21:08:36.361Z"
+      "timestamp": "2026-12-05T21:14:09.566Z"
     },
     {
-      "id": "aud-1796504916357-i58s4",
+      "id": "aud-1796505249562-z0i2r",
       "tenantId": "tenant-apex",
       "actorId": "usr-apex-owner",
       "actorName": "Anuraj (Owner)",
@@ -2437,19 +2437,7 @@
         "permissionOverrides": {},
         "sessionsRevoked": true
       },
-      "timestamp": "2026-12-05T21:08:36.357Z"
-    },
-    {
-      "id": "aud-1796504914515-6sg3t",
-      "tenantId": "tenant-apex",
-      "actorId": "usr-apex-owner",
-      "actorName": "Anuraj (Owner)",
-      "actorRole": "LIBRARY_OWNER",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "SEAT",
-      "entityId": "room-tenant-apex-f1",
-      "details": "Updated visual floor layout for Custom Dragged Floor 1 (Floor 1)",
-      "timestamp": "2026-12-05T21:08:34.515Z"
+      "timestamp": "2026-12-05T21:14:09.562Z"
     },
     {
       "id": "aud-1",
@@ -2477,31 +2465,7 @@
     }
   ],
   "seatAssignments": [],
-  "roomLayouts": [
-    {
-      "id": "room-tenant-apex-f1",
-      "tenantId": "tenant-apex",
-      "name": "Custom Dragged Floor 1",
-      "floor": 1,
-      "rows": 8,
-      "cols": 12,
-      "cells": [
-        {
-          "row": 0,
-          "col": 0,
-          "cellType": "DOOR",
-          "label": "Door"
-        },
-        {
-          "row": 2,
-          "col": 7,
-          "cellType": "SEAT",
-          "seatId": "seat-1"
-        }
-      ],
-      "updatedAt": "2026-12-05T21:08:34.514Z"
-    }
-  ],
+  "roomLayouts": [],
   "lockers": [],
   "waitlist": [],
   "pauseRecords": [],
@@ -2510,5 +2474,5 @@
     "receipts": {},
     "studentCodes": {}
   },
-  "lastUpdated": "2026-12-05T21:08:36.817Z"
+  "lastUpdated": "2026-12-05T21:14:10.970Z"
 }

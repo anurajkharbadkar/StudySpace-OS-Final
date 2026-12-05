@@ -30,6 +30,8 @@ export async function GET(request: Request) {
 
   const db = await getTenantDatabase(sec.tenantId);
   const shiftId = requestedShiftId || db.shifts[0]?.id || "shift-morning";
+  const resolvedShiftCode =
+    db.shifts.find((sh) => sh.id === shiftId)?.code || shiftId;
   const activeMemberships = (db.memberships ?? []).filter(
     (m): m is ActiveMembership =>
       "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
@@ -45,7 +47,7 @@ export async function GET(request: Request) {
   const vacantSeats = candidateSeats.filter((seat) => {
     const check = validateSeatShiftAvailability(
       seat.id,
-      shiftId,
+      resolvedShiftCode,
       startDate,
       endDate,
       activeMemberships,

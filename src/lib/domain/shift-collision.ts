@@ -66,11 +66,11 @@ export function normalizeShiftCode(input: ShiftCode | string): ShiftCode {
     throw new Error("Shift identifier is required");
   }
   const clean = input.trim().toUpperCase().replace(/[\s_-]+/g, "");
-  if (clean === "MORN" || clean === "SHIFTMORNING" || clean === "MORNING") return "MORN";
-  if (clean === "AFTN" || clean === "SHIFTAFTERNOON" || clean === "AFTERNOON") return "AFTN";
-  if (clean === "EVEN" || clean === "SHIFTEVENING" || clean === "EVENING") return "EVEN";
-  if (clean === "NIGHT" || clean === "SHIFTNIGHT" || clean === "NIGHTOWL") return "NIGHT";
-  if (clean === "FULL" || clean === "SHIFTFULLDAY" || clean === "FULLDAY" || clean === "FULLDAYPASS") return "FULL";
+  if (clean === "MORN" || clean.startsWith("SHIFTMORNING") || clean === "MORNING") return "MORN";
+  if (clean === "AFTN" || clean.startsWith("SHIFTAFTERNOON") || clean === "AFTERNOON") return "AFTN";
+  if (clean === "EVEN" || clean.startsWith("SHIFTEVENING") || clean === "EVENING") return "EVEN";
+  if (clean === "NIGHT" || clean.startsWith("SHIFTNIGHT") || clean === "NIGHTOWL") return "NIGHT";
+  if (clean === "FULL" || clean.startsWith("SHIFTFULLDAY") || clean === "FULLDAY" || clean === "FULLDAYPASS") return "FULL";
 
   throw new Error(`Unrecognized shift identifier: "${input}"`);
 }

@@ -243,7 +243,7 @@ export default function SeatMapPage() {
     {
       label: "Vacant Desks",
       value: metrics.available,
-      subLabel: currentShift ? `${currentShift.name} shift` : "Ready to admit",
+      subLabel: currentShift ? currentShift.name : "Ready to admit",
       tone: metrics.available > 0 ? "ok" : "warn",
     },
     {
@@ -1431,6 +1431,7 @@ export default function SeatMapPage() {
                   value={vacantZoneFilter}
                   onChange={(e) => setVacantZoneFilter(e.target.value)}
                   aria-label="Filter vacant seats by zone"
+                  containerClassName="w-full"
                 >
                   <option value="ALL">All Zones on Floor {selectedFloor}</option>
                   {(Object.keys(ZONE_LABELS) as SeatZone[]).map((z) => (
