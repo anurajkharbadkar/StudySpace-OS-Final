@@ -942,7 +942,13 @@ export default function SeatMapPage() {
   ];
 
   return (
-    <div className="space-y-4 pb-16 lg:pb-14">
+    <div
+      className={
+        activeTab === "map" && !isEditing
+          ? "space-y-2.5 -mb-24 lg:-mb-8"
+          : "space-y-4 pb-16 lg:pb-14"
+      }
+    >
       {/* Unified Module Header */}
       <PageHeader
         title="Seat Matrix"
@@ -980,9 +986,9 @@ export default function SeatMapPage() {
       />
 
       {/* Two-Tier Filter Bar (Bar 1: Horizontal Scrollable Dropdowns | Bar 2: Quick Selector Chips) */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         {/* Bar 1: Floor | Shift, Status, Room, Type, Zone */}
-        <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SelectDropdown
             variant="compact"
             value={String(selectedFloor)}

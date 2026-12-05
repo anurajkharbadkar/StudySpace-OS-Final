@@ -314,8 +314,10 @@ export function ElasticSeatCanvas({
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
         onDoubleClick={fitToViewport}
-        className={`relative w-full min-h-[calc(100dvh-280px)] overflow-hidden bg-white dark:bg-slate-950 select-none ${
-          disabledPan ? "touch-pan-y" : "touch-none cursor-grab active:cursor-grabbing"
+        className={`relative w-full overflow-hidden bg-white dark:bg-slate-950 select-none ${
+          disabledPan
+            ? "min-h-[400px] touch-pan-y"
+            : "h-[calc(100dvh-348px)] sm:h-[calc(100dvh-300px)] lg:h-[calc(100dvh-248px)] touch-none cursor-grab active:cursor-grabbing"
         }`}
       >
         <div

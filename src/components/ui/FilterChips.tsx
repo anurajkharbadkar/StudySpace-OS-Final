@@ -37,7 +37,7 @@ export function FilterChips<T extends string | number = string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`relative shrink-0 min-h-[36px] px-3.5 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1 after:inset-x-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${
+            className={`relative shrink-0 min-h-[30px] px-3 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${
               active
                 ? "bg-[#0D2137] text-white dark:bg-[#00A896] dark:text-white"
                 : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0] hover:text-[#0D2137] dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
