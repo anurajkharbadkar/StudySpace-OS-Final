@@ -23,6 +23,7 @@ function NewAdmissionContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const preselectSeatId = searchParams.get("preselectSeat");
+  const preselectShiftId = searchParams.get("preselectShift");
 
   const {
     seats,
@@ -54,7 +55,9 @@ function NewAdmissionContent() {
 
   // Form State: Step 2 (Plan & Shift)
   const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || "");
-  const [selectedShiftId, setSelectedShiftId] = useState<string>(shifts[0]?.id || "");
+  const [selectedShiftId, setSelectedShiftId] = useState<string>(
+    preselectShiftId || shifts[0]?.id || ""
+  );
   const [startDate, setStartDate] = useState<string>(new Date().toISOString().split("T")[0]);
 
   useEffect(() => {

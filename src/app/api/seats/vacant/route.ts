@@ -22,13 +22,14 @@ export async function GET(request: Request) {
   const sec = auth.context;
 
   const { searchParams } = new URL(request.url);
-  const shiftId = searchParams.get("shiftId")?.trim() || "MORN";
+  const requestedShiftId = searchParams.get("shiftId")?.trim();
   const startDate = searchParams.get("startDate")?.trim() || getIstTodayDate();
   const endDate = searchParams.get("endDate")?.trim() || startDate;
   const floorParam = searchParams.get("floor");
   const zoneParam = searchParams.get("zone")?.trim();
 
   const db = await getTenantDatabase(sec.tenantId);
+  const shiftId = requestedShiftId || db.shifts[0]?.id || "shift-morning";
   const activeMemberships = (db.memberships ?? []).filter(
     (m): m is ActiveMembership =>
       "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m

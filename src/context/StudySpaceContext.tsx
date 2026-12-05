@@ -598,13 +598,20 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       return seat;
     }
 
+    const isFullDayShift = (id?: string) => {
+      if (!id) return false;
+      if (id === "shift-fullday" || id.startsWith("shift-fullday-")) return true;
+      const matched = shifts.find((sh) => sh.id === id);
+      return matched?.code === "FULL";
+    };
+
     const student = students.find(
       (s) =>
         s.activeMembership &&
         s.activeMembership.seatId === seat.id &&
         (s.activeMembership.shiftId === targetShiftId ||
-          s.activeMembership.shiftId === "shift-fullday" ||
-          targetShiftId === "shift-fullday")
+          isFullDayShift(s.activeMembership.shiftId) ||
+          isFullDayShift(targetShiftId))
     );
 
     if (student && student.activeMembership) {
@@ -624,8 +631,8 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
     if (seat.currentStudentName) {
       if (
-        seat.currentShiftId === "shift-fullday" ||
-        targetShiftId === "shift-fullday" ||
+        isFullDayShift(seat.currentShiftId) ||
+        isFullDayShift(targetShiftId) ||
         !seat.currentShiftId ||
         seat.currentShiftId === targetShiftId
       ) {

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import {
   SlidersHorizontal,
   Save,
@@ -17,9 +18,16 @@ import {
   Calendar,
   Plus,
   Trash2,
+  ArrowRight,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
-import type { LayoutCellType, RoomLayout, Seat } from "@/types";
+import type {
+  LayoutCellType,
+  RoomLayout,
+  Seat,
+  SeatZone,
+  SeatingType,
+} from "@/types";
 import { SeatStatusFilterType } from "@/components/seats/SeatFilterBar";
 import { SeatGrid } from "@/components/seats/SeatGrid";
 import { SeatDetailModal } from "@/components/seats/SeatDetailModal";
@@ -27,16 +35,32 @@ import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
 import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
 import { LockersAndWaitlistPanel } from "@/components/seats/LockersAndWaitlistPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SummaryBar, SummaryBarItem } from "@/components/ui/SummaryBar";
+import { FilterChips } from "@/components/ui/FilterChips";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Drawer } from "@/components/ui/Drawer";
 import { useSheetDragToDismiss } from "@/components/ui/useSheetDragToDismiss";
-import { deriveDefaultRoomLayoutFromSeats } from "@/lib/domain/seat-layout";
+import {
+  deriveDefaultRoomLayoutFromSeats,
+  ZONE_LABELS,
+} from "@/lib/domain/seat-layout";
+
+type SeatMetaUpdate = {
+  id: string;
+  seatCode?: string;
+  zone?: SeatZone;
+  type?: SeatingType;
+  isActive?: boolean;
+};
 
 export default function SeatMapPage() {
   const {
     seats,
     shifts,
     students,
+    activeSessions,
     selectedShiftId,
     setSelectedShiftId,
     selectedFloor,
@@ -53,27 +77,38 @@ export default function SeatMapPage() {
 
   const [activeTab, setActiveTab] = useState<"map" | "lockers" | "waitlist">("map");
   const [statusFilter, setStatusFilter] = useState<SeatStatusFilterType>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [inspectedSeatId, setInspectedSeatId] = useState<string | null>(null);
   const [isReassignOpen, setIsReassignOpen] = useState(false);
   const [isMaintenanceOpen, setIsMaintenanceOpen] = useState(false);
 
   const [layouts, setLayouts] = useState<RoomLayout[]>([]);
-  const [floors, setFloors] = useState<number[]>([1, 2]);
+  const [floors, setFloors] = useState<number[]>([1]);
   const [isEditing, setIsEditing] = useState(false);
   const [draftLayouts, setDraftLayouts] = useState<RoomLayout[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [draftNewSeats, setDraftNewSeats] = useState<Seat[]>([]);
-  const [draftSeatUpdates, setDraftSeatUpdates] = useState<
-    Array<{ id: string; isActive?: boolean }>
-  >([]);
-  const [activeBrush, setActiveBrush] = useState<"MOVE" | LayoutCellType | "CLEAR">("MOVE");
+  const [draftSeatUpdates, setDraftSeatUpdates] = useState<SeatMetaUpdate[]>([]);
+  const [activeBrush, setActiveBrush] = useState<"MOVE" | LayoutCellType | "CLEAR">(
+    "MOVE"
+  );
+  const [editingSeatMeta, setEditingSeatMeta] = useState<Seat | null>(null);
+  const [metaSeatCode, setMetaSeatCode] = useState("");
+  const [metaZone, setMetaZone] = useState<SeatZone>("AC_SILENT");
+  const [metaType, setMetaType] = useState<SeatingType>("DEDICATED");
+
   const [showQuickGen, setShowQuickGen] = useState(false);
   const [genRows, setGenRows] = useState(5);
   const [genCols, setGenCols] = useState(8);
   const [isSavingLayout, setIsSavingLayout] = useState(false);
-  const [vacantDate, setVacantDate] = useState<string>("2026-12-02");
+
+  const [vacantStartDate, setVacantStartDate] = useState<string>("2026-12-06");
+  const [vacantEndDate, setVacantEndDate] = useState<string>("2026-12-06");
+  const [vacantZoneFilter, setVacantZoneFilter] = useState<string>("ALL");
   useEffect(() => {
-    setVacantDate(new Date().toISOString().slice(0, 10));
+    const today = new Date().toISOString().slice(0, 10);
+    setVacantStartDate(today);
+    setVacantEndDate(today);
   }, []);
   const [showVacantFinder, setShowVacantFinder] = useState(false);
   const vacantSheetDrag = useSheetDragToDismiss(showVacantFinder, () =>
@@ -81,36 +116,60 @@ export default function SeatMapPage() {
   );
   const [vacantResult, setVacantResult] = useState<{
     vacantCount: number;
-    codes: string[];
+    seats: Array<{ id: string; seatCode: string; floor: number; zone?: SeatZone }>;
   } | null>(null);
   const [isCheckingVacant, setIsCheckingVacant] = useState(false);
 
   const handleFindVacant = useCallback(async () => {
     setIsCheckingVacant(true);
     try {
-      const res = await fetch(
-        `/api/seats/vacant?shiftId=${encodeURIComponent(selectedShiftId)}&startDate=${encodeURIComponent(vacantDate)}&endDate=${encodeURIComponent(vacantDate)}&floor=${selectedFloor}`,
-        {
-          headers: {
-            "x-tenant-id": currentTenantId,
-            "x-user-role": currentRole,
-          },
-        }
-      );
+      const effectiveEnd =
+        vacantEndDate >= vacantStartDate ? vacantEndDate : vacantStartDate;
+      const params = new URLSearchParams({
+        shiftId: selectedShiftId,
+        startDate: vacantStartDate,
+        endDate: effectiveEnd,
+        floor: String(selectedFloor),
+      });
+      if (vacantZoneFilter !== "ALL") {
+        params.set("zone", vacantZoneFilter);
+      }
+      const res = await fetch(`/api/seats/vacant?${params.toString()}`, {
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+      });
       if (res.ok) {
         const data = (await res.json()) as {
           vacantCount: number;
-          vacantSeats: Array<{ seatCode: string }>;
+          vacantSeats: Array<{
+            id: string;
+            seatCode: string;
+            floor: number;
+            zone?: SeatZone;
+          }>;
         };
         setVacantResult({
           vacantCount: data.vacantCount,
-          codes: data.vacantSeats.map((s) => s.seatCode),
+          seats: data.vacantSeats,
         });
+      } else {
+        showToast("Could not check vacant seats.", "error");
       }
     } finally {
       setIsCheckingVacant(false);
     }
-  }, [selectedShiftId, vacantDate, selectedFloor, currentTenantId, currentRole]);
+  }, [
+    selectedShiftId,
+    vacantStartDate,
+    vacantEndDate,
+    selectedFloor,
+    vacantZoneFilter,
+    currentTenantId,
+    currentRole,
+    showToast,
+  ]);
 
   useEffect(() => {
     if (!showVacantFinder) return;
@@ -122,14 +181,89 @@ export default function SeatMapPage() {
   }, [showVacantFinder]);
 
   const currentShift = shifts.find((sh) => sh.id === selectedShiftId) || shifts[0];
-  const rawFloorSeats = seats.filter((s) => s.floor === selectedFloor);
-  const floorSeats = [
-    ...rawFloorSeats.map((s) => getSeatForShift(s, selectedShiftId)),
-    ...draftNewSeats.filter((s) => s.floor === selectedFloor),
+
+  // Apply draft seat property updates locally while editing
+  const mergedSeats = useMemo(() => {
+    const updateMap = new Map(draftSeatUpdates.map((u) => [u.id, u]));
+    return [
+      ...seats.map((s) => {
+        const u = updateMap.get(s.id);
+        return u ? { ...s, ...u } : s;
+      }),
+      ...draftNewSeats.map((s) => {
+        const u = updateMap.get(s.id);
+        return u ? { ...s, ...u } : s;
+      }),
+    ];
+  }, [seats, draftNewSeats, draftSeatUpdates]);
+
+  const rawFloorSeats = mergedSeats.filter(
+    (s) => s.floor === selectedFloor && s.isActive !== false
+  );
+  const floorSeats = rawFloorSeats.map((s) =>
+    getSeatForShift(s, selectedShiftId)
+  );
+
+  const liveCheckedInStudentIds = useMemo(
+    () => new Set(activeSessions.map((sess) => sess.studentId)),
+    [activeSessions]
+  );
+
+  // Operational metrics for SummaryBar & FilterChips
+  const metrics = useMemo(() => {
+    const total = floorSeats.length;
+    const available = floorSeats.filter((s) => s.status === "AVAILABLE").length;
+    const occupied = floorSeats.filter((s) => s.status === "OCCUPIED").length;
+    const expiring = floorSeats.filter((s) => s.status === "EXPIRING").length;
+    const blocked = floorSeats.filter((s) => s.status === "BLOCKED").length;
+    const filled = occupied + expiring;
+    const occupancyPct = total > 0 ? Math.round((filled / total) * 100) : 0;
+    const inHallNow = floorSeats.filter(
+      (s) => s.currentStudentId && liveCheckedInStudentIds.has(s.currentStudentId)
+    ).length;
+
+    return {
+      total,
+      available,
+      occupied,
+      expiring,
+      blocked,
+      filled,
+      occupancyPct,
+      inHallNow,
+    };
+  }, [floorSeats, liveCheckedInStudentIds]);
+
+  const summaryItems: SummaryBarItem[] = [
+    {
+      label: `Floor ${selectedFloor} Occupancy`,
+      value: `${metrics.occupancyPct}%`,
+      subLabel: `${metrics.filled} of ${metrics.total} desks assigned`,
+    },
+    {
+      label: "Vacant Desks",
+      value: metrics.available,
+      subLabel: currentShift ? `${currentShift.name} shift` : "Ready to admit",
+      tone: metrics.available > 0 ? "ok" : "warn",
+    },
+    {
+      label: "Expiring / Dues",
+      value: metrics.expiring,
+      subLabel: metrics.expiring > 0 ? "Needs follow-up" : "All clear",
+      tone: metrics.expiring > 0 ? "warn" : "default",
+    },
+    {
+      label: "In Hall Now",
+      value: metrics.inHallNow,
+      subLabel:
+        metrics.blocked > 0
+          ? `${metrics.blocked} under maintenance`
+          : "Live check-ins",
+    },
   ];
 
   const inspectedRawSeat = inspectedSeatId
-    ? seats.find((s) => s.id === inspectedSeatId)
+    ? mergedSeats.find((s) => s.id === inspectedSeatId)
     : null;
   const inspectedSeat = inspectedRawSeat
     ? getSeatForShift(inspectedRawSeat, selectedShiftId)
@@ -139,7 +273,8 @@ export default function SeatMapPage() {
     ? students.find((st) => st.id === inspectedSeat.currentStudentId)
     : undefined;
 
-  const availableTargetSeats = seats
+  const availableTargetSeats = mergedSeats
+    .filter((s) => s.isActive !== false)
     .map((s) => getSeatForShift(s, selectedShiftId))
     .filter((s) => s.status === "AVAILABLE");
 
@@ -174,7 +309,11 @@ export default function SeatMapPage() {
   }, [loadLayouts]);
 
   const availableFloors = Array.from(
-    new Set([...floors, ...layouts.map((l) => l.floor), ...seats.map((s) => s.floor)])
+    new Set([
+      ...floors,
+      ...layouts.map((l) => l.floor),
+      ...seats.filter((s) => s.isActive !== false).map((s) => s.floor),
+    ])
   )
     .filter((f) => f >= 1)
     .sort((a, b) => a - b);
@@ -208,6 +347,48 @@ export default function SeatMapPage() {
     setDraftNewSeats([]);
     setDraftSeatUpdates([]);
     setShowQuickGen(false);
+    setEditingSeatMeta(null);
+  };
+
+  const handleOpenEditSeatMeta = (seat: Seat) => {
+    setEditingSeatMeta(seat);
+    setMetaSeatCode(seat.seatCode);
+    setMetaZone(seat.zone ?? "AC_SILENT");
+    setMetaType(seat.type);
+  };
+
+  const handleApplySeatMeta = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSeatMeta) return;
+    const trimmedCode = metaSeatCode.trim().toUpperCase();
+    if (!trimmedCode) {
+      showToast("Seat code cannot be empty.", "warning");
+      return;
+    }
+
+    const isNewDraftSeat = draftNewSeats.some((s) => s.id === editingSeatMeta.id);
+    if (isNewDraftSeat) {
+      setDraftNewSeats((prev) =>
+        prev.map((s) =>
+          s.id === editingSeatMeta.id
+            ? { ...s, seatCode: trimmedCode, zone: metaZone, type: metaType }
+            : s
+        )
+      );
+    } else {
+      setDraftSeatUpdates((prev) => {
+        const existing = prev.find((u) => u.id === editingSeatMeta.id);
+        const next: SeatMetaUpdate = {
+          ...(existing ?? { id: editingSeatMeta.id }),
+          seatCode: trimmedCode,
+          zone: metaZone,
+          type: metaType,
+        };
+        return [...prev.filter((u) => u.id !== editingSeatMeta.id), next];
+      });
+    }
+
+    setEditingSeatMeta(null);
   };
 
   const handleMoveOrSwapCell = (
@@ -275,8 +456,14 @@ export default function SeatMapPage() {
       if (!existing) return;
       if (existing.seatId) {
         const seatObj = floorSeats.find((s) => s.id === existing.seatId);
-        if (seatObj && (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")) {
-          showToast("Cannot remove an occupied seat. Reassign student first.", "warning");
+        if (
+          seatObj &&
+          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
+        ) {
+          showToast(
+            "Cannot remove an occupied seat. Reassign student first.",
+            "warning"
+          );
           return;
         }
         setDraftSeatUpdates((prev) => [
@@ -300,8 +487,16 @@ export default function SeatMapPage() {
     if (activeBrush === "SEAT") {
       if (existing?.cellType === "SEAT") return;
       const rowChar = String.fromCharCode(65 + (row % 26));
-      const roomIndex = Math.max(1, draftLayouts.findIndex((r) => r.id === roomId) + 1);
-      const prefix = roomIndex > 1 ? `R${roomIndex}-` : selectedFloor > 1 ? `F${selectedFloor}-` : "";
+      const roomIndex = Math.max(
+        1,
+        draftLayouts.findIndex((r) => r.id === roomId) + 1
+      );
+      const prefix =
+        roomIndex > 1
+          ? `R${roomIndex}-`
+          : selectedFloor > 1
+          ? `F${selectedFloor}-`
+          : "";
       const seatCode = `${prefix}${rowChar}${String(col + 1).padStart(2, "0")}`;
       const newSeat: Seat = {
         id: `seat-${currentTenantId}-f${selectedFloor}-${Date.now()}-${row}-${col}`,
@@ -309,6 +504,7 @@ export default function SeatMapPage() {
         roomId: targetRoom.id,
         seatCode,
         floor: selectedFloor,
+        zone: "AC_SILENT",
         rowIndex: row,
         colIndex: col,
         rowLabel: rowChar,
@@ -345,8 +541,14 @@ export default function SeatMapPage() {
 
     if (existing?.seatId) {
       const seatObj = floorSeats.find((s) => s.id === existing.seatId);
-      if (seatObj && (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")) {
-        showToast("Move occupied seat before placing a landmark here.", "warning");
+      if (
+        seatObj &&
+        (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
+      ) {
+        showToast(
+          "Move occupied seat before placing a landmark here.",
+          "warning"
+        );
         return;
       }
     }
@@ -395,13 +597,21 @@ export default function SeatMapPage() {
     for (const c of cellsInRow) {
       if (c.seatId) {
         const seatObj = floorSeats.find((s) => s.id === c.seatId);
-        if (seatObj && (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")) {
-          showToast("Cannot remove row containing an occupied seat.", "warning");
+        if (
+          seatObj &&
+          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
+        ) {
+          showToast(
+            "Cannot remove row containing an occupied seat.",
+            "warning"
+          );
           return;
         }
       }
     }
-    const removedSeatIds = cellsInRow.map((c) => c.seatId).filter((id): id is string => Boolean(id));
+    const removedSeatIds = cellsInRow
+      .map((c) => c.seatId)
+      .filter((id): id is string => Boolean(id));
     if (removedSeatIds.length > 0) {
       setDraftSeatUpdates((prev) => [
         ...prev.filter((u) => !removedSeatIds.includes(u.id)),
@@ -437,13 +647,21 @@ export default function SeatMapPage() {
     for (const c of cellsInCol) {
       if (c.seatId) {
         const seatObj = floorSeats.find((s) => s.id === c.seatId);
-        if (seatObj && (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")) {
-          showToast("Cannot remove column containing an occupied seat.", "warning");
+        if (
+          seatObj &&
+          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
+        ) {
+          showToast(
+            "Cannot remove column containing an occupied seat.",
+            "warning"
+          );
           return;
         }
       }
     }
-    const removedSeatIds = cellsInCol.map((c) => c.seatId).filter((id): id is string => Boolean(id));
+    const removedSeatIds = cellsInCol
+      .map((c) => c.seatId)
+      .filter((id): id is string => Boolean(id));
     if (removedSeatIds.length > 0) {
       setDraftSeatUpdates((prev) => [
         ...prev.filter((u) => !removedSeatIds.includes(u.id)),
@@ -493,7 +711,10 @@ export default function SeatMapPage() {
       await loadLayouts();
       setDraftLayouts((prev) => [...prev, data.layout!]);
       setActiveRoomId(data.layout.id);
-      showToast(`Added ${data.layout.name} to Floor ${selectedFloor}.`, "success");
+      showToast(
+        `Added ${data.layout.name} to Floor ${selectedFloor}.`,
+        "success"
+      );
     } finally {
       setIsSavingLayout(false);
     }
@@ -641,9 +862,10 @@ export default function SeatMapPage() {
       setActiveRoomId(null);
       setDraftNewSeats([]);
       setDraftSeatUpdates([]);
+      setEditingSeatMeta(null);
       showToast(`Floor ${selectedFloor} layout saved.`, "success");
     } catch {
-      showToast("Network error while saving layout.", "error");
+      showToast("Unable to save floor layout right now.", "error");
     } finally {
       setIsSavingLayout(false);
     }
@@ -695,23 +917,28 @@ export default function SeatMapPage() {
 
   const handleConfirmReassign = (studentId: string, newSeatId: string) => {
     const res = reassignSeat(studentId, newSeatId);
-    if (res.success) {
-      showToast(res.message);
-      setIsReassignOpen(false);
-      setInspectedSeatId(newSeatId);
-    }
+    void Promise.resolve(res).then((finalRes) => {
+      if (finalRes.success) {
+        showToast(finalRes.message, "success");
+        setIsReassignOpen(false);
+        setInspectedSeatId(newSeatId);
+      } else {
+        showToast(finalRes.message || "Could not reassign seat.", "error");
+      }
+    });
     return res;
   };
 
   const handleToggleMaintenance = (seatId: string, reason?: string) => {
-    toggleSeatMaintenance(seatId, reason);
-    const target = seats.find((s) => s.id === seatId);
-    if (target?.status === "BLOCKED") {
-      showToast(`Unblocked Seat ${target.seatCode}.`);
-    } else {
-      showToast(`Blocked Seat ${target?.seatCode || seatId} for maintenance.`);
-    }
-    setIsMaintenanceOpen(false);
+    const res = toggleSeatMaintenance(seatId, reason);
+    void Promise.resolve(res).then((finalRes) => {
+      if (finalRes.success) {
+        showToast(finalRes.message, "success");
+        setIsMaintenanceOpen(false);
+      } else {
+        showToast(finalRes.message || "Could not update seat status.", "error");
+      }
+    });
   };
 
   const editTools: Array<{
@@ -719,7 +946,7 @@ export default function SeatMapPage() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: "MOVE", label: "Drag / Move", icon: Move },
+    { id: "MOVE", label: "Move / Edit", icon: Move },
     { id: "SEAT", label: "+ Seat", icon: Armchair },
     { id: "DOOR", label: "Door", icon: DoorOpen },
     { id: "RECEPTION", label: "Desk", icon: Monitor },
@@ -732,17 +959,17 @@ export default function SeatMapPage() {
     <div className="space-y-5">
       {/* Unified Module Header */}
       <PageHeader
-        title="Seat Map"
+        title="Seat Matrix"
         icon={Grid3X3}
         actions={
           <>
             {!isEditing && (
               <SegmentedControl
-                ariaLabel="Select seat map view"
+                ariaLabel="Select seat matrix section"
                 value={activeTab}
                 onChange={(t) => setActiveTab(t)}
                 options={[
-                  { value: "map", label: "Map" },
+                  { value: "map", label: "Floor Map" },
                   { value: "lockers", label: "Lockers" },
                   { value: "waitlist", label: "Waitlist" },
                 ]}
@@ -753,23 +980,25 @@ export default function SeatMapPage() {
               !isEditing &&
               (hasUserPermission("SEAT_LAYOUT_EDIT") ||
                 hasUserPermission("SETTINGS_MODIFY")) && (
-              <button
-                type="button"
-                onClick={handleStartEdit}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#0D2137] text-xs font-semibold cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A896]" />
-                <span>Customize</span>
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={handleStartEdit}
+                  className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A896]" />
+                  <span>Customize</span>
+                </button>
+              )}
           </>
         }
       />
 
-      {/* Compact 2-Row Filter Strip */}
-      <div className="space-y-2">
-        {/* Row 1 on mobile: Floor + Status + Vacant Date toggle; single wrap row on sm+ */}
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
+      {/* Calm Operational Summary Bar */}
+      {activeTab === "map" && !isEditing && <SummaryBar items={summaryItems} />}
+
+      {/* Context Controls + Search + Status FilterChips */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <SegmentedControl
             ariaLabel="Select floor"
             value={selectedFloor}
@@ -781,128 +1010,86 @@ export default function SeatMapPage() {
             }))}
           />
 
-          <div className="flex items-center gap-2 sm:hidden">
-            {activeTab === "map" && !isEditing && (
-              <>
-                <SelectDropdown
-                  variant="compact"
-                  value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as SeatStatusFilterType)
-                  }
-                  aria-label="Filter seat status"
-                  containerClassName="shrink-0"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="AVAILABLE">Available</option>
-                  <option value="OCCUPIED">Occupied</option>
-                  <option value="EXPIRING">Expiring</option>
-                  <option value="MAINTENANCE">Blocked</option>
-                </SelectDropdown>
-                <button
-                  type="button"
-                  onClick={() => setShowVacantFinder((v) => !v)}
-                  aria-expanded={showVacantFinder}
-                  aria-label="Toggle vacant slot date finder"
-                  title="Find vacant seats by date"
-                  className={`min-h-[44px] w-[44px] flex items-center justify-center rounded-xl border shadow-2xs transition-colors cursor-pointer shrink-0 ${
-                    showVacantFinder || vacantResult
-                      ? "border-[#00A896] bg-[#E6F7F5] text-[#00A896]"
-                      : "border-[#E2E8F0] bg-white text-slate-600"
-                  }`}
-                >
-                  <Calendar className="w-4 h-4" />
-                </button>
-              </>
-            )}
-          </div>
-
           <SelectDropdown
             variant="compact"
             value={selectedShiftId}
             onChange={(e) => setSelectedShiftId(e.target.value)}
             aria-label="Select shift"
-            containerClassName="w-full sm:w-auto"
+            containerClassName="w-full sm:w-auto sm:min-w-[230px]"
           >
             {shifts.map((sh) => (
               <option key={sh.id} value={sh.id}>
-                {sh.name} ({sh.startTime} - {sh.endTime})
+                {sh.name} ({sh.startTime} – {sh.endTime})
               </option>
             ))}
           </SelectDropdown>
 
           {activeTab === "map" && !isEditing && (
-            <SelectDropdown
-              variant="compact"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as SeatStatusFilterType)
-              }
-              aria-label="Filter seat status"
-              containerClassName="hidden sm:block shrink-0"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="AVAILABLE">Available</option>
-              <option value="OCCUPIED">Occupied</option>
-              <option value="EXPIRING">Expiring</option>
-              <option value="MAINTENANCE">Blocked</option>
-            </SelectDropdown>
-          )}
-
-          {/* Desktop inline Vacant-Slot Finder */}
-          {activeTab === "map" && !isEditing && (
-            <div className="hidden sm:flex items-center gap-2">
-              <input
-                type="date"
-                aria-label="Vacant slot date"
-                value={vacantDate}
-                onChange={(e) => setVacantDate(e.target.value)}
-                className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-mono text-[#0D2137] focus:outline-hidden focus:border-[#00A896]"
+            <>
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search seat code or student..."
+                className="flex-1 min-w-[200px]"
+                endAdornment={
+                  searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="text-xs font-semibold text-[#64748B] hover:text-[#0D2137] px-2 py-1 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  ) : undefined
+                }
               />
+
               <button
                 type="button"
-                disabled={isCheckingVacant}
-                onClick={() => void handleFindVacant()}
-                className="h-[38px] px-3.5 rounded-xl border border-[#00A896] bg-white text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                onClick={() => setShowVacantFinder(true)}
+                className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00A896] hover:text-[#008F80] text-[#0D2137] dark:text-slate-100 text-xs font-semibold transition-colors cursor-pointer shrink-0"
               >
-                {isCheckingVacant ? "Checking..." : "Find Vacant"}
+                <Calendar className="w-4 h-4 text-[#00A896]" />
+                <span>Find Vacant</span>
               </button>
-            </div>
+            </>
           )}
         </div>
+
+        {activeTab === "map" && !isEditing && (
+          <FilterChips
+            ariaLabel="Filter seats by status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: "ALL", label: "All Desks", count: metrics.total },
+              {
+                value: "AVAILABLE",
+                label: "Available",
+                count: metrics.available,
+              },
+              { value: "OCCUPIED", label: "Occupied", count: metrics.occupied },
+              { value: "EXPIRING", label: "Expiring", count: metrics.expiring },
+              {
+                value: "MAINTENANCE",
+                label: "Blocked",
+                count: metrics.blocked,
+              },
+            ]}
+          />
+        )}
       </div>
 
-      {vacantResult && activeTab === "map" && !isEditing && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-[#E6F7F5] border border-[#99E2D8] text-xs text-[#006B60] flex flex-wrap items-center justify-between gap-2">
-          <span>
-            <strong>{vacantResult.vacantCount}</strong> vacant seat(s) on{" "}
-            <span className="font-mono">{vacantDate}</span>:{" "}
-            <span className="font-mono">
-              {vacantResult.codes.slice(0, 12).join(", ")}
-              {vacantResult.codes.length > 12 ? ` +${vacantResult.codes.length - 12} more` : ""}
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setVacantResult(null)}
-            className="font-semibold underline cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Clean Dual-Bar Floor Studio Toolbar (Single-row scrollable dock on mobile) */}
+      {/* Floor Layout Studio Toolbar (Customize Mode Only) */}
       {isEditing && (
-        <div className="bg-white rounded-2xl border border-[#00A896]/40 p-3 space-y-2.5 text-xs shadow-2xs">
-          {/* Row 1: Floor & Room Actions + Cancel / Save */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-            <div className="flex flex-wrap items-center gap-1.5">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#00A896]/50 p-3.5 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9] dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={isSavingLayout}
                 onClick={() => void handleAddRoom()}
-                className="min-h-[38px] px-2.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0D2137] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[38px] px-3 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-[#00A896]" />
                 <span>Add Room</span>
@@ -911,7 +1098,7 @@ export default function SeatMapPage() {
                 type="button"
                 disabled={isSavingLayout}
                 onClick={() => void handleAddFloor()}
-                className="min-h-[38px] px-2.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0D2137] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[38px] px-3 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-[#00A896]" />
                 <span>Add Floor</span>
@@ -921,7 +1108,7 @@ export default function SeatMapPage() {
                   type="button"
                   disabled={isSavingLayout}
                   onClick={() => void handleDeleteFloor()}
-                  className="min-h-[38px] px-2.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[38px] px-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Floor {selectedFloor}</span>
@@ -933,7 +1120,7 @@ export default function SeatMapPage() {
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="min-h-[38px] inline-flex items-center gap-1 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1 px-3 rounded-lg border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] font-semibold cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Cancel</span>
@@ -950,7 +1137,6 @@ export default function SeatMapPage() {
             </div>
           </div>
 
-          {/* Row 2: Single-Line Horizontal Scrollable Tool Dock (No Mobile Wrapping Clutter) */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scroll-x">
             {editTools.map((tool) => {
               const Icon = tool.icon;
@@ -963,7 +1149,7 @@ export default function SeatMapPage() {
                   className={`min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl border font-semibold cursor-pointer transition-colors ${
                     active
                       ? "bg-[#00A896] text-white border-[#00A896]"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      : "bg-[#F8FAFC] dark:bg-slate-800 text-[#0D2137] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F1F5F9]"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -978,7 +1164,7 @@ export default function SeatMapPage() {
               className={`min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl border font-semibold cursor-pointer transition-colors ${
                 showQuickGen
                   ? "bg-teal-50 text-[#008F80] border-[#00A896]"
-                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                  : "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F8FAFC]"
               }`}
             >
               <Wand2 className="w-3.5 h-3.5 text-[#00A896] shrink-0" />
@@ -988,10 +1174,10 @@ export default function SeatMapPage() {
         </div>
       )}
 
-      {/* Optional Compact Generate Range Bar */}
+      {/* Quick Generate Range Bar */}
       {isEditing && showQuickGen && (
-        <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-semibold text-slate-700">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-3.5 flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold text-[#0D2137] dark:text-slate-200">
             Quick Generate Active Room (Floor {selectedFloor}):
           </span>
           <label className="flex items-center gap-1.5">
@@ -1002,7 +1188,7 @@ export default function SeatMapPage() {
               max={26}
               value={genRows}
               onChange={(e) => setGenRows(Number(e.target.value))}
-              className="w-16 min-h-[36px] px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono"
+              className="w-16 min-h-[38px] px-2 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono tabular-nums"
             />
           </label>
           <label className="flex items-center gap-1.5">
@@ -1013,14 +1199,14 @@ export default function SeatMapPage() {
               max={30}
               value={genCols}
               onChange={(e) => setGenCols(Number(e.target.value))}
-              className="w-16 min-h-[36px] px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono"
+              className="w-16 min-h-[38px] px-2 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono tabular-nums"
             />
           </label>
           <button
             type="button"
             disabled={isSavingLayout}
             onClick={() => void handleQuickGenerate()}
-            className="min-h-[36px] px-3.5 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
+            className="min-h-[38px] px-4 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
           >
             Generate
           </button>
@@ -1034,6 +1220,8 @@ export default function SeatMapPage() {
           seats={floorSeats}
           layouts={isEditing ? draftLayouts : activeFloorLayouts}
           statusFilter={statusFilter}
+          searchQuery={searchQuery}
+          liveCheckedInStudentIds={liveCheckedInStudentIds}
           selectedSeatId={inspectedSeatId || undefined}
           onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
           isEditing={isEditing}
@@ -1048,6 +1236,7 @@ export default function SeatMapPage() {
           activeBrush={activeBrush}
           onMoveOrSwapCell={handleMoveOrSwapCell}
           onCellClickEdit={handleCellClickEdit}
+          onEditSeatMeta={handleOpenEditSeatMeta}
         />
       ) : (
         <LockersAndWaitlistPanel
@@ -1061,7 +1250,7 @@ export default function SeatMapPage() {
         />
       )}
 
-      {/* Seat Details Drawer / Modal */}
+      {/* Seat Details Drawer */}
       {inspectedSeat && !isEditing && (
         <SeatDetailModal
           isOpen={!!inspectedSeat}
@@ -1098,7 +1287,77 @@ export default function SeatMapPage() {
         />
       )}
 
-      {/* Mobile Find Vacant Bottom Sheet */}
+      {/* Edit Seat Properties Drawer (Customize Mode) */}
+      <Drawer
+        isOpen={Boolean(editingSeatMeta)}
+        onClose={() => setEditingSeatMeta(null)}
+        title={`Edit Seat ${editingSeatMeta?.seatCode ?? ""}`}
+        subtitle="Update desk code, zone, or seating type before saving layout."
+      >
+        <form onSubmit={handleApplySeatMeta} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Seat Code
+            </label>
+            <input
+              type="text"
+              value={metaSeatCode}
+              onChange={(e) => setMetaSeatCode(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-sm text-[#0D2137] dark:text-slate-100"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Study Zone
+            </label>
+            <SelectDropdown
+              value={metaZone}
+              onChange={(e) => setMetaZone(e.target.value as SeatZone)}
+              aria-label="Select study zone"
+            >
+              {(Object.keys(ZONE_LABELS) as SeatZone[]).map((z) => (
+                <option key={z} value={z}>
+                  {ZONE_LABELS[z]}
+                </option>
+              ))}
+            </SelectDropdown>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Allocation Type
+            </label>
+            <SelectDropdown
+              value={metaType}
+              onChange={(e) => setMetaType(e.target.value as SeatingType)}
+              aria-label="Select allocation type"
+            >
+              <option value="DEDICATED">Dedicated (Reserved Desk)</option>
+              <option value="FLEXIBLE">Flexible (Floating Desk)</option>
+            </SelectDropdown>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setEditingSeatMeta(null)}
+              className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] text-[#475569] font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
+            >
+              Apply Changes
+            </button>
+          </div>
+        </form>
+      </Drawer>
+
+      {/* Vacant-Slot Finder Sheet/Modal (SEAT-10) */}
       {showVacantFinder && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0D2137]/50 backdrop-blur-xs p-0 sm:p-4"
@@ -1110,7 +1369,7 @@ export default function SeatMapPage() {
             aria-label="Find Vacant Seats"
             onClick={(e) => e.stopPropagation()}
             style={vacantSheetDrag.sheetStyle}
-            className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom-4 duration-200"
+            className="w-full sm:max-w-lg bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 animate-in slide-in-from-bottom-4 duration-200"
           >
             <div
               aria-hidden="true"
@@ -1122,10 +1381,10 @@ export default function SeatMapPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[#0D2137] dark:text-slate-100">
-                  Find Vacant Seats
+                  Vacant Slot Finder
                 </h3>
                 <p className="text-xs text-[#5E7279] dark:text-slate-400 mt-0.5">
-                  Check upcoming availability by date, shift, and floor.
+                  Check conflict-free desk availability for any date range, shift, and zone.
                 </p>
               </div>
               <button
@@ -1138,67 +1397,82 @@ export default function SeatMapPage() {
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
-                  Target Date
+                  Start Date
                 </label>
                 <input
                   type="date"
-                  aria-label="Vacant slot date"
-                  value={vacantDate}
-                  onChange={(e) => setVacantDate(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs font-mono text-[#0D2137] dark:text-slate-100 focus:outline-hidden focus:border-[#00A896]"
+                  aria-label="Vacant slot start date"
+                  value={vacantStartDate}
+                  onChange={(e) => setVacantStartDate(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-slate-100 focus:outline-hidden focus:border-[#00A896]"
                 />
               </div>
-
               <div>
                 <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
-                  Shift
+                  End Date
+                </label>
+                <input
+                  type="date"
+                  aria-label="Vacant slot end date"
+                  value={vacantEndDate}
+                  min={vacantStartDate}
+                  onChange={(e) => setVacantEndDate(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-slate-100 focus:outline-hidden focus:border-[#00A896]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  Zone Filter
                 </label>
                 <SelectDropdown
-                  fullWidth
-                  value={selectedShiftId}
-                  onChange={(e) => setSelectedShiftId(e.target.value)}
-                  aria-label="Vacant sheet shift"
+                  value={vacantZoneFilter}
+                  onChange={(e) => setVacantZoneFilter(e.target.value)}
+                  aria-label="Filter vacant seats by zone"
                 >
-                  {shifts.map((sh) => (
-                    <option key={sh.id} value={sh.id}>
-                      {sh.name} ({sh.startTime} - {sh.endTime})
+                  <option value="ALL">All Zones on Floor {selectedFloor}</option>
+                  {(Object.keys(ZONE_LABELS) as SeatZone[]).map((z) => (
+                    <option key={z} value={z}>
+                      {ZONE_LABELS[z]}
                     </option>
                   ))}
                 </SelectDropdown>
               </div>
-
-              <div>
-                <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
-                  Floor
-                </label>
-                <SegmentedControl
-                  ariaLabel="Vacant sheet floor"
-                  value={selectedFloor}
-                  onChange={(f) => setSelectedFloor(f)}
-                  fullWidthOnMobile
-                  options={[
-                    { value: 1, label: "Floor 1" },
-                    { value: 2, label: "Floor 2" },
-                  ]}
-                />
-              </div>
             </div>
 
             {vacantResult && (
-              <div className="p-3.5 rounded-xl bg-[#E6F7F5] border border-[#99E2D8] text-xs text-[#006B60] space-y-1">
-                <p className="font-semibold">
-                  {vacantResult.vacantCount} vacant seat(s) on{" "}
-                  <span className="font-mono">{vacantDate}</span>
-                </p>
-                {vacantResult.codes.length > 0 && (
-                  <p className="font-mono text-[11px] leading-relaxed">
-                    {vacantResult.codes.slice(0, 18).join(", ")}
-                    {vacantResult.codes.length > 18
-                      ? ` +${vacantResult.codes.length - 18} more`
-                      : ""}
+              <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#0D2137] dark:text-slate-100">
+                    {vacantResult.vacantCount} vacant desk
+                    {vacantResult.vacantCount === 1 ? "" : "s"} available
+                  </span>
+                  <span className="font-mono text-[#64748B] tabular-nums">
+                    {currentShift?.name}
+                  </span>
+                </div>
+
+                {vacantResult.seats.length > 0 ? (
+                  <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pt-1">
+                    {vacantResult.seats.map((vs) => (
+                      <Link
+                        key={vs.id}
+                        href={`/admissions/new?preselectSeat=${encodeURIComponent(
+                          vs.id
+                        )}&preselectShift=${encodeURIComponent(selectedShiftId)}`}
+                        onClick={() => setShowVacantFinder(false)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#99E2D8] bg-[#E6F7F5] hover:bg-[#CCFBF1] text-[#006B60] font-mono text-xs font-bold transition-colors"
+                      >
+                        <span>{vs.seatCode}</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#64748B]">
+                    No desks are open for that shift and date range. Try another shift or join the waitlist.
                   </p>
                 )}
               </div>
@@ -1208,9 +1482,9 @@ export default function SeatMapPage() {
               type="button"
               disabled={isCheckingVacant}
               onClick={() => void handleFindVacant()}
-              className="w-full min-h-[46px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
+              className="w-full min-h-[44px] rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-semibold cursor-pointer"
             >
-              {isCheckingVacant ? "Checking availability..." : "Find Vacant"}
+              {isCheckingVacant ? "Checking Availability..." : "Check Availability"}
             </button>
           </div>
         </div>
