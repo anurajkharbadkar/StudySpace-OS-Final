@@ -62,7 +62,7 @@
       "createdAt": "2026-03-01T00:00:00.000Z"
     },
     {
-      "id": "branch-tenant-apex-1796508967745",
+      "id": "branch-tenant-apex-1796509292078",
       "tenantId": "tenant-apex",
       "name": "Kothrud Branch",
       "code": "KTH",
@@ -76,7 +76,7 @@
       "seatHoldMinutes": 10,
       "isDefault": false,
       "isActive": true,
-      "createdAt": "2026-12-05T22:16:07.745Z"
+      "createdAt": "2026-12-05T22:21:32.078Z"
     }
   ],
   "consentRecords": [],
@@ -95,8 +95,7 @@
       "fullName": "Rahul Staff",
       "role": "RECEPTIONIST",
       "tenantId": "tenant-apex",
-      "status": "ACTIVE",
-      "tokenVersion": 1
+      "status": "ACTIVE"
     },
     {
       "id": "usr-zenith-owner",
@@ -149,7 +148,8 @@
       "seatCode": "S-003",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "OCCUPIED",
+      "currentStudentId": "stu-3",
       "currentStudentName": "Rahul Varma",
       "currentStudentPhone": "+91 98123 45678",
       "currentShiftId": "shift-morning",
@@ -207,7 +207,8 @@
       "seatCode": "S-007",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "EXPIRING",
+      "currentStudentId": "stu-2",
       "currentStudentName": "Priya Sharma",
       "currentStudentPhone": "+91 98765 11223",
       "currentShiftId": "shift-morning",
@@ -236,7 +237,8 @@
       "seatCode": "S-009",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "OCCUPIED",
+      "currentStudentId": "stu-9",
       "currentStudentName": "Aditya Chopra",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-10-05",
@@ -278,7 +280,8 @@
       "seatCode": "S-012",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "OCCUPIED",
+      "currentStudentId": "stu-1",
       "currentStudentName": "Arjun Kumar",
       "currentStudentPhone": "+91 98765 43210",
       "currentShiftId": "shift-morning",
@@ -307,7 +310,8 @@
       "seatCode": "S-014",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "EXPIRING",
+      "currentStudentId": "stu-10",
       "currentStudentName": "Rohan Deshmukh",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-10-16",
@@ -419,7 +423,8 @@
       "seatCode": "S-022",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "OCCUPIED",
+      "currentStudentId": "stu-5",
       "currentStudentName": "Divya Lal",
       "currentStudentPhone": "+91 97654 32190",
       "currentShiftId": "shift-morning",
@@ -540,7 +545,8 @@
       "seatCode": "S-031",
       "floor": 1,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "OCCUPIED",
+      "currentStudentId": "stu-6",
       "currentStudentName": "Meena Reddy",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-11-30",
@@ -669,7 +675,7 @@
       "seatCode": "S-041",
       "floor": 2,
       "type": "DEDICATED",
-      "status": "AVAILABLE",
+      "status": "EXPIRING",
       "currentStudentName": "Kunal Mehra",
       "currentShiftId": "shift-morning",
       "expiryDate": "2026-10-15",
@@ -1204,14 +1210,14 @@
         "seatId": "seat-12",
         "seatCode": "S-012",
         "startDate": "2026-09-21",
-        "endDate": "2020-01-01",
+        "endDate": "2026-10-20",
         "fee": 1200,
         "feePaise": 120000,
         "paidAmount": 1200,
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "ACTIVE",
         "branchId": "branch-tenant-apex-main"
       },
       "pastMemberships": [
@@ -1258,7 +1264,7 @@
         "paidAmountPaise": 100000,
         "balanceDue": 200,
         "balanceDuePaise": 20000,
-        "status": "OVERDUE",
+        "status": "EXPIRING",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1294,7 +1300,7 @@
         "paidAmountPaise": 320000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "ACTIVE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1361,7 +1367,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "ACTIVE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1394,7 +1400,7 @@
         "paidAmountPaise": 320000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "ACTIVE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1427,7 +1433,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "EXPIRING",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1493,7 +1499,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "ACTIVE",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -1526,7 +1532,7 @@
         "paidAmountPaise": 120000,
         "balanceDue": 0,
         "balanceDuePaise": 0,
-        "status": "OVERDUE",
+        "status": "EXPIRING",
         "branchId": "branch-tenant-apex-main"
       },
       "tenantId": "tenant-apex",
@@ -2237,207 +2243,20 @@
   ],
   "auditLogs": [
     {
-      "id": "aud-branch-1796508967745-jvdh0",
+      "id": "aud-branch-1796509292078-gwoo5",
       "tenantId": "tenant-apex",
       "actorId": "usr-apex-owner",
       "actorName": "Anuraj (Owner)",
       "actorRole": "LIBRARY_OWNER",
       "action": "SETTINGS_UPDATE",
       "entityType": "TENANT",
-      "entityId": "branch-tenant-apex-1796508967745",
+      "entityId": "branch-tenant-apex-1796509292078",
       "details": "Created branch Kothrud Branch (KTH)",
       "afterState": {
-        "branchId": "branch-tenant-apex-1796508967745",
+        "branchId": "branch-tenant-apex-1796509292078",
         "code": "KTH"
       },
-      "timestamp": "2026-12-05T22:16:07.745Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-74r0s",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-1",
-      "details": "Auto-transitioned Arjun Kumar from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "ACTIVE"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-bz55k",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-2",
-      "details": "Auto-transitioned Priya Sharma from EXPIRING to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "EXPIRING"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-tlu7l",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-3",
-      "details": "Auto-transitioned Rahul Varma from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "ACTIVE"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-896nf",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-5",
-      "details": "Auto-transitioned Divya Lal from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "ACTIVE"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-sxioc",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-6",
-      "details": "Auto-transitioned Meena Reddy from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "ACTIVE"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-gejp8",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-7",
-      "details": "Auto-transitioned Kunal Mehra from EXPIRING to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "EXPIRING"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-odv57",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-9",
-      "details": "Auto-transitioned Aditya Chopra from ACTIVE to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "ACTIVE"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-cron-1796508966804-7zkic",
-      "tenantId": "tenant-apex",
-      "actorId": "system-lifecycle-cron",
-      "actorName": "Lifecycle Scheduler",
-      "actorRole": "PLATFORM_ADMIN",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "STUDENT",
-      "entityId": "stu-10",
-      "details": "Auto-transitioned Rohan Deshmukh from EXPIRING to OVERDUE (EXPIRED) on 2026-12-06",
-      "beforeState": {
-        "status": "EXPIRING"
-      },
-      "afterState": {
-        "status": "OVERDUE",
-        "lifecycleState": "EXPIRED",
-        "releasedSeat": true
-      },
-      "timestamp": "2026-12-05T22:16:06.804Z"
-    },
-    {
-      "id": "aud-1796508966800-lybpw",
-      "tenantId": "tenant-apex",
-      "actorId": "usr-apex-owner",
-      "actorName": "Anuraj (Owner)",
-      "actorRole": "LIBRARY_OWNER",
-      "action": "SETTINGS_UPDATE",
-      "entityType": "TENANT",
-      "entityId": "usr-apex-recp",
-      "details": "Revoked all active sessions for Rahul Staff",
-      "beforeState": {
-        "status": "ACTIVE",
-        "role": "RECEPTIONIST",
-        "defaultBranchId": null,
-        "branchAccessMode": null,
-        "permissionOverrides": {}
-      },
-      "afterState": {
-        "status": "ACTIVE",
-        "role": "RECEPTIONIST",
-        "defaultBranchId": null,
-        "branchAccessMode": null,
-        "permissionOverrides": {},
-        "sessionsRevoked": true
-      },
-      "timestamp": "2026-12-05T22:16:06.800Z"
+      "timestamp": "2026-12-05T22:21:32.078Z"
     },
     {
       "id": "aud-1",
@@ -2474,5 +2293,5 @@
     "receipts": {},
     "studentCodes": {}
   },
-  "lastUpdated": "2026-12-05T22:16:07.745Z"
+  "lastUpdated": "2026-12-05T22:21:32.078Z"
 }

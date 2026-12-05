@@ -298,7 +298,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
 
     const card = screen.getByTestId('seat-card-S-012');
     expect(card).toBeDefined();
-    expect(card.textContent).toBe('S-012');
+    expect(card.textContent).toBe('12');
     expect(card.getAttribute('aria-label')).toContain('Vacant');
 
     fireEvent.click(card);
@@ -333,7 +333,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       })
     );
 
-    expect(screen.getByText('Floor 1')).toBeDefined();
+    expect(screen.getByText('Silent Study Hall')).toBeDefined();
     expect(screen.getAllByTestId('seat-card-S-001').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('seat-card-S-002').length).toBeGreaterThan(0);
 

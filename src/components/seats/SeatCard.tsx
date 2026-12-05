@@ -10,6 +10,12 @@ export interface SeatCardProps {
   onClick: (seat: Seat) => void;
 }
 
+export function formatCompactSeatNumber(seatCode: string): string {
+  const match = seatCode.match(/^(?:[A-Z0-9]+-)?0*(\d+)$/i);
+  if (match) return match[1];
+  return seatCode;
+}
+
 export function getSeatZoneAndAmenities(
   seatCode: string,
   floor: number,
@@ -80,8 +86,8 @@ export function getSeatZoneAndAmenities(
 }
 
 /**
- * Pure BookMyShow-style heatmap seat tile: displays only the seat number
- * with color-coded status (and dashed border for FLEXIBLE seats).
+ * Compact square heatmap seat tile: displays only the seat number
+ * with crisp green-outline vacant, solid-green selected, and muted-gray occupied styling.
  */
 export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   const isOccupied = seat.status === "OCCUPIED";
@@ -96,33 +102,34 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   );
 
   let heatStyles =
-    "bg-white dark:bg-slate-900 border-[#10B981] text-[#065F46] dark:text-emerald-300 hover:bg-[#ECFDF5] dark:hover:bg-emerald-950/40";
+    "bg-white border-[#22C55E] text-[#16A34A] hover:bg-[#F0FDF4]";
   let statusText = "Vacant";
 
-  if (isOccupied) {
-    heatStyles =
-      "bg-[#00A896] border-[#008F80] text-white hover:bg-[#008F80]";
+  if (isSelected) {
+    heatStyles = "bg-[#16A34A] border-[#16A34A] text-white";
+    statusText = isOccupied
+      ? `Occupied (${seat.currentStudentName || "Selected"})`
+      : "Selected";
+  } else if (isOccupied) {
+    heatStyles = "bg-[#E2E8F0] border-[#E2E8F0] text-white hover:bg-[#CBD5E1]";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";
   } else if (isExpiring) {
     heatStyles =
-      "bg-[#FEF3C7] dark:bg-amber-950/60 border-[#F59E0B] text-[#92400E] dark:text-amber-300 hover:bg-[#FDE68A]";
+      "bg-[#FEF3C7] border-[#F59E0B] text-[#B45309] hover:bg-[#FDE68A]";
     statusText = seat.currentStudentName
       ? `Expiring (${seat.currentStudentName})`
       : "Expiring";
   } else if (isBlocked) {
-    heatStyles =
-      "bg-[#E2E8F0] dark:bg-slate-800 border-[#CBD5E1] dark:border-slate-700 text-[#64748B] dark:text-slate-400";
+    heatStyles = "bg-[#F1F5F9] border-[#E2E8F0] text-[#94A3B8]";
     statusText = seat.blockedReason
       ? `Blocked (${seat.blockedReason})`
       : "Blocked";
   }
 
   const borderStyle = isFlexible ? "border-dashed" : "border-solid";
-  const selectedRing = isSelected
-    ? "ring-2 ring-offset-1 ring-[#0D2137] dark:ring-white"
-    : "";
+  const displayNum = formatCompactSeatNumber(seat.seatCode);
 
   return (
     <button
@@ -134,9 +141,9 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
       title={`${seat.seatCode} • ${seat.type} • ${zoneName} • ${statusText}`}
       onClick={() => onClick(seat)}
-      className={`w-full min-h-[44px] h-[44px] rounded-md border ${borderStyle} flex items-center justify-center px-1 font-mono text-xs font-bold tabular-nums tracking-tight transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${heatStyles} ${selectedRing}`}
+      className={`relative w-8 h-8 rounded-[4px] border ${borderStyle} flex items-center justify-center text-[11px] font-medium tabular-nums transition-colors cursor-pointer after:content-[''] after:absolute after:-inset-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${heatStyles}`}
     >
-      <span className="truncate">{seat.seatCode}</span>
+      <span className="leading-none">{displayNum}</span>
     </button>
   );
 }

@@ -301,25 +301,35 @@ export function ElasticSeatCanvas({
   const zoomPercent = Math.round(scale * 100);
 
   return (
-    <div className="w-full max-w-full min-w-0 rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
+    <div className="w-full max-w-full min-w-0 rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden">
       {/* Dedicated Non-Overlapping Canvas Top Bar */}
-      <div className="px-3 py-1.5 border-b border-[#E2E8F0] bg-white flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 sm:px-4 py-2 border-b border-[#F1F5F9] bg-white flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">{headerLeft}</div>
 
-        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-50 border border-[#E2E8F0] shrink-0">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-50 border border-[#E2E8F0] shrink-0">
           <button
             type="button"
             aria-label="Zoom out"
             onClick={() => handleStepZoom(-0.25)}
-            className="min-w-[36px] min-h-[36px] rounded-md flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
+            className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
+            aria-label="Reset zoom"
+            onClick={resetToOneHundred}
+            title="Reset to 100%"
+            className="min-h-[36px] px-2 rounded-lg font-mono tabular-nums text-xs font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{zoomPercent}%</span>
+            {zoomPercent !== 100 && <RotateCcw className="w-3 h-3 text-[#00A896]" />}
+          </button>
+          <button
+            type="button"
             aria-label="Zoom in"
             onClick={() => handleStepZoom(0.25)}
-            className="min-w-[36px] min-h-[36px] rounded-md flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
+            className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[#0D2137] hover:bg-white transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -329,7 +339,7 @@ export function ElasticSeatCanvas({
             aria-label="Fit canvas"
             onClick={fitToViewport}
             title="Fit floor to view"
-            className="min-h-[36px] px-2 rounded-md text-[11px] font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+            className="min-h-[36px] px-2 rounded-lg text-[11px] font-semibold text-[#0D2137] hover:bg-white transition-colors inline-flex items-center gap-1 cursor-pointer"
           >
             <Maximize2 className="w-3 h-3 text-[#00A896]" />
             <span>Fit</span>
@@ -350,18 +360,14 @@ export function ElasticSeatCanvas({
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
         onDoubleClick={fitToViewport}
-        className={`relative w-full min-h-[320px] sm:min-h-[380px] max-h-[70dvh] overflow-hidden bg-[#F8FAFC] select-none ${
+        className={`relative w-full min-h-[380px] sm:min-h-[480px] max-h-[70dvh] overflow-hidden bg-white select-none ${
           disabledPan ? "touch-pan-y" : "touch-none cursor-grab active:cursor-grabbing"
         }`}
-        style={{
-          backgroundImage: "radial-gradient(#CBD5E1 1px, transparent 1px)",
-          backgroundSize: "20px 20px",
-        }}
       >
         <div
           ref={worldRef}
           data-testid="seat-canvas-surface"
-          className="inline-block min-w-max p-2.5 sm:p-3.5"
+          className="inline-block min-w-max p-4 sm:p-6"
           style={{
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
             transformOrigin: "0 0",
@@ -374,7 +380,7 @@ export function ElasticSeatCanvas({
       </div>
 
       {/* Bottom Sticky Legend & Minimal Counter */}
-      <div className="sticky bottom-0 z-20 px-3 py-2 border-t border-[#E2E8F0] dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs text-xs flex flex-wrap items-center justify-between gap-2.5">
+      <div className="sticky bottom-0 z-20 px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs text-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {footerLeft ?? (
             <span className="text-[11px] text-[#64748B]">

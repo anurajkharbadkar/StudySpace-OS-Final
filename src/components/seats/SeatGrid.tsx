@@ -181,33 +181,51 @@ export function SeatGrid({
   };
 
   const canvasHeaderLeft = (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="font-bold text-[#0D2137] dark:text-slate-100">
         Floor {floor}
       </span>
+      {zoneCounts.size > 0 ? (
+        Array.from(zoneCounts.entries()).map(([zoneKey, count]) => (
+          <span
+            key={zoneKey}
+            className="text-xs text-[#64748B] dark:text-slate-400 font-medium"
+          >
+            {ZONE_LABELS[zoneKey as keyof typeof ZONE_LABELS] ?? zoneKey} ({count})
+          </span>
+        ))
+      ) : (
+        <span className="text-xs text-[#64748B] dark:text-slate-400 font-medium">
+          {floor === 1 ? "Silent Study Hall" : "Reading Room"}
+        </span>
+      )}
     </div>
   );
 
   const legendFooterLeft = (
     <>
       <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded border border-[#10B981] bg-white inline-block" />
+        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
         Vacant
       </span>
       <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded border border-[#008F80] bg-[#00A896] inline-block" />
+        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
+        Selected
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
         Occupied
       </span>
       <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
+        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
         Expiring
       </span>
       <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded border border-[#CBD5E1] bg-[#E2E8F0] inline-block" />
+        <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
         Blocked / Not Available
       </span>
       <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
-        <span className="w-3.5 h-3.5 rounded border border-dashed border-[#10B981] bg-white inline-block" />
+        <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
         FLEXIBLE
       </span>
     </>
@@ -244,7 +262,9 @@ export function SeatGrid({
     >
       <div
         data-testid="seat-grid"
-        className="flex flex-wrap items-start gap-4 [--seat-w:54px] sm:[--seat-w:60px]"
+        className={`flex flex-col items-start gap-7 ${
+          isEditing ? "[--seat-w:58px]" : "[--seat-w:32px]"
+        }`}
       >
         {floorRooms.map((room) => {
           const isActiveRoom = !activeRoomId || activeRoomId === room.id;
@@ -263,32 +283,41 @@ export function SeatGrid({
                   onSelectRoom(room.id);
                 }
               }}
-              className={`rounded-lg border bg-white/95 dark:bg-slate-900/95 p-2.5 sm:p-3 transition-colors space-y-2 ${
-                isEditing && isActiveRoom
-                  ? "border-[#00A896] ring-2 ring-[#00A896]/15"
-                  : isEditing
-                  ? "border-[#E2E8F0] dark:border-slate-800 opacity-85 hover:opacity-100 cursor-pointer"
-                  : "border-[#E2E8F0] dark:border-slate-800"
-              }`}
+              className={
+                isEditing
+                  ? `rounded-2xl border bg-white/95 p-3.5 sm:p-4 transition-colors space-y-3 ${
+                      isActiveRoom
+                        ? "border-[#00A896] ring-2 ring-[#00A896]/15"
+                        : "border-[#E2E8F0] opacity-85 hover:opacity-100 cursor-pointer"
+                    }`
+                  : "w-full space-y-3"
+              }
             >
-              {/* Room Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9] dark:border-slate-800">
-                <div className="flex items-center gap-2 min-w-0">
-                  {isEditing && isActiveRoom && onRenameRoom ? (
-                    <input
-                      type="text"
-                      aria-label={`Room name for ${room.name}`}
-                      value={room.name}
-                      onChange={(e) => onRenameRoom(room.id, e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#0D2137] focus:outline-hidden focus:border-[#00A896] w-48 sm:w-60"
-                    />
-                  ) : (
-                    <span className="text-xs font-bold text-[#0D2137] dark:text-slate-100 whitespace-nowrap">
-                      {room.name}
-                    </span>
-                  )}
+              {/* Section Divider Header (Clean Centered Label + Hairline Rule in View Mode) */}
+              {!isEditing ? (
+                <div className="w-full pb-2 border-b border-[#E2E8F0] text-center">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                    {room.name}
+                  </span>
                 </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isActiveRoom && onRenameRoom ? (
+                      <input
+                        type="text"
+                        aria-label={`Room name for ${room.name}`}
+                        value={room.name}
+                        onChange={(e) => onRenameRoom(room.id, e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#0D2137] focus:outline-hidden focus:border-[#00A896] w-48 sm:w-60"
+                      />
+                    ) : (
+                      <span className="text-xs font-bold text-[#0D2137] whitespace-nowrap">
+                        {room.name}
+                      </span>
+                    )}
+                  </div>
 
                 {isEditing && isActiveRoom && (
                   <div
@@ -363,14 +392,15 @@ export function SeatGrid({
                   </div>
                 )}
               </div>
+              )}
 
               {/* Heatmap Grid */}
               <div className="inline-flex flex-col gap-1.5">
                 {Array.from({ length: displayRows }, (_, r) => {
                   const rowLabel = String.fromCharCode(65 + (r % 26));
                   return (
-                    <div key={r} className="flex items-center gap-1.5">
-                      <div className="w-4 text-center font-mono text-[11px] font-bold text-[#94A3B8] select-none shrink-0">
+                    <div key={r} className="flex items-center gap-4 sm:gap-6">
+                      <div className="w-4 text-left text-xs font-medium text-[#64748B] select-none shrink-0">
                         {rowLabel}
                       </div>
                       <div
@@ -450,7 +480,9 @@ export function SeatGrid({
                                 key={`${r}-${c}`}
                                 {...dropHandlers}
                                 aria-hidden={!canEditThisRoom}
-                                className={`h-[46px] rounded-lg flex items-center justify-center transition-colors ${
+                                className={`${
+                                  isEditing ? "h-[46px]" : "w-8 h-8"
+                                } rounded-[4px] flex items-center justify-center transition-colors ${
                                   canEditThisRoom
                                     ? `border border-dashed cursor-pointer ${
                                         isDropTarget
@@ -513,7 +545,7 @@ export function SeatGrid({
                               <div
                                 key={seat.id}
                                 aria-hidden="true"
-                                className="h-[46px] rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC]/50"
+                                className="w-8 h-8 rounded-[4px]"
                               />
                             );
                           }
