@@ -75,23 +75,23 @@ export default function SettingsPage() {
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
-  const isZenith = currentTenantId === "tenant-zenith";
-  const [libraryName, setLibraryName] = useState(
-    tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Apex Study Library")
-  );
-  const [receiptPrefix, setReceiptPrefix] = useState(
-    tenantMeta?.receiptPrefix || (isZenith ? "ZNT" : "APX")
-  );
-  const [address, setAddress] = useState(
-    isZenith
-      ? "Tower 4, North Campus, Metro Pillar 12"
-      : "Plot 42, Civil Lines, University Circle"
-  );
-  const [phone, setPhone] = useState(
-    isZenith ? "+91 98765 00002" : "+91 98765 00001"
-  );
+  const activeBranch = branches.find((b) => b.id === currentBranchId) || branches.find((b) => b.isDefault) || branches[0];
+  const [libraryName, setLibraryName] = useState(tenantMeta?.name || "");
+  const [receiptPrefix, setReceiptPrefix] = useState(tenantMeta?.receiptPrefix || "");
+  const [address, setAddress] = useState(activeBranch?.address || "");
+  const [phone, setPhone] = useState(activeBranch?.phone || "");
   const timezone = "Asia/Kolkata (IST +05:30)";
   const [isSaving, setIsSaving] = useState(false);
+
+  React.useEffect(() => {
+    if (tenantMeta?.name && !libraryName) setLibraryName(tenantMeta.name);
+    if (tenantMeta?.receiptPrefix && !receiptPrefix) setReceiptPrefix(tenantMeta.receiptPrefix);
+  }, [tenantMeta, libraryName, receiptPrefix]);
+
+  React.useEffect(() => {
+    if (activeBranch?.address && !address) setAddress(activeBranch.address);
+    if (activeBranch?.phone && !phone) setPhone(activeBranch.phone);
+  }, [activeBranch, address, phone]);
 
   const canModifySettings = !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
   const canViewTeam =
@@ -99,8 +99,6 @@ export default function SettingsPage() {
     (hasUserPermission("STAFF_VIEW") ||
       hasUserPermission("STAFF_MANAGE") ||
       canModifySettings);
-
-  const activeBranch = branches.find((b) => b.id === currentBranchId);
   const userName = sessionUser?.fullName || "StudySpace User";
   const userInitials =
     userName

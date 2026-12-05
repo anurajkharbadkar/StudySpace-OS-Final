@@ -34,7 +34,7 @@ export function buildDefaultBranchForTenant(tenant: Tenant): Branch {
     address: tenant.address || "",
     phone: tenant.phone || "",
     openingHours: "06:00 AM - 11:00 PM",
-    receiptPrefix: tenant.receiptPrefix || tenant.code || "APX",
+    receiptPrefix: tenant.receiptPrefix || tenant.code || "LIB",
     gracePeriodDays: 3,
     expiringWindowDays: 7,
     seatHoldMinutes: 10,
@@ -120,11 +120,18 @@ export function backfillDefaultBranches(db: StudySpaceDatabase): {
     defaultBranchByTenant.set(tenant.id, existing.id);
   }
 
+  const studentTenantById = new Map<string, string>();
+  const studentBranchById = new Map<string, string>();
+  for (const s of db.students ?? []) {
+    if (s.tenantId) studentTenantById.set(s.id, s.tenantId);
+  }
+
   const assignBranch = <T extends { tenantId?: string; branchId?: string }>(
     items: T[] | undefined
   ) => {
     for (const item of items ?? []) {
-      const tid = item.tenantId || "tenant-apex";
+      const tid = item.tenantId;
+      if (!tid) continue;
       const bid = defaultBranchByTenant.get(tid) || defaultBranchIdForTenant(tid);
       if (!item.branchId) {
         item.branchId = bid;
@@ -137,7 +144,25 @@ export function backfillDefaultBranches(db: StudySpaceDatabase): {
   assignBranch(db.shifts as Array<{ tenantId?: string; branchId?: string }>);
   assignBranch(db.plans as Array<{ tenantId?: string; branchId?: string }>);
   assignBranch(db.students as Array<{ tenantId?: string; branchId?: string }>);
-  assignBranch(db.memberships as Array<{ tenantId?: string; branchId?: string }>);
+  for (const s of db.students ?? []) {
+    if (s.branchId) studentBranchById.set(s.id, s.branchId);
+  }
+  for (const m of (db.memberships ?? []) as Array<{
+    tenantId?: string;
+    branchId?: string;
+    studentId?: string;
+  }>) {
+    if (!m.branchId) {
+      const tid = m.tenantId || (m.studentId ? studentTenantById.get(m.studentId) : undefined);
+      const bid =
+        (m.studentId ? studentBranchById.get(m.studentId) : undefined) ||
+        (tid ? defaultBranchByTenant.get(tid) || defaultBranchIdForTenant(tid) : undefined);
+      if (bid) {
+        m.branchId = bid;
+        recordsBackfilled++;
+      }
+    }
+  }
   assignBranch(db.payments as Array<{ tenantId?: string; branchId?: string }>);
   assignBranch(db.expenses as Array<{ tenantId?: string; branchId?: string }>);
   assignBranch(db.dailyClosings as Array<{ tenantId?: string; branchId?: string }>);
@@ -148,10 +173,14 @@ export function backfillDefaultBranches(db: StudySpaceDatabase): {
     if (student.activeMembership) {
       const m = student.activeMembership as { tenantId?: string; branchId?: string };
       if (!m.branchId) {
-        m.branchId =
-          (student as { branchId?: string }).branchId ||
-          defaultBranchIdForTenant(student.tenantId || "tenant-apex");
-        recordsBackfilled++;
+        const tid = m.tenantId || student.tenantId;
+        const resolvedBranch =
+          student.branchId ||
+          (tid ? defaultBranchByTenant.get(tid) || defaultBranchIdForTenant(tid) : undefined);
+        if (resolvedBranch) {
+          m.branchId = resolvedBranch;
+          recordsBackfilled++;
+        }
       }
     }
   }

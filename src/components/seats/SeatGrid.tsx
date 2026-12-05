@@ -103,7 +103,7 @@ export function SeatGrid({
             deriveDefaultRoomLayoutFromSeats(
               activeSeats,
               floor,
-              activeSeats[0]?.tenantId || "tenant-apex"
+              activeSeats[0]?.tenantId || ""
             ),
         ];
 

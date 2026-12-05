@@ -212,7 +212,7 @@ export async function POST(request: Request) {
 
       const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
       const receiptPrefix =
-        tenantRecord?.receiptPrefix || (effectiveTenantId === "tenant-zenith" ? "ZNT" : "APX");
+        tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
       const receiptNo = await generateReceiptNumber(receiptPrefix);
 
       const latestAfterSeq = await getDatabase();

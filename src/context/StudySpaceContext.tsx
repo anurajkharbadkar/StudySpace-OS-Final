@@ -383,6 +383,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
           ...(extra || {}),
         };
       }
+      if (!IS_TEST_ENV) {
+        return {
+          ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
+          ...(extra || {}),
+        };
+      }
       const isOperator =
         currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
       return {
@@ -508,7 +514,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         setTenantMeta(payload.tenantMeta);
       }
       const targetTenantId =
-        payload.tenantId || resolvedTenantId || currentTenantId || "tenant-apex";
+        payload.tenantId || resolvedTenantId || currentTenantId;
       if (!IS_TEST_ENV && targetTenantId) {
         setCurrentTenantId(targetTenantId);
       }
@@ -1901,7 +1907,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
   // Branch-scoped projection (records without explicit branchId map to the default branch)
   const defaultBranchId =
-    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "branch-main";
+    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
   const isBranchFiltered =
     currentBranchId !== "ALL" && branches.some((b) => b.id === currentBranchId);
   const matchesBranch = (item: object) => {

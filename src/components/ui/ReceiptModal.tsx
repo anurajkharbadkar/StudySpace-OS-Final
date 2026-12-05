@@ -17,7 +17,7 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
   const studySpace = useOptionalStudySpace();
   const students = studySpace?.students ?? [];
   const seats = studySpace?.seats ?? [];
-  const currentTenantId = studySpace?.currentTenantId ?? "tenant-apex";
+  const currentTenantId = studySpace?.currentTenantId ?? "";
   const [verifyQrSvg, setVerifyQrSvg] = useState<string>("");
 
   useEffect(() => {

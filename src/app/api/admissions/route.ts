@@ -314,7 +314,7 @@ export async function POST(request: Request) {
       // 7. Sequential Identifier Generation (allocated cleanly inside same atomic write)
       const tenantRecord = (db.tenants || []).find((t) => t.id === context.tenantId);
       const codePrefix =
-        tenantRecord?.receiptPrefix || (context.tenantId === "tenant-zenith" ? "ZNT" : "APX");
+        tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
       const studentCode = allocateStudentCodeInDb(db, codePrefix);
       const year = new Date(startDate).getFullYear();
       const receiptNo = allocateReceiptNumberInDb(db, codePrefix, year);

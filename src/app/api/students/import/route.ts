@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     }
 
     const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
-    const prefix = tenant?.receiptPrefix || "APX";
+    const prefix = tenant?.receiptPrefix || tenant?.code || "LIB";
     const today = new Date().toISOString().split("T")[0];
     const importedStudents: Student[] = [];
 

@@ -15,11 +15,8 @@ import {
   Settings,
   ShieldCheck,
   Users,
-  Building2,
   X,
   ArrowRight,
-  ArrowLeftRight,
-  Sparkles,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 
@@ -38,13 +35,8 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   const {
     students,
     seats,
-    currentTenantId,
-    setCurrentTenantId,
-    currentRole,
-    setCurrentRole,
     hasUserPermission,
     sessionUser,
-    showToast,
   } = useStudySpace();
 
   const [query, setQuery] = useState("");
@@ -201,20 +193,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  const handleToggleTenant = () => {
-    const next = currentTenantId === "tenant-apex" ? "tenant-zenith" : "tenant-apex";
-    setCurrentTenantId(next);
-    showToast(`Switched active tenant to: ${next === "tenant-zenith" ? "Zenith Reading Hall" : "Apex Study Library"}`, "info");
-    onClose();
-  };
-
-  const handleToggleRole = () => {
-    const next = currentRole === "OWNER" ? "RECEPTIONIST" : "OWNER";
-    setCurrentRole(next);
-    showToast(`Switched active role to: ${next}`, "info");
-    onClose();
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#090D16]/60 backdrop-blur-md animate-in fade-in duration-150">
       <div
@@ -352,48 +330,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                 );
               })}
 
-              {/* Instant Controls (Unauthenticated local demo only) */}
-              {!sessionUser?.authenticatedByCookie && (
-                <button
-                  onClick={handleToggleTenant}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-purple-50 group transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
-                      <Building2 className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-purple-900 flex items-center gap-1.5">
-                      <span>Switch Active Library (Apex</span>
-                      <ArrowLeftRight className="w-3.5 h-3.5 text-purple-600" />
-                      <span>Zenith)</span>
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-purple-600 font-semibold">
-                    {currentTenantId === "tenant-apex" ? "Apex" : "Zenith"}
-                  </span>
-                </button>
-              )}
-
-              {!sessionUser?.authenticatedByCookie && (
-                <button
-                  onClick={handleToggleRole}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-blue-50 group transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-blue-900 flex items-center gap-1.5">
-                      <span>Toggle Role (Owner</span>
-                      <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Receptionist)</span>
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono text-blue-600 font-semibold">
-                    {currentRole}
-                  </span>
-                </button>
-              )}
             </div>
           </div>
         </div>

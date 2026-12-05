@@ -146,9 +146,9 @@ export async function POST(request: Request) {
         studentName: student.fullName,
         studentPhone: student.phone,
         seatCode: activeSession.seatCode || student.activeMembership?.seatCode || "FLEX",
-        shiftId: activeSession.shiftId || student.activeMembership?.shiftId || "shift-morning",
+        shiftId: activeSession.shiftId || student.activeMembership?.shiftId || "",
         shiftName:
-          activeSession.shiftName || student.activeMembership?.shiftName || "Morning Shift",
+          activeSession.shiftName || student.activeMembership?.shiftName || "",
         type: "CHECK_OUT",
         timestamp: currentTime,
         date: currentDate,

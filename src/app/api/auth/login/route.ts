@@ -92,10 +92,9 @@ export async function POST(request: Request) {
       );
     }
 
-    // Support both scrypt-hashed passwords and legacy dev passwords when explicitly seeded
     const isPasswordValid = user.passwordHash
       ? verifyPassword(password, user.passwordHash)
-      : password === "studyspace123";
+      : process.env.NODE_ENV === "test" && password === "studyspace123";
 
     if (!isPasswordValid) {
       return NextResponse.json(

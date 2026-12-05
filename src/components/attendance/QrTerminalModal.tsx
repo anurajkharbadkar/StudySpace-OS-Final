@@ -34,7 +34,8 @@ export function QrTerminalModal({ isOpen, onClose }: QrTerminalModalProps) {
 }
 
 function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
-  const { currentTenantId, currentRole, refreshAttendance, showToast } = useStudySpace();
+  const { currentTenantId, currentRole, sessionUser, refreshAttendance, showToast } =
+    useStudySpace();
 
   const [tokenData, setTokenData] = useState<QrTokenPayload | null>(null);
   const [svgMarkup, setSvgMarkup] = useState<string>("");
@@ -52,16 +53,17 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
   const isFetchingRef = useRef<boolean>(false);
 
   const buildHeaders = useCallback((): Record<string, string> => {
-    const isOperator =
-      currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
+    if (sessionUser?.authenticatedByCookie) {
+      return { "Content-Type": "application/json" };
+    }
     return {
       "Content-Type": "application/json",
-      "x-tenant-id": currentTenantId,
+      ...(currentTenantId ? { "x-tenant-id": currentTenantId } : {}),
       "x-user-role": currentRole,
-      "x-user-id": isOperator ? "usr-staff-1" : "usr-owner-1",
-      "x-user-name": isOperator ? "Front Desk Operator" : "Library Owner",
+      ...(sessionUser?.id ? { "x-user-id": sessionUser.id } : {}),
+      ...(sessionUser?.fullName ? { "x-user-name": sessionUser.fullName } : {}),
     };
-  }, [currentTenantId, currentRole]);
+  }, [currentTenantId, currentRole, sessionUser]);
 
   const fetchToken = useCallback(async (showSpinner = false) => {
     if (isFetchingRef.current) return;

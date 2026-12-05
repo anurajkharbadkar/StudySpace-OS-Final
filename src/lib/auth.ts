@@ -49,7 +49,22 @@ export function normalizeCanonicalRole(role: UserRole): CanonicalUserRole {
  * Fails closed (`isAuthorized: false`) when an explicit non-empty `x-user-role` header is unrecognized.
  */
 export function getSecurityContext(request?: Request): RequestSecurityContext {
+  const isTestEnv =
+    process.env.NODE_ENV === "test" || process.env.VITEST === "true";
+
   if (!request || !request.headers) {
+    if (!isTestEnv) {
+      return {
+        tenantId: "",
+        userId: "anonymous",
+        userName: "Anonymous",
+        role: "RECEPTIONIST",
+        canonicalRole: "FRONT_DESK_OPERATOR",
+        isOwnerOrAdmin: false,
+        isAuthorized: false,
+        authError: "Authentication required. Please sign in.",
+      };
+    }
     return {
       tenantId: "tenant-apex",
       userId: "usr-apex-owner",
@@ -75,7 +90,7 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
     const session = verifySessionToken(token);
     if (!session) {
       return {
-        tenantId: "tenant-apex",
+        tenantId: "",
         userId: "anonymous",
         userName: "Anonymous",
         role: "RECEPTIONIST",
@@ -108,11 +123,9 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
   }
 
   // 2. Header fallback is strictly restricted to automated Vitest runs
-  const isTestEnv =
-    process.env.NODE_ENV === "test" || process.env.VITEST === "true";
   if (!isTestEnv) {
     return {
-      tenantId: "tenant-apex",
+      tenantId: "",
       userId: "anonymous",
       userName: "Anonymous",
       role: "RECEPTIONIST",

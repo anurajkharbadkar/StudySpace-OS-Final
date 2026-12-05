@@ -130,13 +130,14 @@ export function computeSystemCashBreakdownPaise(
     throw new Error(`Invalid date "${date}": expected YYYY-MM-DD.`);
   }
 
-  const effectiveTenantId = tenantId || "tenant-apex";
+  const defaultTenantId = process.env.NODE_ENV === "test" ? "tenant-apex" : "";
+  const effectiveTenantId = tenantId || defaultTenantId;
   let cashAdmissionsPaise = 0;
   let cashDuesPaise = 0;
   let cashRefundsPaise = 0;
 
   for (const payment of payments) {
-    if ((payment.tenantId || "tenant-apex") !== effectiveTenantId) continue;
+    if ((payment.tenantId || defaultTenantId) !== effectiveTenantId) continue;
     if (payment.method !== "CASH") continue;
     if (typeof payment.date !== "string" || !payment.date.startsWith(date)) continue;
 

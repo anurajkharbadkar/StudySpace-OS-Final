@@ -133,7 +133,7 @@ export async function PATCH(request: Request) {
       }
       const isCurrentValid = existing.passwordHash
         ? verifyPassword(currentPassword, existing.passwordHash)
-        : currentPassword === "studyspace123";
+        : process.env.NODE_ENV === "test" && currentPassword === "studyspace123";
       if (!isCurrentValid) {
         return NextResponse.json(
           { error: "Current password is incorrect." },

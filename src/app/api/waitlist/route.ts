@@ -55,9 +55,15 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     const preferredShiftId =
       body.preferredShiftId?.trim() ||
-      db.shifts.find((s) => (s.tenantId || "tenant-apex") === sec.tenantId)?.id ||
+      db.shifts.find((s) => (s.tenantId || "") === sec.tenantId)?.id ||
       db.shifts[0]?.id ||
-      "shift-morning";
+      "";
+    if (!preferredShiftId) {
+      return NextResponse.json(
+        { error: "Preferred shift is required." },
+        { status: 400 }
+      );
+    }
     const waitlist = db.waitlist ?? [];
 
     const duplicate = waitlist.find(
