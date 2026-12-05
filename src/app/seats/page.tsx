@@ -1407,36 +1407,36 @@ export default function SeatMapPage() {
       {activeTab === "map" && (
         <div
           data-testid="seat-legend-bar"
-          className="fixed inset-x-0 lg:left-64 bottom-[calc(58px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3"
+          className="fixed inset-x-0 lg:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-[#E2E8F0] dark:border-slate-800 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
         >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#475569] dark:text-slate-300">
-            <span className="inline-flex items-center gap-1.5">
+          <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-xs text-[#475569] dark:text-slate-300 min-w-0">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
               Vacant
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
               Selected
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
               Occupied
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
               Expiring
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
-              Blocked / Not Available
+              Blocked
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 shrink-0">
               <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
               FLEXIBLE
             </span>
           </div>
 
-          <div className="ml-auto font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100 whitespace-nowrap">
+          <div className="shrink-0 font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100 whitespace-nowrap pl-2 border-l border-[#E2E8F0] sm:border-l-0 sm:pl-0">
             {isEditing
               ? `${floorSeats.length} desks`
               : `${scopedCounts.vacant} / ${scopedCounts.total} Vacant`}

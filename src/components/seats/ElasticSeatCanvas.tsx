@@ -333,7 +333,7 @@ export function ElasticSeatCanvas({
         </div>
 
         {/* Minimal Floating Vertical Zoom Controls */}
-        <div className="fixed right-3 sm:right-6 bottom-[calc(112px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-xl border border-[#E2E8F0] bg-white/95 shadow-xs overflow-hidden divide-y divide-[#F1F5F9]">
+        <div className="fixed right-3 sm:right-6 bottom-[calc(114px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-xl border border-[#E2E8F0] bg-white/95 shadow-xs overflow-hidden divide-y divide-[#F1F5F9]">
           <button
             type="button"
             aria-label="Zoom in"
