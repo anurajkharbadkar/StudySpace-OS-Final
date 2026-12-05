@@ -32,7 +32,7 @@ import {
 } from "./mock-data";
 import { rupeesToPaise, paiseToRupees } from "./money";
 import { backfillDefaultBranches } from "./domain/reconciliation";
-import { loadFromPostgres, saveToPostgres } from "./db/pg-store";
+import { loadDatabaseFromPrisma, saveDatabaseToPrisma } from "./db/prisma-repo";
 
 const DB_DIR = process.env.VERCEL
   ? "/tmp/studyspace-data"
@@ -482,14 +482,13 @@ async function loadFromDisk(): Promise<StudySpaceDatabase> {
 }
 
 /**
- * Rehydrates database from Supabase PostgreSQL (when configured) or local disk.
+ * Rehydrates database from Supabase PostgreSQL via normalized Prisma tables
+ * (when configured) or local disk. Never short-circuits on memoryCache in
+ * Postgres mode so reads stay strictly consistent with live SQL rows.
  */
 async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
   if (shouldUsePostgresStore()) {
-    if (memoryCache) {
-      return memoryCache;
-    }
-    const remotePayload = await loadFromPostgres();
+    const remotePayload = await loadDatabaseFromPrisma();
     if (remotePayload) {
       const normalized = normalizeDatabaseRecord(remotePayload);
       memoryCache = normalized;
@@ -499,7 +498,7 @@ async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
       process.env.SEED_MOCK_DATA === "true"
         ? createInitialDatabase()
         : createCleanProductionDatabase();
-    await saveToPostgres(initial);
+    await saveDatabaseToPrisma(initial);
     memoryCache = initial;
     return initial;
   }
@@ -551,7 +550,7 @@ export async function saveDatabase(
     const normalized = normalizeDatabaseRecord(merged);
 
     if (shouldUsePostgresStore()) {
-      await saveToPostgres(normalized);
+      await saveDatabaseToPrisma(normalized);
     } else {
       await atomicWriteFile(normalized);
     }
@@ -560,12 +559,16 @@ export async function saveDatabase(
 }
 
 /**
- * Resets database to pristine initial seed data and overwrites disk file.
+ * Resets database to pristine initial seed data and overwrites Postgres/disk.
  */
 export async function resetDatabase(): Promise<StudySpaceDatabase> {
   return withMutex(async () => {
     const pristine = createInitialDatabase();
-    await atomicWriteFile(pristine);
+    if (shouldUsePostgresStore()) {
+      await saveDatabaseToPrisma(pristine);
+    } else {
+      await atomicWriteFile(pristine);
+    }
     memoryCache = pristine;
     return pristine;
   });

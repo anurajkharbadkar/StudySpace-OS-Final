@@ -1,0 +1,1738 @@
+import type { Prisma } from "@prisma/client";
+import type {
+  ActiveMembership,
+  ActiveSession,
+  AttendanceRecord,
+  AuditAction,
+  AuditLog,
+  Branch,
+  CashDenominations,
+  ConsentRecord,
+  DailyClosing,
+  Expense,
+  ExpenseCategory,
+  IdempotencyRecord,
+  LeadRequest,
+  Locker,
+  LockerKeyStatus,
+  LockerStatus,
+  MembershipPlan,
+  OverstayStatus,
+  PauseRecord,
+  PaymentMethod,
+  PaymentTransaction,
+  PaymentTransactionType,
+  RoomLayout,
+  RoomLayoutCell,
+  Seat,
+  SeatAssignment,
+  SeatStatus,
+  SeatZone,
+  SequenceCounters,
+  Shift,
+  Student,
+  StudentStatus,
+  StudySpaceDatabase,
+  Tenant,
+  User,
+  UserRole,
+  WaitlistEntry,
+  WaitlistStatus,
+} from "@/types";
+import { getPrismaClient } from "@/lib/db/prisma-tenant";
+import { paiseToRupees, rupeesToPaise } from "../money";
+
+const VALID_ROLES = new Set<string>([
+  "PLATFORM_ADMIN",
+  "LIBRARY_OWNER",
+  "LIBRARY_MANAGER",
+  "FRONT_DESK_OPERATOR",
+]);
+
+const VALID_SEAT_STATUSES = new Set<SeatStatus>([
+  "AVAILABLE",
+  "OCCUPIED",
+  "EXPIRING",
+  "BLOCKED",
+]);
+
+const VALID_PAYMENT_METHODS = new Set<PaymentMethod>([
+  "CASH",
+  "UPI",
+  "CARD",
+  "BANK_TRANSFER",
+]);
+
+const VALID_MEMBERSHIP_STATUSES = new Set<string>([
+  "ENQUIRY",
+  "PENDING",
+  "ACTIVE",
+  "EXPIRING",
+  "GRACE",
+  "EXPIRED",
+  "FROZEN",
+  "PAUSED",
+  "EXITED",
+  "BLOCKED",
+  "CANCELLED",
+  "COMPLETED",
+]);
+
+type TableName =
+  | "tenants"
+  | "users"
+  | "branches"
+  | "shifts"
+  | "plans"
+  | "seats"
+  | "roomLayouts"
+  | "students"
+  | "memberships"
+  | "payments"
+  | "attendances"
+  | "expenses"
+  | "dailyClosings"
+  | "lockers"
+  | "waitlist"
+  | "consentRecords"
+  | "auditLogs"
+  | "idempotencyRecords"
+  | "leads"
+  | "seatAssignments"
+  | "pauseRecords"
+  | "activeSessions"
+  | "counters";
+
+type TableSnapshot = Record<TableName, Map<string, string>>;
+
+function createEmptySnapshot(): TableSnapshot {
+  return {
+    tenants: new Map(),
+    users: new Map(),
+    branches: new Map(),
+    shifts: new Map(),
+    plans: new Map(),
+    seats: new Map(),
+    roomLayouts: new Map(),
+    students: new Map(),
+    memberships: new Map(),
+    payments: new Map(),
+    attendances: new Map(),
+    expenses: new Map(),
+    dailyClosings: new Map(),
+    lockers: new Map(),
+    waitlist: new Map(),
+    consentRecords: new Map(),
+    auditLogs: new Map(),
+    idempotencyRecords: new Map(),
+    leads: new Map(),
+    seatAssignments: new Map(),
+    pauseRecords: new Map(),
+    activeSessions: new Map(),
+    counters: new Map(),
+  };
+}
+
+let baselineSnapshot: TableSnapshot = createEmptySnapshot();
+let hasLoadedBaseline = false;
+let prismaOverrideForTest: ReturnType<typeof getPrismaClient> | null = null;
+
+export function resetPrismaRepoBaselineForTest(): void {
+  baselineSnapshot = createEmptySnapshot();
+  hasLoadedBaseline = false;
+}
+
+export function setPrismaClientForTest(
+  client: ReturnType<typeof getPrismaClient> | null
+): void {
+  prismaOverrideForTest = client;
+}
+
+function getRepoPrisma() {
+  return prismaOverrideForTest ?? getPrismaClient();
+}
+
+function toDateOrNow(value?: string | Date | null): Date {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? new Date() : value;
+  }
+  if (typeof value === "string" && value.trim()) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+      const iso = new Date(`${value.trim()}T00:00:00.000Z`);
+      if (!Number.isNaN(iso.getTime())) return iso;
+    }
+  }
+  return new Date();
+}
+
+function safeParseJson<T>(raw?: string | null): T | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function safeParseJsonArray<T>(raw?: string | null): T[] {
+  const parsed = safeParseJson<T[]>(raw);
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+function safeParseJsonRecord(raw?: string | null): Record<string, boolean> | undefined {
+  const parsed = safeParseJson<Record<string, boolean>>(raw);
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : undefined;
+}
+
+function normalizePrismaRole(role?: string): "PLATFORM_ADMIN" | "LIBRARY_OWNER" | "LIBRARY_MANAGER" | "FRONT_DESK_OPERATOR" {
+  if (role === "OWNER") return "LIBRARY_OWNER";
+  if (role === "RECEPTIONIST") return "FRONT_DESK_OPERATOR";
+  if (role && VALID_ROLES.has(role)) {
+    return role as "PLATFORM_ADMIN" | "LIBRARY_OWNER" | "LIBRARY_MANAGER" | "FRONT_DESK_OPERATOR";
+  }
+  return "FRONT_DESK_OPERATOR";
+}
+
+function normalizeSeatStatus(status?: string): SeatStatus {
+  if (status && VALID_SEAT_STATUSES.has(status as SeatStatus)) {
+    return status as SeatStatus;
+  }
+  return "AVAILABLE";
+}
+
+function normalizePaymentMethod(method?: string): PaymentMethod {
+  if (method && VALID_PAYMENT_METHODS.has(method as PaymentMethod)) {
+    return method as PaymentMethod;
+  }
+  return "CASH";
+}
+
+function normalizeMembershipStatus(
+  status?: string
+):
+  | "ENQUIRY"
+  | "PENDING"
+  | "ACTIVE"
+  | "EXPIRING"
+  | "GRACE"
+  | "EXPIRED"
+  | "FROZEN"
+  | "PAUSED"
+  | "EXITED"
+  | "BLOCKED"
+  | "CANCELLED"
+  | "COMPLETED" {
+  if (status === "OVERDUE") return "EXPIRED";
+  if (status && VALID_MEMBERSHIP_STATUSES.has(status)) {
+    return status as "ACTIVE";
+  }
+  return "ACTIVE";
+}
+
+function buildTenantPayload(t: Tenant) {
+  return {
+    id: t.id,
+    name: t.name,
+    slug: t.id,
+    code: t.code || "",
+    address: t.address || "",
+    phone: t.phone || "",
+    email: t.email || "",
+    status: t.status || "ACTIVE",
+    subscriptionPlan: t.subscriptionPlan || "PRO",
+    timezone: t.timezone || "Asia/Kolkata",
+    receiptPrefix: t.receiptPrefix || t.code || "APX",
+    ownerPinHash: t.ownerPinHash ?? null,
+    trialEndsAt: t.trialEndsAt ?? null,
+    activeSubscription: t.status !== "SUSPENDED",
+    createdAt: toDateOrNow(t.createdAt),
+  };
+}
+
+function buildUserPayload(u: User) {
+  return {
+    id: u.id,
+    tenantId: u.tenantId || "platform",
+    defaultBranchId: u.defaultBranchId ?? null,
+    email: u.email,
+    phone: u.phone || "",
+    name: u.fullName,
+    passwordHash: u.passwordHash || "",
+    role: normalizePrismaRole(u.role),
+    branchAccessMode: u.branchAccessMode || "LOCKED",
+    permissionOverridesJson: JSON.stringify(u.permissionOverrides ?? {}),
+    isActive: u.status !== "INACTIVE",
+    tokenVersion: u.tokenVersion ?? 0,
+  };
+}
+
+function buildBranchPayload(b: Branch) {
+  return {
+    id: b.id,
+    tenantId: b.tenantId,
+    name: b.name,
+    code: b.code,
+    address: b.address || "",
+    phone: b.phone || "",
+    mapUrl: b.mapUrl || "",
+    amenitiesJson: JSON.stringify(b.amenities ?? []),
+    openingHours: b.openingHours || "06:00 AM - 11:00 PM",
+    receiptPrefix: b.receiptPrefix || "APX",
+    receiptFooter: b.receiptFooter || "",
+    gstin: b.gstin || "",
+    gracePeriodDays: b.gracePeriodDays ?? 3,
+    expiringWindowDays: b.expiringWindowDays ?? 7,
+    seatHoldMinutes: b.seatHoldMinutes ?? 10,
+    refundPolicy: b.refundPolicy || "",
+    isDefault: Boolean(b.isDefault),
+    isActive: b.isActive !== false,
+    createdAt: toDateOrNow(b.createdAt),
+  };
+}
+
+function buildShiftPayload(s: Shift, fallbackTenantId: string) {
+  return {
+    id: s.id,
+    tenantId: s.tenantId || fallbackTenantId,
+    branchId: (s as Shift & { branchId?: string }).branchId ?? null,
+    code: s.code,
+    name: s.name,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    crossesMidnight: Boolean(s.crossesMidnight),
+  };
+}
+
+function buildPlanPayload(p: MembershipPlan, fallbackTenantId: string) {
+  return {
+    id: p.id,
+    tenantId: p.tenantId || fallbackTenantId,
+    branchId: (p as MembershipPlan & { branchId?: string }).branchId ?? null,
+    name: p.name,
+    durationDays: p.durationDays,
+    basePricePaise: p.basePricePaise ?? rupeesToPaise(p.basePrice || 0),
+    savePercent: p.savePercent ?? null,
+    popular: Boolean(p.popular),
+    isActive: true,
+  };
+}
+
+function buildSeatPayload(s: Seat, fallbackTenantId: string) {
+  return {
+    id: s.id,
+    tenantId: s.tenantId || fallbackTenantId,
+    branchId: (s as Seat & { branchId?: string }).branchId ?? null,
+    roomId: s.roomId ?? null,
+    seatCode: s.seatCode,
+    floor: s.floor ?? 1,
+    zone: s.zone || "AC_SILENT",
+    rowIndex: s.rowIndex ?? null,
+    colIndex: s.colIndex ?? null,
+    rowLabel: s.rowLabel ?? null,
+    type: s.type === "FLEXIBLE" ? ("FLEXIBLE" as const) : ("DEDICATED" as const),
+    status: normalizeSeatStatus(s.status),
+    currentStudentId: s.currentStudentId ?? null,
+    currentStudentName: s.currentStudentName ?? null,
+    currentStudentPhone: s.currentStudentPhone ?? null,
+    currentShiftId: s.currentShiftId ?? null,
+    expiryDate: s.expiryDate ?? null,
+    balanceDuePaise: s.balanceDuePaise ?? rupeesToPaise(s.balanceDue ?? 0),
+    blockedReason: s.blockedReason ?? null,
+    isActive: s.isActive !== false,
+  };
+}
+
+function buildRoomLayoutPayload(r: RoomLayout, fallbackTenantId: string) {
+  return {
+    id: r.id,
+    tenantId: r.tenantId || fallbackTenantId,
+    name: r.name,
+    floor: r.floor ?? 1,
+    rows: r.rows ?? 4,
+    cols: r.cols ?? 6,
+    aisleAfterColsJson: JSON.stringify(r.aisleAfterCols ?? []),
+    cellsJson: JSON.stringify(r.cells ?? []),
+  };
+}
+
+function buildStudentPayload(s: Student, fallbackTenantId: string) {
+  return {
+    id: s.id,
+    tenantId: s.tenantId || fallbackTenantId,
+    branchId: s.branchId ?? null,
+    studentCode: s.studentCode,
+    fullName: s.fullName,
+    phone: s.phone,
+    email: s.email || "",
+    avatarUrl: s.avatarUrl ?? null,
+    status: s.status || "ACTIVE",
+    kycDocType: s.kycDocType || "Aadhaar Card",
+    emergencyContact: s.emergencyContact || "",
+    dateOfBirth: s.dateOfBirth ?? null,
+    gender: s.gender ?? null,
+    address: s.address || "",
+    examTarget: s.examTarget || "",
+    guardianName: s.guardianName ?? null,
+    guardianPhone: s.guardianPhone ?? null,
+    isMinor: Boolean(s.isMinor),
+    notes: s.notes || "",
+    depositPaise: s.depositPaise ?? rupeesToPaise(s.deposit ?? 0),
+    activeMembershipJson: s.activeMembership ? JSON.stringify(s.activeMembership) : null,
+    pastMembershipsJson: JSON.stringify(s.pastMemberships ?? []),
+    isActive: s.status !== "INACTIVE" && s.status !== "EXITED",
+    joinDate: s.joinDate || "",
+  };
+}
+
+function buildMembershipPayload(
+  m: ActiveMembership,
+  studentTenantId: string,
+  studentBranchId: string | null
+) {
+  return {
+    id: m.id,
+    tenantId: studentTenantId,
+    branchId: studentBranchId,
+    studentId: m.studentId!,
+    planId: m.planId,
+    shiftId: m.shiftId,
+    seatId: m.seatId,
+    startDate: m.startDate,
+    endDate: m.endDate,
+    feePaise: m.feePaise ?? rupeesToPaise(m.fee ?? 0),
+    depositPaise: 0,
+    paidAmountPaise: m.paidAmountPaise ?? rupeesToPaise(m.paidAmount ?? 0),
+    balanceDuePaise: m.balanceDuePaise ?? rupeesToPaise(m.balanceDue ?? 0),
+    status: normalizeMembershipStatus(m.status),
+    pauseReason: null,
+    pausedAt: null,
+  };
+}
+
+function buildPaymentPayload(p: PaymentTransaction, tenantId: string) {
+  return {
+    id: p.id,
+    tenantId,
+    branchId: null,
+    studentId: p.studentId,
+    studentName: p.studentName || "",
+    studentPhone: p.studentPhone || "",
+    receiptNo: p.receiptNo,
+    amountPaise: p.amountPaise ?? rupeesToPaise(p.amount ?? 0),
+    balanceRemainingPaise: p.balanceRemainingPaise ?? rupeesToPaise(p.balanceRemaining ?? 0),
+    method: normalizePaymentMethod(p.method),
+    transactionType: p.transactionType || "ADMISSION",
+    refId: p.refId ?? null,
+    isRefund: p.transactionType === "REFUND" || (p.amount ?? 0) < 0,
+    originalPaymentId: p.originalPaymentId ?? null,
+    idempotencyKey: p.idempotencyKey ?? null,
+    planName: p.planName || "",
+    seatCode: p.seatCode || "",
+    notes: p.notes || "",
+    recordedAt: toDateOrNow(p.date),
+  };
+}
+
+function buildAttendancePayload(a: AttendanceRecord, tenantId: string) {
+  return {
+    id: a.id,
+    tenantId,
+    branchId: null,
+    studentId: a.studentId,
+    studentName: a.studentName || "",
+    studentPhone: a.studentPhone || "",
+    seatId: null,
+    seatCode: a.seatCode || "",
+    shiftId: a.shiftId || null,
+    shiftName: a.shiftName || "",
+    type: a.type === "CHECK_OUT" ? ("CHECK_OUT" as const) : ("CHECK_IN" as const),
+    source: a.source || "MANUAL",
+    date: a.date || "",
+    timeLabel: a.timestamp || "",
+    durationMinutes: null,
+    overstayStatus: a.overstayStatus ?? null,
+    overstayMinutes: a.overstayMinutes ?? null,
+    idempotencyKey: a.idempotencyKey ?? null,
+    timestamp: toDateOrNow(a.date),
+  };
+}
+
+function buildExpensePayload(e: Expense, fallbackTenantId: string) {
+  return {
+    id: e.id,
+    tenantId: e.tenantId || fallbackTenantId,
+    branchId: null,
+    category: e.category || "OTHER",
+    description: e.description || "",
+    amountPaise: e.amountPaise ?? rupeesToPaise(e.amount ?? 0),
+    expenseDate: e.date,
+    reference: e.reference ?? null,
+    recordedBy: e.recordedBy || "Staff",
+  };
+}
+
+function buildDailyClosingPayload(c: DailyClosing, fallbackTenantId: string) {
+  return {
+    id: c.id,
+    tenantId: c.tenantId || fallbackTenantId,
+    branchId: null,
+    closingDate: c.date,
+    systemCashPaise: c.systemCashPaise ?? rupeesToPaise(c.systemCash ?? 0),
+    countedCashPaise: c.countedCashPaise ?? rupeesToPaise(c.countedCash ?? 0),
+    variancePaise: c.variancePaise ?? rupeesToPaise(c.variance ?? 0),
+    cashAdmissionsPaise: c.cashAdmissionsPaise ?? 0,
+    cashDuesPaise: c.cashDuesPaise ?? 0,
+    cashRefundsPaise: c.cashRefundsPaise ?? 0,
+    denominationsJson: JSON.stringify(c.denominations ?? {}),
+    reason: c.reason ?? null,
+    operatorId: c.closedByUserId || c.closedBy || "system",
+    closedBy: c.closedBy || "",
+    closedByRole: c.closedByRole ?? null,
+    status: c.status || "RECONCILED",
+    idempotencyKey: c.idempotencyKey ?? null,
+    createdAt: toDateOrNow(c.timestamp || c.createdAt),
+  };
+}
+
+function buildLockerPayload(l: Locker, fallbackTenantId: string) {
+  return {
+    id: l.id,
+    tenantId: l.tenantId || fallbackTenantId,
+    branchId: null,
+    lockerCode: l.lockerCode,
+    floor: l.floor ?? 1,
+    rentPaise: l.rentPaise ?? 15000,
+    depositPaise: l.depositPaise ?? 20000,
+    status: l.status || "AVAILABLE",
+    keyStatus: l.keyStatus || "AT_DESK",
+    studentId: l.assignedStudentId ?? null,
+    assignedStudentName: l.assignedStudentName ?? null,
+    assignedAt: l.assignedAt ? toDateOrNow(l.assignedAt) : null,
+  };
+}
+
+function buildWaitlistPayload(w: WaitlistEntry, fallbackTenantId: string) {
+  return {
+    id: w.id,
+    tenantId: w.tenantId || fallbackTenantId,
+    branchId: null,
+    studentName: w.studentName,
+    phone: w.phone,
+    preferredShiftId: w.preferredShiftId,
+    preferredFloor: w.preferredFloor ?? null,
+    preferredZone: w.preferredZone ?? null,
+    status: w.status || "WAITING",
+    notes: w.notes || "",
+    offeredAt: w.offeredAt ?? null,
+    createdAt: toDateOrNow(w.createdAt),
+  };
+}
+
+function buildConsentPayload(c: ConsentRecord, fallbackTenantId: string) {
+  return {
+    id: c.id,
+    tenantId: c.tenantId || fallbackTenantId,
+    studentId: c.studentId,
+    purpose: c.purpose,
+    noticeVersion: c.noticeVersion,
+    givenBy: c.givenBy,
+    isGuardian: Boolean(c.isGuardian),
+    guardianPhone: c.guardianPhone ?? null,
+    givenAt: toDateOrNow(c.givenAt),
+    withdrawnAt: c.withdrawnAt ? toDateOrNow(c.withdrawnAt) : null,
+  };
+}
+
+function buildAuditLogPayload(a: AuditLog, validUserIds: Set<string>) {
+  const detailsReason =
+    a.reason && a.details && a.reason !== a.details
+      ? JSON.stringify({ details: a.details, reason: a.reason })
+      : a.details || a.reason || null;
+  return {
+    id: a.id,
+    tenantId: a.tenantId || "platform",
+    userId: a.actorId && validUserIds.has(a.actorId) ? a.actorId : null,
+    actorName: a.actorName || "",
+    actorRole: a.actorRole || "LIBRARY_OWNER",
+    action: a.action,
+    entityName: a.entityType,
+    entityId: a.entityId,
+    beforeState: a.beforeState ? JSON.stringify(a.beforeState) : null,
+    afterState: a.afterState ? JSON.stringify(a.afterState) : null,
+    reason: detailsReason,
+    ipAddress: null,
+    timestamp: toDateOrNow(a.timestamp),
+  };
+}
+
+function buildIdempotencyPayload(rec: IdempotencyRecord) {
+  const id = `${rec.tenantId}:${rec.scope}:${rec.key}`;
+  return {
+    id,
+    tenantId: rec.tenantId,
+    operation: rec.scope,
+    key: rec.key,
+    requestHash: rec.requestHash ?? null,
+    statusCode: rec.statusCode,
+    responseJson: JSON.stringify(rec.responseBody ?? {}),
+    expiresAt: toDateOrNow(rec.expiresAt),
+    createdAt: toDateOrNow(rec.createdAt),
+  };
+}
+
+function buildLeadPayload(l: LeadRequest) {
+  return {
+    id: l.id,
+    type: l.type,
+    status: l.status || "NEW",
+    fullName: l.fullName,
+    libraryName: l.libraryName,
+    city: l.city,
+    phone: l.phone,
+    email: l.email || "",
+    seatCount: l.seatCount,
+    planInterest: l.planInterest,
+    notes: l.notes || "",
+    tenantId: l.tenantId ?? null,
+    createdAt: toDateOrNow(l.createdAt),
+  };
+}
+
+function buildSeatAssignmentPayload(sa: SeatAssignment, fallbackTenantId: string) {
+  return {
+    id: sa.id,
+    tenantId: sa.tenantId || fallbackTenantId,
+    seatId: sa.seatId,
+    seatCode: sa.seatCode,
+    studentId: sa.studentId,
+    studentName: sa.studentName,
+    membershipId: sa.membershipId,
+    shiftId: sa.shiftId,
+    shiftCode: sa.shiftCode,
+    startDate: sa.startDate,
+    endDate: sa.endDate,
+    status: sa.status || "ACTIVE",
+    assignedAt: sa.assignedAt,
+    releasedAt: sa.releasedAt ?? null,
+    reassignedToSeatId: sa.reassignedToSeatId ?? null,
+  };
+}
+
+function buildPauseRecordPayload(pr: PauseRecord, fallbackTenantId: string) {
+  return {
+    id: pr.id,
+    tenantId: pr.tenantId || fallbackTenantId,
+    membershipId: pr.membershipId,
+    studentId: pr.studentId,
+    studentName: pr.studentName ?? null,
+    pauseStartDate: pr.pauseStartDate,
+    expectedResumeDate: pr.expectedResumeDate,
+    actualResumeDate: pr.actualResumeDate ?? null,
+    reason: pr.reason,
+    remainingDaysAtPause: pr.remainingDaysAtPause ?? 0,
+    status: pr.status || "ACTIVE",
+    approvedBy: pr.approvedBy,
+    createdAt: pr.createdAt,
+  };
+}
+
+function buildActiveSessionPayload(as: ActiveSession, fallbackTenantId: string) {
+  const tenantId = as.tenantId || fallbackTenantId;
+  return {
+    id: `${tenantId}:${as.studentId}`,
+    tenantId,
+    studentId: as.studentId,
+    studentName: as.studentName,
+    seatCode: as.seatCode,
+    shiftId: as.shiftId ?? null,
+    shiftName: as.shiftName,
+    shiftEndTime: as.shiftEndTime ?? null,
+    scheduledEndIso: as.scheduledEndIso ?? null,
+    checkInTime: as.checkInTime,
+    date: as.date,
+    elapsedMinutes: as.elapsedMinutes ?? null,
+    isOverstaying: Boolean(as.isOverstaying),
+    overstayStatus: as.overstayStatus ?? null,
+    overstayMinutes: as.overstayMinutes ?? null,
+  };
+}
+
+function canonicalString(obj: unknown): string {
+  return JSON.stringify(obj);
+}
+
+/**
+ * Loads the full normalized database state from PostgreSQL via Prisma.
+ * Returns null if PostgreSQL has never been initialized (zero tenants and zero users).
+ */
+export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | null> {
+  const prisma = getRepoPrisma();
+
+  const [
+    tenantRows,
+    userRows,
+    branchRows,
+    shiftRows,
+    planRows,
+    seatRows,
+    roomLayoutRows,
+    studentRows,
+    membershipRows,
+    paymentRows,
+    attendanceRows,
+    expenseRows,
+    closingRows,
+    lockerRows,
+    waitlistRows,
+    consentRows,
+    auditLogRows,
+    idempotencyRows,
+    leadRows,
+    counterRows,
+    seatAssignmentRows,
+    pauseRecordRows,
+    activeSessionRows,
+  ] = await Promise.all([
+    prisma.tenant.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.user.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.branch.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.shift.findMany({ orderBy: { id: "asc" } }),
+    prisma.plan.findMany({ orderBy: { durationDays: "asc" } }),
+    prisma.seat.findMany({ orderBy: [{ floor: "asc" }, { seatCode: "asc" }] }),
+    prisma.roomLayout.findMany({ orderBy: [{ floor: "asc" }, { id: "asc" }] }),
+    prisma.student.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.membership.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.payment.findMany({ orderBy: { recordedAt: "desc" } }),
+    prisma.attendance.findMany({ orderBy: { timestamp: "desc" } }),
+    prisma.expense.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.dailyClosing.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.locker.findMany({ orderBy: { lockerCode: "asc" } }),
+    prisma.waitlistEntry.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.consentRecord.findMany({ orderBy: { givenAt: "desc" } }),
+    prisma.auditLog.findMany({ orderBy: { timestamp: "desc" } }),
+    prisma.idempotencyRecord.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.leadRequest.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.tenantCounter.findMany({ orderBy: { id: "asc" } }),
+    prisma.seatAssignment.findMany({ orderBy: { assignedAt: "desc" } }),
+    prisma.pauseRecord.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.activeSession.findMany({ orderBy: { date: "desc" } }),
+  ]);
+
+  if (tenantRows.length === 0 && userRows.length === 0) {
+    baselineSnapshot = createEmptySnapshot();
+    hasLoadedBaseline = false;
+    return null;
+  }
+
+  const nextSnapshot = createEmptySnapshot();
+
+  const tenants: Tenant[] = tenantRows.map((row) => {
+    const t: Tenant = {
+      id: row.id,
+      name: row.name,
+      code: row.code || row.receiptPrefix || "LIB",
+      ...(row.address ? { address: row.address } : {}),
+      ...(row.phone ? { phone: row.phone } : {}),
+      ...(row.email ? { email: row.email } : {}),
+      status: row.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+      subscriptionPlan:
+        row.subscriptionPlan === "BASIC" || row.subscriptionPlan === "ENTERPRISE"
+          ? row.subscriptionPlan
+          : "PRO",
+      timezone: row.timezone || "Asia/Kolkata",
+      receiptPrefix: row.receiptPrefix || row.code || "APX",
+      ...(row.ownerPinHash ? { ownerPinHash: row.ownerPinHash } : {}),
+      ...(row.trialEndsAt ? { trialEndsAt: row.trialEndsAt } : {}),
+      createdAt: row.createdAt.toISOString(),
+    };
+    nextSnapshot.tenants.set(t.id, canonicalString(buildTenantPayload(t)));
+    return t;
+  });
+
+  const users: User[] = userRows.map((row) => {
+    const u: User = {
+      id: row.id,
+      email: row.email,
+      ...(row.phone ? { phone: row.phone } : {}),
+      fullName: row.name,
+      role: row.role as UserRole,
+      tenantId: row.tenantId,
+      defaultBranchId: row.defaultBranchId ?? null,
+      branchAccessMode:
+        row.branchAccessMode === "MULTI_BRANCH" ? "MULTI_BRANCH" : "LOCKED",
+      ...(safeParseJsonRecord(row.permissionOverridesJson)
+        ? { permissionOverrides: safeParseJsonRecord(row.permissionOverridesJson) }
+        : {}),
+      ...(row.passwordHash ? { passwordHash: row.passwordHash } : {}),
+      tokenVersion: row.tokenVersion ?? 0,
+      status: row.isActive ? "ACTIVE" : "INACTIVE",
+    };
+    nextSnapshot.users.set(u.id, canonicalString(buildUserPayload(u)));
+    return u;
+  });
+
+  const fallbackTenantId = tenants[0]?.id || "platform";
+
+  const branches: Branch[] = branchRows.map((row) => {
+    const amenities = safeParseJsonArray<string>(row.amenitiesJson);
+    const b: Branch = {
+      id: row.id,
+      tenantId: row.tenantId,
+      name: row.name,
+      code: row.code,
+      ...(row.address ? { address: row.address } : {}),
+      ...(row.phone ? { phone: row.phone } : {}),
+      ...(row.mapUrl ? { mapUrl: row.mapUrl } : {}),
+      ...(amenities.length > 0 ? { amenities } : {}),
+      openingHours: row.openingHours,
+      receiptPrefix: row.receiptPrefix,
+      ...(row.receiptFooter ? { receiptFooter: row.receiptFooter } : {}),
+      ...(row.gstin ? { gstin: row.gstin } : {}),
+      gracePeriodDays: row.gracePeriodDays,
+      expiringWindowDays: row.expiringWindowDays,
+      seatHoldMinutes: row.seatHoldMinutes,
+      ...(row.refundPolicy ? { refundPolicy: row.refundPolicy } : {}),
+      isDefault: row.isDefault,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+    };
+    nextSnapshot.branches.set(b.id, canonicalString(buildBranchPayload(b)));
+    return b;
+  });
+
+  const shifts: Shift[] = shiftRows.map((row) => {
+    const s: Shift = {
+      id: row.id,
+      tenantId: row.tenantId,
+      name: row.name,
+      code: row.code,
+      startTime: row.startTime,
+      endTime: row.endTime,
+      ...(row.crossesMidnight ? { crossesMidnight: true } : {}),
+    };
+    nextSnapshot.shifts.set(s.id, canonicalString(buildShiftPayload(s, fallbackTenantId)));
+    return s;
+  });
+
+  const plans: MembershipPlan[] = planRows.map((row) => {
+    const p: MembershipPlan = {
+      id: row.id,
+      tenantId: row.tenantId,
+      name: row.name,
+      durationDays: row.durationDays,
+      basePrice: paiseToRupees(row.basePricePaise),
+      basePricePaise: row.basePricePaise,
+      ...(row.savePercent !== null ? { savePercent: row.savePercent } : {}),
+      ...(row.popular ? { popular: true } : {}),
+    };
+    nextSnapshot.plans.set(p.id, canonicalString(buildPlanPayload(p, fallbackTenantId)));
+    return p;
+  });
+
+  const seats: Seat[] = seatRows.map((row) => {
+    const s: Seat = {
+      id: row.id,
+      tenantId: row.tenantId,
+      ...(row.roomId ? { roomId: row.roomId } : {}),
+      seatCode: row.seatCode,
+      floor: row.floor,
+      zone: (row.zone as SeatZone) || "AC_SILENT",
+      ...(row.rowIndex !== null ? { rowIndex: row.rowIndex } : {}),
+      ...(row.colIndex !== null ? { colIndex: row.colIndex } : {}),
+      ...(row.rowLabel ? { rowLabel: row.rowLabel } : {}),
+      isActive: row.isActive,
+      type: row.type,
+      status: row.status,
+      ...(row.currentStudentId ? { currentStudentId: row.currentStudentId } : {}),
+      ...(row.currentStudentName ? { currentStudentName: row.currentStudentName } : {}),
+      ...(row.currentStudentPhone ? { currentStudentPhone: row.currentStudentPhone } : {}),
+      ...(row.currentShiftId ? { currentShiftId: row.currentShiftId } : {}),
+      ...(row.expiryDate ? { expiryDate: row.expiryDate } : {}),
+      balanceDue: paiseToRupees(row.balanceDuePaise),
+      balanceDuePaise: row.balanceDuePaise,
+      ...(row.blockedReason ? { blockedReason: row.blockedReason } : {}),
+    };
+    nextSnapshot.seats.set(s.id, canonicalString(buildSeatPayload(s, fallbackTenantId)));
+    return s;
+  });
+
+  const roomLayouts: RoomLayout[] = roomLayoutRows.map((row) => {
+    const r: RoomLayout = {
+      id: row.id,
+      tenantId: row.tenantId,
+      name: row.name,
+      floor: row.floor,
+      rows: row.rows,
+      cols: row.cols,
+      aisleAfterCols: safeParseJsonArray<number>(row.aisleAfterColsJson),
+      cells: safeParseJsonArray<RoomLayoutCell>(row.cellsJson),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+    nextSnapshot.roomLayouts.set(
+      r.id,
+      canonicalString(buildRoomLayoutPayload(r, fallbackTenantId))
+    );
+    return r;
+  });
+
+  const students: Student[] = studentRows.map((row) => {
+    const activeMembership = safeParseJson<ActiveMembership>(row.activeMembershipJson);
+    const pastMemberships = safeParseJsonArray<NonNullable<Student["pastMemberships"]>[number]>(
+      row.pastMembershipsJson
+    );
+    const s: Student = {
+      id: row.id,
+      tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
+      studentCode: row.studentCode,
+      fullName: row.fullName,
+      phone: row.phone,
+      email: row.email,
+      ...(row.avatarUrl ? { avatarUrl: row.avatarUrl } : {}),
+      status: (row.status as StudentStatus) || "ACTIVE",
+      joinDate: row.joinDate,
+      deposit: paiseToRupees(row.depositPaise),
+      depositPaise: row.depositPaise,
+      ...(activeMembership ? { activeMembership } : {}),
+      pastMemberships,
+      kycDocType: row.kycDocType,
+      ...(row.emergencyContact ? { emergencyContact: row.emergencyContact } : {}),
+      ...(row.dateOfBirth ? { dateOfBirth: row.dateOfBirth } : {}),
+      ...(row.gender ? { gender: row.gender } : {}),
+      ...(row.address ? { address: row.address } : {}),
+      ...(row.examTarget ? { examTarget: row.examTarget } : {}),
+      ...(row.guardianName ? { guardianName: row.guardianName } : {}),
+      ...(row.guardianPhone ? { guardianPhone: row.guardianPhone } : {}),
+      isMinor: row.isMinor,
+      ...(row.notes ? { notes: row.notes } : {}),
+    };
+    nextSnapshot.students.set(
+      s.id,
+      canonicalString(buildStudentPayload(s, fallbackTenantId))
+    );
+    return s;
+  });
+
+  const planById = new Map(plans.map((p) => [p.id, p]));
+  const shiftById = new Map(shifts.map((sh) => [sh.id, sh]));
+  const seatById = new Map(seats.map((se) => [se.id, se]));
+  const studentById = new Map(students.map((st) => [st.id, st]));
+
+  const memberships: ActiveMembership[] = membershipRows.map((row) => {
+    const student = studentById.get(row.studentId);
+    const plan = planById.get(row.planId);
+    const shift = shiftById.get(row.shiftId);
+    const seat = seatById.get(row.seatId);
+    const m: ActiveMembership = {
+      id: row.id,
+      planId: row.planId,
+      planName: plan?.name || student?.activeMembership?.planName || "",
+      shiftId: row.shiftId,
+      shiftName: shift?.name || student?.activeMembership?.shiftName || "",
+      seatId: row.seatId,
+      seatCode: seat?.seatCode || student?.activeMembership?.seatCode || "",
+      startDate: row.startDate,
+      endDate: row.endDate,
+      fee: paiseToRupees(row.feePaise),
+      feePaise: row.feePaise,
+      paidAmount: paiseToRupees(row.paidAmountPaise),
+      paidAmountPaise: row.paidAmountPaise,
+      balanceDue: paiseToRupees(row.balanceDuePaise),
+      balanceDuePaise: row.balanceDuePaise,
+      status:
+        student?.activeMembership?.id === row.id
+          ? student.activeMembership.status
+          : row.status === "EXPIRED"
+            ? "OVERDUE"
+            : row.status === "EXPIRING"
+              ? "EXPIRING"
+              : row.status === "PAUSED"
+                ? "PAUSED"
+                : "ACTIVE",
+      studentId: row.studentId,
+      ...(student?.fullName ? { studentName: student.fullName } : {}),
+    };
+    nextSnapshot.memberships.set(
+      m.id,
+      canonicalString(
+        buildMembershipPayload(m, row.tenantId, row.branchId)
+      )
+    );
+    return m;
+  });
+
+  const payments: PaymentTransaction[] = paymentRows.map((row) => {
+    const p: PaymentTransaction = {
+      id: row.id,
+      tenantId: row.tenantId,
+      receiptNo: row.receiptNo,
+      studentId: row.studentId,
+      studentName: row.studentName,
+      studentPhone: row.studentPhone,
+      amount: paiseToRupees(row.amountPaise),
+      amountPaise: row.amountPaise,
+      balanceRemaining: paiseToRupees(row.balanceRemainingPaise),
+      balanceRemainingPaise: row.balanceRemainingPaise,
+      method: row.method,
+      transactionType: row.transactionType as PaymentTransactionType,
+      ...(row.originalPaymentId ? { originalPaymentId: row.originalPaymentId } : {}),
+      ...(row.idempotencyKey ? { idempotencyKey: row.idempotencyKey } : {}),
+      ...(row.refId ? { refId: row.refId } : {}),
+      date: row.recordedAt.toISOString(),
+      ...(row.notes ? { notes: row.notes } : {}),
+      planName: row.planName,
+      seatCode: row.seatCode,
+    };
+    nextSnapshot.payments.set(p.id, canonicalString(buildPaymentPayload(p, row.tenantId)));
+    return p;
+  });
+
+  const attendances: AttendanceRecord[] = attendanceRows.map((row) => {
+    const a: AttendanceRecord = {
+      id: row.id,
+      tenantId: row.tenantId,
+      studentId: row.studentId,
+      studentName: row.studentName,
+      studentPhone: row.studentPhone,
+      seatCode: row.seatCode,
+      shiftId: row.shiftId || "",
+      shiftName: row.shiftName,
+      type: row.type,
+      timestamp: row.timeLabel || row.timestamp.toISOString(),
+      date: row.date || row.timestamp.toISOString().slice(0, 10),
+      ...(row.overstayStatus ? { overstayStatus: row.overstayStatus as OverstayStatus } : {}),
+      ...(row.overstayMinutes !== null ? { overstayMinutes: row.overstayMinutes } : {}),
+      source: row.source === "QR_SCAN" ? "QR_SCAN" : "MANUAL",
+      ...(row.idempotencyKey ? { idempotencyKey: row.idempotencyKey } : {}),
+    };
+    nextSnapshot.attendances.set(a.id, canonicalString(buildAttendancePayload(a, row.tenantId)));
+    return a;
+  });
+
+  const expenses: Expense[] = expenseRows.map((row) => {
+    const e: Expense = {
+      id: row.id,
+      tenantId: row.tenantId,
+      category: (row.category as ExpenseCategory) || "OTHER",
+      amount: paiseToRupees(row.amountPaise),
+      amountPaise: row.amountPaise,
+      date: row.expenseDate,
+      ...(row.reference ? { reference: row.reference } : {}),
+      description: row.description,
+      recordedBy: row.recordedBy,
+    };
+    nextSnapshot.expenses.set(e.id, canonicalString(buildExpensePayload(e, row.tenantId)));
+    return e;
+  });
+
+  const dailyClosings: DailyClosing[] = closingRows.map((row) => {
+    const denominations = safeParseJson<CashDenominations>(row.denominationsJson);
+    const c: DailyClosing = {
+      id: row.id,
+      tenantId: row.tenantId,
+      date: row.closingDate,
+      systemCash: paiseToRupees(row.systemCashPaise),
+      systemCashPaise: row.systemCashPaise,
+      countedCash: paiseToRupees(row.countedCashPaise),
+      countedCashPaise: row.countedCashPaise,
+      variance: paiseToRupees(row.variancePaise),
+      variancePaise: row.variancePaise,
+      ...(denominations ? { denominations } : {}),
+      cashAdmissionsPaise: row.cashAdmissionsPaise,
+      cashDuesPaise: row.cashDuesPaise,
+      cashRefundsPaise: row.cashRefundsPaise,
+      ...(row.reason ? { reason: row.reason } : {}),
+      closedBy: row.closedBy,
+      ...(row.operatorId ? { closedByUserId: row.operatorId } : {}),
+      ...(row.closedByRole ? { closedByRole: row.closedByRole as UserRole } : {}),
+      timestamp: row.createdAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
+      ...(row.idempotencyKey ? { idempotencyKey: row.idempotencyKey } : {}),
+      status:
+        row.status === "VARIANCE_FLAGGED" ? "VARIANCE_FLAGGED" : "RECONCILED",
+    };
+    nextSnapshot.dailyClosings.set(
+      c.id,
+      canonicalString(buildDailyClosingPayload(c, row.tenantId))
+    );
+    return c;
+  });
+
+  const lockers: Locker[] = lockerRows.map((row) => {
+    const l: Locker = {
+      id: row.id,
+      tenantId: row.tenantId,
+      lockerCode: row.lockerCode,
+      floor: row.floor,
+      rentPaise: row.rentPaise,
+      depositPaise: row.depositPaise,
+      status: (row.status as LockerStatus) || "AVAILABLE",
+      keyStatus: (row.keyStatus as LockerKeyStatus) || "AT_DESK",
+      ...(row.studentId ? { assignedStudentId: row.studentId } : {}),
+      ...(row.assignedStudentName ? { assignedStudentName: row.assignedStudentName } : {}),
+      ...(row.assignedAt ? { assignedAt: row.assignedAt.toISOString() } : {}),
+    };
+    nextSnapshot.lockers.set(l.id, canonicalString(buildLockerPayload(l, row.tenantId)));
+    return l;
+  });
+
+  const waitlist: WaitlistEntry[] = waitlistRows.map((row) => {
+    const w: WaitlistEntry = {
+      id: row.id,
+      tenantId: row.tenantId,
+      studentName: row.studentName,
+      phone: row.phone,
+      preferredShiftId: row.preferredShiftId,
+      ...(row.preferredFloor !== null ? { preferredFloor: row.preferredFloor } : {}),
+      ...(row.preferredZone ? { preferredZone: row.preferredZone as SeatZone } : {}),
+      status: (row.status as WaitlistStatus) || "WAITING",
+      ...(row.notes ? { notes: row.notes } : {}),
+      createdAt: row.createdAt.toISOString(),
+      ...(row.offeredAt ? { offeredAt: row.offeredAt } : {}),
+    };
+    nextSnapshot.waitlist.set(w.id, canonicalString(buildWaitlistPayload(w, row.tenantId)));
+    return w;
+  });
+
+  const consentRecords: ConsentRecord[] = consentRows.map((row) => {
+    const c: ConsentRecord = {
+      id: row.id,
+      tenantId: row.tenantId,
+      studentId: row.studentId,
+      purpose: row.purpose as ConsentRecord["purpose"],
+      noticeVersion: row.noticeVersion,
+      givenBy: row.givenBy,
+      isGuardian: row.isGuardian,
+      ...(row.guardianPhone ? { guardianPhone: row.guardianPhone } : {}),
+      givenAt: row.givenAt.toISOString(),
+      ...(row.withdrawnAt ? { withdrawnAt: row.withdrawnAt.toISOString() } : {}),
+    };
+    nextSnapshot.consentRecords.set(
+      c.id,
+      canonicalString(buildConsentPayload(c, row.tenantId))
+    );
+    return c;
+  });
+
+  const loadedUserIds = new Set(users.map((u) => u.id));
+  const auditLogs: AuditLog[] = auditLogRows.map((row) => {
+    let details = row.reason || "";
+    let reason: string | undefined;
+    if (row.reason && row.reason.startsWith("{")) {
+      const parsed = safeParseJson<{ details?: string; reason?: string }>(row.reason);
+      if (parsed) {
+        details = parsed.details || "";
+        reason = parsed.reason;
+      }
+    }
+    const a: AuditLog = {
+      id: row.id,
+      tenantId: row.tenantId,
+      actorId: row.userId || "system",
+      actorName: row.actorName,
+      actorRole: (row.actorRole as UserRole) || "LIBRARY_OWNER",
+      action: row.action as AuditAction,
+      entityType: row.entityName as AuditLog["entityType"],
+      entityId: row.entityId,
+      timestamp: row.timestamp.toISOString(),
+      details,
+      ...(safeParseJson<Record<string, unknown>>(row.beforeState)
+        ? { beforeState: safeParseJson<Record<string, unknown>>(row.beforeState) }
+        : {}),
+      ...(safeParseJson<Record<string, unknown>>(row.afterState)
+        ? { afterState: safeParseJson<Record<string, unknown>>(row.afterState) }
+        : {}),
+      ...(reason ? { reason } : {}),
+    };
+    nextSnapshot.auditLogs.set(
+      a.id,
+      canonicalString(buildAuditLogPayload(a, loadedUserIds))
+    );
+    return a;
+  });
+
+  const idempotencyRecords: IdempotencyRecord[] = idempotencyRows.map((row) => {
+    const rec: IdempotencyRecord = {
+      key: row.key,
+      tenantId: row.tenantId,
+      scope: row.operation,
+      ...(row.requestHash ? { requestHash: row.requestHash } : {}),
+      statusCode: row.statusCode,
+      responseBody: safeParseJson<Record<string, unknown>>(row.responseJson) ?? {},
+      createdAt: row.createdAt.toISOString(),
+      expiresAt: row.expiresAt ? row.expiresAt.toISOString() : row.createdAt.toISOString(),
+    };
+    nextSnapshot.idempotencyRecords.set(
+      `${rec.tenantId}:${rec.scope}:${rec.key}`,
+      canonicalString(buildIdempotencyPayload(rec))
+    );
+    return rec;
+  });
+
+  const leads: LeadRequest[] = leadRows.map((row) => {
+    const l: LeadRequest = {
+      id: row.id,
+      type: (row.type as LeadRequest["type"]) || "TRIAL_SIGNUP",
+      status: (row.status as LeadRequest["status"]) || "NEW",
+      fullName: row.fullName,
+      libraryName: row.libraryName,
+      city: row.city,
+      phone: row.phone,
+      ...(row.email ? { email: row.email } : {}),
+      seatCount: row.seatCount,
+      planInterest: row.planInterest,
+      ...(row.notes ? { notes: row.notes } : {}),
+      ...(row.tenantId ? { tenantId: row.tenantId } : {}),
+      createdAt: row.createdAt.toISOString(),
+    };
+    nextSnapshot.leads.set(l.id, canonicalString(buildLeadPayload(l)));
+    return l;
+  });
+
+  const counters: SequenceCounters = { receipts: {}, studentCodes: {} };
+  for (const row of counterRows) {
+    if (row.counterType === "RECEIPT") {
+      counters.receipts[row.counterKey] = row.value;
+    } else if (row.counterType === "STUDENT_CODE") {
+      counters.studentCodes[row.counterKey] = row.value;
+    }
+    nextSnapshot.counters.set(
+      row.id,
+      canonicalString({
+        id: row.id,
+        tenantId: row.tenantId,
+        counterType: row.counterType,
+        counterKey: row.counterKey,
+        value: row.value,
+      })
+    );
+  }
+
+  const seatAssignments: SeatAssignment[] = seatAssignmentRows.map((row) => {
+    const sa: SeatAssignment = {
+      id: row.id,
+      tenantId: row.tenantId,
+      seatId: row.seatId,
+      seatCode: row.seatCode,
+      studentId: row.studentId,
+      studentName: row.studentName,
+      membershipId: row.membershipId,
+      shiftId: row.shiftId,
+      shiftCode: row.shiftCode,
+      startDate: row.startDate,
+      endDate: row.endDate,
+      status: (row.status as SeatAssignment["status"]) || "ACTIVE",
+      assignedAt: row.assignedAt,
+      ...(row.releasedAt ? { releasedAt: row.releasedAt } : {}),
+      ...(row.reassignedToSeatId ? { reassignedToSeatId: row.reassignedToSeatId } : {}),
+    };
+    nextSnapshot.seatAssignments.set(
+      sa.id,
+      canonicalString(buildSeatAssignmentPayload(sa, row.tenantId))
+    );
+    return sa;
+  });
+
+  const pauseRecords: PauseRecord[] = pauseRecordRows.map((row) => {
+    const pr: PauseRecord = {
+      id: row.id,
+      tenantId: row.tenantId,
+      membershipId: row.membershipId,
+      studentId: row.studentId,
+      ...(row.studentName ? { studentName: row.studentName } : {}),
+      pauseStartDate: row.pauseStartDate,
+      expectedResumeDate: row.expectedResumeDate,
+      ...(row.actualResumeDate ? { actualResumeDate: row.actualResumeDate } : {}),
+      reason: row.reason,
+      remainingDaysAtPause: row.remainingDaysAtPause,
+      status: row.status === "RESUMED" ? "RESUMED" : "ACTIVE",
+      approvedBy: row.approvedBy,
+      createdAt: row.createdAt,
+    };
+    nextSnapshot.pauseRecords.set(
+      pr.id,
+      canonicalString(buildPauseRecordPayload(pr, row.tenantId))
+    );
+    return pr;
+  });
+
+  const activeSessions: ActiveSession[] = activeSessionRows.map((row) => {
+    const as: ActiveSession = {
+      tenantId: row.tenantId,
+      studentId: row.studentId,
+      studentName: row.studentName,
+      seatCode: row.seatCode,
+      ...(row.shiftId ? { shiftId: row.shiftId } : {}),
+      shiftName: row.shiftName,
+      ...(row.shiftEndTime ? { shiftEndTime: row.shiftEndTime } : {}),
+      ...(row.scheduledEndIso ? { scheduledEndIso: row.scheduledEndIso } : {}),
+      checkInTime: row.checkInTime,
+      date: row.date,
+      ...(row.elapsedMinutes !== null ? { elapsedMinutes: row.elapsedMinutes } : {}),
+      isOverstaying: row.isOverstaying,
+      ...(row.overstayStatus ? { overstayStatus: row.overstayStatus as OverstayStatus } : {}),
+      ...(row.overstayMinutes !== null ? { overstayMinutes: row.overstayMinutes } : {}),
+    };
+    nextSnapshot.activeSessions.set(
+      row.id,
+      canonicalString(buildActiveSessionPayload(as, row.tenantId))
+    );
+    return as;
+  });
+
+  baselineSnapshot = nextSnapshot;
+  hasLoadedBaseline = true;
+
+  return {
+    tenants,
+    leads,
+    branches,
+    users,
+    consentRecords,
+    seats,
+    students,
+    memberships,
+    attendances,
+    attendance: attendances,
+    payments,
+    activeSessions,
+    dailyClosings,
+    shifts,
+    plans,
+    seatAssignments,
+    roomLayouts,
+    lockers,
+    waitlist,
+    expenses,
+    auditLogs,
+    pauseRecords,
+    idempotencyRecords,
+    counters,
+    lastUpdated: new Date().toISOString(),
+  };
+}
+
+function diffTable<T extends { id: string }>(
+  table: TableName,
+  items: T[],
+  previous: Map<string, string>
+): { toDelete: string[]; toUpsert: T[]; nextMap: Map<string, string> } {
+  const nextMap = new Map<string, string>();
+  const toUpsert: T[] = [];
+  for (const item of items) {
+    const serialized = canonicalString(item);
+    nextMap.set(item.id, serialized);
+    if (previous.get(item.id) !== serialized) {
+      toUpsert.push(item);
+    }
+  }
+  const toDelete: string[] = [];
+  if (hasLoadedBaseline) {
+    for (const prevId of previous.keys()) {
+      if (!nextMap.has(prevId)) {
+        toDelete.push(prevId);
+      }
+    }
+  }
+  return { toDelete, toUpsert, nextMap };
+}
+
+/**
+ * Persists only modified/inserted/deleted relational rows inside a single
+ * atomic PostgreSQL transaction respecting foreign-key parent/child order.
+ */
+export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<void> {
+  const prisma = getRepoPrisma();
+
+  const tenants = data.tenants ?? [];
+  const validTenantIds = new Set(tenants.map((t) => t.id));
+  const fallbackTenantId = tenants[0]?.id || "platform";
+
+  const tenantPayloads = tenants.map(buildTenantPayload);
+  const userPayloads = (data.users ?? []).map(buildUserPayload);
+  const validUserIds = new Set(userPayloads.map((u) => u.id));
+
+  const branchPayloads = (data.branches ?? [])
+    .filter((b) => validTenantIds.has(b.tenantId))
+    .map(buildBranchPayload);
+
+  const shiftPayloads = (data.shifts ?? [])
+    .map((s) => buildShiftPayload(s, fallbackTenantId))
+    .filter((s) => validTenantIds.has(s.tenantId));
+  const validShiftIds = new Set(shiftPayloads.map((s) => s.id));
+
+  const planPayloads = (data.plans ?? [])
+    .map((p) => buildPlanPayload(p, fallbackTenantId))
+    .filter((p) => validTenantIds.has(p.tenantId));
+  const validPlanIds = new Set(planPayloads.map((p) => p.id));
+
+  const seatPayloads = (data.seats ?? [])
+    .map((s) => buildSeatPayload(s, fallbackTenantId))
+    .filter((s) => validTenantIds.has(s.tenantId));
+  const validSeatIds = new Set(seatPayloads.map((s) => s.id));
+
+  const roomLayoutPayloads = (data.roomLayouts ?? [])
+    .map((r) => buildRoomLayoutPayload(r, fallbackTenantId))
+    .filter((r) => validTenantIds.has(r.tenantId));
+
+  const studentPayloads = (data.students ?? [])
+    .map((s) => buildStudentPayload(s, fallbackTenantId))
+    .filter((s) => validTenantIds.has(s.tenantId));
+  const studentById = new Map(studentPayloads.map((s) => [s.id, s]));
+
+  const membershipPayloads = (data.memberships ?? [])
+    .filter((m): m is ActiveMembership => "planId" in m && "studentId" in m)
+    .map((m) => {
+      const student = m.studentId ? studentById.get(m.studentId) : undefined;
+      if (
+        !student ||
+        !validPlanIds.has(m.planId) ||
+        !validShiftIds.has(m.shiftId) ||
+        !validSeatIds.has(m.seatId)
+      ) {
+        return null;
+      }
+      return buildMembershipPayload(m, student.tenantId, student.branchId);
+    })
+    .filter((m): m is NonNullable<typeof m> => m !== null);
+
+  const paymentPayloads = (data.payments ?? [])
+    .map((p) => {
+      const student = studentById.get(p.studentId);
+      const tenantId = p.tenantId || student?.tenantId || fallbackTenantId;
+      if (!validTenantIds.has(tenantId) || !studentById.has(p.studentId)) {
+        return null;
+      }
+      return buildPaymentPayload(p, tenantId);
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null);
+
+  const attendanceSource =
+    (data.attendance?.length ?? 0) >= (data.attendances?.length ?? 0)
+      ? data.attendance ?? []
+      : data.attendances ?? [];
+  const attendancePayloads = attendanceSource
+    .map((a) => {
+      const student = studentById.get(a.studentId);
+      const tenantId = a.tenantId || student?.tenantId || fallbackTenantId;
+      if (!validTenantIds.has(tenantId) || !studentById.has(a.studentId)) {
+        return null;
+      }
+      return buildAttendancePayload(a, tenantId);
+    })
+    .filter((a): a is NonNullable<typeof a> => a !== null);
+
+  const expensePayloads = (data.expenses ?? [])
+    .map((e) => buildExpensePayload(e, fallbackTenantId))
+    .filter((e) => validTenantIds.has(e.tenantId));
+
+  const closingPayloads = (data.dailyClosings ?? [])
+    .map((c) => buildDailyClosingPayload(c, fallbackTenantId))
+    .filter((c) => validTenantIds.has(c.tenantId));
+
+  const lockerPayloads = (data.lockers ?? [])
+    .map((l) => buildLockerPayload(l, fallbackTenantId))
+    .filter((l) => validTenantIds.has(l.tenantId));
+
+  const waitlistPayloads = (data.waitlist ?? [])
+    .map((w) => buildWaitlistPayload(w, fallbackTenantId))
+    .filter((w) => validTenantIds.has(w.tenantId));
+
+  const consentPayloads = (data.consentRecords ?? [])
+    .map((c) => buildConsentPayload(c, fallbackTenantId))
+    .filter((c) => validTenantIds.has(c.tenantId));
+
+  const auditLogPayloads = (data.auditLogs ?? []).map((a) =>
+    buildAuditLogPayload(a, validUserIds)
+  );
+
+  const idempotencyPayloads = (data.idempotencyRecords ?? [])
+    .filter((rec) => validTenantIds.has(rec.tenantId))
+    .map(buildIdempotencyPayload);
+
+  const leadPayloads = (data.leads ?? []).map(buildLeadPayload);
+
+  const seatAssignmentPayloads = (data.seatAssignments ?? [])
+    .map((sa) => buildSeatAssignmentPayload(sa, fallbackTenantId))
+    .filter((sa) => validTenantIds.has(sa.tenantId));
+
+  const pauseRecordPayloads = (data.pauseRecords ?? [])
+    .map((pr) => buildPauseRecordPayload(pr, fallbackTenantId))
+    .filter((pr) => validTenantIds.has(pr.tenantId));
+
+  const activeSessionPayloads = (data.activeSessions ?? [])
+    .map((as) => buildActiveSessionPayload(as, fallbackTenantId))
+    .filter((as) => validTenantIds.has(as.tenantId));
+
+  const counterPayloads: Array<{
+    id: string;
+    tenantId: string;
+    counterType: string;
+    counterKey: string;
+    value: number;
+  }> = [];
+  if (tenants.length > 0 && data.counters) {
+    for (const [counterKey, value] of Object.entries(data.counters.receipts ?? {})) {
+      const prefix = counterKey.split(":")[0] || "";
+      const ownerTenant =
+        tenants.find((t) => t.receiptPrefix === prefix || t.code === prefix) ?? tenants[0];
+      if (!ownerTenant) continue;
+      counterPayloads.push({
+        id: `REC:${ownerTenant.id}:${counterKey}`,
+        tenantId: ownerTenant.id,
+        counterType: "RECEIPT",
+        counterKey,
+        value,
+      });
+    }
+    for (const [counterKey, value] of Object.entries(data.counters.studentCodes ?? {})) {
+      const prefix = counterKey.split(":")[0] || "";
+      const ownerTenant =
+        tenants.find((t) => t.receiptPrefix === prefix || t.code === prefix) ?? tenants[0];
+      if (!ownerTenant) continue;
+      counterPayloads.push({
+        id: `STU:${ownerTenant.id}:${counterKey}`,
+        tenantId: ownerTenant.id,
+        counterType: "STUDENT_CODE",
+        counterKey,
+        value,
+      });
+    }
+  }
+
+  const nextSnapshot = createEmptySnapshot();
+
+  const dTenants = diffTable("tenants", tenantPayloads, baselineSnapshot.tenants);
+  const dUsers = diffTable("users", userPayloads, baselineSnapshot.users);
+  const dBranches = diffTable("branches", branchPayloads, baselineSnapshot.branches);
+  const dShifts = diffTable("shifts", shiftPayloads, baselineSnapshot.shifts);
+  const dPlans = diffTable("plans", planPayloads, baselineSnapshot.plans);
+  const dSeats = diffTable("seats", seatPayloads, baselineSnapshot.seats);
+  const dRoomLayouts = diffTable("roomLayouts", roomLayoutPayloads, baselineSnapshot.roomLayouts);
+  const dStudents = diffTable("students", studentPayloads, baselineSnapshot.students);
+  const dMemberships = diffTable("memberships", membershipPayloads, baselineSnapshot.memberships);
+  const dPayments = diffTable("payments", paymentPayloads, baselineSnapshot.payments);
+  const dAttendances = diffTable("attendances", attendancePayloads, baselineSnapshot.attendances);
+  const dExpenses = diffTable("expenses", expensePayloads, baselineSnapshot.expenses);
+  const dClosings = diffTable("dailyClosings", closingPayloads, baselineSnapshot.dailyClosings);
+  const dLockers = diffTable("lockers", lockerPayloads, baselineSnapshot.lockers);
+  const dWaitlist = diffTable("waitlist", waitlistPayloads, baselineSnapshot.waitlist);
+  const dConsents = diffTable("consentRecords", consentPayloads, baselineSnapshot.consentRecords);
+  const dAuditLogs = diffTable("auditLogs", auditLogPayloads, baselineSnapshot.auditLogs);
+  const dIdempotency = diffTable("idempotencyRecords", idempotencyPayloads, baselineSnapshot.idempotencyRecords);
+  const dLeads = diffTable("leads", leadPayloads, baselineSnapshot.leads);
+  const dCounters = diffTable("counters", counterPayloads, baselineSnapshot.counters);
+  const dSeatAssignments = diffTable("seatAssignments", seatAssignmentPayloads, baselineSnapshot.seatAssignments);
+  const dPauseRecords = diffTable("pauseRecords", pauseRecordPayloads, baselineSnapshot.pauseRecords);
+  const dActiveSessions = diffTable("activeSessions", activeSessionPayloads, baselineSnapshot.activeSessions);
+
+  nextSnapshot.tenants = dTenants.nextMap;
+  nextSnapshot.users = dUsers.nextMap;
+  nextSnapshot.branches = dBranches.nextMap;
+  nextSnapshot.shifts = dShifts.nextMap;
+  nextSnapshot.plans = dPlans.nextMap;
+  nextSnapshot.seats = dSeats.nextMap;
+  nextSnapshot.roomLayouts = dRoomLayouts.nextMap;
+  nextSnapshot.students = dStudents.nextMap;
+  nextSnapshot.memberships = dMemberships.nextMap;
+  nextSnapshot.payments = dPayments.nextMap;
+  nextSnapshot.attendances = dAttendances.nextMap;
+  nextSnapshot.expenses = dExpenses.nextMap;
+  nextSnapshot.dailyClosings = dClosings.nextMap;
+  nextSnapshot.lockers = dLockers.nextMap;
+  nextSnapshot.waitlist = dWaitlist.nextMap;
+  nextSnapshot.consentRecords = dConsents.nextMap;
+  nextSnapshot.auditLogs = dAuditLogs.nextMap;
+  nextSnapshot.idempotencyRecords = dIdempotency.nextMap;
+  nextSnapshot.leads = dLeads.nextMap;
+  nextSnapshot.counters = dCounters.nextMap;
+  nextSnapshot.seatAssignments = dSeatAssignments.nextMap;
+  nextSnapshot.pauseRecords = dPauseRecords.nextMap;
+  nextSnapshot.activeSessions = dActiveSessions.nextMap;
+
+  const hasChanges = [
+    dTenants,
+    dUsers,
+    dBranches,
+    dShifts,
+    dPlans,
+    dSeats,
+    dRoomLayouts,
+    dStudents,
+    dMemberships,
+    dPayments,
+    dAttendances,
+    dExpenses,
+    dClosings,
+    dLockers,
+    dWaitlist,
+    dConsents,
+    dAuditLogs,
+    dIdempotency,
+    dLeads,
+    dCounters,
+    dSeatAssignments,
+    dPauseRecords,
+    dActiveSessions,
+  ].some((d) => d.toDelete.length > 0 || d.toUpsert.length > 0);
+
+  if (!hasChanges) {
+    baselineSnapshot = nextSnapshot;
+    hasLoadedBaseline = true;
+    return;
+  }
+
+  await prisma.$transaction(
+    async (tx: Prisma.TransactionClient) => {
+      // 1. Delete children before parents
+      if (dActiveSessions.toDelete.length > 0) {
+        await tx.activeSession.deleteMany({ where: { id: { in: dActiveSessions.toDelete } } });
+      }
+      if (dPauseRecords.toDelete.length > 0) {
+        await tx.pauseRecord.deleteMany({ where: { id: { in: dPauseRecords.toDelete } } });
+      }
+      if (dSeatAssignments.toDelete.length > 0) {
+        await tx.seatAssignment.deleteMany({ where: { id: { in: dSeatAssignments.toDelete } } });
+      }
+      if (dIdempotency.toDelete.length > 0) {
+        await tx.idempotencyRecord.deleteMany({ where: { id: { in: dIdempotency.toDelete } } });
+      }
+      if (dConsents.toDelete.length > 0) {
+        await tx.consentRecord.deleteMany({ where: { id: { in: dConsents.toDelete } } });
+      }
+      if (dWaitlist.toDelete.length > 0) {
+        await tx.waitlistEntry.deleteMany({ where: { id: { in: dWaitlist.toDelete } } });
+      }
+      if (dLockers.toDelete.length > 0) {
+        await tx.locker.deleteMany({ where: { id: { in: dLockers.toDelete } } });
+      }
+      if (dClosings.toDelete.length > 0) {
+        await tx.dailyClosing.deleteMany({ where: { id: { in: dClosings.toDelete } } });
+      }
+      if (dExpenses.toDelete.length > 0) {
+        await tx.expense.deleteMany({ where: { id: { in: dExpenses.toDelete } } });
+      }
+      if (dAttendances.toDelete.length > 0) {
+        await tx.attendance.deleteMany({ where: { id: { in: dAttendances.toDelete } } });
+      }
+      if (dPayments.toDelete.length > 0) {
+        await tx.payment.deleteMany({ where: { id: { in: dPayments.toDelete } } });
+      }
+      if (dMemberships.toDelete.length > 0) {
+        await tx.membership.deleteMany({ where: { id: { in: dMemberships.toDelete } } });
+      }
+      if (dRoomLayouts.toDelete.length > 0) {
+        await tx.roomLayout.deleteMany({ where: { id: { in: dRoomLayouts.toDelete } } });
+      }
+      if (dCounters.toDelete.length > 0) {
+        await tx.tenantCounter.deleteMany({ where: { id: { in: dCounters.toDelete } } });
+      }
+      if (dStudents.toDelete.length > 0) {
+        await tx.student.deleteMany({ where: { id: { in: dStudents.toDelete } } });
+      }
+      if (dPlans.toDelete.length > 0) {
+        await tx.plan.deleteMany({ where: { id: { in: dPlans.toDelete } } });
+      }
+      if (dShifts.toDelete.length > 0) {
+        await tx.shift.deleteMany({ where: { id: { in: dShifts.toDelete } } });
+      }
+      if (dSeats.toDelete.length > 0) {
+        await tx.seat.deleteMany({ where: { id: { in: dSeats.toDelete } } });
+      }
+      if (dBranches.toDelete.length > 0) {
+        await tx.branch.deleteMany({ where: { id: { in: dBranches.toDelete } } });
+      }
+      if (dLeads.toDelete.length > 0) {
+        await tx.leadRequest.deleteMany({ where: { id: { in: dLeads.toDelete } } });
+      }
+      if (dAuditLogs.toDelete.length > 0) {
+        await tx.auditLog.deleteMany({ where: { id: { in: dAuditLogs.toDelete } } });
+      }
+      if (dUsers.toDelete.length > 0) {
+        await tx.user.deleteMany({ where: { id: { in: dUsers.toDelete } } });
+      }
+      if (dTenants.toDelete.length > 0) {
+        await tx.tenant.deleteMany({ where: { id: { in: dTenants.toDelete } } });
+      }
+
+      // 2. Upsert parents before children
+      for (const row of dTenants.toUpsert) {
+        await tx.tenant.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dUsers.toUpsert) {
+        await tx.user.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dBranches.toUpsert) {
+        await tx.branch.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dShifts.toUpsert) {
+        await tx.shift.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dPlans.toUpsert) {
+        await tx.plan.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dSeats.toUpsert) {
+        await tx.seat.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dRoomLayouts.toUpsert) {
+        await tx.roomLayout.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dCounters.toUpsert) {
+        await tx.tenantCounter.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dLeads.toUpsert) {
+        await tx.leadRequest.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dStudents.toUpsert) {
+        await tx.student.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dMemberships.toUpsert) {
+        await tx.membership.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dPayments.toUpsert) {
+        await tx.payment.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dAttendances.toUpsert) {
+        await tx.attendance.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dExpenses.toUpsert) {
+        await tx.expense.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dClosings.toUpsert) {
+        await tx.dailyClosing.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dLockers.toUpsert) {
+        await tx.locker.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dWaitlist.toUpsert) {
+        await tx.waitlistEntry.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dConsents.toUpsert) {
+        await tx.consentRecord.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dSeatAssignments.toUpsert) {
+        await tx.seatAssignment.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dPauseRecords.toUpsert) {
+        await tx.pauseRecord.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dActiveSessions.toUpsert) {
+        await tx.activeSession.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dAuditLogs.toUpsert) {
+        await tx.auditLog.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+      for (const row of dIdempotency.toUpsert) {
+        await tx.idempotencyRecord.upsert({ where: { id: row.id }, create: row, update: row });
+      }
+    },
+    { maxWait: 10000, timeout: 30000 }
+  );
+
+  baselineSnapshot = nextSnapshot;
+  hasLoadedBaseline = true;
+}

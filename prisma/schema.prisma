@@ -64,46 +64,57 @@ model Tenant {
   id                 String   @id
   name               String
   slug               String   @unique
+  code               String   @default("")
   address            String   @default("")
   phone              String   @default("")
+  email              String   @default("")
+  status             String   @default("ACTIVE")
+  subscriptionPlan   String   @default("PRO")
+  timezone           String   @default("Asia/Kolkata")
   receiptPrefix      String   @default("APX")
+  ownerPinHash       String?
+  trialEndsAt        String?
   activeSubscription Boolean  @default(true)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  users         User[]
-  branches      Branch[]
-  seats         Seat[]
-  shifts        Shift[]
-  plans         Plan[]
-  students      Student[]
-  memberships   Membership[]
-  payments      Payment[]
-  attendances   Attendance[]
-  expenses      Expense[]
-  dailyClosings DailyClosing[]
-  auditLogs     AuditLog[]
+  branches           Branch[]
+  seats              Seat[]
+  shifts             Shift[]
+  plans              Plan[]
+  students           Student[]
+  memberships        Membership[]
+  payments           Payment[]
+  attendances        Attendance[]
+  expenses           Expense[]
+  dailyClosings      DailyClosing[]
   idempotencyRecords IdempotencyRecord[]
-  lockers       Locker[]
-  waitlistEntries WaitlistEntry[]
-  consentRecords ConsentRecord[]
+  lockers            Locker[]
+  waitlistEntries    WaitlistEntry[]
+  consentRecords     ConsentRecord[]
+  roomLayouts        RoomLayout[]
+  counters           TenantCounter[]
+  seatAssignments    SeatAssignment[]
+  pauseRecords       PauseRecord[]
+  activeSessions     ActiveSession[]
 }
 
 model User {
-  id              String   @id
-  tenantId        String
-  defaultBranchId String?
-  email           String
-  phone           String   @default("")
-  name            String
-  passwordHash    String
-  role            Role     @default(FRONT_DESK_OPERATOR)
-  isActive        Boolean  @default(true)
-  tokenVersion    Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                      String   @id
+  tenantId                String
+  defaultBranchId         String?
+  email                   String
+  phone                   String   @default("")
+  name                    String
+  passwordHash            String
+  role                    Role     @default(FRONT_DESK_OPERATOR)
+  branchAccessMode        String   @default("LOCKED")
+  permissionOverridesJson String   @default("{}")
+  isActive                Boolean  @default(true)
+  tokenVersion            Int      @default(0)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   auditLogs AuditLog[]
 
   @@unique([tenantId, email])
@@ -140,18 +151,28 @@ model Branch {
 }
 
 model Seat {
-  id            String     @id
-  tenantId      String
-  branchId      String?
-  seatCode      String
-  floor         Int
-  zone          String     @default("Silent")
-  type          SeatType   @default(DEDICATED)
-  status        SeatStatus @default(AVAILABLE)
-  blockedReason String?
-  isActive      Boolean    @default(true)
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id                  String     @id
+  tenantId            String
+  branchId            String?
+  roomId              String?
+  seatCode            String
+  floor               Int
+  zone                String     @default("AC_SILENT")
+  rowIndex            Int?
+  colIndex            Int?
+  rowLabel            String?
+  type                SeatType   @default(DEDICATED)
+  status              SeatStatus @default(AVAILABLE)
+  currentStudentId    String?
+  currentStudentName  String?
+  currentStudentPhone String?
+  currentShiftId      String?
+  expiryDate          String?
+  balanceDuePaise     Int        @default(0)
+  blockedReason       String?
+  isActive            Boolean    @default(true)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberships Membership[]
@@ -162,16 +183,16 @@ model Seat {
 }
 
 model Shift {
-  id              String    @id
+  id              String   @id
   tenantId        String
   branchId        String?
   code            String
   name            String
   startTime       String
   endTime         String
-  crossesMidnight Boolean   @default(false)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  crossesMidnight Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberships Membership[]
@@ -188,6 +209,8 @@ model Plan {
   name           String
   durationDays   Int
   basePricePaise Int
+  savePercent    Int?
+  popular        Boolean  @default(false)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -200,28 +223,32 @@ model Plan {
 }
 
 model Student {
-  id               String   @id
-  tenantId         String
-  branchId         String?
-  studentCode      String
-  fullName         String
-  phone            String
-  email            String   @default("")
-  kycDocType       String   @default("Aadhaar Card")
-  emergencyContact String   @default("")
-  dateOfBirth      String?
-  gender           String?
-  address          String   @default("")
-  examTarget       String   @default("")
-  guardianName     String?
-  guardianPhone    String?
-  isMinor          Boolean  @default(false)
-  notes            String   @default("")
-  depositPaise     Int      @default(0)
-  isActive         Boolean  @default(true)
-  joinDate         String
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                   String   @id
+  tenantId             String
+  branchId             String?
+  studentCode          String
+  fullName             String
+  phone                String
+  email                String   @default("")
+  avatarUrl            String?
+  status               String   @default("ACTIVE")
+  kycDocType           String   @default("Aadhaar Card")
+  emergencyContact     String   @default("")
+  dateOfBirth          String?
+  gender               String?
+  address              String   @default("")
+  examTarget           String   @default("")
+  guardianName         String?
+  guardianPhone        String?
+  isMinor              Boolean  @default(false)
+  notes                String   @default("")
+  depositPaise         Int      @default(0)
+  activeMembershipJson String?
+  pastMembershipsJson  String   @default("[]")
+  isActive             Boolean  @default(true)
+  joinDate             String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberships Membership[]
@@ -256,9 +283,9 @@ model Membership {
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  plan    Plan    @relation(fields: [planId], references: [id])
-  shift   Shift   @relation(fields: [shiftId], references: [id])
-  seat    Seat    @relation(fields: [seatId], references: [id])
+  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  shift   Shift   @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  seat    Seat    @relation(fields: [seatId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([tenantId, branchId])
@@ -271,13 +298,19 @@ model Payment {
   tenantId              String
   branchId              String?
   studentId             String
+  studentName           String        @default("")
+  studentPhone          String        @default("")
   receiptNo             String
   amountPaise           Int
   balanceRemainingPaise Int           @default(0)
   method                PaymentMethod
+  transactionType       String        @default("ADMISSION")
   refId                 String?
   isRefund              Boolean       @default(false)
   originalPaymentId     String?
+  idempotencyKey        String?
+  planName              String        @default("")
+  seatCode              String        @default("")
   notes                 String        @default("")
   recordedAt            DateTime      @default(now())
 
@@ -295,11 +328,20 @@ model Attendance {
   tenantId        String
   branchId        String?
   studentId       String
+  studentName     String         @default("")
+  studentPhone    String         @default("")
   seatId          String?
+  seatCode        String         @default("")
   shiftId         String?
+  shiftName       String         @default("")
   type            AttendanceType
   source          String         @default("STAFF_TERMINAL")
+  date            String         @default("")
+  timeLabel       String         @default("")
   durationMinutes Int?
+  overstayStatus  String?
+  overstayMinutes Int?
+  idempotencyKey  String?
   timestamp       DateTime       @default(now())
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -317,6 +359,7 @@ model Expense {
   description String
   amountPaise Int
   expenseDate String
+  reference   String?
   recordedBy  String
   createdAt   DateTime @default(now())
 
@@ -333,9 +376,16 @@ model DailyClosing {
   systemCashPaise   Int
   countedCashPaise  Int
   variancePaise     Int
+  cashAdmissionsPaise Int    @default(0)
+  cashDuesPaise     Int      @default(0)
+  cashRefundsPaise  Int      @default(0)
   denominationsJson String
   reason            String?
   operatorId        String
+  closedBy          String   @default("")
+  closedByRole      String?
+  status            String   @default("RECONCILED")
+  idempotencyKey    String?
   createdAt         DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -348,6 +398,8 @@ model AuditLog {
   id          String   @id
   tenantId    String
   userId      String?
+  actorName   String   @default("")
+  actorRole   String   @default("LIBRARY_OWNER")
   action      String
   entityName  String
   entityId    String
@@ -357,21 +409,22 @@ model AuditLog {
   ipAddress   String?
   timestamp   DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
   @@index([tenantId, entityName, entityId])
 }
 
 model IdempotencyRecord {
-  id           String   @id
+  id           String    @id
   tenantId     String
   operation    String
   key          String
+  requestHash  String?
   statusCode   Int
   responseJson String
-  createdAt    DateTime @default(now())
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -380,19 +433,20 @@ model IdempotencyRecord {
 }
 
 model Locker {
-  id           String   @id
-  tenantId     String
-  branchId     String?
-  lockerCode   String
-  floor        Int
-  rentPaise    Int      @default(15000)
-  depositPaise Int      @default(20000)
-  status       String   @default("AVAILABLE")
-  keyStatus    String   @default("IN_OFFICE")
-  studentId    String?
-  assignedAt   DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                  String    @id
+  tenantId            String
+  branchId            String?
+  lockerCode          String
+  floor               Int
+  rentPaise           Int       @default(15000)
+  depositPaise        Int       @default(20000)
+  status              String    @default("AVAILABLE")
+  keyStatus           String    @default("IN_OFFICE")
+  studentId           String?
+  assignedStudentName String?
+  assignedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -411,6 +465,7 @@ model WaitlistEntry {
   preferredZone    String?
   status           String   @default("WAITING")
   notes            String   @default("")
+  offeredAt        String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -435,4 +490,115 @@ model ConsentRecord {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, studentId])
+}
+
+model RoomLayout {
+  id                 String   @id
+  tenantId           String
+  name               String
+  floor              Int
+  rows               Int
+  cols               Int
+  aisleAfterColsJson String   @default("[]")
+  cellsJson          String   @default("[]")
+  updatedAt          DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, floor])
+}
+
+model LeadRequest {
+  id           String   @id
+  type         String
+  status       String   @default("NEW")
+  fullName     String
+  libraryName  String
+  city         String
+  phone        String
+  email        String   @default("")
+  seatCount    String
+  planInterest String
+  notes        String   @default("")
+  tenantId     String?
+  createdAt    DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+model TenantCounter {
+  id          String @id
+  tenantId    String
+  counterType String
+  counterKey  String
+  value       Int    @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, counterType, counterKey])
+  @@index([tenantId])
+}
+
+model SeatAssignment {
+  id                 String  @id
+  tenantId           String
+  seatId             String
+  seatCode           String
+  studentId          String
+  studentName        String
+  membershipId       String
+  shiftId            String
+  shiftCode          String
+  startDate          String
+  endDate            String
+  status             String  @default("ACTIVE")
+  assignedAt         String
+  releasedAt         String?
+  reassignedToSeatId String?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, seatId])
+}
+
+model PauseRecord {
+  id                 String  @id
+  tenantId           String
+  membershipId       String
+  studentId          String
+  studentName        String?
+  pauseStartDate     String
+  expectedResumeDate String
+  actualResumeDate   String?
+  reason             String
+  remainingDaysAtPause Int
+  status             String  @default("ACTIVE")
+  approvedBy         String
+  createdAt          String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, membershipId])
+}
+
+model ActiveSession {
+  id              String  @id
+  tenantId        String
+  studentId       String
+  studentName     String
+  seatCode        String
+  shiftId         String?
+  shiftName       String
+  shiftEndTime    String?
+  scheduledEndIso String?
+  checkInTime     String
+  date            String
+  elapsedMinutes  Int?
+  isOverstaying   Boolean @default(false)
+  overstayStatus  String?
+  overstayMinutes Int?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, date])
 }
