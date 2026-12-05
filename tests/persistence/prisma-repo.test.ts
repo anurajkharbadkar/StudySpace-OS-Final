@@ -12,6 +12,10 @@ const mockCalls: string[] = [];
 function makeTableDelegate(name: string, rows: unknown[] = []) {
   return {
     findMany: vi.fn(async () => rows),
+    createMany: vi.fn(async (args: { data: Array<{ id: string }> }) => {
+      mockCalls.push(`${name}.createMany:${args.data.length}`);
+      return { count: args.data.length };
+    }),
     upsert: vi.fn(async (args: { where: { id: string } }) => {
       mockCalls.push(`${name}.upsert:${args.where.id}`);
       return args.where;
@@ -326,5 +330,17 @@ describe("prisma-repo normalized PostgreSQL persistence", () => {
     if (membershipDelIdx !== -1) {
       expect(membershipDelIdx).toBeLessThan(studentDelIdx);
     }
+  });
+
+  it("uses batch createMany for new rows when baseline is confirmed empty", async () => {
+    const empty = await loadDatabaseFromPrisma();
+    expect(empty).toBeNull();
+
+    const initial = createInitialDatabase();
+    mockCalls.length = 0;
+    await saveDatabaseToPrisma(initial);
+
+    expect(mockCalls.some((c) => c.startsWith("seat.createMany:"))).toBe(true);
+    expect(mockCalls.some((c) => c.startsWith("seat.upsert:"))).toBe(false);
   });
 });

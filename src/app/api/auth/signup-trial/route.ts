@@ -124,7 +124,8 @@ export async function POST(request: Request) {
     );
   }
 
-  return withRouteMutex(async () => {
+  try {
+    return await withRouteMutex(async () => {
     const db = await getDatabase();
     const users = db.users ?? [];
     if (
@@ -299,6 +300,16 @@ export async function POST(request: Request) {
       maxAge: 60 * 60 * 24 * 7,
     });
 
-    return response;
-  });
+      return response;
+    });
+  } catch (err) {
+    console.error("[api/auth/signup-trial] Unexpected error:", err);
+    return NextResponse.json(
+      {
+        error:
+          "Unable to provision workspace due to a server or database error. Please try again shortly.",
+      },
+      { status: 503 }
+    );
+  }
 }

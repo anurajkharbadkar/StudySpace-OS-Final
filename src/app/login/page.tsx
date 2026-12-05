@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Lock, Mail, AlertTriangle, ArrowRight } from "lucide-react";
+import { safeFetchJson } from "@/lib/http/parse-api-response";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,7 +25,11 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const result = await safeFetchJson<{
+        error?: string;
+        success?: boolean;
+        redirectTo?: string;
+      }>("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -34,20 +39,15 @@ export default function LoginPage() {
         }),
       });
 
-      const data = (await res.json()) as {
-        error?: string;
-        success?: boolean;
-        redirectTo?: string;
-      };
-      if (!res.ok || !data.success) {
-        setError(data.error || "Sign-in failed. Please verify your credentials.");
+      if (!result.ok || !result.data?.success) {
+        setError(
+          result.errorMessage || "Sign-in failed. Please verify your credentials."
+        );
         return;
       }
 
-      router.push(data.redirectTo || "/dashboard");
+      router.push(result.data.redirectTo || "/dashboard");
       router.refresh();
-    } catch {
-      setError("Network error while signing in. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
+import { safeFetchJson } from "@/lib/http/parse-api-response";
 
 interface TrialOnboardingWizardProps {
   initialPlan?: PlanInterestCode;
@@ -189,7 +190,11 @@ export function TrialOnboardingWizard({
     setError(null);
 
     try {
-      const res = await fetch("/api/auth/signup-trial", {
+      const result = await safeFetchJson<{
+        success?: boolean;
+        redirectTo?: string;
+        error?: string;
+      }>("/api/auth/signup-trial", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -203,20 +208,15 @@ export function TrialOnboardingWizard({
           planInterest,
         }),
       });
-      const data = (await res.json()) as {
-        success?: boolean;
-        redirectTo?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.success) {
-        setError(data.error || "Unable to launch free trial. Please try again.");
+      if (!result.ok || !result.data?.success) {
+        setError(
+          result.errorMessage || "Unable to launch free trial. Please try again."
+        );
         return;
       }
       if (typeof window !== "undefined") {
-        window.location.assign(data.redirectTo || "/dashboard");
+        window.location.assign(result.data.redirectTo || "/dashboard");
       }
-    } catch {
-      setError("Network error while connecting. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

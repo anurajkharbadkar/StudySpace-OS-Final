@@ -146,10 +146,11 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch {
+  } catch (err) {
+    console.error("[api/auth/login] Unexpected error:", err);
     return NextResponse.json(
-      { error: "Authentication failed." },
-      { status: 500 }
+      { error: "Database or server error while signing in. Please try again shortly." },
+      { status: 503 }
     );
   }
 }

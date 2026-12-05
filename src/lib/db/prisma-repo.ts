@@ -135,11 +135,13 @@ function createEmptySnapshot(): TableSnapshot {
 
 let baselineSnapshot: TableSnapshot = createEmptySnapshot();
 let hasLoadedBaseline = false;
+let confirmedEmptyDb = false;
 let prismaOverrideForTest: ReturnType<typeof getPrismaClient> | null = null;
 
 export function resetPrismaRepoBaselineForTest(): void {
   baselineSnapshot = createEmptySnapshot();
   hasLoadedBaseline = false;
+  confirmedEmptyDb = false;
 }
 
 export function setPrismaClientForTest(
@@ -725,6 +727,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
   if (tenantRows.length === 0 && userRows.length === 0) {
     baselineSnapshot = createEmptySnapshot();
     hasLoadedBaseline = false;
+    confirmedEmptyDb = true;
     return null;
   }
 
@@ -1286,6 +1289,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
 
   baselineSnapshot = nextSnapshot;
   hasLoadedBaseline = true;
+  confirmedEmptyDb = false;
 
   return {
     tenants,
@@ -1316,17 +1320,33 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
   };
 }
 
+interface TableDiff<T extends { id: string }> {
+  toDelete: string[];
+  toCreate: T[];
+  toUpsert: T[];
+  nextMap: Map<string, string>;
+}
+
 function diffTable<T extends { id: string }>(
-  table: TableName,
   items: T[],
   previous: Map<string, string>
-): { toDelete: string[]; toUpsert: T[]; nextMap: Map<string, string> } {
+): TableDiff<T> {
   const nextMap = new Map<string, string>();
+  const toCreate: T[] = [];
   const toUpsert: T[] = [];
+  const canBatchInsert = hasLoadedBaseline || confirmedEmptyDb;
+
   for (const item of items) {
     const serialized = canonicalString(item);
     nextMap.set(item.id, serialized);
-    if (previous.get(item.id) !== serialized) {
+    const prevSerialized = previous.get(item.id);
+    if (prevSerialized === undefined) {
+      if (canBatchInsert) {
+        toCreate.push(item);
+      } else {
+        toUpsert.push(item);
+      }
+    } else if (prevSerialized !== serialized) {
       toUpsert.push(item);
     }
   }
@@ -1338,7 +1358,22 @@ function diffTable<T extends { id: string }>(
       }
     }
   }
-  return { toDelete, toUpsert, nextMap };
+  return { toDelete, toCreate, toUpsert, nextMap };
+}
+
+async function applyDiffWrites<T extends { id: string }>(
+  delegate: {
+    createMany: (args: { data: T[]; skipDuplicates?: boolean }) => Promise<unknown>;
+    upsert: (args: { where: { id: string }; create: T; update: T }) => Promise<unknown>;
+  },
+  diff: TableDiff<T>
+): Promise<void> {
+  if (diff.toCreate.length > 0) {
+    await delegate.createMany({ data: diff.toCreate, skipDuplicates: true });
+  }
+  for (const row of diff.toUpsert) {
+    await delegate.upsert({ where: { id: row.id }, create: row, update: row });
+  }
 }
 
 /**
@@ -1506,29 +1541,29 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
 
   const nextSnapshot = createEmptySnapshot();
 
-  const dTenants = diffTable("tenants", tenantPayloads, baselineSnapshot.tenants);
-  const dUsers = diffTable("users", userPayloads, baselineSnapshot.users);
-  const dBranches = diffTable("branches", branchPayloads, baselineSnapshot.branches);
-  const dShifts = diffTable("shifts", shiftPayloads, baselineSnapshot.shifts);
-  const dPlans = diffTable("plans", planPayloads, baselineSnapshot.plans);
-  const dSeats = diffTable("seats", seatPayloads, baselineSnapshot.seats);
-  const dRoomLayouts = diffTable("roomLayouts", roomLayoutPayloads, baselineSnapshot.roomLayouts);
-  const dStudents = diffTable("students", studentPayloads, baselineSnapshot.students);
-  const dMemberships = diffTable("memberships", membershipPayloads, baselineSnapshot.memberships);
-  const dPayments = diffTable("payments", paymentPayloads, baselineSnapshot.payments);
-  const dAttendances = diffTable("attendances", attendancePayloads, baselineSnapshot.attendances);
-  const dExpenses = diffTable("expenses", expensePayloads, baselineSnapshot.expenses);
-  const dClosings = diffTable("dailyClosings", closingPayloads, baselineSnapshot.dailyClosings);
-  const dLockers = diffTable("lockers", lockerPayloads, baselineSnapshot.lockers);
-  const dWaitlist = diffTable("waitlist", waitlistPayloads, baselineSnapshot.waitlist);
-  const dConsents = diffTable("consentRecords", consentPayloads, baselineSnapshot.consentRecords);
-  const dAuditLogs = diffTable("auditLogs", auditLogPayloads, baselineSnapshot.auditLogs);
-  const dIdempotency = diffTable("idempotencyRecords", idempotencyPayloads, baselineSnapshot.idempotencyRecords);
-  const dLeads = diffTable("leads", leadPayloads, baselineSnapshot.leads);
-  const dCounters = diffTable("counters", counterPayloads, baselineSnapshot.counters);
-  const dSeatAssignments = diffTable("seatAssignments", seatAssignmentPayloads, baselineSnapshot.seatAssignments);
-  const dPauseRecords = diffTable("pauseRecords", pauseRecordPayloads, baselineSnapshot.pauseRecords);
-  const dActiveSessions = diffTable("activeSessions", activeSessionPayloads, baselineSnapshot.activeSessions);
+  const dTenants = diffTable(tenantPayloads, baselineSnapshot.tenants);
+  const dUsers = diffTable(userPayloads, baselineSnapshot.users);
+  const dBranches = diffTable(branchPayloads, baselineSnapshot.branches);
+  const dShifts = diffTable(shiftPayloads, baselineSnapshot.shifts);
+  const dPlans = diffTable(planPayloads, baselineSnapshot.plans);
+  const dSeats = diffTable(seatPayloads, baselineSnapshot.seats);
+  const dRoomLayouts = diffTable(roomLayoutPayloads, baselineSnapshot.roomLayouts);
+  const dStudents = diffTable(studentPayloads, baselineSnapshot.students);
+  const dMemberships = diffTable(membershipPayloads, baselineSnapshot.memberships);
+  const dPayments = diffTable(paymentPayloads, baselineSnapshot.payments);
+  const dAttendances = diffTable(attendancePayloads, baselineSnapshot.attendances);
+  const dExpenses = diffTable(expensePayloads, baselineSnapshot.expenses);
+  const dClosings = diffTable(closingPayloads, baselineSnapshot.dailyClosings);
+  const dLockers = diffTable(lockerPayloads, baselineSnapshot.lockers);
+  const dWaitlist = diffTable(waitlistPayloads, baselineSnapshot.waitlist);
+  const dConsents = diffTable(consentPayloads, baselineSnapshot.consentRecords);
+  const dAuditLogs = diffTable(auditLogPayloads, baselineSnapshot.auditLogs);
+  const dIdempotency = diffTable(idempotencyPayloads, baselineSnapshot.idempotencyRecords);
+  const dLeads = diffTable(leadPayloads, baselineSnapshot.leads);
+  const dCounters = diffTable(counterPayloads, baselineSnapshot.counters);
+  const dSeatAssignments = diffTable(seatAssignmentPayloads, baselineSnapshot.seatAssignments);
+  const dPauseRecords = diffTable(pauseRecordPayloads, baselineSnapshot.pauseRecords);
+  const dActiveSessions = diffTable(activeSessionPayloads, baselineSnapshot.activeSessions);
 
   nextSnapshot.tenants = dTenants.nextMap;
   nextSnapshot.users = dUsers.nextMap;
@@ -1578,11 +1613,14 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     dSeatAssignments,
     dPauseRecords,
     dActiveSessions,
-  ].some((d) => d.toDelete.length > 0 || d.toUpsert.length > 0);
+  ].some(
+    (d) => d.toDelete.length > 0 || d.toCreate.length > 0 || d.toUpsert.length > 0
+  );
 
   if (!hasChanges) {
     baselineSnapshot = nextSnapshot;
     hasLoadedBaseline = true;
+    confirmedEmptyDb = false;
     return;
   }
 
@@ -1659,80 +1697,36 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
         await tx.tenant.deleteMany({ where: { id: { in: dTenants.toDelete } } });
       }
 
-      // 2. Upsert parents before children
-      for (const row of dTenants.toUpsert) {
-        await tx.tenant.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dUsers.toUpsert) {
-        await tx.user.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dBranches.toUpsert) {
-        await tx.branch.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dShifts.toUpsert) {
-        await tx.shift.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dPlans.toUpsert) {
-        await tx.plan.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dSeats.toUpsert) {
-        await tx.seat.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dRoomLayouts.toUpsert) {
-        await tx.roomLayout.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dCounters.toUpsert) {
-        await tx.tenantCounter.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dLeads.toUpsert) {
-        await tx.leadRequest.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dStudents.toUpsert) {
-        await tx.student.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dMemberships.toUpsert) {
-        await tx.membership.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dPayments.toUpsert) {
-        await tx.payment.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dAttendances.toUpsert) {
-        await tx.attendance.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dExpenses.toUpsert) {
-        await tx.expense.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dClosings.toUpsert) {
-        await tx.dailyClosing.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dLockers.toUpsert) {
-        await tx.locker.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dWaitlist.toUpsert) {
-        await tx.waitlistEntry.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dConsents.toUpsert) {
-        await tx.consentRecord.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dSeatAssignments.toUpsert) {
-        await tx.seatAssignment.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dPauseRecords.toUpsert) {
-        await tx.pauseRecord.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dActiveSessions.toUpsert) {
-        await tx.activeSession.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dAuditLogs.toUpsert) {
-        await tx.auditLog.upsert({ where: { id: row.id }, create: row, update: row });
-      }
-      for (const row of dIdempotency.toUpsert) {
-        await tx.idempotencyRecord.upsert({ where: { id: row.id }, create: row, update: row });
-      }
+      // 2. Batch-insert new rows via createMany and update modified rows parents-before-children
+      await applyDiffWrites(tx.tenant as never, dTenants);
+      await applyDiffWrites(tx.user as never, dUsers);
+      await applyDiffWrites(tx.branch as never, dBranches);
+      await applyDiffWrites(tx.shift as never, dShifts);
+      await applyDiffWrites(tx.plan as never, dPlans);
+      await applyDiffWrites(tx.seat as never, dSeats);
+      await applyDiffWrites(tx.roomLayout as never, dRoomLayouts);
+      await applyDiffWrites(tx.tenantCounter as never, dCounters);
+      await applyDiffWrites(tx.leadRequest as never, dLeads);
+      await applyDiffWrites(tx.student as never, dStudents);
+      await applyDiffWrites(tx.membership as never, dMemberships);
+      await applyDiffWrites(tx.payment as never, dPayments);
+      await applyDiffWrites(tx.attendance as never, dAttendances);
+      await applyDiffWrites(tx.expense as never, dExpenses);
+      await applyDiffWrites(tx.dailyClosing as never, dClosings);
+      await applyDiffWrites(tx.locker as never, dLockers);
+      await applyDiffWrites(tx.waitlistEntry as never, dWaitlist);
+      await applyDiffWrites(tx.consentRecord as never, dConsents);
+      await applyDiffWrites(tx.seatAssignment as never, dSeatAssignments);
+      await applyDiffWrites(tx.pauseRecord as never, dPauseRecords);
+      await applyDiffWrites(tx.activeSession as never, dActiveSessions);
+      await applyDiffWrites(tx.auditLog as never, dAuditLogs);
+      await applyDiffWrites(tx.idempotencyRecord as never, dIdempotency);
     },
     { maxWait: 10000, timeout: 30000 }
   );
 
   baselineSnapshot = nextSnapshot;
   hasLoadedBaseline = true;
+  confirmedEmptyDb = false;
+  confirmedEmptyDb = false;
 }

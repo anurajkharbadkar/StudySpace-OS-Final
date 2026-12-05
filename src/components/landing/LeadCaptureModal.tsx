@@ -10,6 +10,7 @@ import {
   CalendarClock,
   ShieldCheck,
 } from "lucide-react";
+import { safeFetchJson } from "@/lib/http/parse-api-response";
 
 export type PlanInterestCode =
   | "STARTER_499"
@@ -87,7 +88,11 @@ export function LeadCaptureModal({
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/leads", {
+      const result = await safeFetchJson<{
+        success?: boolean;
+        leadId?: string;
+        error?: string;
+      }>("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -100,18 +105,13 @@ export function LeadCaptureModal({
           notes: notes.trim(),
         }),
       });
-      const data = (await res.json()) as {
-        success?: boolean;
-        leadId?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.success) {
-        setError(data.error || "Unable to submit request. Please try again.");
+      if (!result.ok || !result.data?.success) {
+        setError(
+          result.errorMessage || "Unable to submit request. Please try again."
+        );
         return;
       }
-      setSubmittedLeadId(data.leadId || "LD-CONFIRMED");
-    } catch {
-      setError("Network error while submitting. Please check your connection and retry.");
+      setSubmittedLeadId(result.data.leadId || "LD-CONFIRMED");
     } finally {
       setIsSubmitting(false);
     }
