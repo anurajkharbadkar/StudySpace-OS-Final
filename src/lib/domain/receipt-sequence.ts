@@ -115,6 +115,59 @@ export type GenerateReceiptOptions = {
   year?: number;
 };
 
+export function allocateReceiptNumberInDb(
+  db: { counters?: { receipts?: Record<string, number>; studentCodes?: Record<string, number> }; payments: Array<{ receiptNo: string }> },
+  prefix = "APX",
+  year = new Date().getFullYear()
+): string {
+  const counterKey = `${prefix}:${year}`;
+  if (!db.counters) {
+    db.counters = { receipts: {}, studentCodes: {} };
+  }
+  if (!db.counters.receipts) {
+    db.counters.receipts = {};
+  }
+  if (db.counters.receipts[counterKey] === undefined) {
+    let maxFound = 0;
+    for (const payment of db.payments) {
+      const parsed = parseReceiptNumber(payment.receiptNo);
+      if (parsed && parsed.prefix === prefix && parsed.year === year) {
+        if (parsed.sequence > maxFound) maxFound = parsed.sequence;
+      }
+    }
+    db.counters.receipts[counterKey] = maxFound;
+  }
+  const nextSeq = db.counters.receipts[counterKey] + 1;
+  db.counters.receipts[counterKey] = nextSeq;
+  return formatReceiptNumber(nextSeq, prefix, year);
+}
+
+export function allocateStudentCodeInDb(
+  db: { counters?: { receipts?: Record<string, number>; studentCodes?: Record<string, number> }; students: Array<{ studentCode: string }> },
+  prefix = "APX"
+): string {
+  const counterKey = prefix;
+  if (!db.counters) {
+    db.counters = { receipts: {}, studentCodes: {} };
+  }
+  if (!db.counters.studentCodes) {
+    db.counters.studentCodes = {};
+  }
+  if (db.counters.studentCodes[counterKey] === undefined) {
+    let maxFound = 1000;
+    for (const student of db.students) {
+      const parsed = parseStudentCode(student.studentCode);
+      if (parsed && parsed.prefix === prefix) {
+        if (parsed.sequence > maxFound) maxFound = parsed.sequence;
+      }
+    }
+    db.counters.studentCodes[counterKey] = maxFound;
+  }
+  const nextSeq = db.counters.studentCodes[counterKey] + 1;
+  db.counters.studentCodes[counterKey] = nextSeq;
+  return formatStudentCode(nextSeq, prefix);
+}
+
 /**
  * Generates the next monotonic receipt number atomically.
  * Supports both positional arguments: generateReceiptNumber('APX', 2026)

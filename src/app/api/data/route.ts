@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
+import {
+  getDatabase,
+  getTenantDatabase,
+  saveDatabase,
+  scopeDatabaseToTenant,
+} from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 
 export async function GET(request?: Request) {
@@ -12,10 +17,8 @@ export async function GET(request?: Request) {
       );
     }
     const sec = auth.context;
-    const [fullDb, tenantDb] = await Promise.all([
-      getDatabase(),
-      getTenantDatabase(sec.tenantId),
-    ]);
+    const fullDb = await getDatabase();
+    const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
 
     // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)

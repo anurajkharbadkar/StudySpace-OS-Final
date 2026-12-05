@@ -603,11 +603,12 @@ export async function updateEntity<K extends keyof StudySpaceDatabase>(
 }
 
 /**
- * Returns a tenant-scoped database view where all collections are isolated to the requested tenantId.
- * Orphaned memberships/sessions without a valid tenant student/membership link are excluded (fail-closed).
+ * Synchronously slices a full database snapshot to collections owned by `tenantId`.
  */
-export async function getTenantDatabase(tenantId: string): Promise<StudySpaceDatabase> {
-  const db = await getDatabase();
+export function scopeDatabaseToTenant(
+  db: StudySpaceDatabase,
+  tenantId: string
+): StudySpaceDatabase {
   const effectiveTenantId = tenantId || "tenant-apex";
 
   const tenantStudents = db.students.filter(
@@ -670,6 +671,15 @@ export async function getTenantDatabase(tenantId: string): Promise<StudySpaceDat
       (rec) => rec.tenantId === effectiveTenantId
     ),
   };
+}
+
+/**
+ * Returns a tenant-scoped database view where all collections are isolated to the requested tenantId.
+ * Orphaned memberships/sessions without a valid tenant student/membership link are excluded (fail-closed).
+ */
+export async function getTenantDatabase(tenantId: string): Promise<StudySpaceDatabase> {
+  const db = await getDatabase();
+  return scopeDatabaseToTenant(db, tenantId);
 }
 
 /**

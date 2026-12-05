@@ -318,6 +318,57 @@ export async function verifyActiveSession(
     return { active: true };
   }
 
+  const { isPostgresConfigured } = await import("@/lib/db/adapter");
+  if (isPostgresConfigured()) {
+    try {
+      const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
+      const prisma = getPrismaClient();
+      const user = await prisma.user.findFirst({
+        where: { id: context.userId, tenantId: context.tenantId },
+        select: {
+          id: true,
+          isActive: true,
+          tokenVersion: true,
+          role: true,
+          defaultBranchId: true,
+          branchAccessMode: true,
+          permissionOverridesJson: true,
+        },
+      });
+      if (!user || !user.isActive) {
+        return { active: false, error: "Account access has been revoked." };
+      }
+      if ((user.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
+        return { active: false, error: "Session has been revoked. Please sign in again." };
+      }
+      context.role = user.role as UserRole;
+      context.canonicalRole = normalizeCanonicalRole(context.role);
+      context.isOwnerOrAdmin =
+        context.canonicalRole === "LIBRARY_OWNER" ||
+        context.canonicalRole === "PLATFORM_ADMIN";
+      context.defaultBranchId = user.defaultBranchId ?? context.defaultBranchId ?? null;
+      context.branchAccessMode =
+        user.branchAccessMode === "MULTI_BRANCH" ? "MULTI_BRANCH" : "LOCKED";
+      try {
+        const parsed = JSON.parse(user.permissionOverridesJson || "{}") as Record<
+          string,
+          boolean
+        >;
+        context.permissionOverrides =
+          sanitizePermissionOverrides(parsed) ?? context.permissionOverrides;
+      } catch {
+        // Ignore malformed overrides JSON
+      }
+      return { active: true };
+    } catch (err) {
+      if (process.env.NODE_ENV === "production") {
+        throw err;
+      }
+      console.warn("[VERIFY_ACTIVE_SESSION_PG_FALLBACK]", err);
+      return { active: false, error: "Account not found in active workspace." };
+    }
+  }
+
   const { getDatabase } = await import("@/lib/db");
   const db = await getDatabase();
   const dbUser = (db.users ?? []).find(
@@ -342,45 +393,6 @@ export async function verifyActiveSession(
       sanitizePermissionOverrides(dbUser.permissionOverrides) ??
       context.permissionOverrides;
     return { active: true };
-  }
-
-  const { isPostgresConfigured } = await import("@/lib/db/adapter");
-  if (isPostgresConfigured()) {
-    try {
-      const { createTenantPrismaClient } = await import("@/lib/db/prisma-tenant");
-      const prisma = createTenantPrismaClient(context.tenantId);
-      const user = await prisma.user.findFirst({
-        where: { id: context.userId },
-        select: {
-          id: true,
-          isActive: true,
-          tokenVersion: true,
-          role: true,
-          defaultBranchId: true,
-        },
-      });
-      if (!user || !user.isActive) {
-        return { active: false, error: "Account access has been revoked." };
-      }
-      if ((user.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
-        return { active: false, error: "Session has been revoked. Please sign in again." };
-      }
-      context.role = user.role as UserRole;
-      context.canonicalRole = normalizeCanonicalRole(context.role);
-      context.isOwnerOrAdmin =
-        context.canonicalRole === "LIBRARY_OWNER" ||
-        context.canonicalRole === "PLATFORM_ADMIN";
-      if (user.defaultBranchId) {
-        context.defaultBranchId = user.defaultBranchId;
-      }
-      return { active: true };
-    } catch (err) {
-      if (process.env.NODE_ENV === "production") {
-        throw err;
-      }
-      console.warn("[VERIFY_ACTIVE_SESSION_PG_FALLBACK]", err);
-      return { active: false, error: "Account not found in active workspace." };
-    }
   }
 
   return { active: false, error: "Account access has been revoked." };

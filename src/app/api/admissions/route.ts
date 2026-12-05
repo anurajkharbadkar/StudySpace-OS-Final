@@ -3,14 +3,16 @@ import crypto from "crypto";
 import {
   getDatabase,
   saveDatabase,
-  logAuditEvent,
   extractIdempotencyKey,
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
 import { rupeesToPaise, paiseToRupees, calculateBalanceDuePaise } from "@/lib/money";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
-import { generateReceiptNumber, generateStudentCode } from "@/lib/domain/receipt-sequence";
+import {
+  allocateReceiptNumberInDb,
+  allocateStudentCodeInDb,
+} from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
@@ -309,16 +311,13 @@ export async function POST(request: Request) {
       const paidAmount = paiseToRupees(paidAmountPaise);
       const balanceDue = paiseToRupees(balanceDuePaise);
 
-      // 7. Sequential Identifier Generation
+      // 7. Sequential Identifier Generation (allocated cleanly inside same atomic write)
       const tenantRecord = (db.tenants || []).find((t) => t.id === context.tenantId);
       const codePrefix =
         tenantRecord?.receiptPrefix || (context.tenantId === "tenant-zenith" ? "ZNT" : "APX");
-      const studentCode = await generateStudentCode(codePrefix);
+      const studentCode = allocateStudentCodeInDb(db, codePrefix);
       const year = new Date(startDate).getFullYear();
-      const receiptNo = await generateReceiptNumber(codePrefix, year);
-
-      const latestAfterSequence = await getDatabase();
-      db.counters = latestAfterSequence.counters;
+      const receiptNo = allocateReceiptNumberInDb(db, codePrefix, year);
 
       const studentId = `stu-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
       const membershipId = `mem-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
@@ -475,16 +474,16 @@ export async function POST(request: Request) {
         });
       }
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      const auditEntry = {
+        id: `aud-${crypto.randomUUID()}`,
         tenantId: context.tenantId,
         actorId: context.userId,
         actorName: context.userName,
         actorRole: context.role,
-        action: "ADMISSION",
-        entityType: "STUDENT",
+        action: "ADMISSION" as const,
+        entityType: "STUDENT" as const,
         entityId: student.id,
+        timestamp: new Date().toISOString(),
         details: `Enrolled ${student.fullName} (${studentCode}) at Seat ${seat.seatCode} (${shift.name}), Receipt ${receiptNo}`,
         beforeState: { seatId: seat.id, seatStatus: seat.status },
         afterState: {
@@ -498,7 +497,10 @@ export async function POST(request: Request) {
           balanceDuePaise,
         },
         reason: payment.notes,
-      });
+      };
+      db.auditLogs = [auditEntry, ...(db.auditLogs || [])];
+
+      await saveDatabase(db);
 
       return NextResponse.json(responseBody, { status: 201 });
     } catch (error: unknown) {
