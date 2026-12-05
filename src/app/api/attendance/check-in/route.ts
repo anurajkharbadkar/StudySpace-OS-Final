@@ -160,13 +160,34 @@ export async function POST(request: Request) {
         // Fallback to ON_TIME if custom test timestamp format is non-standard
       }
 
+      const membershipSeat = db.seats.find((s) => s.id === membership.seatId);
+      let assignedSeatCode = membership.seatCode;
+      if (membershipSeat?.type === "FLEXIBLE") {
+        const occupiedCodes = new Set(
+          (db.activeSessions || [])
+            .filter((s) => (s.tenantId || "tenant-apex") === effectiveTenantId)
+            .map((s) => s.seatCode)
+        );
+        const openFlexibleSeat = db.seats.find(
+          (s) =>
+            (s.tenantId || "tenant-apex") === effectiveTenantId &&
+            s.type === "FLEXIBLE" &&
+            s.isActive !== false &&
+            s.status !== "BLOCKED" &&
+            !occupiedCodes.has(s.seatCode)
+        );
+        if (openFlexibleSeat) {
+          assignedSeatCode = openFlexibleSeat.seatCode;
+        }
+      }
+
       const record: AttendanceRecord = {
         id: `att-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
         tenantId: effectiveTenantId,
         studentId: student.id,
         studentName: student.fullName,
         studentPhone: student.phone,
-        seatCode: membership.seatCode,
+        seatCode: assignedSeatCode,
         shiftId: membership.shiftId,
         shiftName: membership.shiftName,
         type: "CHECK_IN",
@@ -181,7 +202,7 @@ export async function POST(request: Request) {
         tenantId: effectiveTenantId,
         studentId: student.id,
         studentName: student.fullName,
-        seatCode: membership.seatCode,
+        seatCode: assignedSeatCode,
         shiftId: membership.shiftId,
         shiftName: membership.shiftName,
         shiftEndTime: matchedShift?.endTime || shiftWindow.endTime,

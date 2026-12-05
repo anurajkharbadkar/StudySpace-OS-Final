@@ -298,8 +298,8 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
 
     const card = screen.getByTestId('seat-card-S-012');
     expect(card).toBeDefined();
-    expect(card.textContent).toContain('012');
-    expect(card.textContent).toContain('Vacant');
+    expect(card.textContent).toBe('S-012');
+    expect(card.getAttribute('aria-label')).toContain('Vacant');
 
     fireEvent.click(card);
     expect(handleClick).toHaveBeenCalledWith(mockSeat);

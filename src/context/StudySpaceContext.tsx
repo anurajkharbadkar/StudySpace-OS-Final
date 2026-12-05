@@ -605,6 +605,38 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       return matched?.code === "FULL";
     };
 
+    if (seat.type === "FLEXIBLE") {
+      const liveSession = activeSessions.find(
+        (sess) =>
+          sess.seatCode === seat.seatCode &&
+          (!sess.tenantId || sess.tenantId === seat.tenantId)
+      );
+      if (liveSession) {
+        const liveStudent = students.find((s) => s.id === liveSession.studentId);
+        return {
+          ...seat,
+          status: "OCCUPIED",
+          currentStudentId: liveSession.studentId,
+          currentStudentName: liveStudent?.fullName || liveSession.studentName,
+          currentStudentPhone: liveStudent?.phone,
+          currentShiftId: liveSession.shiftId || targetShiftId,
+          expiryDate: liveStudent?.activeMembership?.endDate,
+          balanceDue: liveStudent?.activeMembership?.balanceDue ?? 0,
+          balanceDuePaise: liveStudent?.activeMembership?.balanceDuePaise ?? 0,
+        };
+      }
+      return {
+        ...seat,
+        status: "AVAILABLE",
+        currentStudentId: undefined,
+        currentStudentName: undefined,
+        currentStudentPhone: undefined,
+        expiryDate: undefined,
+        balanceDue: 0,
+        balanceDuePaise: 0,
+      };
+    }
+
     const student = students.find(
       (s) =>
         s.activeMembership &&

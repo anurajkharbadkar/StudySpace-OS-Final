@@ -108,8 +108,10 @@ export function Step3SeatPicker({
         <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
           {floorSeats.map((seat) => {
             const isAvailable = seat.status === "AVAILABLE";
-            const isSelected = selectedSeatId === seat.id;
+            const isFlexible = seat.type === "FLEXIBLE";
             const isBlocked = seat.status === "BLOCKED";
+            const isSelectable = !isBlocked && (isAvailable || isFlexible);
+            const isSelected = selectedSeatId === seat.id;
             const isOccupied = seat.status === "OCCUPIED" || seat.status === "EXPIRING";
 
             return (
@@ -117,11 +119,13 @@ export function Step3SeatPicker({
                 key={seat.id}
                 type="button"
                 data-testid={`picker-seat-${seat.seatCode}`}
-                disabled={!isAvailable}
-                onClick={() => isAvailable && onSelectSeat(seat.id)}
+                disabled={!isSelectable}
+                onClick={() => isSelectable && onSelectSeat(seat.id)}
                 title={
                   isBlocked
                     ? `Seat ${seat.seatCode} | Blocked for maintenance`
+                    : isFlexible
+                    ? `Seat ${seat.seatCode} | FLEXIBLE pool`
                     : isOccupied
                     ? `Seat ${seat.seatCode} | Occupied by ${seat.currentStudentName || "Student"}`
                     : `Seat ${seat.seatCode} | Available`
@@ -129,7 +133,7 @@ export function Step3SeatPicker({
                 className={`p-2 rounded-xl border text-center transition-all flex flex-col items-center justify-between min-h-[64px] ${
                   isSelected
                     ? "bg-[#00A896] border-[#00A896] text-white ring-2 ring-[#00A896]/30 font-bold shadow-xs cursor-pointer"
-                    : isAvailable
+                    : isSelectable
                     ? "bg-white border-emerald-300 hover:border-[#00A896] hover:bg-emerald-50/30 text-slate-800 cursor-pointer shadow-2xs"
                     : "bg-slate-100 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed"
                 }`}
@@ -142,12 +146,12 @@ export function Step3SeatPicker({
                   className={`text-[9px] font-semibold uppercase block ${
                     isSelected
                       ? "text-white"
-                      : isAvailable
+                      : isSelectable
                       ? "text-emerald-700"
                       : "text-slate-400"
                   }`}
                 >
-                  {isSelected ? "SELECTED" : isAvailable ? "VACANT" : isBlocked ? "HOLD" : "BUSY"}
+                  {isSelected ? "SELECTED" : isFlexible ? "FLEX" : isAvailable ? "VACANT" : isBlocked ? "HOLD" : "BUSY"}
                 </span>
               </button>
             );

@@ -26,7 +26,7 @@ export interface SeatShiftValidationResult {
 export interface SeatShiftValidationOptions {
   excludeMembershipId?: string;
   excludeStudentId?: string;
-  seats?: { id: string; seatCode: string; status: string; blockedReason?: string }[];
+  seats?: { id: string; seatCode: string; status: string; type?: string; blockedReason?: string }[];
 }
 
 export const CANONICAL_SHIFTS: Record<ShiftCode, ShiftTimeWindow> = {
@@ -149,7 +149,7 @@ export function validateSeatShiftAvailability(
     };
   }
 
-  // 3. Maintenance check if seats array supplied
+  // 3. Maintenance & floating-pool check if seats array supplied
   if (options?.seats) {
     const seatObj = options.seats.find((s) => s.id === seatId);
     if (seatObj && seatObj.status === "BLOCKED") {
@@ -157,6 +157,9 @@ export function validateSeatShiftAvailability(
         available: false,
         conflictReason: `Seat ${seatObj.seatCode || seatId} is blocked for maintenance: ${seatObj.blockedReason || "Scheduled maintenance"}`,
       };
+    }
+    if (seatObj && seatObj.type === "FLEXIBLE") {
+      return { available: true };
     }
   }
 

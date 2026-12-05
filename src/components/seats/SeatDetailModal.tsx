@@ -132,9 +132,7 @@ export function SeatDetailModal({
       isOpen={isOpen}
       onClose={onClose}
       title={`Seat ${seat.seatCode}`}
-      subtitle={`Floor ${seat.floor} • ${zoneName} • ${
-        seat.type === "FLEXIBLE" ? "Flexible" : "Dedicated"
-      }`}
+      subtitle={`Floor ${seat.floor} • ${zoneName} • ${seat.type}`}
     >
       <div className="space-y-5">
         {/* Status Summary Header */}

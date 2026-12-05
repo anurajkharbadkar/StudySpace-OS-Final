@@ -437,18 +437,24 @@ export async function POST(request: Request) {
         notes: typeof notes === "string" && notes.trim() ? notes.trim() : "New Admission Enrollment",
       };
 
-      const updatedSeat: Seat = {
-        ...seat,
-        tenantId: seat.tenantId || context.tenantId,
-        status: "OCCUPIED",
-        currentStudentId: student.id,
-        currentStudentName: student.fullName,
-        currentStudentPhone: student.phone,
-        currentShiftId: shift.id,
-        expiryDate: endDate,
-        balanceDue,
-        balanceDuePaise,
-      };
+      const updatedSeat: Seat =
+        seat.type === "FLEXIBLE"
+          ? {
+              ...seat,
+              tenantId: seat.tenantId || context.tenantId,
+            }
+          : {
+              ...seat,
+              tenantId: seat.tenantId || context.tenantId,
+              status: "OCCUPIED",
+              currentStudentId: student.id,
+              currentStudentName: student.fullName,
+              currentStudentPhone: student.phone,
+              currentShiftId: shift.id,
+              expiryDate: endDate,
+              balanceDue,
+              balanceDuePaise,
+            };
 
       // 9. Atomic Persistence
       db.students = [student, ...db.students];

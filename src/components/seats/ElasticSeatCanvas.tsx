@@ -7,6 +7,8 @@ interface ElasticSeatCanvasProps {
   children: React.ReactNode;
   disabledPan?: boolean;
   headerLeft?: React.ReactNode;
+  footerLeft?: React.ReactNode;
+  footerRight?: React.ReactNode;
   fitTriggerKey?: string | number;
 }
 
@@ -44,6 +46,8 @@ export function ElasticSeatCanvas({
   children,
   disabledPan = false,
   headerLeft,
+  footerLeft,
+  footerRight,
   fitTriggerKey,
 }: ElasticSeatCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -379,12 +383,18 @@ export function ElasticSeatCanvas({
         </div>
       </div>
 
-      {/* Bottom Canvas Status Strip */}
-      <div className="px-3.5 py-2 border-t border-[#E2E8F0] bg-white text-[11px] text-[#64748B] flex flex-wrap items-center justify-between gap-2">
-        <span>Drag to pan canvas, pinch or Ctrl+Scroll to zoom</span>
-        <span className="font-mono tabular-nums text-[#0D2137] font-medium">
-          Double-tap to fit
-        </span>
+      {/* Bottom Sticky Legend & Minimal Counter */}
+      <div className="sticky bottom-0 z-20 px-3.5 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs text-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          {footerLeft ?? (
+            <span className="text-[11px] text-[#64748B]">
+              Drag to pan, pinch or Ctrl+Scroll to zoom
+            </span>
+          )}
+        </div>
+        <div className="ml-auto font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100">
+          {footerRight ?? "Double-tap to fit"}
+        </div>
       </div>
     </div>
   );

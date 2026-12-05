@@ -12,13 +12,27 @@ import {
   Trash2,
   Pencil,
 } from "lucide-react";
-import type { LayoutCellType, RoomLayout, Seat } from "@/types";
+import type {
+  LayoutCellType,
+  RoomLayout,
+  Seat,
+  SeatZone,
+  SeatingType,
+} from "@/types";
 import { SeatCard } from "./SeatCard";
+import { ElasticSeatCanvas } from "./ElasticSeatCanvas";
 import { SeatStatusFilterType } from "./SeatFilterBar";
 import {
   deriveDefaultRoomLayoutFromSeats,
   ZONE_LABELS,
 } from "@/lib/domain/seat-layout";
+
+export type SeatEditBrush =
+  | "MOVE"
+  | "SET_DEDICATED"
+  | "SET_FLEXIBLE"
+  | LayoutCellType
+  | "CLEAR";
 
 interface SeatGridProps {
   floor: number;
@@ -26,8 +40,9 @@ interface SeatGridProps {
   layout?: RoomLayout;
   layouts?: RoomLayout[];
   statusFilter: SeatStatusFilterType;
-  searchQuery?: string;
-  liveCheckedInStudentIds?: Set<string>;
+  roomFilter?: string;
+  typeFilter?: "ALL" | SeatingType;
+  zoneFilter?: "ALL" | SeatZone;
   selectedSeatId?: string;
   onSelectSeat: (seat: Seat) => void;
   isEditing?: boolean;
@@ -39,7 +54,7 @@ interface SeatGridProps {
   onRemoveRow?: (roomId: string) => void;
   onAddCol?: (roomId: string) => void;
   onRemoveCol?: (roomId: string) => void;
-  activeBrush?: "MOVE" | LayoutCellType | "CLEAR";
+  activeBrush?: SeatEditBrush;
   onMoveOrSwapCell?: (
     fromRow: number,
     fromCol: number,
@@ -49,6 +64,7 @@ interface SeatGridProps {
   ) => void;
   onCellClickEdit?: (row: number, col: number, roomId: string) => void;
   onEditSeatMeta?: (seat: Seat) => void;
+  onQuickSetSeatType?: (seat: Seat, type: SeatingType) => void;
 }
 
 export function SeatGrid({
@@ -57,8 +73,9 @@ export function SeatGrid({
   layout,
   layouts,
   statusFilter,
-  searchQuery = "",
-  liveCheckedInStudentIds,
+  roomFilter = "ALL",
+  typeFilter = "ALL",
+  zoneFilter = "ALL",
   selectedSeatId,
   onSelectSeat,
   isEditing = false,
@@ -74,6 +91,7 @@ export function SeatGrid({
   onMoveOrSwapCell,
   onCellClickEdit,
   onEditSeatMeta,
+  onQuickSetSeatType,
 }: SeatGridProps) {
   const [dragSource, setDragSource] = useState<{
     roomId: string;
@@ -87,31 +105,18 @@ export function SeatGrid({
   } | null>(null);
 
   const activeSeats = seats.filter((s) => s.isActive !== false);
-  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const statusMatches = (s: Seat): boolean => {
-    if (statusFilter === "ALL") return true;
-    if (statusFilter === "AVAILABLE") return s.status === "AVAILABLE";
-    if (statusFilter === "OCCUPIED") return s.status === "OCCUPIED";
-    if (statusFilter === "EXPIRING") return s.status === "EXPIRING";
-    if (statusFilter === "MAINTENANCE") return s.status === "BLOCKED";
+  const matchesFilters = (s: Seat): boolean => {
+    if (statusFilter === "AVAILABLE" && s.status !== "AVAILABLE") return false;
+    if (statusFilter === "OCCUPIED" && s.status !== "OCCUPIED") return false;
+    if (statusFilter === "EXPIRING" && s.status !== "EXPIRING") return false;
+    if (statusFilter === "MAINTENANCE" && s.status !== "BLOCKED") return false;
+    if (typeFilter !== "ALL" && s.type !== typeFilter) return false;
+    if (zoneFilter !== "ALL" && s.zone !== zoneFilter) return false;
     return true;
   };
 
-  const queryMatches = (s: Seat): boolean => {
-    if (!normalizedQuery) return true;
-    return (
-      s.seatCode.toLowerCase().includes(normalizedQuery) ||
-      (s.currentStudentName?.toLowerCase().includes(normalizedQuery) ?? false) ||
-      (s.currentStudentPhone?.includes(normalizedQuery) ?? false)
-    );
-  };
-
-  const filteredSeatIds = new Set(
-    activeSeats.filter(statusMatches).map((s) => s.id)
-  );
-
-  const floorRooms: RoomLayout[] =
+  const allRooms: RoomLayout[] =
     layouts && layouts.length > 0
       ? layouts
       : [
@@ -122,6 +127,29 @@ export function SeatGrid({
               activeSeats[0]?.tenantId || ""
             ),
         ];
+
+  const floorRooms =
+    !isEditing && roomFilter !== "ALL"
+      ? allRooms.filter((r) => r.id === roomFilter)
+      : allRooms;
+
+  const visibleRoomSeatIds = new Set(
+    floorRooms.flatMap((r) =>
+      r.cells
+        .filter((c) => c.cellType === "SEAT" && c.seatId)
+        .map((c) => c.seatId!)
+    )
+  );
+
+  const scopedSeats = activeSeats.filter(
+    (s) =>
+      (floorRooms.length === allRooms.length || visibleRoomSeatIds.has(s.id)) &&
+      matchesFilters(s)
+  );
+  const filteredSeatIds = new Set(scopedSeats.map((s) => s.id));
+  const vacantInScope = scopedSeats.filter(
+    (s) => s.status === "AVAILABLE"
+  ).length;
 
   const seatMap = new Map(activeSeats.map((s) => [s.id, s]));
 
@@ -135,82 +163,103 @@ export function SeatGrid({
   const renderLandmark = (cellType: string, label?: string) => {
     const icon =
       cellType === "DOOR" ? (
-        <DoorOpen className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+        <DoorOpen className="w-3.5 h-3.5 text-emerald-700" />
       ) : cellType === "RECEPTION" ? (
-        <Monitor className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+        <Monitor className="w-3.5 h-3.5 text-blue-700" />
       ) : cellType === "LOCKER_BANK" ? (
-        <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
+        <Lock className="w-3.5 h-3.5 text-amber-700" />
       ) : (
-        <Columns3 className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400" />
+        <Columns3 className="w-3.5 h-3.5 text-[#64748B]" />
       );
 
     return (
-      <div className="h-[68px] rounded-xl border border-dashed border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 flex flex-col items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-[#475569] dark:text-slate-300 select-none">
+      <div className="h-[46px] rounded-lg border border-dashed border-[#CBD5E1] bg-slate-50 flex items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-[#475569] select-none">
         {icon}
-        <span className="truncate max-w-full">{label || cellType}</span>
+        <span className="truncate">{label || cellType}</span>
       </div>
     );
   };
 
+  const canvasHeaderLeft = (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="font-bold text-[#0D2137] dark:text-slate-100">
+        Floor {floor}
+      </span>
+      {zoneCounts.size > 0 ? (
+        Array.from(zoneCounts.entries()).map(([zoneKey, count]) => (
+          <span
+            key={zoneKey}
+            className="text-xs text-[#64748B] dark:text-slate-400 font-medium"
+          >
+            {ZONE_LABELS[zoneKey as keyof typeof ZONE_LABELS] ?? zoneKey} ({count})
+          </span>
+        ))
+      ) : (
+        <span className="text-xs text-[#64748B] dark:text-slate-400 font-medium">
+          {floor === 1 ? "Silent Study Hall" : "Reading Room"}
+        </span>
+      )}
+    </div>
+  );
+
+  const legendFooterLeft = (
+    <>
+      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded border border-[#10B981] bg-white inline-block" />
+        Vacant
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded border border-[#008F80] bg-[#00A896] inline-block" />
+        Occupied
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
+        Expiring
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded border border-[#CBD5E1] bg-[#E2E8F0] inline-block" />
+        Blocked / Not Available
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded border border-dashed border-[#10B981] bg-white inline-block" />
+        FLEXIBLE
+      </span>
+    </>
+  );
+
+  const minimalCountFooterRight = isEditing ? (
+    <span>{activeSeats.length} desks on floor</span>
+  ) : (
+    <span>
+      {vacantInScope} / {scopedSeats.length} Vacant
+    </span>
+  );
+
   if (!isEditing && filteredSeatIds.size === 0 && activeSeats.length > 0) {
     return (
-      <div className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-8 text-center space-y-1.5">
+      <div className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-6 text-center space-y-1.5">
         <p className="font-semibold text-[#0D2137] dark:text-slate-100 text-sm">
           No seats match &apos;{statusFilter}&apos;
         </p>
         <p className="text-xs text-[#64748B] dark:text-slate-400">
-          Try selecting another filter, shift, or floor.
+          Try adjusting your filters or selecting another floor.
         </p>
       </div>
     );
   }
 
   return (
-    <div data-testid="seat-grid" className="space-y-5">
-      {/* Subtle floor zone metadata & legend strip directly on page canvas */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7279] dark:text-slate-400">
-        <div className="flex items-center gap-2 flex-wrap">
-          {zoneCounts.size > 0 ? (
-            Array.from(zoneCounts.entries()).map(([zoneKey, count]) => (
-              <span
-                key={zoneKey}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 text-xs font-medium text-[#0D2137] dark:text-slate-200"
-              >
-                <span>{ZONE_LABELS[zoneKey as keyof typeof ZONE_LABELS] ?? zoneKey}</span>
-                <span className="font-mono tabular-nums text-[#64748B] dark:text-slate-400">
-                  {count}
-                </span>
-              </span>
-            ))
-          ) : (
-            <span className="text-xs font-medium text-[#5E7279] dark:text-slate-400">
-              {floor === 1 ? "Silent Study Hall" : "Reading Room"}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-            Vacant
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#00A896]" />
-            Occupied
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
-            Expiring
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#94A3B8]" />
-            Blocked
-          </span>
-        </div>
-      </div>
-
-      {/* Room Cards (Single surface level, zero nested canvas boxes) */}
-      <div className="space-y-5">
+    <ElasticSeatCanvas
+      disabledPan={isEditing}
+      headerLeft={canvasHeaderLeft}
+      footerLeft={legendFooterLeft}
+      footerRight={minimalCountFooterRight}
+      fitTriggerKey={`${floor}-${floorRooms.length}-${roomFilter}-${isEditing ? "edit" : "view"}`}
+    >
+      <div
+        data-testid="seat-grid"
+        className="flex flex-wrap items-start gap-8 [--seat-w:58px] sm:[--seat-w:64px]"
+      >
         {floorRooms.map((room) => {
           const isActiveRoom = !activeRoomId || activeRoomId === room.id;
           const displayRows = Math.max(1, room.rows);
@@ -218,18 +267,6 @@ export function SeatGrid({
           const cellMap = new Map(
             room.cells.map((c) => [`${c.row}:${c.col}`, c])
           );
-
-          const roomSeats = room.cells
-            .map((c) => (c.cellType === "SEAT" && c.seatId ? seatMap.get(c.seatId) : undefined))
-            .filter((s): s is Seat => Boolean(s));
-          const roomSeatCount = roomSeats.length;
-          const roomOccupiedCount = roomSeats.filter(
-            (s) => s.status === "OCCUPIED" || s.status === "EXPIRING"
-          ).length;
-          const occupancyPct =
-            roomSeatCount > 0
-              ? Math.round((roomOccupiedCount / roomSeatCount) * 100)
-              : 0;
 
           return (
             <section
@@ -240,7 +277,7 @@ export function SeatGrid({
                   onSelectRoom(room.id);
                 }
               }}
-              className={`-mx-4 sm:mx-0 bg-white dark:bg-slate-900 border-y sm:border sm:rounded-2xl transition-colors overflow-hidden ${
+              className={`rounded-2xl border bg-white/95 dark:bg-slate-900/95 p-3.5 sm:p-4 transition-colors space-y-3 ${
                 isEditing && isActiveRoom
                   ? "border-[#00A896] ring-2 ring-[#00A896]/15"
                   : isEditing
@@ -249,8 +286,8 @@ export function SeatGrid({
               }`}
             >
               {/* Room Header */}
-              <div className="px-4 sm:px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9] dark:border-slate-800">
+                <div className="flex items-center gap-2 min-w-0">
                   {isEditing && isActiveRoom && onRenameRoom ? (
                     <input
                       type="text"
@@ -258,328 +295,354 @@ export function SeatGrid({
                       value={room.name}
                       onChange={(e) => onRenameRoom(room.id, e.target.value)}
                       onClick={(e) => e.stopPropagation()}
-                      className="min-h-[38px] px-2.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-bold text-[#0D2137] dark:text-slate-100 focus:outline-hidden focus:border-[#00A896] w-48 sm:w-64"
+                      className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#0D2137] focus:outline-hidden focus:border-[#00A896] w-48 sm:w-60"
                     />
                   ) : (
-                    <h2 className="text-sm font-bold text-[#0D2137] dark:text-slate-100 truncate">
+                    <span className="text-xs font-bold text-[#0D2137] dark:text-slate-100 whitespace-nowrap">
                       {room.name}
-                    </h2>
+                    </span>
                   )}
-                  <span className="px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-slate-800 text-xs font-mono tabular-nums font-medium text-[#475569] dark:text-slate-300 whitespace-nowrap">
-                    {roomOccupiedCount}/{roomSeatCount} filled
-                  </span>
                 </div>
 
-                {!isEditing ? (
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className="hidden sm:block w-24 h-1.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 overflow-hidden"
-                      aria-hidden="true"
-                    >
-                      <div
-                        className="h-full rounded-full bg-[#00A896] transition-all duration-300"
-                        style={{ width: `${occupancyPct}%` }}
-                      />
-                    </div>
-                    <span className="text-xs font-mono tabular-nums font-semibold text-[#5E7279] dark:text-slate-400">
-                      {occupancyPct}%
-                    </span>
-                  </div>
-                ) : (
-                  isActiveRoom && (
-                    <div
-                      className="flex flex-wrap items-center gap-2 text-xs"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {onAddRow && onRemoveRow && (
-                        <div className="inline-flex items-center gap-1 bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-1.5 py-0.5">
-                          <span className="text-[#64748B] dark:text-slate-400 font-semibold px-1">
-                            Rows
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Remove row from ${room.name}`}
-                            onClick={() => onRemoveRow(room.id)}
-                            className="w-8 h-8 rounded flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 text-[#0D2137] dark:text-slate-200 cursor-pointer"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="font-mono tabular-nums font-bold text-[#0D2137] dark:text-slate-100 min-w-[18px] text-center">
-                            {displayRows}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Add row to ${room.name}`}
-                            onClick={() => onAddRow(room.id)}
-                            className="w-8 h-8 rounded flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 text-[#00A896] cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-
-                      {onAddCol && onRemoveCol && (
-                        <div className="inline-flex items-center gap-1 bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-1.5 py-0.5">
-                          <span className="text-[#64748B] dark:text-slate-400 font-semibold px-1">
-                            Cols
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Remove column from ${room.name}`}
-                            onClick={() => onRemoveCol(room.id)}
-                            className="w-8 h-8 rounded flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 text-[#0D2137] dark:text-slate-200 cursor-pointer"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="font-mono tabular-nums font-bold text-[#0D2137] dark:text-slate-100 min-w-[18px] text-center">
-                            {displayCols}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Add column to ${room.name}`}
-                            onClick={() => onAddCol(room.id)}
-                            className="w-8 h-8 rounded flex items-center justify-center hover:bg-white dark:hover:bg-slate-700 text-[#00A896] cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-
-                      {floorRooms.length > 1 && onDeleteRoom && (
+                {isEditing && isActiveRoom && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 text-[11px]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {onAddRow && onRemoveRow && (
+                      <div className="inline-flex items-center gap-1 bg-slate-50 border border-[#E2E8F0] rounded-lg px-1.5 py-0.5">
+                        <span className="text-slate-500 font-semibold px-1">
+                          Rows
+                        </span>
                         <button
                           type="button"
-                          aria-label={`Delete room ${room.name}`}
-                          onClick={() => onDeleteRoom(room.id)}
-                          className="w-9 h-9 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center cursor-pointer"
-                          title="Delete room"
+                          aria-label={`Remove row from ${room.name}`}
+                          onClick={() => onRemoveRow(room.id)}
+                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-slate-700 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Minus className="w-3 h-3" />
                         </button>
-                      )}
-                    </div>
-                  )
+                        <span className="font-mono tabular-nums font-bold text-[#0D2137] min-w-[18px] text-center">
+                          {displayRows}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Add row to ${room.name}`}
+                          onClick={() => onAddRow(room.id)}
+                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-[#00A896] cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+
+                    {onAddCol && onRemoveCol && (
+                      <div className="inline-flex items-center gap-1 bg-slate-50 border border-[#E2E8F0] rounded-lg px-1.5 py-0.5">
+                        <span className="text-slate-500 font-semibold px-1">
+                          Cols
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove column from ${room.name}`}
+                          onClick={() => onRemoveCol(room.id)}
+                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-slate-700 cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="font-mono tabular-nums font-bold text-[#0D2137] min-w-[18px] text-center">
+                          {displayCols}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Add column to ${room.name}`}
+                          onClick={() => onAddCol(room.id)}
+                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-[#00A896] cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+
+                    {floorRooms.length > 1 && onDeleteRoom && (
+                      <button
+                        type="button"
+                        aria-label={`Delete room ${room.name}`}
+                        onClick={() => onDeleteRoom(room.id)}
+                        className="w-8 h-8 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center cursor-pointer"
+                        title="Delete room"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
-              {/* Architectural Desk Matrix (Contained Horizontal Scroll on Wide Layouts) */}
-              <div className="p-4 sm:p-5 overflow-x-auto scroll-x">
-                <div className="inline-flex flex-col gap-2.5 min-w-max">
-                  {Array.from({ length: displayRows }, (_, r) => {
-                    const rowLabel = String.fromCharCode(65 + (r % 26));
-                    return (
-                      <div key={r} className="flex items-center gap-2.5">
-                        <div className="w-5 text-center font-mono text-xs font-bold text-[#94A3B8] select-none shrink-0">
-                          {rowLabel}
-                        </div>
-                        <div
-                          className="grid gap-2.5"
-                          style={{
-                            gridTemplateColumns: `repeat(${displayCols}, minmax(76px, 92px))`,
-                          }}
-                        >
-                          {Array.from({ length: displayCols }, (_, c) => {
-                            const cell = cellMap.get(`${r}:${c}`);
-                            const canEditThisRoom = isEditing && isActiveRoom;
-                            const isDropTarget =
-                              canEditThisRoom &&
-                              dragOverCell?.roomId === room.id &&
-                              dragOverCell?.row === r &&
-                              dragOverCell?.col === c;
+              {/* Heatmap Grid */}
+              <div className="inline-flex flex-col gap-2">
+                {Array.from({ length: displayRows }, (_, r) => {
+                  const rowLabel = String.fromCharCode(65 + (r % 26));
+                  return (
+                    <div key={r} className="flex items-center gap-2">
+                      <div className="w-4 text-center font-mono text-[11px] font-bold text-[#94A3B8] select-none shrink-0">
+                        {rowLabel}
+                      </div>
+                      <div
+                        className="grid gap-1.5 sm:gap-2"
+                        style={{
+                          gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
+                        }}
+                      >
+                        {Array.from({ length: displayCols }, (_, c) => {
+                          const cell = cellMap.get(`${r}:${c}`);
+                          const canEditThisRoom = isEditing && isActiveRoom;
+                          const isDropTarget =
+                            canEditThisRoom &&
+                            dragOverCell?.roomId === room.id &&
+                            dragOverCell?.row === r &&
+                            dragOverCell?.col === c;
 
-                            const dropHandlers = canEditThisRoom
-                              ? {
-                                  onDragOver: (e: React.DragEvent) => {
-                                    e.preventDefault();
-                                    if (
-                                      dragOverCell?.roomId !== room.id ||
-                                      dragOverCell?.row !== r ||
-                                      dragOverCell?.col !== c
-                                    ) {
-                                      setDragOverCell({ roomId: room.id, row: r, col: c });
-                                    }
-                                  },
-                                  onDragLeave: () => {
-                                    if (
-                                      dragOverCell?.roomId === room.id &&
-                                      dragOverCell?.row === r &&
-                                      dragOverCell?.col === c
-                                    ) {
-                                      setDragOverCell(null);
-                                    }
-                                  },
-                                  onDrop: (e: React.DragEvent) => {
-                                    e.preventDefault();
-                                    setDragOverCell(null);
-                                    if (
-                                      dragSource &&
-                                      dragSource.roomId === room.id &&
-                                      onMoveOrSwapCell
-                                    ) {
-                                      onMoveOrSwapCell(
-                                        dragSource.row,
-                                        dragSource.col,
-                                        r,
-                                        c,
-                                        room.id
-                                      );
-                                    }
-                                    setDragSource(null);
-                                  },
-                                  onClick: () => {
-                                    if (activeBrush !== "MOVE" && onCellClickEdit) {
-                                      onCellClickEdit(r, c, room.id);
-                                    }
-                                  },
-                                }
-                              : {};
-
-                            if (!cell || cell.cellType === "AISLE") {
-                              return (
-                                <div
-                                  key={`${r}-${c}`}
-                                  {...dropHandlers}
-                                  aria-hidden={!canEditThisRoom}
-                                  className={`h-[68px] rounded-xl flex items-center justify-center transition-colors ${
-                                    canEditThisRoom
-                                      ? `border border-dashed cursor-pointer ${
-                                          isDropTarget
-                                            ? "border-[#00A896] bg-[#E6F7F5]"
-                                            : "border-[#CBD5E1] hover:border-[#00A896]/60 hover:bg-[#F8FAFC]"
-                                        }`
-                                      : ""
-                                  }`}
-                                />
-                              );
-                            }
-
-                            if (cell.cellType !== "SEAT") {
-                              return (
-                                <div
-                                  key={`${r}-${c}`}
-                                  draggable={canEditThisRoom}
-                                  onDragStart={() =>
-                                    setDragSource({ roomId: room.id, row: r, col: c })
+                          const dropHandlers = canEditThisRoom
+                            ? {
+                                onDragOver: (e: React.DragEvent) => {
+                                  e.preventDefault();
+                                  if (
+                                    dragOverCell?.roomId !== room.id ||
+                                    dragOverCell?.row !== r ||
+                                    dragOverCell?.col !== c
+                                  ) {
+                                    setDragOverCell({
+                                      roomId: room.id,
+                                      row: r,
+                                      col: c,
+                                    });
                                   }
-                                  onDragEnd={() => {
-                                    setDragSource(null);
+                                },
+                                onDragLeave: () => {
+                                  if (
+                                    dragOverCell?.roomId === room.id &&
+                                    dragOverCell?.row === r &&
+                                    dragOverCell?.col === c
+                                  ) {
                                     setDragOverCell(null);
-                                  }}
-                                  {...dropHandlers}
-                                  className={`${
-                                    canEditThisRoom
-                                      ? "cursor-grab active:cursor-grabbing"
-                                      : ""
-                                  } ${isDropTarget ? "ring-2 ring-[#00A896] rounded-xl" : ""}`}
-                                >
-                                  {renderLandmark(cell.cellType, cell.label)}
-                                </div>
-                              );
-                            }
-
-                            const seat = cell.seatId ? seatMap.get(cell.seatId) : undefined;
-                            if (!seat) {
-                              return (
-                                <div
-                                  key={`${r}-${c}`}
-                                  {...dropHandlers}
-                                  className="h-[68px]"
-                                />
-                              );
-                            }
-
-                            if (!isEditing && !filteredSeatIds.has(seat.id)) {
-                              return (
-                                <div
-                                  key={seat.id}
-                                  aria-hidden="true"
-                                  className="h-[68px] rounded-xl border border-dashed border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC]/60 dark:bg-slate-800/30"
-                                />
-                              );
-                            }
-
-                            if (isEditing) {
-                              return (
-                                <div
-                                  key={seat.id}
-                                  draggable={canEditThisRoom}
-                                  onDragStart={() =>
-                                    setDragSource({ roomId: room.id, row: r, col: c })
                                   }
-                                  onDragEnd={() => {
-                                    setDragSource(null);
-                                    setDragOverCell(null);
-                                  }}
-                                  {...dropHandlers}
-                                  title="Drag to move seat"
-                                  className={`relative h-[68px] rounded-xl border px-2.5 py-2 flex flex-col justify-between select-none transition-all ${
-                                    canEditThisRoom
-                                      ? "cursor-grab active:cursor-grabbing"
-                                      : ""
-                                  } ${
-                                    isDropTarget
-                                      ? "border-[#00A896] bg-[#E6F7F5] ring-2 ring-[#00A896]"
-                                      : seat.status === "OCCUPIED"
-                                      ? "bg-[#E6F7F5] text-[#006B60] border-[#99E2D8]"
-                                      : "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 border-[#CBD5E1] hover:border-[#00A896]"
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span className="font-mono text-xs font-bold whitespace-nowrap truncate">
-                                      {seat.seatCode}
-                                    </span>
-                                    {canEditThisRoom && onEditSeatMeta && activeBrush === "MOVE" ? (
-                                      <button
-                                        type="button"
-                                        aria-label={`Edit properties for ${seat.seatCode}`}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          onEditSeatMeta(seat);
-                                        }}
-                                        className="w-6 h-6 -mr-1 rounded flex items-center justify-center text-[#64748B] hover:text-[#00A896] hover:bg-[#F1F5F9] cursor-pointer"
-                                      >
-                                        <Pencil className="w-3 h-3" />
-                                      </button>
-                                    ) : (
-                                      <GripVertical className="w-3 h-3 opacity-45 shrink-0" />
-                                    )}
-                                  </div>
-                                  <span className="text-[11px] text-[#64748B] whitespace-nowrap truncate">
-                                    {seat.zone
-                                      ? ZONE_LABELS[seat.zone].split(" ")[0]
-                                      : seat.type === "FLEXIBLE"
-                                      ? "Flexible"
-                                      : "Dedicated"}
-                                  </span>
-                                </div>
-                              );
-                            }
+                                },
+                                onDrop: (e: React.DragEvent) => {
+                                  e.preventDefault();
+                                  setDragOverCell(null);
+                                  if (
+                                    dragSource &&
+                                    dragSource.roomId === room.id &&
+                                    onMoveOrSwapCell
+                                  ) {
+                                    onMoveOrSwapCell(
+                                      dragSource.row,
+                                      dragSource.col,
+                                      r,
+                                      c,
+                                      room.id
+                                    );
+                                  }
+                                  setDragSource(null);
+                                },
+                                onClick: () => {
+                                  if (
+                                    activeBrush !== "MOVE" &&
+                                    activeBrush !== "SET_DEDICATED" &&
+                                    activeBrush !== "SET_FLEXIBLE" &&
+                                    onCellClickEdit
+                                  ) {
+                                    onCellClickEdit(r, c, room.id);
+                                  }
+                                },
+                              }
+                            : {};
 
-                            const isLiveCheckedIn = Boolean(
-                              seat.currentStudentId &&
-                                liveCheckedInStudentIds?.has(seat.currentStudentId)
-                            );
-
+                          if (!cell || cell.cellType === "AISLE") {
                             return (
-                              <SeatCard
-                                key={seat.id}
-                                seat={seat}
-                                isSelected={seat.id === selectedSeatId}
-                                isLiveCheckedIn={isLiveCheckedIn}
-                                isDimmed={normalizedQuery.length > 0 && !queryMatches(seat)}
-                                onClick={onSelectSeat}
+                              <div
+                                key={`${r}-${c}`}
+                                {...dropHandlers}
+                                aria-hidden={!canEditThisRoom}
+                                className={`h-[46px] rounded-lg flex items-center justify-center transition-colors ${
+                                  canEditThisRoom
+                                    ? `border border-dashed cursor-pointer ${
+                                        isDropTarget
+                                          ? "border-[#00A896] bg-[#E6F7F5]"
+                                          : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                                      }`
+                                    : ""
+                                }`}
                               />
                             );
-                          })}
-                        </div>
+                          }
+
+                          if (cell.cellType !== "SEAT") {
+                            return (
+                              <div
+                                key={`${r}-${c}`}
+                                draggable={canEditThisRoom}
+                                onDragStart={() =>
+                                  setDragSource({
+                                    roomId: room.id,
+                                    row: r,
+                                    col: c,
+                                  })
+                                }
+                                onDragEnd={() => {
+                                  setDragSource(null);
+                                  setDragOverCell(null);
+                                }}
+                                {...dropHandlers}
+                                className={`${
+                                  canEditThisRoom
+                                    ? "cursor-grab active:cursor-grabbing"
+                                    : ""
+                                } ${
+                                  isDropTarget
+                                    ? "ring-2 ring-[#00A896] rounded-lg"
+                                    : ""
+                                }`}
+                              >
+                                {renderLandmark(cell.cellType, cell.label)}
+                              </div>
+                            );
+                          }
+
+                          const seat = cell.seatId
+                            ? seatMap.get(cell.seatId)
+                            : undefined;
+                          if (!seat) {
+                            return (
+                              <div
+                                key={`${r}-${c}`}
+                                {...dropHandlers}
+                                className="h-[46px]"
+                              />
+                            );
+                          }
+
+                          if (!isEditing && !filteredSeatIds.has(seat.id)) {
+                            return (
+                              <div
+                                key={seat.id}
+                                aria-hidden="true"
+                                className="h-[46px] rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC]/50"
+                              />
+                            );
+                          }
+
+                          if (isEditing) {
+                            const isTypeBrush =
+                              activeBrush === "SET_DEDICATED" ||
+                              activeBrush === "SET_FLEXIBLE";
+                            return (
+                              <div
+                                key={seat.id}
+                                draggable={canEditThisRoom && activeBrush === "MOVE"}
+                                onDragStart={() =>
+                                  setDragSource({
+                                    roomId: room.id,
+                                    row: r,
+                                    col: c,
+                                  })
+                                }
+                                onDragEnd={() => {
+                                  setDragSource(null);
+                                  setDragOverCell(null);
+                                }}
+                                {...dropHandlers}
+                                onClick={(e) => {
+                                  if (
+                                    canEditThisRoom &&
+                                    isTypeBrush &&
+                                    onQuickSetSeatType
+                                  ) {
+                                    e.stopPropagation();
+                                    onQuickSetSeatType(
+                                      seat,
+                                      activeBrush === "SET_FLEXIBLE"
+                                        ? "FLEXIBLE"
+                                        : "DEDICATED"
+                                    );
+                                  } else if (dropHandlers.onClick) {
+                                    dropHandlers.onClick();
+                                  }
+                                }}
+                                title={
+                                  isTypeBrush
+                                    ? `Click to set ${seat.seatCode} as ${
+                                        activeBrush === "SET_FLEXIBLE"
+                                          ? "FLEXIBLE"
+                                          : "DEDICATED"
+                                      }`
+                                    : "Drag to move seat or click pencil to edit"
+                                }
+                                className={`relative h-[46px] rounded-lg border px-1.5 py-1 flex flex-col justify-between select-none transition-all ${
+                                  seat.type === "FLEXIBLE"
+                                    ? "border-dashed"
+                                    : "border-solid"
+                                } ${
+                                  canEditThisRoom && isTypeBrush
+                                    ? "cursor-pointer hover:ring-2 hover:ring-[#00A896]"
+                                    : canEditThisRoom
+                                    ? "cursor-grab active:cursor-grabbing"
+                                    : ""
+                                } ${
+                                  isDropTarget
+                                    ? "border-[#00A896] bg-[#E6F7F5] ring-2 ring-[#00A896]"
+                                    : seat.type === "FLEXIBLE"
+                                    ? "bg-sky-50/70 text-sky-900 border-sky-400"
+                                    : "bg-white text-[#0D2137] border-[#CBD5E1] hover:border-[#00A896]"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-mono text-[11px] font-bold truncate">
+                                    {seat.seatCode}
+                                  </span>
+                                  {canEditThisRoom &&
+                                  onEditSeatMeta &&
+                                  activeBrush === "MOVE" ? (
+                                    <button
+                                      type="button"
+                                      aria-label={`Edit properties for ${seat.seatCode}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onEditSeatMeta(seat);
+                                      }}
+                                      className="w-5 h-5 -mr-0.5 rounded flex items-center justify-center text-[#64748B] hover:text-[#00A896] hover:bg-slate-100 cursor-pointer"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                  ) : (
+                                    <GripVertical className="w-3 h-3 opacity-40 shrink-0" />
+                                  )}
+                                </div>
+                                <span className="text-[10px] font-mono font-semibold opacity-75 truncate leading-none">
+                                  {seat.type}
+                                </span>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <SeatCard
+                              key={seat.id}
+                              seat={seat}
+                              isSelected={seat.id === selectedSeatId}
+                              onClick={onSelectSeat}
+                            />
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           );
         })}
       </div>
-    </div>
+    </ElasticSeatCanvas>
   );
 }
