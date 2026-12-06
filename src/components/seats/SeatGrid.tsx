@@ -177,7 +177,7 @@ export function SeatGrid({
       return (
         <div
           className="w-8 h-8 rounded-[5px] flex items-center justify-center select-none hover:bg-slate-100/80 transition-colors"
-          title={`Door (${clock} o'clock) · Click to rotate, drag to move`}
+          title={`Door (${clock} o'clock) | Click to rotate, drag to move`}
         >
           <svg
             viewBox="0 0 32 32"
@@ -271,6 +271,16 @@ export function SeatGrid({
               : undefined) ??
             "AC_SILENT";
 
+          // In View mode, hide empty rooms (no visible seats and no non-aisle landmarks)
+          if (!isEditing) {
+            const hasVisibleContent = room.cells.some((c) => {
+              if (c.cellType === "AISLE" || c.row < 0) return false;
+              if (c.cellType !== "SEAT") return true;
+              return Boolean(c.seatId && filteredSeatIds.has(c.seatId));
+            });
+            if (!hasVisibleContent) return null;
+          }
+
           return (
             <section
               key={room.id}
@@ -288,11 +298,11 @@ export function SeatGrid({
             >
               {/* Section Divider Header (Clean Centered Label + Hairline Rule in View Mode) */}
               {!isEditing ? (
-                <div className="w-full pb-2 border-b border-[#E2E8F0] text-center flex items-center justify-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                <div className="w-full pb-2 border-b border-[#E2E8F0] dark:border-slate-800 text-center flex items-center justify-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-slate-300">
                     {room.name}
                   </span>
-                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300">
                     {formatZoneLabel(roomZone)}
                   </span>
                 </div>
@@ -485,6 +495,17 @@ export function SeatGrid({
 
                 {Array.from({ length: displayRows }, (_, r) => {
                   const rowLabel = String.fromCharCode(65 + (r % 26));
+                  if (!isEditing) {
+                    const rowHasContent = Array.from(
+                      { length: displayCols },
+                      (_, c) => cellMap.get(`${r}:${c}`)
+                    ).some((cell) => {
+                      if (!cell || cell.cellType === "AISLE") return false;
+                      if (cell.cellType !== "SEAT") return true;
+                      return Boolean(cell.seatId && filteredSeatIds.has(cell.seatId));
+                    });
+                    if (!rowHasContent) return null;
+                  }
                   return (
                     <div
                       key={r}
@@ -753,12 +774,12 @@ export function SeatGrid({
                                 }}
                                 title={
                                   isTypeBrush
-                                    ? `${seat.seatCode} · Click to set as ${
+                                    ? `${seat.seatCode} | Click to set as ${
                                         activeBrush === "SET_FLEXIBLE"
                                           ? "FLEXIBLE"
                                           : "DEDICATED"
                                       }`
-                                    : `${seat.seatCode} (${seat.type}) · Drag to move or click to edit`
+                                    : `${seat.seatCode} (${seat.type}) | Drag to move or click to edit`
                                 }
                                 aria-label={`Seat ${seat.seatCode}, ${seat.type}`}
                                 className={`w-8 h-8 rounded-[5px] border flex items-center justify-center font-mono text-xs font-medium tabular-nums select-none transition-all ${

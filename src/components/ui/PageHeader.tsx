@@ -7,6 +7,7 @@ interface PageHeaderProps {
   icon?: LucideIcon;
   actions?: React.ReactNode;
   inlineOnMobile?: boolean;
+  hideOnMobile?: boolean;
 }
 
 export function PageHeader({
@@ -14,23 +15,25 @@ export function PageHeader({
   subtitle,
   actions,
   inlineOnMobile = false,
+  hideOnMobile = false,
 }: PageHeaderProps) {
   return (
     <div
       className={
-        inlineOnMobile
-          ? "flex items-center justify-between gap-2"
-          : "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        hideOnMobile
+          ? "hidden lg:flex lg:items-center lg:justify-between gap-2.5"
+          : inlineOnMobile
+          ? "flex items-center justify-end lg:justify-between gap-2"
+          : "flex flex-col sm:flex-row sm:items-center sm:justify-end lg:justify-between gap-2.5"
       }
     >
-      <div className="min-w-0">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137] truncate">
+      {/* Title shown on Desktop (lg+); on Mobile (< lg) TopNavbar carries the module title */}
+      <div className="hidden lg:block min-w-0">
+        <h1 className="text-xl font-bold tracking-tight text-[#0D2137] truncate">
           {title}
         </h1>
         {subtitle && (
-          <p className="hidden sm:block text-xs sm:text-sm text-[#64748B] mt-0.5">
-            {subtitle}
-          </p>
+          <p className="text-xs text-[#64748B] mt-0.5">{subtitle}</p>
         )}
       </div>
 
@@ -39,7 +42,7 @@ export function PageHeader({
           className={
             inlineOnMobile
               ? "flex flex-wrap items-center gap-2 shrink-0"
-              : "w-full sm:w-auto flex flex-wrap items-center gap-2 self-start sm:self-auto"
+              : "w-full lg:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2"
           }
         >
           {actions}

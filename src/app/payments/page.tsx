@@ -14,6 +14,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
@@ -210,29 +211,91 @@ export default function PaymentsPage() {
     return matchesSearch && matchesMethod;
   });
 
+  const canExportCsv = hasUserPermission("CSV_EXPORT");
+
+  useRegisterMobileActions(
+    {
+      menuItems: canExportCsv
+        ? [
+            {
+              id: "export-payments-csv",
+              label: "Export Payments CSV",
+              icon: Download,
+              onClick: () => exportCsv("payments"),
+            },
+          ]
+        : [],
+    },
+    [canExportCsv]
+  );
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
-            Payments & Daily Closing
-          </h1>
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          {hasUserPermission("CSV_EXPORT") && (
+    <div className="space-y-4 sm:space-y-6">
+      {/* Desktop Header (Mobile uses TopNavbar ⋯ + calm closing status line below) */}
+      <div className="hidden lg:flex lg:items-center lg:justify-between gap-2.5">
+        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
+          Payments & Daily Closing
+        </h1>
+        <div className="flex items-center gap-2">
+          {canExportCsv && (
             <CsvActionIcon onExport={() => exportCsv("payments")} />
           )}
 
           <button
             type="button"
             onClick={handleOpenClosingModal}
-            className="flex-1 sm:flex-none min-h-[34px] inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[34px] inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Perform Daily Cash Closing</span>
           </button>
         </div>
+      </div>
+
+      {/* Calm Daily Closing Status Line (Mobile/Tablet primary entry; unobtrusive & safe from accidental taps) */}
+      <div
+        className={`lg:hidden flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-xs ${
+          dailyClosingMeta?.alreadyClosed
+            ? "bg-emerald-50/80 border-emerald-200 text-emerald-900"
+            : "bg-white border-[#E2E8F0] text-[#475569]"
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              dailyClosingMeta?.alreadyClosed ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          <span className="truncate font-medium">
+            {dailyClosingMeta?.alreadyClosed ? (
+              "Today's closing: Done"
+            ) : (
+              <>
+                Today&apos;s closing: Not done
+                {!isBlindMode && (
+                  <span className="inline-flex items-center gap-2 font-mono tabular-nums text-[#0D2137] font-semibold ml-2">
+                    <span
+                      aria-hidden="true"
+                      className="w-px h-3 bg-[#CBD5E1] shrink-0"
+                    />
+                    {formatPaise(expectedBreakdown.systemCashPaise)}
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleOpenClosingModal}
+          className={`shrink-0 font-semibold cursor-pointer whitespace-nowrap ${
+            dailyClosingMeta?.alreadyClosed
+              ? "text-emerald-700 hover:underline"
+              : "text-[#008F80] hover:underline"
+          }`}
+        >
+          {dailyClosingMeta?.alreadyClosed ? "View" : "Start closing"}
+        </button>
       </div>
 
       {/* Hydration Error Banner */}

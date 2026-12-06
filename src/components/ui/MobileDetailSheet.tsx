@@ -48,7 +48,7 @@ export function MobileDetailSheet({
 }: MobileDetailSheetProps) {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [confirmingAction, setConfirmingAction] = useState<DetailSheetAction | null>(null);
-  const { sheetStyle, handleProps } = useSheetDragToDismiss(isOpen, onClose);
+  const { sheetRef, backdropRef, handleProps } = useSheetDragToDismiss(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) {
@@ -72,47 +72,53 @@ export function MobileDetailSheet({
 
   return (
     <div
+      ref={backdropRef}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0D2137]/50 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        style={sheetStyle}
-        className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] overflow-y-auto px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
+        className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden"
       >
-        {/* Mobile drag-to-dismiss grab handle */}
+        {/* Mobile drag-to-dismiss grab zone (pill + header) */}
         <div
-          aria-hidden="true"
           {...handleProps}
-          className="py-2 -mx-2 mb-1 flex justify-center touch-none select-none cursor-grab active:cursor-grabbing sm:hidden"
+          className="px-5 pt-2.5 pb-3 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default shrink-0"
         >
-          <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700" />
+          <div aria-hidden="true" className="pb-2.5 flex justify-center sm:hidden">
+            <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700" />
+          </div>
+
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-lg font-bold leading-snug text-[#0D2137] dark:text-slate-100">
+                {title}
+              </h3>
+              {subtitle && (
+                <p className="text-[13px] text-[#5E7279] dark:text-slate-400 mt-0.5">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label="Close"
+              className="hidden sm:flex min-w-[44px] min-h-[44px] -mt-1 -mr-2 items-center justify-center rounded-xl text-[#64748B] hover:text-[#0D2137] hover:bg-[#F1F5F9] dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="min-w-0">
-            <h3 className="text-lg font-bold leading-snug text-[#0D2137] dark:text-slate-100">
-              {title}
-            </h3>
-            {subtitle && (
-              <p className="text-[13px] text-[#5E7279] dark:text-slate-400 mt-0.5">
-                {subtitle}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="hidden sm:flex min-w-[44px] min-h-[44px] -mt-1 -mr-2 items-center justify-center rounded-xl text-[#64748B] hover:text-[#0D2137] hover:bg-[#F1F5F9] dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        {/* Scrollable Sheet Body */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
 
         {confirmingAction ? (
           <div className="space-y-4 py-1">
@@ -241,6 +247,7 @@ export function MobileDetailSheet({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

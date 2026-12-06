@@ -265,13 +265,13 @@ function NewAdmissionContent() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Title */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+      {/* Title (Desktop lg+; Mobile uses TopNavbar) */}
+      <div className="flex flex-wrap items-center justify-end lg:justify-between gap-2">
+        <div className="hidden lg:block min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
             New Student Intake Wizard
           </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+          <p className="text-xs text-[#64748B] mt-0.5">
             Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation.
           </p>
         </div>

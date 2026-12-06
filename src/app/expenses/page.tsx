@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { Badge } from "@/components/ui/Badge";
@@ -135,7 +136,25 @@ export default function ExpensesPage() {
     }
   };
 
-  if (!hasUserPermission("EXPENSE_CREATE") && !hasUserPermission("REPORTS_FINANCIAL_VIEW")) {
+  const canAccessExpenses =
+    hasUserPermission("EXPENSE_CREATE") ||
+    hasUserPermission("REPORTS_FINANCIAL_VIEW");
+
+  useRegisterMobileActions(
+    {
+      fab:
+        canAccessExpenses && canRecordExpense
+          ? {
+              label: "Record Expense",
+              onClick: () => setShowAddModal(true),
+              hidden: showAddModal,
+            }
+          : null,
+    },
+    [canAccessExpenses, canRecordExpense, showAddModal]
+  );
+
+  if (!canAccessExpenses) {
     return (
       <AccessRestrictedCard
         title="Expenses Access Restricted"
@@ -146,11 +165,11 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Header (Desktop lg+; Mobile uses TopNavbar + FAB) */}
       <PageHeader
         title="Operating Expenses"
         icon={Wallet}
-        inlineOnMobile
+        hideOnMobile
         actions={
           canRecordExpense ? (
             <button

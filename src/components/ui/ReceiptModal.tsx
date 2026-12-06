@@ -18,6 +18,7 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
   const students = studySpace?.students ?? [];
   const seats = studySpace?.seats ?? [];
   const currentTenantId = studySpace?.currentTenantId ?? "";
+  const tenantMeta = studySpace?.tenantMeta ?? null;
   const [verifyQrSvg, setVerifyQrSvg] = useState<string>("");
 
   useEffect(() => {
@@ -50,7 +51,8 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
     (s) => s.seatCode === receipt.seatCode || s.id === matchedStudent?.activeMembership?.seatId
   );
   const libraryName =
-    currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Apex Study Library";
+    tenantMeta?.name ||
+    (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
 
   const amountPaise =
     receipt.amountPaise !== undefined ? receipt.amountPaise : rupeesToPaise(receipt.amount);
@@ -109,10 +111,10 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
         <div className="p-6 text-slate-800 font-sans print:p-0">
           {/* Library Header */}
           <div className="text-center pb-4 border-b border-dashed border-slate-300">
-            <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">APEX STUDY LIBRARY</h1>
+            <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
+              {libraryName.toUpperCase()}
+            </h1>
             <p className="text-xs text-slate-500 mt-0.5">24/7 Air-Conditioned Quiet Study Space</p>
-            <p className="text-xs text-slate-500">Mukherjee Nagar / Gautam Nagar, Delhi</p>
-            <p className="text-xs text-slate-500 font-mono mt-1">Ph: +91 98112 00012</p>
           </div>
 
           {/* Receipt Meta */}
@@ -191,7 +193,9 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
                 />
               )}
             </div>
-            <p className="pt-1 font-mono text-slate-500 text-center">Thank you for studying at Apex!</p>
+            <p className="pt-1 font-mono text-slate-500 text-center">
+              Thank you for studying at {libraryName}!
+            </p>
           </div>
         </div>
 

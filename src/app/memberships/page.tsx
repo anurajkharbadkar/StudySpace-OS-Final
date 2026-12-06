@@ -132,11 +132,11 @@ export default function MembershipsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+      <div className="hidden lg:block">
+        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
           Membership Lifecycle
         </h1>
-        <p className="hidden sm:block text-xs sm:text-sm text-[#64748B] mt-0.5">
+        <p className="text-xs text-[#64748B] mt-0.5">
           Track subscription plans, renewal periods, validity banking, and pause states.
         </p>
       </div>

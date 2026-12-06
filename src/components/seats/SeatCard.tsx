@@ -111,7 +111,8 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       ? `Occupied (${seat.currentStudentName || "Selected"})`
       : "Selected";
   } else if (isOccupied) {
-    heatStyles = "bg-[#E2E8F0] border-[#E2E8F0] text-white hover:bg-[#CBD5E1]";
+    heatStyles =
+      "bg-[#E2E8F0] border-[#CBD5E1] text-[#475569] hover:bg-[#CBD5E1] dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";
@@ -122,7 +123,8 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       ? `Expiring (${seat.currentStudentName})`
       : "Expiring";
   } else if (isBlocked) {
-    heatStyles = "bg-[#F1F5F9] border-[#E2E8F0] text-[#94A3B8]";
+    heatStyles =
+      "bg-[#F1F5F9] border-[#CBD5E1] text-[#64748B] dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400";
     statusText = seat.blockedReason
       ? `Blocked (${seat.blockedReason})`
       : "Blocked";
@@ -139,7 +141,7 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       data-seat-status={seat.status}
       data-seat-type={seat.type}
       aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
-      title={`${seat.seatCode} • ${seat.type} • ${zoneName} • ${statusText}`}
+      title={`${seat.seatCode} | ${seat.type} | ${zoneName} | ${statusText}`}
       onClick={() => onClick(seat)}
       className={`relative w-8 h-8 rounded-[4px] border ${borderStyle} flex items-center justify-center text-[11px] font-medium tabular-nums transition-colors cursor-pointer after:content-[''] after:absolute after:-inset-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${heatStyles}`}
     >

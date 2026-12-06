@@ -42,6 +42,7 @@ export default function DashboardPage() {
     isHydrating,
     hydrationError,
     retryHydration,
+    tenantMeta,
     checkOutStudent,
     renewMembership,
     occupiedSeatsCount,
@@ -117,7 +118,8 @@ export default function DashboardPage() {
 
   const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
   const libraryName =
-    currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Apex Study Library";
+    tenantMeta?.name ||
+    (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
 
   const handleOpenWhatsApp = (student: Student) => {
     const balanceDuePaise =
@@ -170,13 +172,13 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+      {/* Welcome Header (Title shown on lg+; Mobile uses TopNavbar) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end lg:justify-between gap-2.5">
+        <div className="hidden lg:block">
+          <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
             Operations Dashboard
           </h1>
-          <p className="hidden sm:block text-xs sm:text-sm text-[#64748B] mt-0.5 font-mono tabular-nums">
+          <p className="text-xs text-[#64748B] mt-0.5 font-mono tabular-nums">
             {todayReadable ? `${todayReadable} | ` : ""}{activeShift?.name || "Active Shift"} operational across Floor 1 and Floor 2.
           </p>
         </div>

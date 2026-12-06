@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
 import { FilterChips } from "@/components/ui/FilterChips";
@@ -82,6 +83,7 @@ export default function AttendanceTerminalPage() {
     checkOutStudent,
     currentlyInsideCount,
     currentTenantId,
+    tenantMeta,
     exportCsv,
     hasUserPermission,
     showToast,
@@ -118,7 +120,8 @@ export default function AttendanceTerminalPage() {
 
   const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
   const libraryName =
-    currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Apex Study Library";
+    tenantMeta?.name ||
+    (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
 
   // Derive active session list from server-enriched activeSessions (with attendance fallback if /api/attendance failed)
   const resolvedSessions: ActiveSession[] =
@@ -216,11 +219,27 @@ export default function AttendanceTerminalPage() {
   const activeCountDisplay =
     resolvedSessions.length > 0 ? resolvedSessions.length : currentlyInsideCount;
 
+  useRegisterMobileActions(
+    {
+      menuItems: canExportCsv
+        ? [
+            {
+              id: "export-attendance-csv",
+              label: "Export Attendance CSV",
+              icon: Download,
+              onClick: () => exportCsv("attendance"),
+            },
+          ]
+        : [],
+    },
+    [canExportCsv]
+  );
+
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Terminal Title */}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+    <div className="space-y-4 sm:space-y-6 max-w-5xl mx-auto">
+      {/* Terminal Title (Desktop lg+; Mobile uses TopNavbar ⋯) */}
+      <div className="hidden lg:flex lg:items-center lg:justify-between gap-2">
+        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
           Attendance Terminal
         </h1>
         <div className="flex items-center gap-2 shrink-0">

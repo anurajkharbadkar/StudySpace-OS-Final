@@ -102,11 +102,11 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+      <div className="hidden lg:block">
+        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
           Reports &amp; Data Exports
         </h1>
-        <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+        <p className="text-xs text-[#64748B] mt-0.5">
           Reconcile collections, track facility margins, and export audit-ready CSV reports.
         </p>
       </div>

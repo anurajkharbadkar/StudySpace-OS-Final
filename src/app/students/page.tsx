@@ -13,6 +13,10 @@ import {
   Upload,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import {
+  useRegisterMobileActions,
+  type TopbarMenuItem,
+} from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -40,6 +44,7 @@ export default function StudentsDirectoryPage() {
     payments,
     attendance,
     currentTenantId,
+    tenantMeta,
     currentRole,
     isHydrating,
     hydrationError,
@@ -99,7 +104,8 @@ export default function StudentsDirectoryPage() {
   });
 
   const libraryName =
-    currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Apex Study Library";
+    tenantMeta?.name ||
+    (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
 
   const handleSendWhatsAppReminder = (student: Student) => {
     const balanceDuePaise =
@@ -164,12 +170,48 @@ export default function StudentsDirectoryPage() {
     }
   };
 
+  const canAdmit = hasUserPermission("ADMISSION_CREATE");
+  const canExportCsv = hasUserPermission("CSV_EXPORT");
+
+  const mobileMenuItems: TopbarMenuItem[] = [];
+  if (canExportCsv && canAdmit) {
+    mobileMenuItems.push({
+      id: "import-csv",
+      label: "Import Students CSV",
+      icon: Upload,
+      onClick: () => setShowBulkImport(true),
+    });
+  }
+  if (canExportCsv) {
+    mobileMenuItems.push({
+      id: "export-csv",
+      label: "Export Students CSV",
+      icon: Download,
+      onClick: () => exportCsv("students"),
+    });
+  }
+
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: mobileMenuItems,
+      fab: canAdmit
+        ? {
+            label: "Admit",
+            href: "/admissions/new",
+            hidden: showBulkImport || Boolean(selectedStudent),
+          }
+        : null,
+    },
+    [canAdmit, canExportCsv, showBulkImport, Boolean(selectedStudent)]
+  );
+
   return (
-    <div className="space-y-6">
-      {/* Page Title & Minimal Actions */}
+    <div className="space-y-4 sm:space-y-6">
+      {/* Page Title & Minimal Actions (Desktop lg+; Mobile uses TopNavbar ⋯ + FAB) */}
       <PageHeader
         title="Student Registry"
-        inlineOnMobile
+        hideOnMobile
         actions={
           <div className="flex items-center gap-1.5 sm:gap-2">
             {hasUserPermission("CSV_EXPORT") && (

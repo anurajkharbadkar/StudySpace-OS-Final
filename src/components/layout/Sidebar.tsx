@@ -29,6 +29,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     duesOutstandingCount,
     currentTenantId,
     tenantMeta,
+    isHydrating,
     branches,
     currentBranchId,
     setCurrentBranchId,
@@ -60,10 +61,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   }, [isOpen, onClose]);
 
   const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const isSidebarLoading = isHydrating && !tenantMeta && !isPlatformAdmin;
   const isZenith = currentTenantId === "tenant-zenith";
   const tenantName = isPlatformAdmin
     ? "StudySpace Platform HQ"
-    : tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Apex Study Library");
+    : tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Study Library");
   const tenantSeats = `${totalSeatsCount} Seats`;
   const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
   const occupancyPct =
@@ -215,28 +217,38 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
 
         {/* Tenant & Branch Card */}
         <div className="p-4 mx-3 my-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="truncate">
-              <p className="text-xs font-semibold text-white truncate">{tenantName}</p>
-              <p className="text-[11px] text-[#00A896] flex items-center gap-1 mt-0.5 truncate">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
-                <span className="truncate">
-                  {isPlatformAdmin
-                    ? "SaaS Operations Console"
-                    : activeBranchObj
-                    ? `${activeBranchObj.name} (${activeBranchObj.code})`
-                    : activeBranches.length > 1
-                    ? `All Branches (${activeBranches.length})`
-                    : "Main Branch | Active"}
-                </span>
-              </p>
+          {isSidebarLoading ? (
+            <div className="flex items-center justify-between gap-2" aria-label="Loading workspace">
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="h-3.5 w-32 rounded bg-white/15 animate-pulse" />
+                <div className="h-3 w-24 rounded bg-white/10 animate-pulse" />
+              </div>
+              <div className="h-5 w-14 rounded bg-white/10 animate-pulse shrink-0" />
             </div>
-            {!isPlatformAdmin && (
-              <span className="text-[11px] text-slate-300 font-mono tabular-nums bg-white/10 px-1.5 py-0.5 rounded shrink-0">
-                {tenantSeats}
-              </span>
-            )}
-          </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <div className="truncate">
+                <p className="text-xs font-semibold text-white truncate">{tenantName}</p>
+                <p className="text-[11px] text-[#00A896] flex items-center gap-1 mt-0.5 truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
+                  <span className="truncate">
+                    {isPlatformAdmin
+                      ? "SaaS Operations Console"
+                      : activeBranchObj
+                      ? `${activeBranchObj.name} (${activeBranchObj.code})`
+                      : activeBranches.length > 1
+                      ? `All Branches (${activeBranches.length})`
+                      : "Main Branch | Active"}
+                  </span>
+                </p>
+              </div>
+              {!isPlatformAdmin && (
+                <span className="text-[11px] text-slate-300 font-mono tabular-nums bg-white/10 px-1.5 py-0.5 rounded shrink-0">
+                  {tenantSeats}
+                </span>
+              )}
+            </div>
+          )}
 
           {!isPlatformAdmin && activeBranches.length > 0 && !isBranchLocked && (
             <select
@@ -363,22 +375,33 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             className="flex items-center gap-3 min-w-0 flex-1 rounded-xl p-1.5 hover:bg-white/5 transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-[#132A45] border border-white/20 flex items-center justify-center font-bold text-xs text-[#00A896] shrink-0">
-              {(sessionUser?.fullName || "SD")
-                .trim()
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((p) => p[0] ?? "")
-                .join("")
-                .toUpperCase() || "SD"}
+              {isHydrating && !sessionUser
+                ? "··"
+                : (sessionUser?.fullName || "Desk")
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p[0] ?? "")
+                    .join("")
+                    .toUpperCase() || "D"}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">
-                {sessionUser?.fullName || "StudySpace Desk"}
-              </p>
-              <p className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
-                <ShieldCheck className="w-3 h-3 text-[#00A896] shrink-0" />
-                <span className="truncate">{currentRole}</span>
-              </p>
+              {isHydrating && !sessionUser ? (
+                <div className="space-y-1.5">
+                  <div className="h-3 w-24 rounded bg-white/15 animate-pulse" />
+                  <div className="h-2.5 w-16 rounded bg-white/10 animate-pulse" />
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs font-semibold text-white truncate">
+                    {sessionUser?.fullName || "StudySpace Desk"}
+                  </p>
+                  <p className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
+                    <ShieldCheck className="w-3 h-3 text-[#00A896] shrink-0" />
+                    <span className="truncate">{currentRole}</span>
+                  </p>
+                </>
+              )}
             </div>
           </Link>
           <button

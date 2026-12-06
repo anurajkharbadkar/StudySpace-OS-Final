@@ -218,11 +218,11 @@ export default function PlatformAdminPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+      <div className="hidden lg:block">
+        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
           Platform Admin Console
         </h1>
-        <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+        <p className="text-xs text-[#64748B] mt-0.5">
           Provision tenants, monitor system health, export archives, and execute verified deletions.
         </p>
       </div>

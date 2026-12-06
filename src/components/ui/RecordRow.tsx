@@ -212,7 +212,7 @@ export function RecordRow({
                 {(status || index > 0) && (
                   <span
                     aria-hidden="true"
-                    className="w-1 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
+                    className="w-px h-3 bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
                   />
                 )}
                 <span className={segment.length <= 14 ? "whitespace-nowrap" : "truncate"}>

@@ -98,6 +98,8 @@ export default function SeatMapPage() {
 
   const [layouts, setLayouts] = useState<RoomLayout[]>([]);
   const [floors, setFloors] = useState<number[]>([1]);
+  const [lockersCount, setLockersCount] = useState<number | undefined>(undefined);
+  const [waitlistCount, setWaitlistCount] = useState<number | undefined>(undefined);
   const [isEditing, setIsEditing] = useState(false);
   const [draftLayouts, setDraftLayouts] = useState<RoomLayout[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
@@ -260,9 +262,15 @@ export default function SeatMapPage() {
 
   const loadLayouts = useCallback(async () => {
     try {
-      const res = await fetch("/api/seats/layout", {
-        headers: { "x-tenant-id": currentTenantId, "x-user-role": currentRole },
-      });
+      const headers = {
+        "x-tenant-id": currentTenantId,
+        "x-user-role": currentRole,
+      };
+      const [res, lRes, wRes] = await Promise.all([
+        fetch("/api/seats/layout", { headers }),
+        fetch("/api/lockers", { headers }),
+        fetch("/api/waitlist", { headers }),
+      ]);
       if (res.ok) {
         const data = (await res.json()) as {
           layouts?: RoomLayout[];
@@ -272,6 +280,18 @@ export default function SeatMapPage() {
         if (Array.isArray(data.floors) && data.floors.length > 0) {
           setFloors(data.floors);
         }
+      }
+      if (lRes.ok) {
+        const lData = (await lRes.json()) as { lockers?: Array<unknown> };
+        setLockersCount((lData.lockers ?? []).length);
+      }
+      if (wRes.ok) {
+        const wData = (await wRes.json()) as {
+          waitlist?: Array<{ status?: string }>;
+        };
+        setWaitlistCount(
+          (wData.waitlist ?? []).filter((w) => w.status === "WAITING").length
+        );
       }
     } catch {
       // Fallback to derived layout
@@ -1324,41 +1344,44 @@ export default function SeatMapPage() {
           : "space-y-4 pb-16 lg:pb-14"
       }
     >
-      {/* Unified Module Header */}
-      <PageHeader
-        title="Seat Matrix"
-        icon={Grid3X3}
-        actions={
-          <>
-            {!isEditing && (
-              <SegmentedControl
-                ariaLabel="Select seat matrix section"
-                value={activeTab}
-                onChange={(t) => setActiveTab(t)}
-                options={[
-                  { value: "map", label: "Floor Map" },
-                  { value: "lockers", label: "Lockers" },
-                  { value: "waitlist", label: "Waitlist" },
-                ]}
-              />
-            )}
+      {/* Unified Seat Matrix Header: Desktop (Title + Underline Tabs + Customize) | Mobile (TopNavbar has Title; Underline Tabs + Icon Customize here) */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-5 min-w-0 flex-1">
+          <h1 className="hidden lg:block text-xl font-bold tracking-tight text-[#0D2137] dark:text-slate-100 shrink-0">
+            {isEditing ? "Editing Layout" : "Seat Matrix"}
+          </h1>
 
-            {activeTab === "map" &&
-              !isEditing &&
-              (hasUserPermission("SEAT_LAYOUT_EDIT") ||
-                hasUserPermission("SETTINGS_MODIFY")) && (
-                <button
-                  type="button"
-                  onClick={handleStartEdit}
-                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A896]" />
-                  <span>Customize</span>
-                </button>
-              )}
-          </>
-        }
-      />
+          {!isEditing && (
+            <SegmentedControl
+              variant="underline"
+              ariaLabel="Select seat matrix section"
+              value={activeTab}
+              onChange={(t) => setActiveTab(t)}
+              options={[
+                { value: "map", label: "Floor Map" },
+                { value: "lockers", label: "Lockers", count: lockersCount },
+                { value: "waitlist", label: "Waitlist", count: waitlistCount },
+              ]}
+            />
+          )}
+        </div>
+
+        {activeTab === "map" &&
+          !isEditing &&
+          (hasUserPermission("SEAT_LAYOUT_EDIT") ||
+            hasUserPermission("SETTINGS_MODIFY")) && (
+            <button
+              type="button"
+              onClick={handleStartEdit}
+              aria-label="Customize layout"
+              title="Customize layout"
+              className="min-h-[34px] min-w-[34px] lg:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer shrink-0"
+            >
+              <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-[#00A896]" />
+              <span className="hidden lg:inline">Customize</span>
+            </button>
+          )}
+      </div>
 
       {/* Two-Tier Filter Bar (Hidden while customizing) */}
       {!isEditing && (
@@ -1831,6 +1854,7 @@ export default function SeatMapPage() {
           seats={seats}
           students={students}
           onNotify={showToast}
+          initialTab={activeTab === "waitlist" ? "waitlist" : "lockers"}
         />
       )}
 

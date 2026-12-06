@@ -16,6 +16,7 @@ export function LockersAndWaitlistPanel({
   seats,
   students,
   onNotify,
+  initialTab = "lockers",
 }: {
   tenantId: string;
   userRole: string;
@@ -24,12 +25,16 @@ export function LockersAndWaitlistPanel({
   seats: Seat[];
   students: Student[];
   onNotify: (msg: string, type?: "success" | "error" | "info" | "warning") => void;
+  initialTab?: "lockers" | "waitlist";
 }) {
   const studySpace = useOptionalStudySpace();
   const canManageLockers = studySpace
     ? studySpace.hasUserPermission("LOCKER_MANAGE")
     : true;
-  const [activeTab, setActiveTab] = useState<"lockers" | "waitlist">("lockers");
+  const [activeTab, setActiveTab] = useState<"lockers" | "waitlist">(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [lockers, setLockers] = useState<Locker[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [assignStudentId, setAssignStudentId] = useState<string>(students[0]?.id || "");

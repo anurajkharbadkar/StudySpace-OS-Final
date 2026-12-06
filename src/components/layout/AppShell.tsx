@@ -1,15 +1,87 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { useStudySpace } from "@/context/StudySpaceContext";
-import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
+import {
+  TopbarActionsProvider,
+  useOptionalTopbarActions,
+} from "@/context/TopbarActionsContext";
+import { CheckCircle2, AlertTriangle, Info, X, Plus } from "lucide-react";
+
+function MobileFabSlot() {
+  const topbarActions = useOptionalTopbarActions();
+  const fab = topbarActions?.config.fab;
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        setKeyboardOpen(true);
+      }
+    };
+    const onFocusOut = () => {
+      setTimeout(() => {
+        const tag = document.activeElement?.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          setKeyboardOpen(false);
+        }
+      }, 80);
+    };
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  if (!fab || fab.hidden || keyboardOpen) return null;
+
+  const fabClasses =
+    "lg:hidden fixed right-4 bottom-[calc(74px+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-[#00A896] hover:bg-[#008f80] active:scale-95 text-white shadow-lg shadow-[#00A896]/30 flex items-center justify-center transition-transform cursor-pointer";
+
+  if (fab.href) {
+    return (
+      <Link
+        href={fab.href}
+        aria-label={fab.label}
+        title={fab.label}
+        className={fabClasses}
+      >
+        <Plus className="w-5 h-5" />
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={fab.onClick}
+      aria-label={fab.label}
+      title={fab.label}
+      className={fabClasses}
+    >
+      <Plus className="w-5 h-5" />
+    </button>
+  );
+}
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <TopbarActionsProvider>
+      <AppShellInner>{children}</AppShellInner>
+    </TopbarActionsProvider>
+  );
+}
+
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const { activeReceipt, setActiveReceipt, toast, clearToast } = useStudySpace();
@@ -38,10 +110,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
 
-        <main className="flex-1 min-w-0 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200">
+        <main className="flex-1 min-w-0 p-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(8rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200">
           {children}
         </main>
       </div>
+
+      {/* Mobile Floating Primary Action (+) */}
+      <MobileFabSlot />
 
       {/* Mobile 5-Tab Bottom Navigation */}
       <MobileBottomNav onMoreClick={() => setSidebarOpen(true)} />
