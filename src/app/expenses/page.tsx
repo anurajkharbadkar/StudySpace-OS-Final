@@ -155,7 +155,7 @@ export default function ExpensesPage() {
           canRecordExpense ? (
             <button
               onClick={() => setShowAddModal(true)}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span className="sm:hidden">Record</span>

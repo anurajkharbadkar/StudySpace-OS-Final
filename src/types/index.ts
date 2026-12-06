@@ -1,11 +1,6 @@
 export type SeatStatus = 'AVAILABLE' | 'OCCUPIED' | 'EXPIRING' | 'BLOCKED';
 export type SeatingType = 'DEDICATED' | 'FLEXIBLE';
-export type SeatZone =
-  | 'AC_SILENT'
-  | 'NON_AC'
-  | 'PREMIUM_CUBICLE'
-  | 'DISCUSSION'
-  | 'WOMEN_ONLY';
+export type SeatZone = string;
 export type LayoutCellType =
   | 'SEAT'
   | 'AISLE'
@@ -188,11 +183,15 @@ export interface RoomLayoutCell {
   label?: string;
 }
 
+export type DoorClockPosition = 12 | 3 | 6 | 9;
+
 export interface RoomLayout {
   id: string;
   tenantId: string;
   name: string;
   floor: number;
+  zone?: SeatZone;
+  doorPosition?: DoorClockPosition | null;
   rows: number;
   cols: number;
   aisleAfterCols?: number[];

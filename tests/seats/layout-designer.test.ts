@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { generateRoomLayoutByRange } from "@/lib/domain/seat-layout";
+import {
+  generateRoomLayoutByRange,
+  deriveSeatCodeFromRowCol,
+  deriveRoomSeatAssignments,
+} from "@/lib/domain/seat-layout";
 import { GET as getLayouts, POST as postLayout } from "@/app/api/seats/layout/route";
 import { resetDatabase, getDatabase } from "@/lib/db";
 
@@ -142,5 +146,42 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
     expect(body.layout.rows).toBe(8);
     expect(body.layout.cols).toBe(12);
     expect(body.layout.cells.some((c) => c.row === 2 && c.col === 7 && c.cellType === "SEAT")).toBe(true);
+  });
+
+  it("auto-derives seat codes deterministically from row and column", () => {
+    expect(deriveSeatCodeFromRowCol({ row: 0, seatOrderInRow: 1, floor: 1 })).toEqual({
+      seatCode: "A-01",
+      rowLabel: "A",
+    });
+    expect(
+      deriveSeatCodeFromRowCol({ row: 1, seatOrderInRow: 5, floor: 2, roomIndexOnFloor: 2 })
+    ).toEqual({
+      seatCode: "F2R2-B-05",
+      rowLabel: "B",
+    });
+
+    const map = deriveRoomSeatAssignments(
+      {
+        id: "room-1",
+        tenantId: "tenant-apex",
+        name: "Hall",
+        floor: 1,
+        rows: 2,
+        cols: 4,
+        cells: [
+          { row: 0, col: 0, cellType: "SEAT", seatId: "s1" },
+          { row: 0, col: 1, cellType: "AISLE", label: "Aisle" },
+          { row: 0, col: 2, cellType: "SEAT", seatId: "s2" },
+          { row: 1, col: 0, cellType: "SEAT", seatId: "s3" },
+        ],
+        updatedAt: new Date().toISOString(),
+      },
+      1,
+      1
+    );
+
+    expect(map.get("s1")?.seatCode).toBe("A-01");
+    expect(map.get("s2")?.seatCode).toBe("A-02");
+    expect(map.get("s3")?.seatCode).toBe("B-01");
   });
 });

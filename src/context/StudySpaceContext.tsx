@@ -278,7 +278,22 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [sessionUser, setSessionUser] = useState<StudySpaceContextType["sessionUser"]>(null);
   const [ownerPinConfigured, setOwnerPinConfigured] = useState<boolean>(false);
 
+  const securityStateRef = useRef({
+    currentTenantId,
+    currentRole,
+    currentBranchId,
+    sessionUser,
+  });
+  securityStateRef.current = {
+    currentTenantId,
+    currentRole,
+    currentBranchId,
+    sessionUser,
+  };
+
   const handleTenantSwitch = useCallback((id: string) => {
+    securityStateRef.current.currentTenantId = id;
+    securityStateRef.current.currentBranchId = "ALL";
     setCurrentTenantId(id);
     setCurrentBranchId("ALL");
   }, []);
@@ -377,32 +392,39 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
   const buildSecurityHeaders = useCallback(
     (extra?: Record<string, string>): Record<string, string> => {
-      if (sessionUser?.authenticatedByCookie) {
+      const {
+        currentTenantId: tenantId,
+        currentRole: role,
+        currentBranchId: branchId,
+        sessionUser: user,
+      } = securityStateRef.current;
+
+      if (user?.authenticatedByCookie) {
         return {
-          ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
+          ...(branchId !== "ALL" ? { "x-branch-id": branchId } : {}),
           ...(extra || {}),
         };
       }
       if (!IS_TEST_ENV) {
         return {
-          ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
+          ...(branchId !== "ALL" ? { "x-branch-id": branchId } : {}),
           ...(extra || {}),
         };
       }
       const isOperator =
-        currentRole === "RECEPTIONIST" || currentRole === "FRONT_DESK_OPERATOR";
+        role === "RECEPTIONIST" || role === "FRONT_DESK_OPERATOR";
       return {
-        ...(currentTenantId ? { "x-tenant-id": currentTenantId } : {}),
-        "x-user-role": currentRole,
-        "x-user-id": sessionUser?.id || (isOperator ? "usr-staff-1" : "usr-owner-1"),
+        ...(tenantId ? { "x-tenant-id": tenantId } : {}),
+        "x-user-role": role,
+        "x-user-id": user?.id || (isOperator ? "usr-staff-1" : "usr-owner-1"),
         "x-user-name":
-          sessionUser?.fullName ||
+          user?.fullName ||
           (isOperator ? "Front Desk Operator" : "Library Owner"),
-        ...(currentBranchId !== "ALL" ? { "x-branch-id": currentBranchId } : {}),
+        ...(branchId !== "ALL" ? { "x-branch-id": branchId } : {}),
         ...(extra || {}),
       };
     },
-    [currentTenantId, currentRole, currentBranchId, sessionUser]
+    []
   );
 
   const refreshBranches = useCallback(async () => {
@@ -487,7 +509,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       setHydrationError(null);
     }
     try {
-      let resolvedTenantId = currentTenantId;
+      let resolvedTenantId = securityStateRef.current.currentTenantId;
       if (!IS_TEST_ENV) {
         const sessionInfo = await fetchSessionInfo();
         if (sessionInfo && !sessionInfo.authenticated) {
@@ -496,6 +518,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         }
         if (sessionInfo?.user?.tenantId) {
           resolvedTenantId = sessionInfo.user.tenantId;
+          securityStateRef.current.currentTenantId = resolvedTenantId;
         }
       }
 
@@ -514,7 +537,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         setTenantMeta(payload.tenantMeta);
       }
       const targetTenantId =
-        payload.tenantId || resolvedTenantId || currentTenantId;
+        payload.tenantId ||
+        resolvedTenantId ||
+        securityStateRef.current.currentTenantId;
       if (!IS_TEST_ENV && targetTenantId) {
         setCurrentTenantId(targetTenantId);
       }
@@ -572,7 +597,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     } finally {
       setIsHydrating(false);
     }
-  }, [buildSecurityHeaders, currentTenantId, refreshAttendance, fetchSessionInfo]);
+  }, [buildSecurityHeaders, refreshAttendance, fetchSessionInfo]);
 
   const retryHydration = useCallback(async () => {
     await hydrateFromApi(true);

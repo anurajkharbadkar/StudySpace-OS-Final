@@ -185,7 +185,7 @@ export default function StudentsDirectoryPage() {
             {hasUserPermission("ADMISSION_CREATE") && (
               <Link
                 href="/admissions/new"
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span className="sm:hidden">Admit</span>

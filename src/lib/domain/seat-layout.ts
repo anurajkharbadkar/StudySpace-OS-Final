@@ -1,4 +1,5 @@
 import type {
+  DoorClockPosition,
   RoomLayout,
   RoomLayoutCell,
   Seat,
@@ -25,13 +26,23 @@ export interface GenerateRangeResult {
   seats: Seat[];
 }
 
-export const ZONE_LABELS: Record<SeatZone, string> = {
+export const ZONE_LABELS: Record<string, string> = {
   AC_SILENT: "AC Silent Zone",
   NON_AC: "Non-AC General",
   PREMIUM_CUBICLE: "Premium Cubicles",
   DISCUSSION: "Discussion Zone",
   WOMEN_ONLY: "Women-Only Zone",
 };
+
+/**
+ * Formats a seat/room zone identifier into a human-readable label.
+ * Supports legacy preset keys as well as any custom user-defined zone name.
+ */
+export function formatZoneLabel(zone?: string): string {
+  if (!zone || !zone.trim()) return "General";
+  const trimmed = zone.trim();
+  return ZONE_LABELS[trimmed] ?? trimmed;
+}
 
 /**
  * Generates a BookMyShow-style 2D RoomLayout and Seat inventory by row/column range,
@@ -174,5 +185,123 @@ export function deriveDefaultRoomLayoutFromSeats(
     aisleAfterCols: [aisleAfter],
     cells,
     updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+}
+
+/**
+ * Derives a canonical seat code from its row and 1-based seat position in that row.
+ * Examples:
+ * - Floor 1, Room 1, row 0 (A), 1st seat -> "A-01"
+ * - Floor 2, Room 1, row 1 (B), 3rd seat -> "F2-B-03"
+ * - Floor 2, Room 2, row 0 (A), 2nd seat -> "F2R2-A-02"
+ */
+export function deriveSeatCodeFromRowCol(params: {
+  row: number;
+  seatOrderInRow: number;
+  floor: number;
+  roomIndexOnFloor?: number;
+}): { seatCode: string; rowLabel: string } {
+  const rowLabel = String.fromCharCode(65 + (Math.max(0, params.row) % 26));
+  const seatNum = String(Math.max(1, params.seatOrderInRow)).padStart(2, "0");
+  const roomIdx = Math.max(1, params.roomIndexOnFloor ?? 1);
+  const floorPrefix = params.floor > 1 ? `F${params.floor}` : "";
+  const roomPrefix = roomIdx > 1 ? `R${roomIdx}` : "";
+  const combinedPrefix = `${floorPrefix}${roomPrefix}`;
+  const seatCode = combinedPrefix
+    ? `${combinedPrefix}-${rowLabel}-${seatNum}`
+    : `${rowLabel}-${seatNum}`;
+  return { seatCode, rowLabel };
+}
+
+/**
+ * Computes auto-derived seat codes and coordinates for every SEAT cell in a RoomLayout
+ * based on row index and sorted seat column order within each row.
+ */
+export function deriveRoomSeatAssignments(
+  room: RoomLayout,
+  floor: number,
+  roomIndexOnFloor = 1
+): Map<
+  string,
+  { seatCode: string; rowLabel: string; rowIndex: number; colIndex: number }
+> {
+  const result = new Map<
+    string,
+    { seatCode: string; rowLabel: string; rowIndex: number; colIndex: number }
+  >();
+  const rowsMap = new Map<number, RoomLayoutCell[]>();
+
+  for (const cell of room.cells) {
+    if (cell.cellType !== "SEAT" || !cell.seatId) continue;
+    const list = rowsMap.get(cell.row) ?? [];
+    list.push(cell);
+    rowsMap.set(cell.row, list);
+  }
+
+  for (const [row, rowCells] of rowsMap.entries()) {
+    const sorted = [...rowCells].sort((a, b) => a.col - b.col);
+    sorted.forEach((cell, idx) => {
+      if (!cell.seatId) return;
+      const { seatCode, rowLabel } = deriveSeatCodeFromRowCol({
+        row,
+        seatOrderInRow: idx + 1,
+        floor,
+        roomIndexOnFloor,
+      });
+      result.set(cell.seatId, {
+        seatCode,
+        rowLabel,
+        rowIndex: cell.row,
+        colIndex: cell.col,
+      });
+    });
+  }
+
+  return result;
+}
+
+const VALID_DOOR_POSITIONS = new Set<number>([12, 3, 6, 9]);
+
+/**
+ * Extracts the architectural door clock position (12, 3, 6, 9) from a RoomLayout.
+ */
+export function getRoomDoorPosition(room: RoomLayout): DoorClockPosition | null {
+  if (room.doorPosition && VALID_DOOR_POSITIONS.has(room.doorPosition)) {
+    return room.doorPosition;
+  }
+  const sentinel = room.cells.find((c) => c.row === -1 && c.cellType === "DOOR");
+  if (sentinel?.label) {
+    const parsed = Number(sentinel.label);
+    if (VALID_DOOR_POSITIONS.has(parsed)) {
+      return parsed as DoorClockPosition;
+    }
+  }
+  return null;
+}
+
+/**
+ * Updates a RoomLayout's architectural door clock position (persisted in cellsJson).
+ */
+export function setRoomDoorPosition(
+  room: RoomLayout,
+  position: DoorClockPosition | null
+): RoomLayout {
+  const cleanedCells = room.cells.filter(
+    (c) => !(c.row === -1 && c.cellType === "DOOR")
+  );
+  if (position === null) {
+    return {
+      ...room,
+      doorPosition: null,
+      cells: cleanedCells,
+    };
+  }
+  return {
+    ...room,
+    doorPosition: position,
+    cells: [
+      ...cleanedCells,
+      { row: -1, col: 0, cellType: "DOOR", label: String(position) },
+    ],
   };
 }

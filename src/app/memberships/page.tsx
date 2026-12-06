@@ -132,22 +132,6 @@ export default function MembershipsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#00A896]/10 text-[#00A896] flex items-center justify-center">
-              <Receipt className="w-4 h-4" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0D2137]">
-              Membership Lifecycle
-            </h1>
-          </div>
-          <p className="hidden sm:block text-xs sm:text-sm text-[#64748B] mt-1">
-            Track subscription plans, renewal periods, validity banking, and pause states.
-          </p>
-        </div>
-      </div>
-
       {/* Calm Summary Bar on sm+ (on mobile, FilterChips + status summary carry the counts cleanly) */}
       <SummaryBar
         className="hidden sm:grid"

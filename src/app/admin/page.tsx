@@ -218,19 +218,6 @@ export default function PlatformAdminPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-xl bg-[#00A896]/10 text-[#00A896] flex items-center justify-center">
-          <ShieldCheck className="w-4 h-4" />
-        </div>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#0D2137]">
-            Platform Admin Console
-          </h1>
-          <p className="text-xs sm:text-sm text-[#64748B]">
-            Provision tenants, monitor system health, export archives, and execute verified deletions.
-          </p>
-        </div>
-      </div>
 
       {/* Health Telemetry */}
       <SummaryBar

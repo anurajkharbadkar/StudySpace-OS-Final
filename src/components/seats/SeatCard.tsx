@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { Seat, SeatZone } from "@/types";
-import { ZONE_LABELS } from "@/lib/domain/seat-layout";
+import { formatZoneLabel } from "@/lib/domain/seat-layout";
 
 export interface SeatCardProps {
   seat: Seat;
@@ -11,7 +11,7 @@ export interface SeatCardProps {
 }
 
 export function formatCompactSeatNumber(seatCode: string): string {
-  const match = seatCode.match(/^(?:[A-Z0-9]+-)?0*(\d+)$/i);
+  const match = seatCode.match(/^(?:[A-Z0-9]+-)*0*(\d+)$/i);
   if (match) return match[1];
   return seatCode;
 }
@@ -21,9 +21,9 @@ export function getSeatZoneAndAmenities(
   floor: number,
   explicitZone?: SeatZone
 ) {
-  if (explicitZone && ZONE_LABELS[explicitZone]) {
+  if (explicitZone && explicitZone.trim()) {
     return {
-      zoneName: ZONE_LABELS[explicitZone],
+      zoneName: formatZoneLabel(explicitZone),
       zoneCode: explicitZone,
       hasPowerSocket: true,
       hasDeskLamp: explicitZone !== "NON_AC" && explicitZone !== "DISCUSSION",

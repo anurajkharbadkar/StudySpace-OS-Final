@@ -102,22 +102,6 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#00A896]/10 text-[#00A896] flex items-center justify-center">
-              <BarChart3 className="w-4 h-4" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0D2137]">
-              Reports &amp; Data Exports
-            </h1>
-          </div>
-          <p className="text-xs sm:text-sm text-[#64748B] mt-1">
-            Reconcile collections, track facility margins, and export audit-ready CSV reports.
-          </p>
-        </div>
-      </div>
-
       {/* Hydration Error & Loading States */}
       {hydrationError && (
         <div

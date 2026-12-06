@@ -170,28 +170,18 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-[#0D2137]">
-              Operations Dashboard
-            </h1>
-            <span className="p-1 rounded-full bg-[#E6F7F5] text-[#00A896]">
-              <Sparkles className="w-4 h-4" />
-            </span>
-          </div>
-          <p className="hidden sm:block text-sm text-[#64748B] mt-1 font-mono tabular-nums">
-            {todayReadable ? `${todayReadable} | ` : ""}{activeShift?.name || "Active Shift"} operational across Floor 1 and Floor 2.
-          </p>
-        </div>
+      {/* Compact Shift Summary & Quick Actions (Library Name is in TopNavbar) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <p className="hidden sm:block text-xs text-[#64748B] font-mono tabular-nums">
+          {todayReadable ? `${todayReadable} | ` : ""}{activeShift?.name || "Active Shift"} operational across Floor 1 and Floor 2.
+        </p>
 
         {/* Quick action buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {canAdmit && (
             <Link
               href="/admissions/new"
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-sm transition-all shadow-[#00A896]/20 cursor-pointer"
+              className="min-h-[34px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-sm transition-all shadow-[#00A896]/20 cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
               New Admission

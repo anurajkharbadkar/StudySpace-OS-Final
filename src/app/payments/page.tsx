@@ -212,14 +212,8 @@ export default function PaymentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
-            Payments & Daily Closing
-          </h1>
-        </div>
-
+      {/* Actions (Title is in TopNavbar) */}
+      <div className="flex items-center justify-end gap-2">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           {hasUserPermission("CSV_EXPORT") && (
             <CsvActionIcon onExport={() => exportCsv("payments")} />
@@ -228,7 +222,7 @@ export default function PaymentsPage() {
           <button
             type="button"
             onClick={handleOpenClosingModal}
-            className="flex-1 sm:flex-none h-[40px] inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none min-h-[34px] inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Perform Daily Cash Closing</span>

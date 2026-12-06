@@ -115,6 +115,9 @@ export async function POST(request: Request) {
       seatUpdates?: Array<{
         id: string;
         seatCode?: string;
+        rowLabel?: string;
+        rowIndex?: number;
+        colIndex?: number;
         zone?: SeatZone;
         type?: SeatingType;
         isActive?: boolean;
@@ -500,6 +503,9 @@ export async function POST(request: Request) {
         return {
           ...s,
           seatCode: upd.seatCode?.trim().toUpperCase() || s.seatCode,
+          rowLabel: upd.rowLabel ?? s.rowLabel,
+          rowIndex: upd.rowIndex ?? s.rowIndex,
+          colIndex: upd.colIndex ?? s.colIndex,
           zone: upd.zone ?? s.zone,
           type: upd.type ?? s.type,
           isActive: upd.isActive ?? s.isActive,

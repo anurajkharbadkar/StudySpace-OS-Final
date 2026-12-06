@@ -4,13 +4,12 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   SlidersHorizontal,
   Save,
+  Check,
   X,
   Move,
   Armchair,
   DoorOpen,
   Monitor,
-  Columns3,
-  Lock,
   Eraser,
   Wand2,
   Grid3X3,
@@ -21,6 +20,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import type {
+  LayoutCellType,
   RoomLayout,
   Seat,
   SeatZone,
@@ -39,12 +39,18 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Drawer } from "@/components/ui/Drawer";
 import {
   deriveDefaultRoomLayoutFromSeats,
-  ZONE_LABELS,
+  deriveRoomSeatAssignments,
+  deriveSeatCodeFromRowCol,
+  formatZoneLabel,
+  generateRoomLayoutByRange,
 } from "@/lib/domain/seat-layout";
 
 type SeatMetaUpdate = {
   id: string;
   seatCode?: string;
+  rowLabel?: string;
+  rowIndex?: number;
+  colIndex?: number;
   zone?: SeatZone;
   type?: SeatingType;
   isActive?: boolean;
@@ -100,6 +106,8 @@ export default function SeatMapPage() {
     []
   );
   const [activeBrush, setActiveBrush] = useState<SeatEditBrush>("MOVE");
+  const [draggingPaletteType, setDraggingPaletteType] =
+    useState<LayoutCellType | null>(null);
   const [editingSeatMeta, setEditingSeatMeta] = useState<Seat | null>(null);
   const [metaSeatCode, setMetaSeatCode] = useState("");
   const [metaZone, setMetaZone] = useState<SeatZone>("AC_SILENT");
@@ -108,8 +116,14 @@ export default function SeatMapPage() {
   const [showQuickGen, setShowQuickGen] = useState(false);
   const [genRows, setGenRows] = useState(5);
   const [genCols, setGenCols] = useState(8);
+  const [genAisleAfter, setGenAisleAfter] = useState("4");
   const [genType, setGenType] = useState<SeatingType>("DEDICATED");
-  const [genZone, setGenZone] = useState<SeatZone>("AC_SILENT");
+  const [genZone, setGenZone] = useState<SeatZone>("General");
+  const [genTargetRoomId, setGenTargetRoomId] = useState<string>("");
+  const [isAddZoneOpen, setIsAddZoneOpen] = useState(false);
+  const [newZoneName, setNewZoneName] = useState("");
+  const [newZoneRows, setNewZoneRows] = useState(4);
+  const [newZoneCols, setNewZoneCols] = useState(6);
   const [isSavingLayout, setIsSavingLayout] = useState(false);
 
   const currentShift =
@@ -331,14 +345,53 @@ export default function SeatMapPage() {
     setMetaType(seat.type);
   };
 
+  const syncAutoDerivedCodesForRooms = useCallback(
+    (layouts: RoomLayout[]) => {
+      const derivedBySeatId = new Map<
+        string,
+        { seatCode: string; rowLabel: string; rowIndex: number; colIndex: number }
+      >();
+      layouts.forEach((room, roomIdx) => {
+        const roomMap = deriveRoomSeatAssignments(
+          room,
+          selectedFloor,
+          roomIdx + 1
+        );
+        roomMap.forEach((val, seatId) => derivedBySeatId.set(seatId, val));
+      });
+
+      setDraftNewSeats((prev) =>
+        prev.map((ns) => {
+          const derived = derivedBySeatId.get(ns.id);
+          return derived ? { ...ns, ...derived } : ns;
+        })
+      );
+
+      setDraftSeatUpdates((prev) => {
+        const nextMap = new Map<string, SeatMetaUpdate>(
+          prev.map((u) => [u.id, { ...u }])
+        );
+        derivedBySeatId.forEach((derived, seatId) => {
+          const isNew = draftNewSeats.some((ns) => ns.id === seatId);
+          if (isNew) return;
+          const existing = nextMap.get(seatId) ?? { id: seatId };
+          nextMap.set(seatId, {
+            ...existing,
+            seatCode: derived.seatCode,
+            rowLabel: derived.rowLabel,
+            rowIndex: derived.rowIndex,
+            colIndex: derived.colIndex,
+          });
+        });
+        return Array.from(nextMap.values());
+      });
+    },
+    [selectedFloor, draftNewSeats]
+  );
+
   const handleApplySeatMeta = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingSeatMeta) return;
-    const trimmedCode = metaSeatCode.trim().toUpperCase();
-    if (!trimmedCode) {
-      showToast("Seat code cannot be empty.", "warning");
-      return;
-    }
 
     const isNewDraftSeat = draftNewSeats.some(
       (s) => s.id === editingSeatMeta.id
@@ -346,9 +399,7 @@ export default function SeatMapPage() {
     if (isNewDraftSeat) {
       setDraftNewSeats((prev) =>
         prev.map((s) =>
-          s.id === editingSeatMeta.id
-            ? { ...s, seatCode: trimmedCode, zone: metaZone, type: metaType }
-            : s
+          s.id === editingSeatMeta.id ? { ...s, type: metaType } : s
         )
       );
     } else {
@@ -356,8 +407,6 @@ export default function SeatMapPage() {
         const existing = prev.find((u) => u.id === editingSeatMeta.id);
         const next: SeatMetaUpdate = {
           ...(existing ?? { id: editingSeatMeta.id }),
-          seatCode: trimmedCode,
-          zone: metaZone,
           type: metaType,
         };
         return [...prev.filter((u) => u.id !== editingSeatMeta.id), next];
@@ -376,47 +425,105 @@ export default function SeatMapPage() {
   ) => {
     if (fromRow === toRow && fromCol === toCol) return;
 
-    setDraftLayouts((prev) =>
-      prev.map((room) => {
-        if (room.id !== roomId) return room;
-        const nextCells = room.cells.map((c) => ({ ...c }));
-        const fromIdx = nextCells.findIndex(
-          (c) => c.row === fromRow && c.col === fromCol
-        );
-        if (fromIdx === -1) return room;
+    const targetRoom = draftLayouts.find((r) => r.id === roomId);
+    if (!targetRoom) return;
 
-        const toIdx = nextCells.findIndex(
-          (c) => c.row === toRow && c.col === toCol
-        );
+    const shiftRow = toRow < 0 ? 1 : 0;
+    const shiftCol = toCol < 0 ? 1 : 0;
+    const adjFromRow = fromRow + shiftRow;
+    const adjFromCol = fromCol + shiftCol;
+    const adjToRow = Math.max(0, toRow);
+    const adjToCol = Math.max(0, toCol);
 
-        if (toIdx >= 0) {
-          const temp = { ...nextCells[toIdx] };
-          nextCells[toIdx] = {
-            ...nextCells[fromIdx],
-            row: toRow,
-            col: toCol,
-          };
-          nextCells[fromIdx] = {
-            ...temp,
-            row: fromRow,
-            col: fromCol,
-          };
-        } else {
-          nextCells[fromIdx] = {
-            ...nextCells[fromIdx],
-            row: toRow,
-            col: toCol,
-          };
+    const sourceCell = targetRoom.cells.find(
+      (c) => c.row === fromRow && c.col === fromCol
+    );
+    if (!sourceCell) return;
+
+    const destCell =
+      shiftRow === 0 && shiftCol === 0
+        ? targetRoom.cells.find((c) => c.row === toRow && c.col === toCol)
+        : undefined;
+
+    // Any dragged component (SEAT, DOOR, RECEPTION) replaces target cell component in-place
+    if (destCell) {
+      if (destCell.seatId) {
+        const seatObj = floorSeats.find((s) => s.id === destCell.seatId);
+        if (
+          seatObj &&
+          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
+        ) {
+          showToast(
+            "Cannot replace an occupied seat. Reassign student first.",
+            "warning"
+          );
+          return;
         }
+        setDraftSeatUpdates((prev) => [
+          ...prev.filter((u) => u.id !== destCell.seatId),
+          { id: destCell.seatId!, isActive: false },
+        ]);
+        setDraftNewSeats((prev) =>
+          prev.filter((ns) => ns.id !== destCell.seatId)
+        );
+      }
 
+      const nextLayouts = draftLayouts.map((room) => {
+        if (room.id !== roomId) return room;
+        const filtered = room.cells
+          .map((c) => ({
+            ...c,
+            row: c.row + shiftRow,
+            col: c.col + shiftCol,
+          }))
+          .filter(
+            (c) =>
+              !(c.row === adjToRow && c.col === adjToCol) &&
+              !(c.row === adjFromRow && c.col === adjFromCol)
+          );
         return {
           ...room,
-          rows: Math.max(room.rows, toRow + 1),
-          cols: Math.max(room.cols, toCol + 1),
-          cells: nextCells,
+          rows: Math.max(room.rows + shiftRow, adjToRow + 1),
+          cols: Math.max(room.cols + shiftCol, adjToCol + 1),
+          cells: [
+            ...filtered,
+            { ...sourceCell, row: adjToRow, col: adjToCol },
+          ],
         };
-      })
-    );
+      });
+      setDraftLayouts(nextLayouts);
+      syncAutoDerivedCodesForRooms(nextLayouts);
+      return;
+    }
+
+    const nextLayouts = draftLayouts.map((room) => {
+      if (room.id !== roomId) return room;
+      const nextCells = room.cells.map((c) => ({
+        ...c,
+        row: c.row + shiftRow,
+        col: c.col + shiftCol,
+      }));
+      const fromIdx = nextCells.findIndex(
+        (c) => c.row === adjFromRow && c.col === adjFromCol
+      );
+      if (fromIdx === -1) return room;
+
+      nextCells[fromIdx] = {
+        ...nextCells[fromIdx],
+        row: adjToRow,
+        col: adjToCol,
+      };
+
+      return {
+        ...room,
+        rows: Math.max(room.rows + shiftRow, adjToRow + 1),
+        cols: Math.max(room.cols + shiftCol, adjToCol + 1),
+        cells: nextCells,
+      };
+    });
+
+    setDraftLayouts(nextLayouts);
+    syncAutoDerivedCodesForRooms(nextLayouts);
   };
 
   const handleCellClickEdit = (row: number, col: number, roomId: string) => {
@@ -453,71 +560,79 @@ export default function SeatMapPage() {
           { id: existing.seatId!, isActive: false },
         ]);
       }
-      setDraftLayouts((prev) =>
-        prev.map((r) =>
-          r.id === roomId
-            ? {
-                ...r,
-                cells: r.cells.filter((c) => !(c.row === row && c.col === col)),
-              }
-            : r
-        )
+      const nextLayouts = draftLayouts.map((r) =>
+        r.id === roomId
+          ? {
+              ...r,
+              cells: r.cells.filter((c) => !(c.row === row && c.col === col)),
+            }
+          : r
       );
+      setDraftLayouts(nextLayouts);
+      syncAutoDerivedCodesForRooms(nextLayouts);
       return;
     }
 
     if (activeBrush === "SEAT") {
       if (existing?.cellType === "SEAT") return;
-      const rowChar = String.fromCharCode(65 + (row % 26));
       const roomIndex = Math.max(
         1,
         draftLayouts.findIndex((r) => r.id === roomId) + 1
       );
-      const prefix =
-        roomIndex > 1
-          ? `R${roomIndex}-`
-          : selectedFloor > 1
-          ? `F${selectedFloor}-`
-          : "";
-      const seatCode = `${prefix}${rowChar}${String(col + 1).padStart(2, "0")}`;
+      const { seatCode, rowLabel } = deriveSeatCodeFromRowCol({
+        row,
+        seatOrderInRow: col + 1,
+        floor: selectedFloor,
+        roomIndexOnFloor: roomIndex,
+      });
+      const targetZone: SeatZone =
+        targetRoom.zone ??
+        (() => {
+          const firstCell = targetRoom.cells.find(
+            (c) => c.cellType === "SEAT" && c.seatId
+          );
+          return (
+            (firstCell?.seatId
+              ? floorSeats.find((s) => s.id === firstCell.seatId)?.zone
+              : undefined) ?? "AC_SILENT"
+          );
+        })();
       const newSeat: Seat = {
         id: `seat-${currentTenantId}-f${selectedFloor}-${Date.now()}-${row}-${col}`,
         tenantId: currentTenantId,
         roomId: targetRoom.id,
         seatCode,
         floor: selectedFloor,
-        zone: genZone,
+        zone: targetZone,
         rowIndex: row,
         colIndex: col,
-        rowLabel: rowChar,
+        rowLabel,
         isActive: true,
         type: genType,
         status: "AVAILABLE",
       };
-      setDraftNewSeats((prev) => [...prev, newSeat]);
-      setDraftLayouts((prev) =>
-        prev.map((r) =>
-          r.id === roomId
-            ? {
-                ...r,
-                rows: Math.max(r.rows, row + 1),
-                cols: Math.max(r.cols, col + 1),
-                cells: [
-                  ...r.cells.filter((c) => !(c.row === row && c.col === col)),
-                  { row, col, cellType: "SEAT", seatId: newSeat.id },
-                ],
-              }
-            : r
-        )
+      const nextLayouts = draftLayouts.map((r) =>
+        r.id === roomId
+          ? {
+              ...r,
+              rows: Math.max(r.rows, row + 1),
+              cols: Math.max(r.cols, col + 1),
+              cells: [
+                ...r.cells.filter((c) => !(c.row === row && c.col === col)),
+                { row, col, cellType: "SEAT" as const, seatId: newSeat.id },
+              ],
+            }
+          : r
       );
+      setDraftNewSeats((prev) => [...prev, newSeat]);
+      setDraftLayouts(nextLayouts);
+      syncAutoDerivedCodesForRooms(nextLayouts);
       return;
     }
 
     const landmarkLabels: Record<string, string> = {
-      DOOR: "Door",
+      DOOR: "6",
       RECEPTION: "Desk",
-      PILLAR: "Pillar",
-      LOCKER_BANK: "Lockers",
       AISLE: "Aisle",
     };
 
@@ -571,6 +686,21 @@ export default function SeatMapPage() {
     );
   };
 
+  const handleInsertRow = (roomId: string, atRow: number) => {
+    const nextLayouts = draftLayouts.map((r) => {
+      if (r.id !== roomId) return r;
+      return {
+        ...r,
+        rows: Math.min(26, r.rows + 1),
+        cells: r.cells.map((c) =>
+          c.row >= atRow ? { ...c, row: c.row + 1 } : c
+        ),
+      };
+    });
+    setDraftLayouts(nextLayouts);
+    syncAutoDerivedCodesForRooms(nextLayouts);
+  };
+
   const handleRemoveRow = (roomId: string) => {
     const room = draftLayouts.find((r) => r.id === roomId);
     if (!room || room.rows <= 1) return;
@@ -621,6 +751,21 @@ export default function SeatMapPage() {
     );
   };
 
+  const handleInsertCol = (roomId: string, atCol: number) => {
+    const nextLayouts = draftLayouts.map((r) => {
+      if (r.id !== roomId) return r;
+      return {
+        ...r,
+        cols: Math.min(30, r.cols + 1),
+        cells: r.cells.map((c) =>
+          c.col >= atCol ? { ...c, col: c.col + 1 } : c
+        ),
+      };
+    });
+    setDraftLayouts(nextLayouts);
+    syncAutoDerivedCodesForRooms(nextLayouts);
+  };
+
   const handleRemoveCol = (roomId: string) => {
     const room = draftLayouts.find((r) => r.id === roomId);
     if (!room || room.cols <= 1) return;
@@ -663,7 +808,43 @@ export default function SeatMapPage() {
     );
   };
 
-  const handleAddRoom = async () => {
+  const handleChangeRoomZone = (roomId: string, zone: SeatZone) => {
+    const targetRoom = draftLayouts.find((r) => r.id === roomId);
+    if (!targetRoom) return;
+
+    const roomSeatIds = new Set(
+      targetRoom.cells.map((c) => c.seatId).filter((id): id is string => Boolean(id))
+    );
+
+    setDraftLayouts((prev) =>
+      prev.map((r) => (r.id === roomId ? { ...r, zone } : r))
+    );
+
+    if (roomSeatIds.size > 0) {
+      setDraftNewSeats((prev) =>
+        prev.map((ns) => (roomSeatIds.has(ns.id) ? { ...ns, zone } : ns))
+      );
+      setDraftSeatUpdates((prev) => {
+        const nextMap = new Map<string, SeatMetaUpdate>(
+          prev.map((u) => [u.id, { ...u }])
+        );
+        roomSeatIds.forEach((seatId) => {
+          if (draftNewSeats.some((ns) => ns.id === seatId)) return;
+          const existing = nextMap.get(seatId) ?? { id: seatId };
+          nextMap.set(seatId, { ...existing, zone });
+        });
+        return Array.from(nextMap.values());
+      });
+    }
+  };
+
+  const handleAddRoom = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmedZone = newZoneName.trim();
+    if (!trimmedZone) {
+      showToast("Please enter a Zone name.", "warning");
+      return;
+    }
     setIsSavingLayout(true);
     try {
       const res = await fetch("/api/seats/layout", {
@@ -676,9 +857,9 @@ export default function SeatMapPage() {
         body: JSON.stringify({
           action: "ADD_ROOM",
           floor: selectedFloor,
-          roomName: `Room ${activeFloorLayouts.length + 1}`,
-          rows: 4,
-          cols: 6,
+          roomName: trimmedZone,
+          rows: Math.max(2, Math.min(20, newZoneRows)),
+          cols: Math.max(2, Math.min(24, newZoneCols)),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -687,14 +868,17 @@ export default function SeatMapPage() {
         layout?: RoomLayout;
       };
       if (!res.ok || !data.success || !data.layout) {
-        showToast(data.error || "Could not add room.", "error");
+        showToast(data.error || "Could not add zone.", "error");
         return;
       }
+      const createdZone: RoomLayout = { ...data.layout, zone: trimmedZone };
       await loadLayouts();
-      setDraftLayouts((prev) => [...prev, data.layout!]);
-      setActiveRoomId(data.layout.id);
+      setDraftLayouts((prev) => [...prev, createdZone]);
+      setActiveRoomId(createdZone.id);
+      setIsAddZoneOpen(false);
+      setNewZoneName("");
       showToast(
-        `Added ${data.layout.name} to Floor ${selectedFloor}.`,
+        `Added "${createdZone.name}" to Floor ${selectedFloor}.`,
         "success"
       );
     } finally {
@@ -855,48 +1039,96 @@ export default function SeatMapPage() {
 
   const handleQuickGenerate = async () => {
     const targetRoom =
-      draftLayouts.find((r) => r.id === activeRoomId) || draftLayouts[0];
-    setIsSavingLayout(true);
-    try {
-      const res = await fetch("/api/seats/layout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": currentTenantId,
-          "x-user-role": currentRole,
-        },
-        body: JSON.stringify({
-          action: "GENERATE_RANGE",
-          floor: selectedFloor,
-          roomId: targetRoom?.id,
-          roomName: targetRoom?.name,
-          rowCount: genRows,
-          seatsPerRow: genCols,
-          seatingType: genType,
-          zone: genZone,
-          aisleAfterCols: [Math.floor(genCols / 2)],
-          codePrefix:
-            draftLayouts.length > 1 && targetRoom
-              ? `R${draftLayouts.findIndex((r) => r.id === targetRoom.id) + 1}-`
-              : selectedFloor > 1
-              ? `F${selectedFloor}-`
-              : "",
-        }),
-      });
-      const data = (await res.json()) as { error?: string; success?: boolean };
-      if (!res.ok || !data.success) {
-        showToast(data.error || "Could not generate seats.", "error");
-        return;
-      }
-      await loadLayouts();
-      await retryHydration();
-      setShowQuickGen(false);
-      setIsEditing(false);
-      setDraftLayouts([]);
-      showToast(`Generated seats on Floor ${selectedFloor}.`, "success");
-    } finally {
-      setIsSavingLayout(false);
+      draftLayouts.find((r) => r.id === (genTargetRoomId || activeRoomId)) ||
+      draftLayouts[0];
+    if (!targetRoom) return;
+
+    const existingSeatIds = new Set(
+      targetRoom.cells
+        .map((c) => c.seatId)
+        .filter((id): id is string => Boolean(id))
+    );
+    const hasOccupied = floorSeats.some(
+      (s) =>
+        existingSeatIds.has(s.id) &&
+        (s.status === "OCCUPIED" || s.status === "EXPIRING")
+    );
+    if (hasOccupied) {
+      showToast(
+        `Cannot regenerate "${targetRoom.name}" because it has occupied seats. Add a new Zone or clear vacant seats instead.`,
+        "warning"
+      );
+      return;
     }
+
+    const roomIndex = Math.max(
+      1,
+      draftLayouts.findIndex((r) => r.id === targetRoom.id) + 1
+    );
+    const targetZone: SeatZone = targetRoom.zone ?? genZone;
+    const aisleCols = genAisleAfter
+      .split(",")
+      .map((n) => parseInt(n.trim(), 10))
+      .filter((n) => Number.isFinite(n) && n >= 1 && n < genCols);
+
+    const floorPrefix = selectedFloor > 1 ? `F${selectedFloor}` : "";
+    const roomPrefix = roomIndex > 1 ? `R${roomIndex}` : "";
+    const combinedPrefix = `${floorPrefix}${roomPrefix}`;
+
+    const generated = generateRoomLayoutByRange({
+      tenantId: currentTenantId,
+      roomId: targetRoom.id,
+      roomName: targetRoom.name,
+      floor: selectedFloor,
+      rowCount: genRows,
+      seatsPerRow: genCols,
+      aisleAfterCols: aisleCols,
+      zone: targetZone,
+      seatingType: genType,
+      codePrefix: combinedPrefix ? `${combinedPrefix}-` : "",
+    });
+
+    // Deactivate old unoccupied seats in this zone and replace with generated draft seats
+    const oldExistingIds = Array.from(existingSeatIds).filter(
+      (id) => !draftNewSeats.some((ns) => ns.id === id)
+    );
+    setDraftSeatUpdates((prev) => [
+      ...prev.filter((u) => !existingSeatIds.has(u.id)),
+      ...oldExistingIds.map((id) => ({ id, isActive: false })),
+    ]);
+
+    const stamp = Date.now().toString(36);
+    const uniqueSeats: Seat[] = generated.seats.map((s, idx) => ({
+      ...s,
+      id: `seat-${currentTenantId}-f${selectedFloor}-${stamp}-${idx}`,
+      roomId: targetRoom.id,
+      zone: targetZone,
+    }));
+    const idMap = new Map(generated.seats.map((s, idx) => [s.id, uniqueSeats[idx].id]));
+    const updatedLayout: RoomLayout = {
+      ...generated.layout,
+      id: targetRoom.id,
+      name: targetRoom.name,
+      zone: targetZone,
+      cells: generated.layout.cells.map((c) =>
+        c.seatId ? { ...c, seatId: idMap.get(c.seatId) ?? c.seatId } : c
+      ),
+    };
+
+    setDraftNewSeats((prev) => [
+      ...prev.filter((ns) => !existingSeatIds.has(ns.id)),
+      ...uniqueSeats,
+    ]);
+    const nextLayouts = draftLayouts.map((r) =>
+      r.id === targetRoom.id ? updatedLayout : r
+    );
+    setDraftLayouts(nextLayouts);
+    syncAutoDerivedCodesForRooms(nextLayouts);
+    setShowQuickGen(false);
+    showToast(
+      `Generated ${uniqueSeats.length} seats in ${targetRoom.name}. Click Save to persist.`,
+      "success"
+    );
   };
 
   const handleConfirmReassign = (studentId: string, newSeatId: string) => {
@@ -925,6 +1157,151 @@ export default function SeatMapPage() {
     });
   };
 
+  const handleRotateDoorCell = (roomId: string, row: number, col: number) => {
+    const cycle = ["12", "3", "6", "9"];
+    setDraftLayouts((prev) =>
+      prev.map((r) => {
+        if (r.id !== roomId) return r;
+        return {
+          ...r,
+          cells: r.cells.map((c) => {
+            if (c.row !== row || c.col !== col || c.cellType !== "DOOR") {
+              return c;
+            }
+            const cur = cycle.includes(c.label || "") ? c.label! : "6";
+            const nextLabel = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
+            return { ...c, label: nextLabel };
+          }),
+        };
+      })
+    );
+  };
+
+  const handleDropPaletteCell = (
+    roomId: string,
+    rawRow: number,
+    rawCol: number,
+    cellType: LayoutCellType
+  ) => {
+    const targetRoom = draftLayouts.find((r) => r.id === roomId);
+    if (!targetRoom) return;
+
+    const shiftRow = rawRow < 0 ? 1 : 0;
+    const shiftCol = rawCol < 0 ? 1 : 0;
+    const row = Math.max(0, rawRow);
+    const col = Math.max(0, rawCol);
+
+    const existingCell =
+      shiftRow === 0 && shiftCol === 0
+        ? targetRoom.cells.find((c) => c.row === row && c.col === col)
+        : undefined;
+    if (existingCell?.seatId) {
+      const seatObj = floorSeats.find((s) => s.id === existingCell.seatId);
+      if (
+        seatObj &&
+        (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
+      ) {
+        showToast(
+          "Cannot replace an occupied seat. Reassign student first.",
+          "warning"
+        );
+        return;
+      }
+      setDraftSeatUpdates((prev) => [
+        ...prev.filter((u) => u.id !== existingCell.seatId),
+        { id: existingCell.seatId!, isActive: false },
+      ]);
+      setDraftNewSeats((prev) =>
+        prev.filter((ns) => ns.id !== existingCell.seatId)
+      );
+    }
+
+    if (cellType === "SEAT") {
+      const roomIndex = Math.max(
+        1,
+        draftLayouts.findIndex((r) => r.id === roomId) + 1
+      );
+      const { seatCode, rowLabel } = deriveSeatCodeFromRowCol({
+        row,
+        seatOrderInRow: col + 1,
+        floor: selectedFloor,
+        roomIndexOnFloor: roomIndex,
+      });
+      const firstCell = targetRoom.cells.find(
+        (c) => c.cellType === "SEAT" && c.seatId
+      );
+      const targetZone: SeatZone =
+        targetRoom.zone ??
+        (firstCell?.seatId
+          ? floorSeats.find((s) => s.id === firstCell.seatId)?.zone
+          : undefined) ??
+        "AC_SILENT";
+
+      const newSeat: Seat = {
+        id: `seat-${currentTenantId}-f${selectedFloor}-${Date.now()}-${row}-${col}`,
+        tenantId: currentTenantId,
+        roomId: targetRoom.id,
+        seatCode,
+        floor: selectedFloor,
+        zone: targetZone,
+        rowIndex: row,
+        colIndex: col,
+        rowLabel,
+        isActive: true,
+        type: genType,
+        status: "AVAILABLE",
+      };
+
+      const nextLayouts = draftLayouts.map((r) => {
+        if (r.id !== roomId) return r;
+        const shiftedCells = r.cells
+          .map((c) => ({
+            ...c,
+            row: c.row + shiftRow,
+            col: c.col + shiftCol,
+          }))
+          .filter((c) => !(c.row === row && c.col === col));
+        return {
+          ...r,
+          rows: Math.max(r.rows + shiftRow, row + 1),
+          cols: Math.max(r.cols + shiftCol, col + 1),
+          cells: [
+            ...shiftedCells,
+            { row, col, cellType: "SEAT" as const, seatId: newSeat.id },
+          ],
+        };
+      });
+
+      setDraftNewSeats((prev) => [...prev, newSeat]);
+      setDraftLayouts(nextLayouts);
+      syncAutoDerivedCodesForRooms(nextLayouts);
+      return;
+    }
+
+    const label = cellType === "DOOR" ? "6" : "Desk";
+    const nextLayouts = draftLayouts.map((r) => {
+      if (r.id !== roomId) return r;
+      const shiftedCells = r.cells
+        .map((c) => ({
+          ...c,
+          row: c.row + shiftRow,
+          col: c.col + shiftCol,
+        }))
+        .filter((c) => !(c.row === row && c.col === col));
+      return {
+        ...r,
+        rows: Math.max(r.rows + shiftRow, row + 1),
+        cols: Math.max(r.cols + shiftCol, col + 1),
+        cells: [...shiftedCells, { row, col, cellType, label }],
+      };
+    });
+
+    setDraftLayouts(nextLayouts);
+    if (shiftRow || shiftCol || existingCell?.seatId) {
+      syncAutoDerivedCodesForRooms(nextLayouts);
+    }
+  };
+
   const editTools: Array<{
     id: SeatEditBrush;
     label: string;
@@ -936,15 +1313,13 @@ export default function SeatMapPage() {
     { id: "SEAT", label: "+ Seat", icon: Armchair },
     { id: "DOOR", label: "Door", icon: DoorOpen },
     { id: "RECEPTION", label: "Desk", icon: Monitor },
-    { id: "PILLAR", label: "Pillar", icon: Columns3 },
-    { id: "LOCKER_BANK", label: "Lockers", icon: Lock },
     { id: "CLEAR", label: "Clear", icon: Eraser },
   ];
 
   return (
     <div
       className={
-        activeTab === "map" && !isEditing
+        activeTab === "map"
           ? "space-y-2.5 -mb-24 lg:-mb-8"
           : "space-y-4 pb-16 lg:pb-14"
       }
@@ -975,7 +1350,7 @@ export default function SeatMapPage() {
                 <button
                   type="button"
                   onClick={handleStartEdit}
-                  className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer"
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A896]" />
                   <span>Customize</span>
@@ -985,7 +1360,8 @@ export default function SeatMapPage() {
         }
       />
 
-      {/* Two-Tier Filter Bar (Bar 1: Horizontal Scrollable Dropdowns | Bar 2: Quick Selector Chips) */}
+      {/* Two-Tier Filter Bar (Hidden while customizing) */}
+      {!isEditing && (
       <div className="space-y-2">
         {/* Bar 1: Floor | Shift, Status, Room, Type, Zone */}
         <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1080,9 +1456,16 @@ export default function SeatMapPage() {
                 containerClassName="shrink-0"
               >
                 <option value="ALL">All Zones</option>
-                {(Object.keys(ZONE_LABELS) as SeatZone[]).map((z) => (
+                {Array.from(
+                  new Set([
+                    ...floorSeats.map((s) => s.zone).filter(Boolean),
+                    ...activeFloorLayouts
+                      .map((l) => l.zone)
+                      .filter((z): z is string => Boolean(z)),
+                  ])
+                ).map((z) => (
                   <option key={z} value={z}>
-                    {ZONE_LABELS[z]}
+                    {formatZoneLabel(z)}
                   </option>
                 ))}
               </SelectDropdown>
@@ -1091,7 +1474,7 @@ export default function SeatMapPage() {
         </div>
 
         {/* Bar 2: Quick Selectors */}
-        {activeTab === "map" && !isEditing && (
+        {activeTab === "map" && (
           <FilterChips
             ariaLabel="Quick seat selectors"
             value={activeQuickChip}
@@ -1108,26 +1491,28 @@ export default function SeatMapPage() {
           />
         )}
       </div>
+      )}
 
-      {/* Floor Layout Studio Toolbar (Customize Mode Only) */}
+      {/* Floor Layout Studio Toolbar (Customize Mode Only — matches 2-bar design consistency) */}
       {isEditing && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#00A896]/50 p-3.5 space-y-3 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9] dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-2 text-xs">
+          {/* Bar 1: Zone/Floor Actions (scrollable left) + Pinned Cancel/Save (no scroll, icon-only on mobile) */}
+          <div className="flex items-center justify-between gap-2 pb-0.5">
+            <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 disabled={isSavingLayout}
-                onClick={() => void handleAddRoom()}
-                className="min-h-[38px] px-3 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                onClick={() => setIsAddZoneOpen(true)}
+                className="min-h-[34px] px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 text-[#00A896]" />
-                <span>Add Room</span>
+                <span>Add Zone</span>
               </button>
               <button
                 type="button"
                 disabled={isSavingLayout}
                 onClick={() => void handleAddFloor()}
-                className="min-h-[38px] px-3 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[34px] px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 text-[#00A896]" />
                 <span>Add Floor</span>
@@ -1137,7 +1522,7 @@ export default function SeatMapPage() {
                   type="button"
                   disabled={isSavingLayout}
                   onClick={() => void handleDeleteFloor()}
-                  className="min-h-[38px] px-3 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[34px] px-2.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Floor {selectedFloor}</span>
@@ -1145,40 +1530,64 @@ export default function SeatMapPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                aria-label="Cancel"
+                title="Cancel"
                 onClick={handleCancelEdit}
-                className="min-h-[38px] inline-flex items-center gap-1 px-3 rounded-lg border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] font-semibold cursor-pointer"
+                className="min-h-[34px] min-w-[34px] sm:min-w-0 inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] font-semibold cursor-pointer whitespace-nowrap"
               >
-                <X className="w-3.5 h-3.5" />
-                <span>Cancel</span>
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden sm:inline">Cancel</span>
               </button>
               <button
                 type="button"
+                aria-label="Save Layout"
+                title="Save Layout"
                 disabled={isSavingLayout}
                 onClick={() => void handleSaveLayout()}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold cursor-pointer"
+                className="min-h-[34px] min-w-[34px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 rounded-lg bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold cursor-pointer whitespace-nowrap"
               >
-                <Save className="w-3.5 h-3.5" />
-                <span>{isSavingLayout ? "Saving..." : "Save Layout"}</span>
+                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden sm:inline">
+                  {isSavingLayout ? "Saving..." : "Save Layout"}
+                </span>
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scroll-x">
+          {/* Bar 2: Pill Tool Selectors (matches FilterChips rhythm) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
             {editTools.map((tool) => {
               const Icon = tool.icon;
               const active = activeBrush === tool.id;
+              const isPaletteDraggable =
+                tool.id === "SEAT" ||
+                tool.id === "DOOR" ||
+                tool.id === "RECEPTION";
               return (
                 <button
                   key={tool.id}
                   type="button"
+                  draggable={isPaletteDraggable}
+                  onDragStart={(e) => {
+                    if (!isPaletteDraggable) return;
+                    const cellType = tool.id as LayoutCellType;
+                    setDraggingPaletteType(cellType);
+                    e.dataTransfer.setData(
+                      "application/studyspace-palette",
+                      cellType
+                    );
+                  }}
+                  onDragEnd={() => setDraggingPaletteType(null)}
                   onClick={() => setActiveBrush(tool.id)}
-                  className={`min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl border font-semibold cursor-pointer transition-colors ${
+                  className={`min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors ${
+                    isPaletteDraggable ? "active:cursor-grabbing" : ""
+                  } ${
                     active
-                      ? "bg-[#00A896] text-white border-[#00A896]"
-                      : "bg-[#F8FAFC] dark:bg-slate-800 text-[#0D2137] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F1F5F9]"
+                      ? "bg-[#0D2137] text-white dark:bg-slate-100 dark:text-slate-900"
+                      : "bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300 hover:bg-[#E2E8F0]"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -1190,78 +1599,195 @@ export default function SeatMapPage() {
             <button
               type="button"
               onClick={() => setShowQuickGen((prev) => !prev)}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 rounded-xl border font-semibold cursor-pointer transition-colors ${
+              className={`min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors ${
                 showQuickGen
-                  ? "bg-teal-50 text-[#008F80] border-[#00A896]"
-                  : "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F8FAFC]"
+                  ? "bg-[#00A896] text-white"
+                  : "bg-[#F1F5F9] dark:bg-slate-800 text-[#0D2137] dark:text-slate-200 hover:bg-[#E2E8F0]"
               }`}
             >
-              <Wand2 className="w-3.5 h-3.5 text-[#00A896] shrink-0" />
+              <Wand2 className="w-3.5 h-3.5 shrink-0" />
               <span>Generate Range</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Quick Generate Range Bar (includes Seat Type & Zone provision) */}
-      {isEditing && showQuickGen && (
-        <div className="bg-[#F8FAFC] dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-3.5 flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-semibold text-[#0D2137] dark:text-slate-200">
-            Generate Floor {selectedFloor}:
-          </span>
-          <label className="flex items-center gap-1.5">
-            <span>Rows</span>
+      {/* Redefined Generate Range Drawer (Populates seats into target Zone on draft canvas) */}
+      <Drawer
+        isOpen={isEditing && showQuickGen}
+        onClose={() => setShowQuickGen(false)}
+        title={`Generate Seats — Floor ${selectedFloor}`}
+        subtitle="Populate a row/column grid inside a Zone on the canvas. Seat codes auto-derive from row & column."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleQuickGenerate();
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Target Zone on Canvas
+            </label>
+            <SelectDropdown
+              value={genTargetRoomId || activeRoomId || draftLayouts[0]?.id || ""}
+              onChange={(e) => setGenTargetRoomId(e.target.value)}
+              aria-label="Target zone on canvas"
+            >
+              {draftLayouts.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectDropdown>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+                Rows (A–Z)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={26}
+                value={genRows}
+                onChange={(e) => setGenRows(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+                Seats per Row
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={genCols}
+                onChange={(e) => setGenCols(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Aisle After Column(s)
+            </label>
             <input
-              type="number"
-              min={1}
-              max={26}
-              value={genRows}
-              onChange={(e) => setGenRows(Number(e.target.value))}
-              className="w-16 min-h-[38px] px-2 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono tabular-nums"
+              type="text"
+              placeholder="e.g. 4 (or leave blank for no aisle)"
+              value={genAisleAfter}
+              onChange={(e) => setGenAisleAfter(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm"
             />
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span>Cols</span>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Default Seat Type
+            </label>
+            <SelectDropdown
+              value={genType}
+              onChange={(e) => setGenType(e.target.value as SeatingType)}
+              aria-label="Generated seat type"
+            >
+              <option value="DEDICATED">DEDICATED</option>
+              <option value="FLEXIBLE">FLEXIBLE</option>
+            </SelectDropdown>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowQuickGen(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] text-[#475569] font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingLayout}
+              className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
+            >
+              Generate into Canvas
+            </button>
+          </div>
+        </form>
+      </Drawer>
+
+      {/* Create Custom Zone Drawer */}
+      <Drawer
+        isOpen={isEditing && isAddZoneOpen}
+        onClose={() => setIsAddZoneOpen(false)}
+        title={`Create Zone — Floor ${selectedFloor}`}
+        subtitle="Define a custom study zone on the floor canvas and add seats under it."
+      >
+        <form onSubmit={(e) => void handleAddRoom(e)} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              Zone Name
+            </label>
             <input
-              type="number"
-              min={1}
-              max={30}
-              value={genCols}
-              onChange={(e) => setGenCols(Number(e.target.value))}
-              className="w-16 min-h-[38px] px-2 py-1 rounded-lg border border-[#CBD5E1] bg-white font-mono tabular-nums"
+              type="text"
+              placeholder="e.g. Silent Wing, Window Pods, Cabin Area"
+              value={newZoneName}
+              onChange={(e) => setNewZoneName(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-sm text-[#0D2137] focus:outline-hidden focus:border-[#00A896]"
+              required
+              autoFocus
             />
-          </label>
-          <SelectDropdown
-            variant="compact"
-            value={genType}
-            onChange={(e) => setGenType(e.target.value as SeatingType)}
-            aria-label="Generated seat type"
-          >
-            <option value="DEDICATED">DEDICATED</option>
-            <option value="FLEXIBLE">FLEXIBLE</option>
-          </SelectDropdown>
-          <SelectDropdown
-            variant="compact"
-            value={genZone}
-            onChange={(e) => setGenZone(e.target.value as SeatZone)}
-            aria-label="Generated seat zone"
-          >
-            {(Object.keys(ZONE_LABELS) as SeatZone[]).map((z) => (
-              <option key={z} value={z}>
-                {ZONE_LABELS[z]}
-              </option>
-            ))}
-          </SelectDropdown>
-          <button
-            type="button"
-            disabled={isSavingLayout}
-            onClick={() => void handleQuickGenerate()}
-            className="min-h-[38px] px-4 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-          >
-            Generate
-          </button>
-        </div>
-      )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+                Initial Rows
+              </label>
+              <input
+                type="number"
+                min={2}
+                max={20}
+                value={newZoneRows}
+                onChange={(e) => setNewZoneRows(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+                Initial Cols
+              </label>
+              <input
+                type="number"
+                min={2}
+                max={24}
+                value={newZoneCols}
+                onChange={(e) => setNewZoneCols(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsAddZoneOpen(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] text-[#475569] font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingLayout}
+              className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
+            >
+              {isSavingLayout ? "Creating..." : "Create Zone"}
+            </button>
+          </div>
+        </form>
+      </Drawer>
 
       {/* Main Zoomable Heatmap View */}
       {activeTab === "map" ? (
@@ -1279,16 +1805,22 @@ export default function SeatMapPage() {
           activeRoomId={activeRoomId || undefined}
           onSelectRoom={(id) => setActiveRoomId(id)}
           onRenameRoom={handleRenameRoom}
+          onChangeRoomZone={handleChangeRoomZone}
           onDeleteRoom={(id) => void handleDeleteRoom(id)}
           onAddRow={handleAddRow}
           onRemoveRow={handleRemoveRow}
+          onInsertRow={handleInsertRow}
           onAddCol={handleAddCol}
           onRemoveCol={handleRemoveCol}
+          onInsertCol={handleInsertCol}
           activeBrush={activeBrush}
+          draggingPaletteType={draggingPaletteType}
+          onDropPaletteCell={handleDropPaletteCell}
           onMoveOrSwapCell={handleMoveOrSwapCell}
           onCellClickEdit={handleCellClickEdit}
           onEditSeatMeta={handleOpenEditSeatMeta}
           onQuickSetSeatType={handleQuickSetSeatType}
+          onRotateDoorCell={handleRotateDoorCell}
         />
       ) : (
         <LockersAndWaitlistPanel
@@ -1344,37 +1876,31 @@ export default function SeatMapPage() {
         isOpen={Boolean(editingSeatMeta)}
         onClose={() => setEditingSeatMeta(null)}
         title={`Edit Seat ${editingSeatMeta?.seatCode ?? ""}`}
-        subtitle="Update desk code, zone, or seating type before saving layout."
+        subtitle="Seat code is auto-derived from row & column. Update zone or seating type below."
       >
         <form onSubmit={handleApplySeatMeta} className="space-y-4 text-xs">
           <div>
             <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
-              Seat Code
+              Seat Code (Auto-derived)
             </label>
-            <input
-              type="text"
-              value={metaSeatCode}
-              onChange={(e) => setMetaSeatCode(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-sm text-[#0D2137] dark:text-slate-100"
-              required
-            />
+            <div className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 font-mono text-sm text-[#475569] dark:text-slate-300 flex items-center justify-between">
+              <span>{metaSeatCode}</span>
+              <span className="text-[11px] font-sans text-[#64748B]">
+                Row &amp; Column
+              </span>
+            </div>
           </div>
 
           <div>
             <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
-              Study Zone
+              Zone (Inherited from Canvas Section)
             </label>
-            <SelectDropdown
-              value={metaZone}
-              onChange={(e) => setMetaZone(e.target.value as SeatZone)}
-              aria-label="Select study zone"
-            >
-              {(Object.keys(ZONE_LABELS) as SeatZone[]).map((z) => (
-                <option key={z} value={z}>
-                  {ZONE_LABELS[z]}
-                </option>
-              ))}
-            </SelectDropdown>
+            <div className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 text-xs font-medium text-[#475569] dark:text-slate-300 flex items-center justify-between">
+              <span>{formatZoneLabel(metaZone)}</span>
+              <span className="text-[11px] text-[#64748B]">
+                Edit on Zone header
+              </span>
+            </div>
           </div>
 
           <div>
@@ -1416,30 +1942,49 @@ export default function SeatMapPage() {
           className="fixed inset-x-0 lg:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-[#E2E8F0] dark:border-slate-800 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-xs text-[#475569] dark:text-slate-300 min-w-0">
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
-              Vacant
-            </span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
-              Selected
-            </span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
-              Occupied
-            </span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
-              Expiring
-            </span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
-              Blocked
-            </span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
-              FLEXIBLE
-            </span>
+            {isEditing ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
+                  DEDICATED
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
+                  FLEXIBLE
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-slate-300 bg-white inline-block" />
+                  Empty / Aisle
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
+                  Vacant
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
+                  Selected
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
+                  Occupied
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
+                  Expiring
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
+                  Blocked
+                </span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
+                  FLEXIBLE
+                </span>
+              </>
+            )}
           </div>
 
           <div className="shrink-0 font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100 whitespace-nowrap pl-2 border-l border-[#E2E8F0] sm:border-l-0 sm:pl-0">
