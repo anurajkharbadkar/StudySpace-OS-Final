@@ -265,11 +265,16 @@ function NewAdmissionContent() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Step Badge (Title is in TopNavbar) */}
+      {/* Title */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[#64748B]">
-          Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation.
-        </p>
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+            New Student Intake Wizard
+          </h1>
+          <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+            Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation.
+          </p>
+        </div>
         <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#E6F7F5] text-[#00877A] border border-[#99E2D8] whitespace-nowrap shrink-0">
           Step {currentStep} of 5
         </span>

@@ -218,8 +218,11 @@ export default function AttendanceTerminalPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Terminal Status & Export Actions (Title is in TopNavbar) */}
-      <div className="flex items-center justify-end gap-2">
+      {/* Terminal Title */}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+          Attendance Terminal
+        </h1>
         <div className="flex items-center gap-2 shrink-0">
           {canExportCsv && (
             <CsvActionIcon onExport={() => exportCsv("attendance")} />

@@ -212,8 +212,13 @@ export default function PaymentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Actions (Title is in TopNavbar) */}
-      <div className="flex items-center justify-end gap-2">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+            Payments & Daily Closing
+          </h1>
+        </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
           {hasUserPermission("CSV_EXPORT") && (
             <CsvActionIcon onExport={() => exportCsv("payments")} />

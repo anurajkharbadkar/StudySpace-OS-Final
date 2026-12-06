@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import { usePathname } from "next/navigation";
-import { Menu, Search, MapPin, Lock } from "lucide-react";
+import { Menu, Building2, Search, MapPin, Lock } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 
@@ -33,7 +32,6 @@ export default function TopNavbar({
     sessionUser?.branchAccessMode === "LOCKED" &&
     Boolean(sessionUser?.defaultBranchId);
 
-  const pathname = usePathname();
   const libraryTitle = isPlatformAdmin
     ? "StudySpace Platform HQ"
     : tenantMeta
@@ -41,25 +39,6 @@ export default function TopNavbar({
     : currentTenantId === "tenant-zenith"
     ? "Zenith Reading Hall (ZNT)"
     : "Apex Study Library (APX)";
-
-  const getHeaderTitle = (): string => {
-    if (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) {
-      return libraryTitle;
-    }
-    if (pathname.startsWith("/seats")) return "Seat Matrix";
-    if (pathname.startsWith("/students")) return "Student Registry";
-    if (pathname.startsWith("/admissions")) return "New Admission";
-    if (pathname.startsWith("/attendance")) return "Attendance Terminal";
-    if (pathname.startsWith("/payments")) return "Payments & Daily Closing";
-    if (pathname.startsWith("/memberships")) return "Membership Lifecycle";
-    if (pathname.startsWith("/expenses")) return "Operating Expenses";
-    if (pathname.startsWith("/reports")) return "Reports & Data Exports";
-    if (pathname.startsWith("/settings")) return "Settings";
-    if (pathname.startsWith("/admin")) return "Platform Admin Console";
-    return libraryTitle;
-  };
-
-  const topbarTitle = getHeaderTitle();
 
   const handleBranchChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const nextBranch = e.target.value;
@@ -92,9 +71,14 @@ export default function TopNavbar({
           <Menu className="w-5 h-5" />
         </button>
 
-        <h1 className="max-w-[210px] sm:max-w-none truncate text-sm sm:text-base font-bold tracking-tight text-[#0D2137]">
-          {topbarTitle}
-        </h1>
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#E6F7F5] border border-[#99E2D8] hidden sm:flex items-center justify-center text-[#00A896] shrink-0">
+            <Building2 className="w-4 h-4" />
+          </div>
+          <span className="max-w-[180px] sm:max-w-none truncate text-xs sm:text-sm font-bold text-[#0D2137]">
+            {libraryTitle}
+          </span>
+        </div>
 
         {/* Multi-Branch Switcher (Tenant operators only, not Platform Admin) */}
         {!isPlatformAdmin && activeBranches.length > 0 && (

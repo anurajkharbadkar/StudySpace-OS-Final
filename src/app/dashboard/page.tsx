@@ -170,11 +170,16 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Compact Shift Summary & Quick Actions (Library Name is in TopNavbar) */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <p className="hidden sm:block text-xs text-[#64748B] font-mono tabular-nums">
-          {todayReadable ? `${todayReadable} | ` : ""}{activeShift?.name || "Active Shift"} operational across Floor 1 and Floor 2.
-        </p>
+      {/* Welcome Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0D2137]">
+            Operations Dashboard
+          </h1>
+          <p className="hidden sm:block text-xs sm:text-sm text-[#64748B] mt-0.5 font-mono tabular-nums">
+            {todayReadable ? `${todayReadable} | ` : ""}{activeShift?.name || "Active Shift"} operational across Floor 1 and Floor 2.
+          </p>
+        </div>
 
         {/* Quick action buttons */}
         <div className="flex items-center gap-2">
