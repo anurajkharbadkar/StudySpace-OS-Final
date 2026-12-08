@@ -23,86 +23,75 @@ interface BadgeProps {
   dot?: boolean;
 }
 
-export function Badge({ variant, children, size = "sm", dot = true }: BadgeProps) {
-  const styles: Record<BadgeVariant, { bg: string; text: string; dotColor: string }> = {
+export function Badge({ variant, children, size = "sm", dot = false }: BadgeProps) {
+  const styles: Record<BadgeVariant, { text: string; dotColor: string }> = {
     active: {
-      bg: "bg-[#ECFDF5] border border-[#A7F3D0]",
-      text: "text-[#059669]",
+      text: "text-[#047857] dark:text-emerald-400",
       dotColor: "bg-[#10B981]",
     },
     available: {
-      bg: "bg-[#F0FDF4] border border-[#BBF7D0]",
-      text: "text-[#16A34A]",
+      text: "text-[#15803D] dark:text-emerald-400",
       dotColor: "bg-[#22C55E]",
     },
     expiring: {
-      bg: "bg-[#FFFBEB] border border-[#FDE68A]",
-      text: "text-[#D97706]",
+      text: "text-[#B45309] dark:text-amber-400",
       dotColor: "bg-[#F59E0B]",
     },
     overdue: {
-      bg: "bg-[#FEF2F2] border border-[#FECACA]",
-      text: "text-[#DC2626]",
+      text: "text-[#B91C1C] dark:text-rose-400",
       dotColor: "bg-[#EF4444]",
     },
     occupied: {
-      bg: "bg-[#EFF6FF] border border-[#BFDBFE]",
-      text: "text-[#2563EB]",
+      text: "text-[#1D4ED8] dark:text-blue-400",
       dotColor: "bg-[#3B82F6]",
     },
     blocked: {
-      bg: "bg-[#F1F5F9] border border-[#CBD5E1]",
-      text: "text-[#64748B]",
+      text: "text-[#475569] dark:text-slate-400",
       dotColor: "bg-[#94A3B8]",
     },
     neutral: {
-      bg: "bg-[#F8FAFC] border border-[#E2E8F0]",
-      text: "text-[#475569]",
+      text: "text-[#475569] dark:text-slate-400",
       dotColor: "bg-[#94A3B8]",
     },
     cash: {
-      bg: "bg-[#ECFDF5] border border-[#A7F3D0]",
-      text: "text-[#047857]",
+      text: "text-[#047857] dark:text-emerald-400",
       dotColor: "bg-[#10B981]",
     },
     upi: {
-      bg: "bg-[#E6F7F5] border border-[#99E2D8]",
-      text: "text-[#00877A]",
+      text: "text-[#00796B] dark:text-teal-400",
       dotColor: "bg-[#00A896]",
     },
     bank: {
-      bg: "bg-[#F5F3FF] border border-[#DDD6FE]",
-      text: "text-[#7C3AED]",
+      text: "text-[#6D28D9] dark:text-violet-400",
       dotColor: "bg-[#8B5CF6]",
     },
     on_time: {
-      bg: "bg-[#ECFDF5] border border-[#A7F3D0]",
-      text: "text-[#059669]",
+      text: "text-[#047857] dark:text-emerald-400",
       dotColor: "bg-[#10B981]",
     },
     grace_period: {
-      bg: "bg-[#FFFBEB] border border-[#FDE68A]",
-      text: "text-[#D97706]",
+      text: "text-[#B45309] dark:text-amber-400",
       dotColor: "bg-[#F59E0B]",
     },
     overstay: {
-      bg: "bg-[#FFFBEB] border border-[#FDE68A]",
-      text: "text-[#D97706]",
+      text: "text-[#B45309] dark:text-amber-400",
       dotColor: "bg-[#F59E0B]",
     },
     critical_overstay: {
-      bg: "bg-[#FEF2F2] border border-[#FECACA]",
-      text: "text-[#DC2626]",
+      text: "text-[#B91C1C] dark:text-rose-400",
       dotColor: "bg-[#EF4444]",
     },
   };
 
   const current = styles[variant];
-  const sizeClasses = size === "sm" ? "px-2 py-0.5 text-xs font-semibold" : "px-2.5 py-1 text-sm font-semibold";
+  const sizeClasses =
+    size === "sm"
+      ? "text-[11px] font-bold uppercase tracking-wider"
+      : "text-xs font-bold uppercase tracking-wider";
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full ${sizeClasses} ${current.bg} ${current.text} transition-colors tracking-tight`}
+      className={`inline-flex items-center gap-1.5 ${sizeClasses} ${current.text} whitespace-nowrap transition-colors`}
     >
       {dot && <span className={`w-1.5 h-1.5 rounded-full ${current.dotColor} shrink-0`} />}
       {children}

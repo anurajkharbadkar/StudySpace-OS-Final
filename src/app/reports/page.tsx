@@ -28,6 +28,7 @@ import {
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
+import { computeMembershipMetrics } from "@/lib/domain/membership-metrics";
 
 export default function ReportsPage() {
   const {
@@ -36,6 +37,8 @@ export default function ReportsPage() {
     expenses,
     seats,
     students,
+    shifts,
+    plans,
     currentTenantId,
     sessionUser,
     isHydrating,
@@ -59,6 +62,14 @@ export default function ReportsPage() {
     setTodayIso(new Date().toISOString().slice(0, 10));
   }, []);
   const duesAgeing = computeDuesAgeing(students, todayIso);
+  const membershipMetrics = computeMembershipMetrics({
+    students,
+    payments,
+    shifts,
+    seats,
+    plans,
+    todayIso,
+  });
   const sortedDuesItems = stabilizeDuesOrder(
     [...duesAgeing.items].sort((a, b) => {
       let cmp = 0;
@@ -132,6 +143,13 @@ export default function ReportsPage() {
       title: "Attendance Audit",
       description: "Complete check-in/out timestamps, shift allocations, student codes.",
       iconBg: "bg-blue-50 text-blue-700",
+      allowed: hasUserPermission("CSV_EXPORT"),
+    },
+    {
+      key: "memberships" as const,
+      title: "Memberships & Dues Export",
+      description: "Pass status, plan, shift, seat, validity window, paid and balance due.",
+      iconBg: "bg-amber-50 text-amber-700",
       allowed: hasUserPermission("CSV_EXPORT"),
     },
   ];
@@ -299,7 +317,17 @@ export default function ReportsPage() {
                 {row.allowed ? (
                   <button
                     type="button"
-                    onClick={() => exportCsv(row.key)}
+                    onClick={() => {
+                      if (row.key === "memberships") {
+                        window.open(
+                          "/api/reports/memberships/export",
+                          "_blank",
+                          "noopener,noreferrer"
+                        );
+                      } else {
+                        exportCsv(row.key);
+                      }
+                    }}
                     className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -315,6 +343,74 @@ export default function ReportsPage() {
           </div>
         </Section>
       </div>
+
+      {/* Membership Lifecycle Metrics & Shift Occupancy */}
+      <Section variant="bleed">
+        <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
+          <h2 className="text-sm font-bold text-[#0D2137]">
+            Membership Retention &amp; Shift Occupancy
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            7-day renewal rate, churn, paused passes, and seat occupancy across shifts.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#F1F5F9] border-b border-[#E2E8F0] bg-[#F8FAFC]/60 text-xs tabular-nums">
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              7d Renewal Rate
+            </span>
+            <span className="font-mono text-sm font-bold text-[#008F80]">
+              {membershipMetrics.renewalRatePercent}%
+            </span>
+          </div>
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Active Passes
+            </span>
+            <span className="font-mono text-sm font-bold text-[#0D2137]">
+              {membershipMetrics.activeCount}
+            </span>
+          </div>
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Paused
+            </span>
+            <span className="font-mono text-sm font-bold text-[#0D2137]">
+              {membershipMetrics.pausedCount}
+            </span>
+          </div>
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Churn (Ended)
+            </span>
+            <span className="font-mono text-sm font-bold text-[#B91C1C]">
+              {membershipMetrics.churnCount}
+            </span>
+          </div>
+        </div>
+
+        {membershipMetrics.occupancyByShift.length > 0 && (
+          <div className="px-4 sm:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {membershipMetrics.occupancyByShift.map((sh) => (
+              <div key={sh.shiftId} className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="font-medium text-slate-700">{sh.shiftName}</span>
+                  <span className="font-mono tabular-nums text-slate-600">
+                    {sh.occupiedCount}/{sh.totalSeats} ({sh.occupancyPercent}%)
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full bg-[#00A896] rounded-full"
+                    style={{ width: `${sh.occupancyPercent}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
 
       {/* Dues Ageing & One-Tap Multilingual WhatsApp Reminders */}
       <Section variant="bleed">
@@ -410,8 +506,7 @@ export default function ReportsPage() {
                     <span className="font-mono text-slate-500">
                       {item.seatCode}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-red-700 font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                    <span className="inline-flex items-center text-red-700 font-medium">
                       Overdue {item.bucket}
                     </span>
                   </div>

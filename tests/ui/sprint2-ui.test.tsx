@@ -240,7 +240,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     const dlBtns = await waitFor(() =>
       screen.getAllByRole("button", { name: /Download CSV/i })
     );
-    expect(dlBtns).toHaveLength(3);
+    expect(dlBtns).toHaveLength(4);
     expect(FORBIDDEN_GLYPHS_REGEX.test(repContainer.textContent || "")).toBe(false);
     cleanup();
 

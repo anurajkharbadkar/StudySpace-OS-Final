@@ -146,8 +146,7 @@ export function SeatDetailModal({
                 {STATUS_LABELS[seat.status]}
               </p>
               {isLiveCheckedIn && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">
                   In hall now
                 </span>
               )}

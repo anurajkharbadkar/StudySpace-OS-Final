@@ -765,9 +765,8 @@ export default function StudentDetailPage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#5E7279] mt-0.5">
                   <span
-                    className={`inline-flex items-center gap-1.5 font-semibold ${statusMeta.cls}`}
+                    className={`inline-flex items-center font-semibold ${statusMeta.cls}`}
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
                     {statusMeta.label}
                   </span>
                   {activeMembership ? (

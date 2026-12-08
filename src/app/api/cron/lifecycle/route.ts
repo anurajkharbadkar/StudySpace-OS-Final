@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
-import { getDatabase, saveDatabase } from "@/lib/db";
+import { getDatabase, saveDatabase, scopeDatabaseToTenant } from "@/lib/db";
 import { getSecurityContext } from "@/lib/auth";
 import { evaluateMembershipLifecycle } from "@/lib/domain/membership-lifecycle";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
-import type { ActiveMembership, AuditLog } from "@/types";
+import {
+  addDaysIso,
+  buildDailyBranchSummary,
+} from "@/lib/domain/dashboard-engine";
+import type { ActiveMembership, AuditLog, DailyBranchSummary } from "@/types";
 
 function getIstTodayDate(): string {
   return new Date(Date.now() + IST_OFFSET_MINUTES * 60_000)
@@ -49,6 +53,50 @@ export async function POST(request: Request) {
   for (const student of db.students ?? []) {
     const m = student.activeMembership;
     if (!m) continue;
+
+    // Auto-resume paused passes past expectedResumeDate or plan maxPauseDays
+    if (m.status === "PAUSED") {
+      const pauseRec = (db.pauseRecords ?? []).find(
+        (p) => p.studentId === student.id && p.status === "ACTIVE"
+      );
+      const plan = (db.plans ?? []).find((p) => p.id === m.planId);
+      const maxPauseDays = plan?.maxPauseDays ?? 30;
+      const pauseDaysElapsed = pauseRec
+        ? Math.floor(
+            (Date.parse(`${referenceDate}T00:00:00Z`) -
+              Date.parse(`${pauseRec.pauseStartDate}T00:00:00Z`)) /
+              86_400_000
+          )
+        : 0;
+      const pastExpected =
+        Boolean(pauseRec?.expectedResumeDate) &&
+        pauseRec!.expectedResumeDate <= referenceDate;
+      if (pauseRec && (pastExpected || pauseDaysElapsed >= maxPauseDays)) {
+        const endCalc = new Date(`${referenceDate}T00:00:00Z`);
+        endCalc.setUTCDate(endCalc.getUTCDate() + pauseRec.remainingDaysAtPause);
+        const newEndDate = endCalc.toISOString().slice(0, 10);
+        m.status = "ACTIVE";
+        m.endDate = newEndDate;
+        if (student.status === "FROZEN") student.status = "ACTIVE";
+        pauseRec.status = "RESUMED";
+        pauseRec.actualResumeDate = referenceDate;
+        transitioned++;
+        newLogs.push({
+          id: `aud-cron-resume-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          tenantId: student.tenantId || "tenant-apex",
+          actorId: "system-lifecycle-cron",
+          actorName: "Lifecycle Scheduler",
+          actorRole: "PLATFORM_ADMIN",
+          action: "RESUME",
+          entityType: "MEMBERSHIP",
+          entityId: m.id,
+          details: `Auto-resumed paused membership for ${student.fullName} on ${referenceDate}; extended end date to ${newEndDate}`,
+          afterState: { status: "ACTIVE", endDate: newEndDate },
+          timestamp: new Date().toISOString(),
+        });
+        continue;
+      }
+    }
 
     const rawStatus = String(m.status);
     const evaluation = evaluateMembershipLifecycle({
@@ -101,8 +149,63 @@ export async function POST(request: Request) {
     }
   }
 
-  if (transitioned > 0) {
-    db.auditLogs = [...newLogs, ...(db.auditLogs ?? [])];
+  // Nightly daily summary aggregation (Phase 6: fast 7d/30d dashboard tiles & trends)
+  const yesterdayDate = addDaysIso(referenceDate, -1);
+  const existingSummaries = [...(db.dailySummaries ?? [])];
+  let summariesWritten = 0;
+
+  for (const tenant of db.tenants ?? []) {
+    const tDb = scopeDatabaseToTenant(db, tenant.id);
+    const tenantBranches = (tDb.branches ?? []).filter((b) => b.isActive !== false);
+    const branchTargets =
+      tenantBranches.length > 0
+        ? [...tenantBranches.map((b) => b.id), undefined]
+        : [undefined];
+
+    for (const dateIso of [yesterdayDate, referenceDate]) {
+      for (const bId of branchTargets) {
+        const branchStudents = bId
+          ? tDb.students.filter((s) => !s.branchId || s.branchId === bId)
+          : tDb.students;
+        const studentIds = new Set(branchStudents.map((s) => s.id));
+        const branchPayments = tDb.payments.filter((p) => studentIds.has(p.studentId));
+        const branchAtt = (tDb.attendances ?? tDb.attendance ?? []).filter((a) =>
+          studentIds.has(a.studentId)
+        );
+        const branchSeats = bId
+          ? tDb.seats.filter((s) => !s.branchId || s.branchId === bId)
+          : tDb.seats;
+        const branchExpenses = (tDb.expenses ?? []).filter(
+          (e) => !bId || !(e as { branchId?: string }).branchId || (e as { branchId?: string }).branchId === bId
+        );
+
+        const summary: DailyBranchSummary = buildDailyBranchSummary({
+          tenantId: tenant.id,
+          branchId: bId,
+          businessDate: dateIso,
+          payments: branchPayments,
+          expenses: branchExpenses,
+          students: branchStudents,
+          attendances: branchAtt,
+          seats: branchSeats,
+        });
+
+        const existingIdx = existingSummaries.findIndex((s) => s.id === summary.id);
+        if (existingIdx >= 0) {
+          existingSummaries[existingIdx] = summary;
+        } else {
+          existingSummaries.push(summary);
+        }
+        summariesWritten++;
+      }
+    }
+  }
+
+  if (transitioned > 0 || summariesWritten > 0) {
+    if (transitioned > 0) {
+      db.auditLogs = [...newLogs, ...(db.auditLogs ?? [])];
+    }
+    db.dailySummaries = existingSummaries;
     await saveDatabase(db);
   }
 
@@ -111,6 +214,7 @@ export async function POST(request: Request) {
     referenceDate,
     transitioned,
     seatsReleased,
+    summariesWritten,
   });
 }
 

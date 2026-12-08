@@ -2,7 +2,7 @@
 
 import React from "react";
 
-export type RecordRowTone = "ok" | "warn" | "bad" | "neutral";
+export type RecordRowTone = "ok" | "warn" | "bad" | "neutral" | "teal" | "violet";
 
 export interface RecordRowStatus {
   tone: RecordRowTone;
@@ -23,7 +23,7 @@ export interface RecordRowProps {
   avatarText?: string;
   /** Allow title to wrap to two lines instead of single-line ellipsis truncation. */
   twoLineTitle?: boolean;
-  /** Sentence-case status shown with colored dot on line 2. */
+  /** Uppercase semantic status shown at start of line 2 (matches desktop Badge). */
   status?: RecordRowStatus | null;
   /** Additional short context segments shown alongside status on line 2. */
   context?: Array<string | null | undefined | false>;
@@ -74,20 +74,28 @@ function deriveInitials(name: string): string {
 
 const STATUS_DOT_STYLES: Record<RecordRowTone, { text: string; dot: string }> = {
   ok: {
-    text: "text-[#13633F] dark:text-emerald-300",
+    text: "text-[#047857] dark:text-emerald-400",
     dot: "bg-[#10B981] dark:bg-emerald-400",
   },
   warn: {
-    text: "text-[#92400E] dark:text-amber-300",
+    text: "text-[#B45309] dark:text-amber-400",
     dot: "bg-[#F59E0B] dark:bg-amber-400",
   },
   bad: {
-    text: "text-[#B91C1C] dark:text-rose-300",
+    text: "text-[#B91C1C] dark:text-rose-400",
     dot: "bg-[#EF4444] dark:bg-rose-400",
   },
   neutral: {
-    text: "text-[#475569] dark:text-slate-300",
+    text: "text-[#475569] dark:text-slate-400",
     dot: "bg-[#94A3B8] dark:bg-slate-400",
+  },
+  teal: {
+    text: "text-[#00796B] dark:text-teal-400",
+    dot: "bg-[#00A896] dark:text-teal-400",
+  },
+  violet: {
+    text: "text-[#6D28D9] dark:text-violet-400",
+    dot: "bg-[#8B5CF6] dark:text-violet-400",
   },
 };
 
@@ -190,27 +198,21 @@ export function RecordRow({
         </p>
 
         {(status || cleanContext.length > 0) && (
-          <div className="flex flex-nowrap items-center gap-x-2 text-[12.5px] leading-[1.35] text-[#5E7279] dark:text-slate-400 min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] leading-[1.35] text-[#5E7279] dark:text-slate-400 min-w-0">
             {status && (
               <span
-                className={`inline-flex items-center gap-1.5 font-semibold whitespace-nowrap ${
+                className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider whitespace-nowrap ${
                   STATUS_DOT_STYLES[status.tone].text
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    STATUS_DOT_STYLES[status.tone].dot
-                  }`}
-                />
                 {status.label}
               </span>
             )}
             {cleanContext.map((segment, index) => (
               <span
                 key={`${segment}-${index}`}
-                className={`inline-flex items-center gap-2 ${
-                  segment.length <= 14 ? "shrink-0 whitespace-nowrap" : "min-w-[56px]"
+                className={`inline-flex items-center gap-1.5 ${
+                  segment.length <= 14 ? "shrink-0 whitespace-nowrap" : "min-w-0"
                 }`}
               >
                 {(status || index > 0) && (
@@ -256,7 +258,7 @@ export function RecordRow({
             className={`relative transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${
               primaryAction.tone === "link"
                 ? `text-[12.5px] font-semibold leading-tight py-0.5 rounded after:content-[""] after:absolute after:-inset-y-2.5 after:-inset-x-2`
-                : `min-h-[32px] px-3.5 rounded-[9px] text-[13px] font-bold after:content-[""] after:absolute after:-inset-y-[6px] after:-inset-x-1`
+                : `min-h-[30px] px-3 rounded-lg text-[13px] font-bold after:content-[""] after:absolute after:-inset-y-[7px] after:-inset-x-1`
             } ${ACTION_TONE_STYLES[primaryAction.tone || "primary"]}`}
           >
             {primaryAction.label}

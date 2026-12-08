@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import type { AuditLog } from "@/types";
+import type { AuditLog, FocusRulesConfig } from "@/types";
 
 export async function GET(request: Request) {
   const sec = getSecurityContext(request);
@@ -26,10 +26,14 @@ export async function GET(request: Request) {
 
   const db = await getDatabase();
   const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+  const defaultBranch = (db.branches ?? []).find(
+    (b) => b.tenantId === sec.tenantId && b.isDefault
+  );
 
   return NextResponse.json({
     tenantId: sec.tenantId,
     tenant: tenant ?? null,
+    branch: defaultBranch ?? null,
     shifts: (db.shifts ?? []).filter(
       (s) => !s.tenantId || s.tenantId === sec.tenantId
     ),
@@ -71,6 +75,10 @@ export async function POST(request: Request) {
       gracePeriodDays?: number;
       expiringWindowDays?: number;
       seatHoldMinutes?: number;
+      renewalStartPolicy?: "TODAY" | "OLD_END_DATE";
+      pauseSeatPolicy?: "HOLD_SEAT" | "RELEASE_SEAT";
+      dailyClosingCutoffTime?: string;
+      focusRulesConfig?: FocusRulesConfig;
       refundPolicy?: string;
       receiptFooter?: string;
       gstin?: string;
@@ -110,6 +118,13 @@ export async function POST(request: Request) {
       receiptPrefix: nextPrefix,
       address: nextAddress,
       phone: nextPhone,
+      renewalStartPolicy: body.renewalStartPolicy ?? before.renewalStartPolicy,
+      pauseSeatPolicy: body.pauseSeatPolicy ?? before.pauseSeatPolicy,
+      dailyClosingCutoffTime:
+        body.dailyClosingCutoffTime ?? before.dailyClosingCutoffTime,
+      focusRulesConfig: body.focusRulesConfig
+        ? { ...(before.focusRulesConfig ?? {}), ...body.focusRulesConfig }
+        : before.focusRulesConfig,
     };
 
     tenants[idx] = updatedTenant;
@@ -126,8 +141,18 @@ export async function POST(request: Request) {
         ...b,
         receiptPrefix: nextPrefix,
         gracePeriodDays: body.gracePeriodDays ?? b.gracePeriodDays,
-        expiringWindowDays: body.expiringWindowDays ?? b.expiringWindowDays,
+        expiringWindowDays:
+          body.focusRulesConfig?.expiringWindowDays ??
+          body.expiringWindowDays ??
+          b.expiringWindowDays,
         seatHoldMinutes: body.seatHoldMinutes ?? b.seatHoldMinutes,
+        renewalStartPolicy: body.renewalStartPolicy ?? b.renewalStartPolicy,
+        pauseSeatPolicy: body.pauseSeatPolicy ?? b.pauseSeatPolicy,
+        dailyClosingCutoffTime:
+          body.dailyClosingCutoffTime ?? b.dailyClosingCutoffTime,
+        focusRulesConfig: body.focusRulesConfig
+          ? { ...(b.focusRulesConfig ?? {}), ...body.focusRulesConfig }
+          : b.focusRulesConfig,
         refundPolicy: body.refundPolicy ?? b.refundPolicy,
         receiptFooter: body.receiptFooter ?? b.receiptFooter,
         gstin: body.gstin ?? b.gstin,

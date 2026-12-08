@@ -52,7 +52,7 @@ export function MobileBottomNav({
             key={tab.href}
             href={tab.href}
             aria-current={isActive ? "page" : undefined}
-            className={`min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+            className={`min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-xs font-semibold transition-colors ${
               isActive
                 ? "text-[#00A896] bg-[#E6F7F5]"
                 : "text-[#64748B] hover:text-[#0D2137]"
@@ -68,7 +68,7 @@ export function MobileBottomNav({
         type="button"
         onClick={onMoreClick}
         aria-label="More navigation options"
-        className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-xl text-xs font-semibold text-[#64748B] hover:text-[#0D2137] transition-colors cursor-pointer"
+        className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-xs font-semibold text-[#64748B] hover:text-[#0D2137] transition-colors cursor-pointer"
       >
         <Menu className="w-5 h-5" />
         <span className="truncate max-w-full">{t.nav.more}</span>

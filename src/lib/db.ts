@@ -273,6 +273,9 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
     lockers,
     waitlist,
     pauseRecords,
+    reminderLogs: Array.isArray(input.reminderLogs) ? input.reminderLogs : [],
+    dailySummaries: Array.isArray(input.dailySummaries) ? input.dailySummaries : [],
+    focusEvents: Array.isArray(input.focusEvents) ? input.focusEvents : [],
     idempotencyRecords,
     counters,
     lastUpdated: input.lastUpdated || new Date().toISOString(),
@@ -385,6 +388,9 @@ export function createCleanProductionDatabase(): StudySpaceDatabase {
     lockers: [],
     waitlist: [],
     pauseRecords: [],
+    reminderLogs: [],
+    dailySummaries: [],
+    focusEvents: [],
     idempotencyRecords: [],
     counters: {
       receipts: {},
@@ -674,6 +680,9 @@ export function scopeDatabaseToTenant(
     auditLogs: (db.auditLogs || []).filter(matches),
     seatAssignments: (db.seatAssignments || []).filter(matches),
     pauseRecords: (db.pauseRecords || []).filter(matches),
+    reminderLogs: (db.reminderLogs || []).filter(matches),
+    dailySummaries: (db.dailySummaries || []).filter(matches),
+    focusEvents: (db.focusEvents || []).filter(matches),
     idempotencyRecords: (db.idempotencyRecords || []).filter(
       (rec) => rec.tenantId === effectiveTenantId
     ),

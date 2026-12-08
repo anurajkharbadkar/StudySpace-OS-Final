@@ -68,7 +68,37 @@ export async function POST(request: Request) {
         );
       }
 
+      const effectiveTenantId = student.tenantId || "tenant-apex";
       const todayStr = new Date().toISOString().split("T")[0];
+      const pauseStart =
+        typeof body.pauseStartDate === "string" && body.pauseStartDate.trim()
+          ? body.pauseStartDate.trim().slice(0, 10)
+          : todayStr;
+      const resumeTarget =
+        typeof expectedResumeDate === "string" && expectedResumeDate.trim()
+          ? expectedResumeDate.trim().slice(0, 10)
+          : pauseStart;
+
+      const plan = (db.plans || []).find((p) => p.id === student.activeMembership?.planId);
+      const maxPauseDays = plan?.maxPauseDays ?? 30;
+      const requestedDurationDays = Math.max(
+        0,
+        Math.ceil(
+          (new Date(`${resumeTarget}T00:00:00Z`).getTime() -
+            new Date(`${pauseStart}T00:00:00Z`).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      );
+      if (requestedDurationDays > maxPauseDays) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Pause duration (${requestedDurationDays} days) exceeds plan limit of ${maxPauseDays} days.`,
+          },
+          { status: 400 }
+        );
+      }
+
       const endDate = new Date(student.activeMembership.endDate);
       const today = new Date(todayStr);
 
@@ -82,20 +112,78 @@ export async function POST(request: Request) {
         );
       }
 
+      const isRequestOnly = body.requestOnly === true;
+      if (isRequestOnly) {
+        const requestRecord: PauseRecord = {
+          id: `pause-${crypto.randomUUID()}`,
+          tenantId: effectiveTenantId,
+          membershipId: student.activeMembership.id,
+          studentId: student.id,
+          studentName: student.fullName,
+          pauseStartDate: pauseStart,
+          expectedResumeDate: resumeTarget,
+          reason: reason.trim(),
+          remainingDaysAtPause: remainingDays,
+          status: "REQUESTED",
+          requestedBy: isolationCheck.context.userName,
+          approvedBy: "",
+          createdAt: new Date().toISOString(),
+        };
+        if (!db.pauseRecords) db.pauseRecords = [];
+        db.pauseRecords.unshift(requestRecord);
+        await saveDatabase(db);
+        await logAuditEvent({
+          tenantId: effectiveTenantId,
+          actorId: isolationCheck.context.userId,
+          actorName: isolationCheck.context.userName,
+          actorRole: isolationCheck.context.role,
+          action: "PAUSE_REQUEST",
+          entityType: "MEMBERSHIP",
+          entityId: student.activeMembership.id,
+          details: `Requested membership pause for ${student.fullName} until ${resumeTarget}. Reason: ${reason.trim()}`,
+          reason: reason.trim(),
+        });
+        return NextResponse.json(
+          {
+            success: true,
+            requestSubmitted: true,
+            message: `Pause request submitted for ${student.fullName} awaiting manager/owner approval.`,
+            pauseRecord: requestRecord,
+          },
+          { status: 202 }
+        );
+      }
+
       const previousStatus = student.activeMembership.status;
       student.activeMembership.status = "PAUSED";
+      db.memberships = (db.memberships || []).map((m) =>
+        m.id === student.activeMembership?.id ? { ...student.activeMembership } : m
+      );
+
+      // Honor pauseSeatPolicy (HOLD_SEAT by default; RELEASE_SEAT frees seat while paused)
+      const tenantRec = (db.tenants || []).find((t) => t.id === effectiveTenantId);
+      const branchRec = (db.branches || []).find(
+        (b) => b.tenantId === effectiveTenantId && b.isDefault
+      );
+      const seatPolicy = branchRec?.pauseSeatPolicy || tenantRec?.pauseSeatPolicy || "HOLD_SEAT";
+      if (seatPolicy === "RELEASE_SEAT" && student.activeMembership.seatId) {
+        const seat = (db.seats || []).find((s) => s.id === student.activeMembership?.seatId);
+        if (seat && seat.status !== "BLOCKED") {
+          seat.status = "AVAILABLE";
+          seat.currentStudentId = undefined;
+          seat.currentStudentName = undefined;
+          seat.currentStudentPhone = undefined;
+        }
+      }
 
       const pauseRecord: PauseRecord = {
         id: `pause-${crypto.randomUUID()}`,
-        tenantId: student.tenantId || "tenant-apex",
+        tenantId: effectiveTenantId,
         membershipId: student.activeMembership.id,
         studentId: student.id,
         studentName: student.fullName,
-        pauseStartDate: todayStr,
-        expectedResumeDate:
-          typeof expectedResumeDate === "string" && expectedResumeDate.trim()
-            ? expectedResumeDate.trim()
-            : todayStr,
+        pauseStartDate: pauseStart,
+        expectedResumeDate: resumeTarget,
         reason: reason.trim(),
         remainingDaysAtPause: remainingDays,
         status: "ACTIVE",
@@ -109,16 +197,16 @@ export async function POST(request: Request) {
       await saveDatabase(db);
 
       await logAuditEvent({
-        tenantId: student.tenantId || "tenant-apex",
+        tenantId: effectiveTenantId,
         actorId: isolationCheck.context.userId,
         actorName: isolationCheck.context.userName,
         actorRole: isolationCheck.context.role,
         action: "PAUSE",
         entityType: "MEMBERSHIP",
         entityId: student.activeMembership.id,
-        details: `Paused membership for ${student.fullName} (${remainingDays} days banked). Reason: ${reason.trim()}`,
+        details: `Paused membership for ${student.fullName} (${remainingDays} days banked, ${seatPolicy}). Reason: ${reason.trim()}`,
         beforeState: { status: previousStatus },
-        afterState: { status: "PAUSED", remainingDaysAtPause: remainingDays },
+        afterState: { status: "PAUSED", remainingDaysAtPause: remainingDays, seatPolicy },
         reason: reason.trim(),
       });
 

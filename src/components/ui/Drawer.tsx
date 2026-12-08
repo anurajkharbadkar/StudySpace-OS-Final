@@ -148,6 +148,9 @@ export function Drawer({
         }`}
       >
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
           style={
             mobileMode === "sheet" && (isDragging || dragOffsetY !== 0)
               ? { transform: `translateY(${dragOffsetY}px)` }

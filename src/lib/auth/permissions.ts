@@ -11,12 +11,14 @@ export type PermissionAction =
   | "DAILY_CLOSING_BLIND"
   | "DAILY_CASH_TOTAL_VIEW"
   | "EXPENSE_CREATE"
+  | "PRICE_OVERRIDE"
   | "DUES_WAIVE"
   | "REFUND_ISSUE"
   | "CSV_EXPORT"
   | "REPORTS_FINANCIAL_VIEW"
   | "STAFF_VIEW"
   | "STAFF_MANAGE"
+  | "PLAN_CATALOGUE_MANAGE"
   | "SETTINGS_MODIFY"
   | "AUDIT_VIEW"
   | "TENANT_MANAGE";
@@ -86,6 +88,13 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     category: "Finance & Ledger",
   },
   {
+    action: "PRICE_OVERRIDE",
+    label: "Edit Pass Price & Discounts",
+    description: "Override catalogue pricing or apply manual discounts at admission/renewal.",
+    category: "Finance & Ledger",
+    sensitive: true,
+  },
+  {
     action: "DUES_WAIVE",
     label: "Waive Pending Dues",
     description: "Write off or waive unpaid balance dues on a student account.",
@@ -129,6 +138,13 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     action: "STAFF_MANAGE",
     label: "Manage Staff & Permissions",
     description: "Invite staff, edit roles/branches, toggle overrides, and revoke sessions.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "PLAN_CATALOGUE_MANAGE",
+    label: "Manage Plan Catalogue",
+    description: "Create, edit, and price library membership plans and pause rules.",
     category: "Privacy & Governance",
     sensitive: true,
   },
@@ -177,6 +193,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     "DAILY_CLOSING_BLIND",
     "DAILY_CASH_TOTAL_VIEW",
     "EXPENSE_CREATE",
+    "PRICE_OVERRIDE",
     "REFUND_ISSUE",
     "CSV_EXPORT",
     "REPORTS_FINANCIAL_VIEW",

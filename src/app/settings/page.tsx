@@ -28,11 +28,14 @@ import type { SupportedLocale } from "@/lib/i18n/translations";
 import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
+import { Button } from "@/components/ui/Button";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { MyProfileCard } from "@/components/settings/MyProfileCard";
 import { StaffManagementCard } from "@/components/settings/StaffManagementCard";
 import { RolePermissionsMatrixCard } from "@/components/settings/RolePermissionsMatrixCard";
 import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard";
 import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
+import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
@@ -64,6 +67,7 @@ export default function SettingsPage() {
     currentBranchId,
     plans,
     shifts,
+    retryHydration,
     showToast,
     hasUserPermission,
     logout,
@@ -80,8 +84,33 @@ export default function SettingsPage() {
   const [receiptPrefix, setReceiptPrefix] = useState(tenantMeta?.receiptPrefix || "");
   const [address, setAddress] = useState(activeBranch?.address || "");
   const [phone, setPhone] = useState(activeBranch?.phone || "");
+  const [renewalStartPolicy, setRenewalStartPolicy] = useState<"TODAY" | "OLD_END_DATE">(
+    activeBranch?.renewalStartPolicy || "TODAY"
+  );
+  const [pauseSeatPolicy, setPauseSeatPolicy] = useState<"HOLD_SEAT" | "RELEASE_SEAT">(
+    activeBranch?.pauseSeatPolicy || "HOLD_SEAT"
+  );
+  const [dailyClosingCutoffTime, setDailyClosingCutoffTime] = useState(
+    activeBranch?.dailyClosingCutoffTime || "22:00"
+  );
+  const [focusRulesConfig, setFocusRulesConfig] = useState<FocusRulesConfig>({
+    expiringWindowDays: activeBranch?.focusRulesConfig?.expiringWindowDays ?? activeBranch?.expiringWindowDays ?? 7,
+    quietStudentDays: activeBranch?.focusRulesConfig?.quietStudentDays ?? 7,
+    lowOccupancyThresholdPercent: activeBranch?.focusRulesConfig?.lowOccupancyThresholdPercent ?? 50,
+    whatsappMorningSummaryEnabled: Boolean(activeBranch?.focusRulesConfig?.whatsappMorningSummaryEnabled),
+    enabledRules: activeBranch?.focusRulesConfig?.enabledRules ?? {},
+  });
   const timezone = "Asia/Kolkata (IST +05:30)";
   const [isSaving, setIsSaving] = useState(false);
+
+  // Owner Plan Catalogue editor state
+  const canManagePlans = !isPlatformAdmin && hasUserPermission("PLAN_CATALOGUE_MANAGE");
+  const [newPlanName, setNewPlanName] = useState("");
+  const [newPlanDays, setNewPlanDays] = useState("30");
+  const [newPlanPrice, setNewPlanPrice] = useState("1000");
+  const [newPlanMaxPause, setNewPlanMaxPause] = useState("30");
+  const [newPlanSeatType, setNewPlanSeatType] = useState<"DEDICATED" | "FLEXIBLE">("DEDICATED");
+  const [isAddingPlan, setIsAddingPlan] = useState(false);
 
   React.useEffect(() => {
     if (tenantMeta?.name && !libraryName) setLibraryName(tenantMeta.name);
@@ -91,7 +120,30 @@ export default function SettingsPage() {
   React.useEffect(() => {
     if (activeBranch?.address && !address) setAddress(activeBranch.address);
     if (activeBranch?.phone && !phone) setPhone(activeBranch.phone);
+    if (activeBranch?.dailyClosingCutoffTime) {
+      setDailyClosingCutoffTime(activeBranch.dailyClosingCutoffTime);
+    }
+    if (activeBranch?.focusRulesConfig) {
+      setFocusRulesConfig((prev) => ({ ...prev, ...activeBranch.focusRulesConfig }));
+    }
   }, [activeBranch, address, phone]);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sec = new URLSearchParams(window.location.search).get("section");
+    if (
+      sec === "plans" ||
+      sec === "library" ||
+      sec === "branches" ||
+      sec === "staff" ||
+      sec === "roles" ||
+      sec === "security" ||
+      sec === "preferences"
+    ) {
+      setActiveSection(sec);
+      setMobileDetailOpen(true);
+    }
+  }, []);
 
   const canModifySettings = !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
   const canViewTeam =
@@ -134,6 +186,10 @@ export default function SettingsPage() {
           receiptPrefix,
           address,
           phone,
+          renewalStartPolicy,
+          pauseSeatPolicy,
+          dailyClosingCutoffTime,
+          focusRulesConfig,
         }),
       });
       const data = (await res.json()) as { error?: string; success?: boolean };
@@ -141,11 +197,43 @@ export default function SettingsPage() {
         showToast(data.error || "Failed to save library settings.", "error");
         return;
       }
+      await retryHydration();
       showToast("Library settings saved and audited successfully.", "success");
     } catch {
       showToast("Network error while saving settings.", "error");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleAddPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPlanName.trim()) return;
+    setIsAddingPlan(true);
+    try {
+      const res = await fetch("/api/plans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newPlanName.trim(),
+          durationDays: Number(newPlanDays) || 30,
+          basePrice: Number(newPlanPrice) || 0,
+          maxPauseDays: Number(newPlanMaxPause) || 30,
+          seatType: newPlanSeatType,
+        }),
+      });
+      const data = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Failed to create plan.", "error");
+        return;
+      }
+      setNewPlanName("");
+      await retryHydration();
+      showToast("Plan added to catalogue.", "success");
+    } catch {
+      showToast("Network error while creating plan.", "error");
+    } finally {
+      setIsAddingPlan(false);
     }
   };
 
@@ -519,15 +607,13 @@ export default function SettingsPage() {
                   <h2 className="font-bold text-sm">Library Identity &amp; Multi-Tenant Scope</h2>
                 </div>
                 {canModifySettings && (
-                  <button
-                    type="button"
+                  <Button
                     onClick={handleSaveSettings}
                     disabled={isSaving}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    <Save className="w-4 h-4" />
+                    <Save className="w-3.5 h-3.5" />
                     <span>{isSaving ? "Saving..." : "Save Changes"}</span>
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -576,6 +662,36 @@ export default function SettingsPage() {
                     className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
                   />
                 </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Expired Pass Renewal Start
+                  </label>
+                  <SelectDropdown
+                    value={renewalStartPolicy}
+                    disabled={!canModifySettings}
+                    onChange={(e) =>
+                      setRenewalStartPolicy(e.target.value as "TODAY" | "OLD_END_DATE")
+                    }
+                  >
+                    <option value="TODAY">Start from today</option>
+                    <option value="OLD_END_DATE">Start from old end date + 1 day</option>
+                  </SelectDropdown>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Seat Rule During Pause
+                  </label>
+                  <SelectDropdown
+                    value={pauseSeatPolicy}
+                    disabled={!canModifySettings}
+                    onChange={(e) =>
+                      setPauseSeatPolicy(e.target.value as "HOLD_SEAT" | "RELEASE_SEAT")
+                    }
+                  >
+                    <option value="HOLD_SEAT">Hold assigned seat while paused</option>
+                    <option value="RELEASE_SEAT">Release seat to pool while paused</option>
+                  </SelectDropdown>
+                </div>
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Operational Timezone
@@ -586,6 +702,118 @@ export default function SettingsPage() {
                     readOnly
                     className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 font-mono tabular-nums text-base sm:text-xs"
                   />
+                </div>
+              </div>
+
+              {/* Dashboard Focus Rules & Thresholds */}
+              <div className="pt-4 border-t border-[#E2E8F0] dark:border-slate-800 space-y-4">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D2137] dark:text-slate-200">
+                    Dashboard Focus Rules &amp; Thresholds
+                  </h3>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Control time-of-day cutoff, reminder windows, and which focus recommendations appear on Home.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Daily Closing Cutoff (IST)
+                    </label>
+                    <input
+                      type="time"
+                      value={dailyClosingCutoffTime}
+                      disabled={!canModifySettings}
+                      onChange={(e) => setDailyClosingCutoffTime(e.target.value)}
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Expiring Window (days)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      inputMode="numeric"
+                      disabled={!canModifySettings}
+                      value={focusRulesConfig.expiringWindowDays ?? 7}
+                      onChange={(e) =>
+                        setFocusRulesConfig((prev) => ({
+                          ...prev,
+                          expiringWindowDays: Math.max(1, Number(e.target.value) || 7),
+                        }))
+                      }
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Low Occupancy Alert (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={10}
+                      max={95}
+                      inputMode="numeric"
+                      disabled={!canModifySettings}
+                      value={focusRulesConfig.lowOccupancyThresholdPercent ?? 50}
+                      onChange={(e) =>
+                        setFocusRulesConfig((prev) => ({
+                          ...prev,
+                          lowOccupancyThresholdPercent: Math.max(
+                            10,
+                            Math.min(95, Number(e.target.value) || 50)
+                          ),
+                        }))
+                      }
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  {(
+                    [
+                      ["collect_dues", "Collect overdue & pending fees"],
+                      ["expiring_passes", "Expiring passes reminder"],
+                      ["overstay", "Overstay / still inside alerts"],
+                      ["daily_closing_pending", "Daily cash closing pending"],
+                      ["seats_free_waitlist", "Free seats matching waitlist"],
+                      ["ended_not_renewed", "Ended without renewal (30d)"],
+                      ["quiet_students", "Quiet students (no visits)"],
+                      ["low_occupancy_shift", "Low shift occupancy alert"],
+                    ] as Array<[FocusRuleId, string]>
+                  ).map(([ruleId, label]) => {
+                    const enabled = focusRulesConfig.enabledRules?.[ruleId] !== false;
+                    return (
+                      <label
+                        key={ruleId}
+                        className="min-h-[44px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-2 cursor-pointer hover:bg-[#F8FAFC] dark:hover:bg-slate-900"
+                      >
+                        <span className="font-medium text-[#0D2137] dark:text-slate-200">
+                          {label}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          disabled={!canModifySettings}
+                          onChange={(e) =>
+                            setFocusRulesConfig((prev) => ({
+                              ...prev,
+                              enabledRules: {
+                                ...(prev.enabledRules ?? {}),
+                                [ruleId]: e.target.checked,
+                              },
+                            }))
+                          }
+                          className="w-4 h-4 accent-[#00A896] cursor-pointer"
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             </Section>
@@ -686,6 +914,74 @@ export default function SettingsPage() {
                   <Receipt className="w-4 h-4 text-[#00A896]" />
                   <h2 className="font-bold text-sm">Membership Plans &amp; Pricing</h2>
                 </div>
+
+                {canManagePlans && (
+                  <form
+                    onSubmit={handleAddPlan}
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs items-end"
+                  >
+                    <div className="sm:col-span-2">
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Plan Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Monthly Morning"
+                        value={newPlanName}
+                        onChange={(e) => setNewPlanName(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Days
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={newPlanDays}
+                        onChange={(e) => setNewPlanDays(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        required
+                        value={newPlanPrice}
+                        onChange={(e) => setNewPlanPrice(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Max Pause (d)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={newPlanMaxPause}
+                        onChange={(e) => setNewPlanMaxPause(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Button
+                        type="submit"
+                        disabled={isAddingPlan}
+                        className="w-full"
+                      >
+                        {isAddingPlan ? "Adding..." : "Add Plan"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
                 <Section variant="bleed">
                   <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">

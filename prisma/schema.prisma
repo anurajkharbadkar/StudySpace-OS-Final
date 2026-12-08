@@ -97,6 +97,8 @@ model Tenant {
   seatAssignments    SeatAssignment[]
   pauseRecords       PauseRecord[]
   activeSessions     ActiveSession[]
+  dailySummaries     DailyBranchSummary[]
+  focusEvents        FocusEvent[]
 }
 
 model User {
@@ -112,6 +114,7 @@ model User {
   permissionOverridesJson String   @default("{}")
   isActive                Boolean  @default(true)
   tokenVersion            Int      @default(0)
+  dashboardPrefsJson      String   @default("{}")
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
@@ -137,8 +140,10 @@ model Branch {
   gstin              String   @default("")
   gracePeriodDays    Int      @default(3)
   expiringWindowDays Int      @default(7)
-  seatHoldMinutes    Int      @default(10)
-  refundPolicy       String   @default("")
+  seatHoldMinutes        Int      @default(10)
+  dailyClosingCutoffTime String   @default("22:00")
+  focusRulesConfigJson   String   @default("{}")
+  refundPolicy           String   @default("")
   isDefault          Boolean  @default(false)
   isActive           Boolean  @default(true)
   createdAt          DateTime @default(now())
@@ -601,4 +606,47 @@ model ActiveSession {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, date])
+}
+
+model DailyBranchSummary {
+  id                    String   @id
+  tenantId              String
+  branchId              String?
+  businessDate          String
+  totalCollectionPaise  Int      @default(0)
+  cashPaise             Int      @default(0)
+  upiPaise              Int      @default(0)
+  cardPaise             Int      @default(0)
+  bankPaise             Int      @default(0)
+  expensesPaise         Int      @default(0)
+  activeStudentsCount   Int      @default(0)
+  checkInsCount         Int      @default(0)
+  occupiedSeatsCount    Int      @default(0)
+  totalSeatsCount       Int      @default(0)
+  occupancyPercent      Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, branchId, businessDate])
+  @@index([tenantId])
+  @@index([tenantId, branchId, businessDate])
+}
+
+model FocusEvent {
+  id          String   @id
+  tenantId    String
+  branchId    String?
+  userId      String
+  ruleId      String
+  eventType   String
+  countAtTime Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+  @@index([tenantId, userId, createdAt])
 }

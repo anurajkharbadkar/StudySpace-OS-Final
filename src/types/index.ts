@@ -55,6 +55,73 @@ export interface CashDenominations {
 }
 export type ExpenseCategory = 'RENT' | 'ELECTRICITY' | 'INTERNET' | 'MAINTENANCE' | 'REFRESHMENTS' | 'STAFF' | 'OTHER';
 
+export type DashboardRange = 'today' | '7d' | '30d';
+export type DashboardTileId =
+  | 'collection_today'
+  | 'dues_outstanding'
+  | 'active_students'
+  | 'occupancy'
+  | 'inside_now'
+  | 'expiring_passes'
+  | 'renewal_rate'
+  | 'new_admissions';
+export type FocusRuleId =
+  | 'collect_dues'
+  | 'expiring_passes'
+  | 'overstay'
+  | 'daily_closing_pending'
+  | 'setup_incomplete'
+  | 'seats_free_waitlist'
+  | 'ended_not_renewed'
+  | 'quiet_students'
+  | 'low_occupancy_shift';
+export type FocusPriority = 'high' | 'medium' | 'low';
+
+export interface UserDashboardPrefs {
+  selectedTiles?: DashboardTileId[];
+  dateRange?: DashboardRange;
+  snoozedRules?: Record<string, string>;
+  dismissedRules?: string[];
+}
+
+export interface FocusRulesConfig {
+  enabledRules?: Partial<Record<FocusRuleId, boolean>>;
+  expiringWindowDays?: number;
+  lowOccupancyThresholdPercent?: number;
+  quietStudentDays?: number;
+  whatsappMorningSummaryEnabled?: boolean;
+}
+
+export interface DailyBranchSummary {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  businessDate: string;
+  totalCollectionPaise: number;
+  cashPaise: number;
+  upiPaise: number;
+  cardPaise: number;
+  bankPaise: number;
+  expensesPaise: number;
+  activeStudentsCount: number;
+  checkInsCount: number;
+  occupiedSeatsCount: number;
+  totalSeatsCount: number;
+  occupancyPercent: number;
+  updatedAt: string;
+}
+
+export interface FocusEvent {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  userId: string;
+  ruleId: FocusRuleId;
+  eventType: 'VIEWED' | 'ACTIONED' | 'SNOOZED' | 'DISMISSED';
+  countAtTime: number;
+  createdAt: string;
+}
+
 export interface Tenant {
   id: string; // e.g. "tenant-apex"
   name: string; // "Apex Study Library"
@@ -67,6 +134,10 @@ export interface Tenant {
   timezone: string;
   receiptPrefix: string;
   ownerPinHash?: string;
+  renewalStartPolicy?: 'TODAY' | 'OLD_END_DATE';
+  pauseSeatPolicy?: 'HOLD_SEAT' | 'RELEASE_SEAT';
+  dailyClosingCutoffTime?: string;
+  focusRulesConfig?: FocusRulesConfig;
   trialEndsAt?: string;
   createdAt: string;
 }
@@ -87,6 +158,10 @@ export interface Branch {
   gracePeriodDays: number;
   expiringWindowDays: number;
   seatHoldMinutes: number;
+  renewalStartPolicy?: 'TODAY' | 'OLD_END_DATE';
+  pauseSeatPolicy?: 'HOLD_SEAT' | 'RELEASE_SEAT';
+  dailyClosingCutoffTime?: string;
+  focusRulesConfig?: FocusRulesConfig;
   refundPolicy?: string;
   isDefault: boolean;
   isActive: boolean;
@@ -103,6 +178,7 @@ export interface User {
   defaultBranchId?: string | null;
   branchAccessMode?: BranchAccessMode;
   permissionOverrides?: Record<string, boolean>;
+  dashboardPrefs?: UserDashboardPrefs;
   passwordHash?: string;
   tokenVersion?: number;
   status: 'ACTIVE' | 'INACTIVE';
@@ -207,6 +283,10 @@ export interface MembershipPlan {
   durationDays: number;
   basePrice: number;
   basePricePaise?: number;
+  shiftId?: string;
+  shiftName?: string;
+  seatType?: SeatingType;
+  maxPauseDays?: number;
   savePercent?: number;
   popular?: boolean;
 }
@@ -411,7 +491,14 @@ export type AuditAction =
   | 'QR_SCAN_CHECK_IN'
   | 'QR_SCAN_CHECK_OUT'
   | 'DAILY_CLOSING_COMMITTED'
-  | 'VIEW_STUDENT_PII';
+  | 'VIEW_STUDENT_PII'
+  | 'PLAN_CHANGE'
+  | 'MEMBERSHIP_CANCEL'
+  | 'PLAN_CATALOGUE_UPDATE'
+  | 'WHATSAPP_REMINDER'
+  | 'PAUSE_REQUEST'
+  | 'BACKDATED_ENTRY'
+  | 'DASHBOARD_PREFS_UPDATE';
 
 export interface AuditLog {
   id: string;
@@ -458,9 +545,23 @@ export interface PauseRecord {
   actualResumeDate?: string;
   reason: string;
   remainingDaysAtPause: number;
-  status: 'ACTIVE' | 'RESUMED';
+  status: 'REQUESTED' | 'ACTIVE' | 'RESUMED' | 'REJECTED';
+  requestedBy?: string;
   approvedBy: string;
   createdAt: string;
+}
+
+export interface ReminderLog {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  studentName: string;
+  membershipId?: string;
+  kind: 'EXPIRY' | 'DUES' | 'OVERSTAY' | 'GENERAL';
+  locale: 'en' | 'hi' | 'mr';
+  channel: 'WHATSAPP';
+  sentBy: string;
+  sentAt: string;
 }
 
 export interface IdempotencyRecord {
@@ -526,6 +627,9 @@ export interface StudySpaceDatabase {
   expenses?: Expense[];
   auditLogs?: AuditLog[];
   pauseRecords?: PauseRecord[];
+  reminderLogs?: ReminderLog[];
+  dailySummaries?: DailyBranchSummary[];
+  focusEvents?: FocusEvent[];
   idempotencyRecords?: IdempotencyRecord[];
   counters?: SequenceCounters;
   lastUpdated: string;

@@ -24,6 +24,9 @@ import { GET as attendanceExportGetHandler } from '@/app/api/reports/attendance/
 import { GET as studentsExportGetHandler } from '@/app/api/reports/students/export/route';
 import { POST as seatReassignPostHandler } from '@/app/api/seats/reassign/route';
 import { POST as seatMaintenancePostHandler } from '@/app/api/seats/maintenance/route';
+import { GET as dashboardGetHandler } from '@/app/api/dashboard/route';
+import { POST as dashboardPreferencesPostHandler } from '@/app/api/dashboard/preferences/route';
+import { POST as dashboardFocusEventPostHandler } from '@/app/api/dashboard/focus-event/route';
 
 // Intercept relative fetch calls for Next.js Route Handlers in jsdom test environment
 const originalFetch = global.fetch;
@@ -111,6 +114,15 @@ global.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
     }
     if (basePath === '/api/seats/maintenance' && method === 'POST') {
       return seatMaintenancePostHandler(req);
+    }
+    if (basePath === '/api/dashboard' && method === 'GET') {
+      return dashboardGetHandler(req);
+    }
+    if (basePath === '/api/dashboard/preferences' && method === 'POST') {
+      return dashboardPreferencesPostHandler(req);
+    }
+    if (basePath === '/api/dashboard/focus-event' && method === 'POST') {
+      return dashboardFocusEventPostHandler(req);
     }
 
     return new Response(JSON.stringify({ success: true }), {

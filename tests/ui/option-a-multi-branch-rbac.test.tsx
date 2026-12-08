@@ -138,8 +138,10 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
       expect(screen.getByRole("link", { name: /^Expenses$/i })).toBeDefined();
       expect(screen.queryByRole("link", { name: /^Reports & Exports$/i })).toBeNull();
       expect(screen.queryByRole("link", { name: /^Settings & Roles$/i })).toBeNull();
-      // Today's Collections KPI shows Restricted
-      expect(screen.getAllByText(/Restricted/i).length).toBeGreaterThan(0);
+      // Money tiles (Collection today / Dues outstanding) are absent for Front Desk (no locked placeholders)
+      expect(screen.queryByText(/Collection today/i)).toBeNull();
+      expect(screen.queryByText(/Dues outstanding/i)).toBeNull();
+      expect(screen.getByText(/Live now/i)).toBeDefined();
     });
 
     // Verify Receptionist (no REFUND_ISSUE) cannot see Refund Deposit

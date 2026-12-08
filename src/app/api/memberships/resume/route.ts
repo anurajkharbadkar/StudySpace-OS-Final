@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
+import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import type { ActiveMembership } from "@/types";
 
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
@@ -72,8 +74,62 @@ export async function POST(request: Request) {
       newEndDate.setDate(newEndDate.getDate() + daysToRestore);
       const newEndDateStr = newEndDate.toISOString().split("T")[0];
 
+      const effectiveTenantId = student.tenantId || "tenant-apex";
+      const fallbackSeatId =
+        typeof body.fallbackSeatId === "string" ? body.fallbackSeatId.trim() : "";
+      const targetSeatId = fallbackSeatId || student.activeMembership.seatId;
+      const targetSeat = (db.seats || []).find(
+        (s) => s.id === targetSeatId && (!s.tenantId || s.tenantId === effectiveTenantId)
+      );
+
+      if (targetSeat) {
+        const tenantSeats = (db.seats || []).filter(
+          (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
+        );
+        const activeMemberships = (db.memberships || []).filter(
+          (m): m is ActiveMembership =>
+            "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
+        );
+        const collision = validateSeatShiftAvailability(
+          targetSeat.id,
+          student.activeMembership.shiftId,
+          todayStr,
+          newEndDateStr,
+          activeMemberships,
+          {
+            excludeStudentId: student.id,
+            excludeMembershipId: student.activeMembership.id,
+            seats: tenantSeats,
+          }
+        );
+        if (!collision.available) {
+          return NextResponse.json(
+            {
+              success: false,
+              seatConflict: true,
+              error:
+                collision.conflictReason ||
+                "Original seat was assigned or blocked while paused. Please choose an alternate seat.",
+            },
+            { status: 409 }
+          );
+        }
+        student.activeMembership.seatId = targetSeat.id;
+        student.activeMembership.seatCode = targetSeat.seatCode;
+        targetSeat.status = "OCCUPIED";
+        targetSeat.currentStudentId = student.id;
+        targetSeat.currentStudentName = student.fullName;
+        targetSeat.currentStudentPhone = student.phone;
+        targetSeat.currentShiftId = student.activeMembership.shiftId;
+        targetSeat.expiryDate = newEndDateStr;
+      }
+
       student.activeMembership.status = "ACTIVE";
       student.activeMembership.endDate = newEndDateStr;
+      if (student.status === "FROZEN") student.status = "ACTIVE";
+      db.memberships = (db.memberships || []).map((m) =>
+        m.id === student.activeMembership?.id ? { ...student.activeMembership } : m
+      );
 
       if (pauseRecord) {
         pauseRecord.status = "RESUMED";

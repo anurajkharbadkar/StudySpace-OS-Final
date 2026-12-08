@@ -30,6 +30,7 @@ import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { buttonClasses } from "@/components/ui/Button";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
@@ -314,7 +315,7 @@ export default function StudentsDirectoryPage() {
             {hasUserPermission("ADMISSION_CREATE") && (
               <Link
                 href="/admissions/new"
-                className="min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                className={buttonClasses({ variant: "primary" })}
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span className="sm:hidden">Admit</span>
@@ -562,11 +563,20 @@ export default function StudentsDirectoryPage() {
                 </tr>
               ) : (
                 filteredStudents.slice(0, visibleLimit).map((student) => {
-                  const balance = student.activeMembership?.balanceDue || 0;
-                  const relEnd = formatRelativeMembershipEnd(
-                    student.activeMembership?.endDate,
-                    todayIso
-                  );
+                  const derived = deriveStudentRecordState(student, todayIso, {
+                    canAdmit,
+                    canCollectPayments,
+                    canTransferSeat,
+                  });
+                  const { balancePaise, relEnd, statusTone, statusLabel } = derived;
+                  const badgeVariant =
+                    statusTone === "bad"
+                      ? "overdue"
+                      : statusTone === "warn"
+                      ? "expiring"
+                      : statusTone === "neutral"
+                      ? "neutral"
+                      : "active";
                   return (
                     <tr
                       key={student.id}
@@ -576,27 +586,20 @@ export default function StudentsDirectoryPage() {
                       className="hover:bg-[#F8FAFC] transition-colors cursor-pointer group"
                     >
                       <td className="py-3.5 px-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-[#E6F7F5] text-[#00A896] font-bold text-xs flex items-center justify-center shrink-0 border border-[#99E2D8]">
-                            {student.fullName.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="font-bold text-[#0D2137] text-sm group-hover:text-[#00A896] transition-colors">
-                              {student.fullName}
-                            </p>
-                            <p className="text-xs text-[#64748B] font-mono flex items-center gap-1.5">
-                              <span>{student.studentCode}</span>
-                              <span className="text-slate-300">|</span>
-                              <span>{student.phone}</span>
-                            </p>
-                          </div>
+                        <div>
+                          <p className="font-semibold text-[#0D2137] text-sm group-hover:text-[#00A896] transition-colors">
+                            {student.fullName}
+                          </p>
+                          <p className="text-xs text-[#64748B] font-mono flex items-center gap-1.5">
+                            <span>{student.studentCode}</span>
+                            <span className="text-slate-300">|</span>
+                            <span>{student.phone}</span>
+                          </p>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono font-bold text-xs text-[#0D2137]">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800">
-                          {student.activeMembership?.seatCode || "FLEX"}
-                        </span>
+                      <td className="py-3.5 px-4 font-mono font-semibold text-xs text-[#0D2137]">
+                        {student.activeMembership?.seatCode || "FLEX"}
                       </td>
 
                       <td className="py-3.5 px-4 text-xs">
@@ -609,32 +612,16 @@ export default function StudentsDirectoryPage() {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <Badge
-                          variant={
-                            student.status === "ACTIVE"
-                              ? "active"
-                              : student.status === "EXPIRING"
-                              ? "expiring"
-                              : "overdue"
-                          }
-                        >
-                          {student.status === "ACTIVE"
-                            ? "Active"
-                            : student.status === "EXPIRING"
-                            ? "Expiring"
-                            : "Overdue"}
-                        </Badge>
+                        <Badge variant={badgeVariant}>{statusLabel}</Badge>
                       </td>
 
                       <td className="py-3.5 px-4 text-xs tabular-nums font-medium text-slate-700">
                         {student.activeMembership?.endDate ? relEnd.summaryText : "-"}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-xs">
-                        <span className={balance > 0 ? "text-red-600" : "text-emerald-600"}>
-                          {student.activeMembership?.balanceDuePaise !== undefined
-                            ? formatPaise(student.activeMembership.balanceDuePaise)
-                            : formatPaise(rupeesToPaise(balance))}
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-xs">
+                        <span className={balancePaise > 0 ? "text-[#B91C1C]" : "text-[#13633F]"}>
+                          {formatPaise(balancePaise)}
                         </span>
                       </td>
 
@@ -646,7 +633,7 @@ export default function StudentsDirectoryPage() {
                             setSelectedStudent(student);
                             setActiveTab("memberships");
                           }}
-                          className="px-2.5 py-1 rounded bg-[#E6F7F5] text-[#00877A] hover:bg-[#99E2D8]/40 font-semibold text-xs transition-colors cursor-pointer"
+                          className="text-[#008F80] hover:text-[#00796B] hover:underline font-semibold text-xs transition-colors cursor-pointer"
                         >
                           View 360°
                         </button>

@@ -1,0 +1,154 @@
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { appendAuditLog, getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
+import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { authorizeRequest } from "@/lib/auth";
+import { paiseToRupees, rupeesToPaise } from "@/lib/money";
+import type { MembershipPlan, SeatingType } from "@/types";
+
+/**
+ * GET /api/plans - lists tenant membership plan catalogue
+ * POST /api/plans - Owner-only (PLAN_CATALOGUE_MANAGE) creates a new plan
+ * PATCH /api/plans - Owner-only (PLAN_CATALOGUE_MANAGE) updates an existing plan
+ */
+export async function GET(request: Request) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  }
+  const db = await getTenantDatabase(auth.context.tenantId);
+  return NextResponse.json({ success: true, plans: db.plans || [] });
+}
+
+export async function POST(request: Request) {
+  return withRouteMutex(async () => {
+    const auth = await authorizeRequest(request, "PLAN_CATALOGUE_MANAGE");
+    if (!auth.authorized) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    const sec = auth.context;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ success: false, error: "Invalid JSON body." }, { status: 400 });
+    }
+
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const durationDays = typeof body.durationDays === "number" ? Math.round(body.durationDays) : 0;
+    const basePricePaise =
+      typeof body.basePricePaise === "number"
+        ? Math.round(body.basePricePaise)
+        : typeof body.basePrice === "number"
+        ? rupeesToPaise(body.basePrice)
+        : -1;
+    const maxPauseDays =
+      typeof body.maxPauseDays === "number" ? Math.max(0, Math.round(body.maxPauseDays)) : 30;
+    const seatType: SeatingType =
+      body.seatType === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED";
+
+    if (!name || durationDays <= 0 || basePricePaise < 0) {
+      return NextResponse.json(
+        { success: false, error: "Valid plan name, positive durationDays, and non-negative price are required." },
+        { status: 400 }
+      );
+    }
+
+    const db = await getDatabase();
+    const newPlan: MembershipPlan = {
+      id: `plan-${crypto.randomUUID().slice(0, 8)}`,
+      tenantId: sec.tenantId,
+      name,
+      durationDays,
+      basePrice: paiseToRupees(basePricePaise),
+      basePricePaise,
+      shiftId: typeof body.shiftId === "string" ? body.shiftId.trim() || undefined : undefined,
+      shiftName: typeof body.shiftName === "string" ? body.shiftName.trim() || undefined : undefined,
+      seatType,
+      maxPauseDays,
+      popular: Boolean(body.popular),
+    };
+
+    db.plans = [...(db.plans || []), newPlan];
+    appendAuditLog(db, {
+      tenantId: sec.tenantId,
+      actorId: sec.userId,
+      actorName: sec.userName,
+      actorRole: sec.role,
+      action: "PLAN_CATALOGUE_UPDATE",
+      entityType: "TENANT",
+      entityId: newPlan.id,
+      details: `Added plan "${newPlan.name}" (${durationDays} days, ${paiseToRupees(basePricePaise)}, maxPause ${maxPauseDays}d)`,
+      afterState: newPlan as unknown as Record<string, unknown>,
+    });
+    await saveDatabase(db);
+    return NextResponse.json({ success: true, plan: newPlan }, { status: 201 });
+  });
+}
+
+export async function PATCH(request: Request) {
+  return withRouteMutex(async () => {
+    const auth = await authorizeRequest(request, "PLAN_CATALOGUE_MANAGE");
+    if (!auth.authorized) {
+      return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+    }
+    const sec = auth.context;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const planId = typeof body?.id === "string" ? body.id.trim() : "";
+    if (!planId) {
+      return NextResponse.json({ success: false, error: "Plan id is required." }, { status: 400 });
+    }
+
+    const db = await getDatabase();
+    const idx = (db.plans || []).findIndex(
+      (p) => p.id === planId && (!p.tenantId || p.tenantId === sec.tenantId)
+    );
+    if (idx === -1) {
+      return NextResponse.json({ success: false, error: "Plan not found." }, { status: 404 });
+    }
+
+    const before = { ...db.plans[idx] };
+    const nextPricePaise =
+      typeof body?.basePricePaise === "number"
+        ? Math.max(0, Math.round(body.basePricePaise))
+        : typeof body?.basePrice === "number"
+        ? Math.max(0, rupeesToPaise(body.basePrice))
+        : before.basePricePaise ?? rupeesToPaise(before.basePrice);
+
+    const updated: MembershipPlan = {
+      ...before,
+      name: typeof body?.name === "string" && body.name.trim() ? body.name.trim() : before.name,
+      durationDays:
+        typeof body?.durationDays === "number" && body.durationDays > 0
+          ? Math.round(body.durationDays)
+          : before.durationDays,
+      basePricePaise: nextPricePaise,
+      basePrice: paiseToRupees(nextPricePaise),
+      seatType:
+        body?.seatType === "FLEXIBLE" || body?.seatType === "DEDICATED"
+          ? body.seatType
+          : before.seatType,
+      shiftId: typeof body?.shiftId === "string" ? body.shiftId.trim() || undefined : before.shiftId,
+      shiftName:
+        typeof body?.shiftName === "string" ? body.shiftName.trim() || undefined : before.shiftName,
+      maxPauseDays:
+        typeof body?.maxPauseDays === "number"
+          ? Math.max(0, Math.round(body.maxPauseDays))
+          : before.maxPauseDays,
+    };
+
+    db.plans[idx] = updated;
+    appendAuditLog(db, {
+      tenantId: sec.tenantId,
+      actorId: sec.userId,
+      actorName: sec.userName,
+      actorRole: sec.role,
+      action: "PLAN_CATALOGUE_UPDATE",
+      entityType: "TENANT",
+      entityId: updated.id,
+      details: `Updated plan "${updated.name}"`,
+      beforeState: before as unknown as Record<string, unknown>,
+      afterState: updated as unknown as Record<string, unknown>,
+    });
+    await saveDatabase(db);
+    return NextResponse.json({ success: true, plan: updated });
+  });
+}

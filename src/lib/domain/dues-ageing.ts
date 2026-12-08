@@ -8,6 +8,7 @@ import {
 } from "@/lib/i18n/translations";
 
 export type AgeingBucket = "0-7d" | "8-15d" | "16-30d" | "30+d";
+export type StandardAgeingBucket = "0-30d" | "31-60d" | "61-90d" | "90+d";
 
 export interface DuesAgeingItem {
   studentId: string;
@@ -18,12 +19,14 @@ export interface DuesAgeingItem {
   endDate: string;
   daysOverdue: number;
   bucket: AgeingBucket;
+  standardBucket: StandardAgeingBucket;
   balanceDuePaise: number;
 }
 
 export interface DuesAgeingSummary {
   totalDuesPaise: number;
   buckets: Record<AgeingBucket, { count: number; totalPaise: number }>;
+  standardBuckets: Record<StandardAgeingBucket, { count: number; totalPaise: number }>;
   items: DuesAgeingItem[];
 }
 
@@ -46,6 +49,12 @@ export function computeDuesAgeing(
     "16-30d": { count: 0, totalPaise: 0 },
     "30+d": { count: 0, totalPaise: 0 },
   };
+  const standardBuckets: DuesAgeingSummary["standardBuckets"] = {
+    "0-30d": { count: 0, totalPaise: 0 },
+    "31-60d": { count: 0, totalPaise: 0 },
+    "61-90d": { count: 0, totalPaise: 0 },
+    "90+d": { count: 0, totalPaise: 0 },
+  };
 
   const items: DuesAgeingItem[] = [];
   let totalDuesPaise = 0;
@@ -65,8 +74,15 @@ export function computeDuesAgeing(
     else if (daysOverdue > 15) bucket = "16-30d";
     else if (daysOverdue > 7) bucket = "8-15d";
 
+    let standardBucket: StandardAgeingBucket = "0-30d";
+    if (daysOverdue > 90) standardBucket = "90+d";
+    else if (daysOverdue > 60) standardBucket = "61-90d";
+    else if (daysOverdue > 30) standardBucket = "31-60d";
+
     buckets[bucket].count += 1;
     buckets[bucket].totalPaise += duePaise;
+    standardBuckets[standardBucket].count += 1;
+    standardBuckets[standardBucket].totalPaise += duePaise;
     totalDuesPaise += duePaise;
 
     items.push({
@@ -78,6 +94,7 @@ export function computeDuesAgeing(
       endDate: m.endDate,
       daysOverdue,
       bucket,
+      standardBucket,
       balanceDuePaise: duePaise,
     });
   }
@@ -85,7 +102,7 @@ export function computeDuesAgeing(
   // Oldest due first (Section 10 Dues list guideline)
   items.sort((a, b) => b.daysOverdue - a.daysOverdue);
 
-  return { totalDuesPaise, buckets, items };
+  return { totalDuesPaise, buckets, standardBuckets, items };
 }
 
 export function buildDuesReminderWhatsAppUrl(

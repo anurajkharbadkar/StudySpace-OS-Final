@@ -13,7 +13,11 @@ import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
+import {
+  authorizeRequest,
+  assertTenantIsolation,
+  contextHasPermission,
+} from "@/lib/auth";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import type {
   PaymentTransaction,
@@ -210,15 +214,77 @@ export async function POST(request: Request) {
           );
         }
 
-        const todayStr = getIstTodayDate();
-        let baseStartDate = todayStr;
-        if (student.activeMembership?.endDate && student.activeMembership.endDate > todayStr) {
-          baseStartDate = student.activeMembership.endDate;
+        const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
+        const defaultBranch = (db.branches || []).find(
+          (b) => b.tenantId === effectiveTenantId && b.isDefault
+        );
+        const renewalPolicy =
+          (typeof body.renewalStartPolicy === "string" &&
+            (body.renewalStartPolicy === "TODAY" || body.renewalStartPolicy === "OLD_END_DATE")
+            ? body.renewalStartPolicy
+            : undefined) ||
+          defaultBranch?.renewalStartPolicy ||
+          tenantRecord?.renewalStartPolicy ||
+          "TODAY";
+
+        const customFeePaiseInput =
+          typeof body.customFeePaise === "number"
+            ? Math.round(body.customFeePaise)
+            : typeof body.customFee === "number"
+            ? rupeesToPaise(body.customFee)
+            : undefined;
+        const discountPaiseInput =
+          typeof body.discountPaise === "number"
+            ? Math.round(body.discountPaise)
+            : typeof body.discount === "number"
+            ? rupeesToPaise(body.discount)
+            : 0;
+
+        if (
+          (customFeePaiseInput !== undefined || discountPaiseInput > 0) &&
+          !contextHasPermission(context, "PRICE_OVERRIDE")
+        ) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Forbidden: PRICE_OVERRIDE permission is required to edit price or apply discounts.",
+            },
+            { status: 403 }
+          );
         }
 
-        const endCalc = new Date(baseStartDate);
-        endCalc.setDate(endCalc.getDate() + plan.durationDays);
-        const newEndDate = endCalc.toISOString().split("T")[0];
+        const todayStr = getIstTodayDate();
+        let baseStartDate =
+          typeof body.startDate === "string" && body.startDate.trim()
+            ? body.startDate.trim().slice(0, 10)
+            : "";
+
+        if (baseStartDate && baseStartDate < todayStr) {
+          const isOwner =
+            context.canonicalRole === "LIBRARY_OWNER" ||
+            context.canonicalRole === "PLATFORM_ADMIN";
+          if (!isOwner) {
+            return NextResponse.json(
+              { success: false, error: "Forbidden: only Library Owners can back-date renewals." },
+              { status: 403 }
+            );
+          }
+        }
+
+        if (!baseStartDate) {
+          const oldEnd = student.activeMembership?.endDate?.slice(0, 10);
+          if (oldEnd && (oldEnd > todayStr || renewalPolicy === "OLD_END_DATE")) {
+            const nextDay = new Date(`${oldEnd}T00:00:00Z`);
+            nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+            baseStartDate = nextDay.toISOString().slice(0, 10);
+          } else {
+            baseStartDate = todayStr;
+          }
+        }
+
+        const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
+        endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
+        const newEndDate = endCalc.toISOString().slice(0, 10);
 
         const tenantStudentIds = new Set(
           db.students
@@ -264,8 +330,31 @@ export async function POST(request: Request) {
           );
         }
 
-        const feePaise = plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
-        balanceRemainingPaise = Math.max(0, feePaise - amountPaiseToPay);
+        const catalogFeePaise = plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
+        const baseFeePaise =
+          customFeePaiseInput !== undefined && customFeePaiseInput >= 0
+            ? customFeePaiseInput
+            : catalogFeePaise;
+        const clampedDiscountPaise = Math.max(0, Math.min(baseFeePaise, discountPaiseInput));
+        const feePaise = Math.max(0, baseFeePaise - clampedDiscountPaise);
+        const priorDuesPaise = student.activeMembership
+          ? Math.max(
+              0,
+              student.activeMembership.balanceDuePaise ??
+                rupeesToPaise(student.activeMembership.balanceDue || 0)
+            )
+          : 0;
+        const totalPayablePaise = feePaise + priorDuesPaise;
+        if (body.strictOverpaymentCheck === true && amountPaiseToPay > totalPayablePaise) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Payment (${paiseToRupees(amountPaiseToPay)}) cannot exceed total payable (${paiseToRupees(totalPayablePaise)}).`,
+            },
+            { status: 400 }
+          );
+        }
+        balanceRemainingPaise = Math.max(0, totalPayablePaise - amountPaiseToPay);
         balanceRemaining = paiseToRupees(balanceRemainingPaise);
 
         if (student.activeMembership) {
@@ -325,6 +414,19 @@ export async function POST(request: Request) {
           const currentBalancePaise =
             student.activeMembership.balanceDuePaise ??
             rupeesToPaise(student.activeMembership.balanceDue || 0);
+          if (
+            body.strictOverpaymentCheck === true &&
+            currentBalancePaise > 0 &&
+            amountPaiseToPay > currentBalancePaise
+          ) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: "Payment amount cannot exceed pending dues.",
+              },
+              { status: 400 }
+            );
+          }
           balanceRemainingPaise = Math.max(0, currentBalancePaise - amountPaiseToPay);
           balanceRemaining = paiseToRupees(balanceRemainingPaise);
 

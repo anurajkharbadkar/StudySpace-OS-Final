@@ -23,6 +23,7 @@ import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { Button } from "@/components/ui/Button";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
@@ -270,14 +271,10 @@ export default function PaymentsPage() {
             <CsvActionIcon onExport={() => exportCsv("payments")} />
           )}
 
-          <button
-            type="button"
-            onClick={handleOpenClosingModal}
-            className="min-h-[34px] inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-          >
+          <Button onClick={handleOpenClosingModal}>
             <Lock className="w-3.5 h-3.5" />
             <span>Perform Daily Cash Closing</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -290,17 +287,12 @@ export default function PaymentsPage() {
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              dailyClosingMeta?.alreadyClosed ? "bg-emerald-500" : "bg-amber-500"
-            }`}
-          />
           <span className="truncate font-medium">
             {dailyClosingMeta?.alreadyClosed ? (
-              "Today's closing: Done"
+              <span className="text-[#047857] font-semibold">Today&apos;s closing: Done</span>
             ) : (
               <>
-                Today&apos;s closing: Not done
+                <span className="text-[#B45309] font-semibold">Today&apos;s closing: Not done</span>
                 {!isBlindMode && (
                   <span className="inline-flex items-center gap-2 font-mono tabular-nums text-[#0D2137] font-semibold ml-2">
                     <span
@@ -500,13 +492,25 @@ export default function PaymentsPage() {
                             avatarText=""
                             title={p.studentName}
                             status={
-                              duePaise > 0 ? { tone: "warn", label: "Partial" } : null
+                              duePaise > 0
+                                ? { tone: "warn", label: "Partial" }
+                                : {
+                                    tone:
+                                      p.method === "CASH"
+                                        ? "ok"
+                                        : p.method === "UPI"
+                                          ? "teal"
+                                          : p.method === "BANK_TRANSFER"
+                                            ? "violet"
+                                            : "neutral",
+                                    label: formatPaymentMethodLabel(p.method),
+                                  }
                             }
-                            context={[
-                              p.receiptNo,
-                              formatPaymentMethodLabel(p.method),
-                              timeStr,
-                            ]}
+                            context={
+                              duePaise > 0
+                                ? [p.receiptNo, formatPaymentMethodLabel(p.method), timeStr]
+                                : [p.receiptNo, timeStr]
+                            }
                             keyMetric={formatPaise(amtPaise)}
                             keyTone="default"
                             subNote={
