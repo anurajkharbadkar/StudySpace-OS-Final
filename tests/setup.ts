@@ -1,5 +1,5 @@
 import { beforeEach, afterEach } from 'vitest';
-import * as mockSeedData from '@/lib/mock-data';
+import * as mockSeedData from './fixtures/mock-data';
 import { getDatabase, saveDatabase, resetDatabase } from '@/lib/db';
 
 (globalThis as { __STUDYSPACE_TEST_SEED__?: typeof mockSeedData }).__STUDYSPACE_TEST_SEED__ =

@@ -133,16 +133,19 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
 
     fireEvent.click(screen.getByTestId("switch-operator"));
 
-    await waitFor(() => {
-      // Petty cash Expenses remains accessible via EXPENSE_CREATE, while Reports & Settings are hidden
-      expect(screen.getByRole("link", { name: /^Expenses$/i })).toBeDefined();
-      expect(screen.queryByRole("link", { name: /^Reports & Exports$/i })).toBeNull();
-      expect(screen.queryByRole("link", { name: /^Settings & Roles$/i })).toBeNull();
-      // Money tiles (Collection today / Dues outstanding) are absent for Front Desk (no locked placeholders)
-      expect(screen.queryByText(/Collection today/i)).toBeNull();
-      expect(screen.queryByText(/Dues outstanding/i)).toBeNull();
-      expect(screen.getByText(/Live now/i)).toBeDefined();
-    });
+    await waitFor(
+      () => {
+        // Petty cash Expenses remains accessible via EXPENSE_CREATE, while Reports & Settings are hidden
+        expect(screen.getByRole("link", { name: /^Expenses$/i })).toBeDefined();
+        expect(screen.queryByRole("link", { name: /^Reports & Exports$/i })).toBeNull();
+        expect(screen.queryByRole("link", { name: /^Settings & Roles$/i })).toBeNull();
+        // Money tiles (Collection today / Dues outstanding) are absent for Front Desk (no locked placeholders)
+        expect(screen.queryByText(/Collection today/i)).toBeNull();
+        expect(screen.queryByText(/Dues outstanding/i)).toBeNull();
+        expect(screen.getByText(/Live now/i)).toBeDefined();
+      },
+      { timeout: 4000 }
+    );
 
     // Verify Receptionist (no REFUND_ISSUE) cannot see Refund Deposit
     const viewButtons = await screen.findAllByRole("button", { name: /View 360°/i });

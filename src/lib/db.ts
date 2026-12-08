@@ -6,6 +6,7 @@ import type {
   ActiveSession,
   ActiveMembership,
   AuditLog,
+  Branch,
   DailyClosing,
   Expense,
   IdempotencyRecord,
@@ -15,21 +16,10 @@ import type {
   Seat,
   Shift,
   Student,
+  Tenant,
+  User,
   AttendanceRecord,
 } from "@/types";
-import {
-  SHIFTS,
-  PLANS,
-  INITIAL_SEATS,
-  INITIAL_STUDENTS,
-  INITIAL_ATTENDANCE,
-  INITIAL_PAYMENTS,
-  INITIAL_DAILY_CLOSINGS,
-  INITIAL_TENANTS,
-  INITIAL_USERS,
-  INITIAL_EXPENSES,
-  INITIAL_AUDIT_LOGS,
-} from "./mock-data";
 import { rupeesToPaise, paiseToRupees } from "./money";
 import { backfillDefaultBranches } from "./domain/reconciliation";
 import {
@@ -286,16 +276,40 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
 }
 
 /**
- * Generates fresh pristine initial database records.
+ * Generates initial database records for automated tests from `__STUDYSPACE_TEST_SEED__`.
+ * Outside tests, no mock data is bundled in application code; returns clean database instead.
  */
 export function createInitialDatabase(): StudySpaceDatabase {
-  const activeMemberships = INITIAL_STUDENTS
+  const isTestEnv = process.env.VITEST === "true" || process.env.NODE_ENV === "test";
+  const testSeed = (
+    globalThis as {
+      __STUDYSPACE_TEST_SEED__?: {
+        SHIFTS: Shift[];
+        PLANS: MembershipPlan[];
+        INITIAL_SEATS: Seat[];
+        INITIAL_STUDENTS: Student[];
+        INITIAL_ATTENDANCE: AttendanceRecord[];
+        INITIAL_PAYMENTS: PaymentTransaction[];
+        INITIAL_DAILY_CLOSINGS: DailyClosing[];
+        INITIAL_TENANTS: Tenant[];
+        INITIAL_USERS: User[];
+        INITIAL_EXPENSES: Expense[];
+        INITIAL_AUDIT_LOGS: AuditLog[];
+      };
+    }
+  ).__STUDYSPACE_TEST_SEED__;
+
+  if (!isTestEnv || !testSeed) {
+    return createCleanProductionDatabase();
+  }
+
+  const activeMemberships = testSeed.INITIAL_STUDENTS
     .map((s) => s.activeMembership)
     .filter((m): m is NonNullable<typeof m> => Boolean(m));
 
   const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
-  const activeSessions: ActiveSession[] = INITIAL_ATTENDANCE
+  const activeSessions: ActiveSession[] = testSeed.INITIAL_ATTENDANCE
     .filter((a) => a.type === "CHECK_IN")
     .map((a) => ({
       tenantId: "tenant-apex",
@@ -313,21 +327,21 @@ export function createInitialDatabase(): StudySpaceDatabase {
     }));
 
   const raw: StudySpaceDatabase = {
-    tenants: JSON.parse(JSON.stringify(INITIAL_TENANTS)),
+    tenants: JSON.parse(JSON.stringify(testSeed.INITIAL_TENANTS)),
     leads: [],
-    users: JSON.parse(JSON.stringify(INITIAL_USERS)),
-    seats: JSON.parse(JSON.stringify(INITIAL_SEATS)),
-    students: JSON.parse(JSON.stringify(INITIAL_STUDENTS)),
+    users: JSON.parse(JSON.stringify(testSeed.INITIAL_USERS)),
+    seats: JSON.parse(JSON.stringify(testSeed.INITIAL_SEATS)),
+    students: JSON.parse(JSON.stringify(testSeed.INITIAL_STUDENTS)),
     memberships: JSON.parse(JSON.stringify(activeMemberships)),
-    attendances: JSON.parse(JSON.stringify(INITIAL_ATTENDANCE)),
-    attendance: JSON.parse(JSON.stringify(INITIAL_ATTENDANCE)),
-    payments: JSON.parse(JSON.stringify(INITIAL_PAYMENTS)),
+    attendances: JSON.parse(JSON.stringify(testSeed.INITIAL_ATTENDANCE)),
+    attendance: JSON.parse(JSON.stringify(testSeed.INITIAL_ATTENDANCE)),
+    payments: JSON.parse(JSON.stringify(testSeed.INITIAL_PAYMENTS)),
     activeSessions: JSON.parse(JSON.stringify(activeSessions)),
-    dailyClosings: JSON.parse(JSON.stringify(INITIAL_DAILY_CLOSINGS)),
-    shifts: JSON.parse(JSON.stringify(SHIFTS)),
-    plans: JSON.parse(JSON.stringify(PLANS)),
-    expenses: JSON.parse(JSON.stringify(INITIAL_EXPENSES)),
-    auditLogs: JSON.parse(JSON.stringify(INITIAL_AUDIT_LOGS)),
+    dailyClosings: JSON.parse(JSON.stringify(testSeed.INITIAL_DAILY_CLOSINGS)),
+    shifts: JSON.parse(JSON.stringify(testSeed.SHIFTS)),
+    plans: JSON.parse(JSON.stringify(testSeed.PLANS)),
+    expenses: JSON.parse(JSON.stringify(testSeed.INITIAL_EXPENSES)),
+    auditLogs: JSON.parse(JSON.stringify(testSeed.INITIAL_AUDIT_LOGS)),
     seatAssignments: [],
     pauseRecords: [],
     idempotencyRecords: [],
@@ -495,10 +509,7 @@ async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
       memoryCache = normalized;
       return normalized;
     }
-    const initial =
-      process.env.SEED_MOCK_DATA === "true"
-        ? createInitialDatabase()
-        : createCleanProductionDatabase();
+    const initial = createCleanProductionDatabase();
     await saveDatabaseToPrisma(initial);
     memoryCache = initial;
     return initial;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { StudySpaceProvider, useStudySpace } from '@/context/StudySpaceContext';
-import { INITIAL_STUDENTS, INITIAL_SEATS, INITIAL_ATTENDANCE, INITIAL_PAYMENTS, INITIAL_DAILY_CLOSINGS, SHIFTS, PLANS } from '@/lib/mock-data';
+import { INITIAL_STUDENTS, INITIAL_SEATS, INITIAL_ATTENDANCE, INITIAL_PAYMENTS, INITIAL_DAILY_CLOSINGS, SHIFTS, PLANS } from '../fixtures/mock-data';
 
 export const STORAGE_KEY = 'studyspace_os_state_v1';
 

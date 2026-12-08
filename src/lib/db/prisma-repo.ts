@@ -8,9 +8,13 @@ import type {
   Branch,
   CashDenominations,
   ConsentRecord,
+  DailyBranchSummary,
   DailyClosing,
   Expense,
   ExpenseCategory,
+  FocusEvent,
+  FocusRuleId,
+  FocusRulesConfig,
   IdempotencyRecord,
   LeadRequest,
   Locker,
@@ -35,6 +39,7 @@ import type {
   StudySpaceDatabase,
   Tenant,
   User,
+  UserDashboardPrefs,
   UserRole,
   WaitlistEntry,
   WaitlistStatus,
@@ -101,7 +106,9 @@ type TableName =
   | "seatAssignments"
   | "pauseRecords"
   | "activeSessions"
-  | "counters";
+  | "counters"
+  | "dailySummaries"
+  | "focusEvents";
 
 type TableSnapshot = Record<TableName, Map<string, string>>;
 
@@ -130,6 +137,8 @@ function createEmptySnapshot(): TableSnapshot {
     pauseRecords: new Map(),
     activeSessions: new Map(),
     counters: new Map(),
+    dailySummaries: new Map(),
+    focusEvents: new Map(),
   };
 }
 
@@ -277,6 +286,7 @@ function buildUserPayload(u: User) {
     permissionOverridesJson: JSON.stringify(u.permissionOverrides ?? {}),
     isActive: u.status !== "INACTIVE",
     tokenVersion: u.tokenVersion ?? 0,
+    dashboardPrefsJson: JSON.stringify(u.dashboardPrefs ?? {}),
   };
 }
 
@@ -297,6 +307,8 @@ function buildBranchPayload(b: Branch) {
     gracePeriodDays: b.gracePeriodDays ?? 3,
     expiringWindowDays: b.expiringWindowDays ?? 7,
     seatHoldMinutes: b.seatHoldMinutes ?? 10,
+    dailyClosingCutoffTime: b.dailyClosingCutoffTime || "22:00",
+    focusRulesConfigJson: JSON.stringify(b.focusRulesConfig ?? {}),
     refundPolicy: b.refundPolicy || "",
     isDefault: Boolean(b.isDefault),
     isActive: b.isActive !== false,
@@ -708,7 +720,35 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     counterRows,
     seatAssignmentRows,
     pauseRecordRows,
-    activeSessionRows;
+    activeSessionRows,
+    dailySummaryRows: Array<{
+      id: string;
+      tenantId: string;
+      branchId: string | null;
+      businessDate: string;
+      totalCollectionPaise: number;
+      cashPaise: number;
+      upiPaise: number;
+      cardPaise: number;
+      bankPaise: number;
+      expensesPaise: number;
+      activeStudentsCount: number;
+      checkInsCount: number;
+      occupiedSeatsCount: number;
+      totalSeatsCount: number;
+      occupancyPercent: number;
+      updatedAt: Date | string;
+    }> = [],
+    focusEventRows: Array<{
+      id: string;
+      tenantId: string;
+      branchId: string | null;
+      userId: string;
+      ruleId: string;
+      eventType: string;
+      countAtTime: number;
+      createdAt: Date | string;
+    }> = [];
 
   if (canUseSingleSnapshotQuery) {
     type RawBundle = Record<string, unknown[]>;
@@ -763,6 +803,20 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     seatAssignmentRows = snap.seatAssignments ?? [];
     pauseRecordRows = snap.pauseRecords ?? [];
     activeSessionRows = snap.activeSessions ?? [];
+    try {
+      const optRows = await prisma.$queryRaw<
+        Array<{ summaries: typeof dailySummaryRows; events: typeof focusEventRows }>
+      >`
+        SELECT
+          COALESCE((SELECT json_agg(ds ORDER BY ds."businessDate" DESC) FROM "DailyBranchSummary" ds), '[]'::json) AS summaries,
+          COALESCE((SELECT json_agg(fe ORDER BY fe."createdAt" DESC) FROM "FocusEvent" fe), '[]'::json) AS events
+      `;
+      dailySummaryRows = optRows[0]?.summaries ?? [];
+      focusEventRows = optRows[0]?.events ?? [];
+    } catch {
+      dailySummaryRows = [];
+      focusEventRows = [];
+    }
   } else {
     [
       tenantRows,
@@ -863,6 +917,13 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         : {}),
       ...(row.passwordHash ? { passwordHash: row.passwordHash } : {}),
       tokenVersion: row.tokenVersion ?? 0,
+      ...(safeParseJsonRecord((row as { dashboardPrefsJson?: string }).dashboardPrefsJson)
+        ? {
+            dashboardPrefs: safeParseJsonRecord(
+              (row as { dashboardPrefsJson?: string }).dashboardPrefsJson
+            ) as UserDashboardPrefs,
+          }
+        : {}),
       status: row.isActive ? "ACTIVE" : "INACTIVE",
     };
     nextSnapshot.users.set(u.id, canonicalString(buildUserPayload(u)));
@@ -889,6 +950,16 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       gracePeriodDays: row.gracePeriodDays,
       expiringWindowDays: row.expiringWindowDays,
       seatHoldMinutes: row.seatHoldMinutes,
+      ...((row as { dailyClosingCutoffTime?: string }).dailyClosingCutoffTime
+        ? { dailyClosingCutoffTime: (row as { dailyClosingCutoffTime?: string }).dailyClosingCutoffTime }
+        : {}),
+      ...(safeParseJsonRecord((row as { focusRulesConfigJson?: string }).focusRulesConfigJson)
+        ? {
+            focusRulesConfig: safeParseJsonRecord(
+              (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
+            ) as FocusRulesConfig,
+          }
+        : {}),
       ...(row.refundPolicy ? { refundPolicy: row.refundPolicy } : {}),
       isDefault: row.isDefault,
       isActive: row.isActive,
@@ -1381,6 +1452,80 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     return as;
   });
 
+  const dailySummaries: DailyBranchSummary[] = dailySummaryRows.map((row) => {
+    const summary: DailyBranchSummary = {
+      id: row.id,
+      tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
+      businessDate: row.businessDate,
+      totalCollectionPaise: row.totalCollectionPaise ?? 0,
+      cashPaise: row.cashPaise ?? 0,
+      upiPaise: row.upiPaise ?? 0,
+      cardPaise: row.cardPaise ?? 0,
+      bankPaise: row.bankPaise ?? 0,
+      expensesPaise: row.expensesPaise ?? 0,
+      activeStudentsCount: row.activeStudentsCount ?? 0,
+      checkInsCount: row.checkInsCount ?? 0,
+      occupiedSeatsCount: row.occupiedSeatsCount ?? 0,
+      totalSeatsCount: row.totalSeatsCount ?? 0,
+      occupancyPercent: row.occupancyPercent ?? 0,
+      updatedAt: toIsoString(row.updatedAt),
+    };
+    nextSnapshot.dailySummaries.set(
+      summary.id,
+      canonicalString({
+        id: summary.id,
+        tenantId: summary.tenantId,
+        branchId: summary.branchId ?? null,
+        businessDate: summary.businessDate,
+        totalCollectionPaise: summary.totalCollectionPaise,
+        cashPaise: summary.cashPaise,
+        upiPaise: summary.upiPaise,
+        cardPaise: summary.cardPaise,
+        bankPaise: summary.bankPaise,
+        expensesPaise: summary.expensesPaise,
+        activeStudentsCount: summary.activeStudentsCount,
+        checkInsCount: summary.checkInsCount,
+        occupiedSeatsCount: summary.occupiedSeatsCount,
+        totalSeatsCount: summary.totalSeatsCount,
+        occupancyPercent: summary.occupancyPercent,
+      })
+    );
+    return summary;
+  });
+
+  const focusEvents: FocusEvent[] = focusEventRows.map((row) => {
+    const evt: FocusEvent = {
+      id: row.id,
+      tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
+      userId: row.userId,
+      ruleId: row.ruleId as FocusRuleId,
+      eventType:
+        row.eventType === "VIEWED" ||
+        row.eventType === "SNOOZED" ||
+        row.eventType === "DISMISSED"
+          ? row.eventType
+          : "ACTIONED",
+      countAtTime: row.countAtTime ?? 0,
+      createdAt: toIsoString(row.createdAt),
+    };
+    nextSnapshot.focusEvents.set(
+      evt.id,
+      canonicalString({
+        id: evt.id,
+        tenantId: evt.tenantId,
+        branchId: evt.branchId ?? null,
+        userId: evt.userId,
+        ruleId: evt.ruleId,
+        eventType: evt.eventType,
+        countAtTime: evt.countAtTime,
+        createdAt: toDateOrNow(evt.createdAt),
+      })
+    );
+    return evt;
+  });
+
   baselineSnapshot = nextSnapshot;
   hasLoadedBaseline = true;
   confirmedEmptyDb = false;
@@ -1408,6 +1553,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     expenses,
     auditLogs,
     pauseRecords,
+    dailySummaries,
+    focusEvents,
     idempotencyRecords,
     counters,
     lastUpdated: new Date().toISOString(),
@@ -1637,6 +1784,39 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     }
   }
 
+  const dailySummaryPayloads = (data.dailySummaries ?? [])
+    .filter((ds) => validTenantIds.has(ds.tenantId))
+    .map((ds) => ({
+      id: ds.id,
+      tenantId: ds.tenantId,
+      branchId: ds.branchId ?? null,
+      businessDate: ds.businessDate,
+      totalCollectionPaise: ds.totalCollectionPaise ?? 0,
+      cashPaise: ds.cashPaise ?? 0,
+      upiPaise: ds.upiPaise ?? 0,
+      cardPaise: ds.cardPaise ?? 0,
+      bankPaise: ds.bankPaise ?? 0,
+      expensesPaise: ds.expensesPaise ?? 0,
+      activeStudentsCount: ds.activeStudentsCount ?? 0,
+      checkInsCount: ds.checkInsCount ?? 0,
+      occupiedSeatsCount: ds.occupiedSeatsCount ?? 0,
+      totalSeatsCount: ds.totalSeatsCount ?? 0,
+      occupancyPercent: ds.occupancyPercent ?? 0,
+    }));
+
+  const focusEventPayloads = (data.focusEvents ?? [])
+    .filter((fe) => validTenantIds.has(fe.tenantId))
+    .map((fe) => ({
+      id: fe.id,
+      tenantId: fe.tenantId,
+      branchId: fe.branchId ?? null,
+      userId: fe.userId,
+      ruleId: fe.ruleId,
+      eventType: fe.eventType,
+      countAtTime: fe.countAtTime ?? 0,
+      createdAt: toDateOrNow(fe.createdAt),
+    }));
+
   const nextSnapshot = createEmptySnapshot();
 
   const dTenants = diffTable(tenantPayloads, baselineSnapshot.tenants);
@@ -1662,6 +1842,8 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   const dSeatAssignments = diffTable(seatAssignmentPayloads, baselineSnapshot.seatAssignments);
   const dPauseRecords = diffTable(pauseRecordPayloads, baselineSnapshot.pauseRecords);
   const dActiveSessions = diffTable(activeSessionPayloads, baselineSnapshot.activeSessions);
+  const dDailySummaries = diffTable(dailySummaryPayloads, baselineSnapshot.dailySummaries);
+  const dFocusEvents = diffTable(focusEventPayloads, baselineSnapshot.focusEvents);
 
   nextSnapshot.tenants = dTenants.nextMap;
   nextSnapshot.users = dUsers.nextMap;
@@ -1686,6 +1868,8 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   nextSnapshot.seatAssignments = dSeatAssignments.nextMap;
   nextSnapshot.pauseRecords = dPauseRecords.nextMap;
   nextSnapshot.activeSessions = dActiveSessions.nextMap;
+  nextSnapshot.dailySummaries = dDailySummaries.nextMap;
+  nextSnapshot.focusEvents = dFocusEvents.nextMap;
 
   const hasChanges = [
     dTenants,
@@ -1711,6 +1895,8 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     dSeatAssignments,
     dPauseRecords,
     dActiveSessions,
+    dDailySummaries,
+    dFocusEvents,
   ].some(
     (d) => d.toDelete.length > 0 || d.toCreate.length > 0 || d.toUpsert.length > 0
   );
@@ -1725,6 +1911,18 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   await prisma.$transaction(
     async (tx: Prisma.TransactionClient) => {
       // 1. Delete children before parents
+      if (dFocusEvents.toDelete.length > 0 && "focusEvent" in tx && tx.focusEvent) {
+        await tx.focusEvent.deleteMany({ where: { id: { in: dFocusEvents.toDelete } } });
+      }
+      if (
+        dDailySummaries.toDelete.length > 0 &&
+        "dailyBranchSummary" in tx &&
+        tx.dailyBranchSummary
+      ) {
+        await tx.dailyBranchSummary.deleteMany({
+          where: { id: { in: dDailySummaries.toDelete } },
+        });
+      }
       if (dActiveSessions.toDelete.length > 0) {
         await tx.activeSession.deleteMany({ where: { id: { in: dActiveSessions.toDelete } } });
       }
@@ -1822,6 +2020,28 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     },
     { maxWait: 10000, timeout: 30000 }
   );
+
+  // Sync optional dashboard tables outside main transaction so unpushed DBs never abort core writes
+  try {
+    if ("dailyBranchSummary" in prisma && prisma.dailyBranchSummary) {
+      if (dDailySummaries.toDelete.length > 0) {
+        await prisma.dailyBranchSummary.deleteMany({
+          where: { id: { in: dDailySummaries.toDelete } },
+        });
+      }
+      await applyDiffWrites(prisma.dailyBranchSummary as never, dDailySummaries);
+    }
+    if ("focusEvent" in prisma && prisma.focusEvent) {
+      if (dFocusEvents.toDelete.length > 0) {
+        await prisma.focusEvent.deleteMany({
+          where: { id: { in: dFocusEvents.toDelete } },
+        });
+      }
+      await applyDiffWrites(prisma.focusEvent as never, dFocusEvents);
+    }
+  } catch {
+    // Ignored when Dashboard tables are not yet pushed in an external DB
+  }
 
   baselineSnapshot = nextSnapshot;
   hasLoadedBaseline = true;

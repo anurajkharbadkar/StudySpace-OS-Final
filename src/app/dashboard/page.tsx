@@ -132,6 +132,8 @@ export default function DashboardPage() {
   const [showQuickActions, setShowQuickActions] = useState(false);
 
   const mountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+  const prevScopeRef = useRef({ tenantId: currentTenantId, role: currentRole });
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -141,6 +143,7 @@ export default function DashboardPage() {
 
   const fetchDashboard = useCallback(
     async (opts?: { silent?: boolean; rangeOverride?: DashboardRange; trendOverride?: "attendance" | "collection" }) => {
+      const reqSeq = ++requestSeqRef.current;
       if (!opts?.silent) {
         setIsLoading((prev) => (dashboard ? prev : true));
       }
@@ -180,17 +183,17 @@ export default function DashboardPage() {
         ) {
           throw new Error("Invalid dashboard response shape");
         }
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || reqSeq !== requestSeqRef.current) return;
         setDashboard(payload);
         setRefreshError(null);
         const now = Date.now();
         setFetchedAtMs(now);
         setClockMs(now);
       } catch (err) {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || reqSeq !== requestSeqRef.current) return;
         setRefreshError((err as Error).message || "Could not refresh live data.");
       } finally {
-        if (mountedRef.current) {
+        if (mountedRef.current && reqSeq === requestSeqRef.current) {
           setIsLoading(false);
         }
       }
@@ -209,6 +212,14 @@ export default function DashboardPage() {
 
   // Initial load + reload when branch/range/trendMetric/role changes
   useEffect(() => {
+    const scopeChanged =
+      prevScopeRef.current.tenantId !== currentTenantId ||
+      prevScopeRef.current.role !== currentRole;
+    prevScopeRef.current = { tenantId: currentTenantId, role: currentRole };
+    if (scopeChanged) {
+      setDashboard(null);
+      setIsLoading(true);
+    }
     void fetchDashboard();
   }, [currentBranchId, selectedRange, trendMetric, currentRole, currentTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
