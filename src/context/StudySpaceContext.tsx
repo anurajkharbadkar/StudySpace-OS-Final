@@ -56,6 +56,10 @@ export interface ToastNotification {
   id: string;
   message: string;
   type: "success" | "error" | "warning" | "info";
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 export type ActionPromise<T extends object> = Promise<T> & T;
@@ -164,7 +168,11 @@ export interface StudySpaceContextType {
 
   // Toast & Notifications
   toast: ToastNotification | null;
-  showToast: (message: string, type?: "success" | "error" | "warning" | "info") => void;
+  showToast: (
+    message: string,
+    type?: "success" | "error" | "warning" | "info",
+    action?: { label: string; onClick: () => void }
+  ) => void;
   clearToast: () => void;
   lastError: { title: string; message: string; timestamp: number } | null;
   clearLastError: () => void;
@@ -379,12 +387,16 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const mutationEpochRef = useRef<number>(0);
 
-  const showToast = (message: string, type: "success" | "error" | "warning" | "info" = "info") => {
+  const showToast = (
+    message: string,
+    type: "success" | "error" | "warning" | "info" = "info",
+    action?: { label: string; onClick: () => void }
+  ) => {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-    setToast({ id: `toast-${Date.now()}`, message, type });
+    setToast({ id: `toast-${Date.now()}`, message, type, action });
     toastTimeoutRef.current = setTimeout(() => {
       setToast(null);
-    }, 4000);
+    }, action ? 6500 : 4000);
   };
 
   const clearToast = () => setToast(null);

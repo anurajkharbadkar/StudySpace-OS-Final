@@ -237,7 +237,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                   <button
                     key={s.id}
                     onClick={() => {
-                      router.push(`/students?search=${encodeURIComponent(s.fullName)}`);
+                      router.push(`/students/${encodeURIComponent(s.id)}`);
                       onClose();
                     }}
                     className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-[#E6F7F5]/60 hover:text-[#00877A] group transition-colors"

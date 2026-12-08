@@ -3,13 +3,14 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, Lock, Mail, AlertTriangle, ArrowRight } from "lucide-react";
+import { Building2, Lock, Mail, AlertTriangle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [tenantCode, setTenantCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,16 +109,28 @@ export default function LoginPage() {
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="login-password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-[44px] pl-9 pr-12 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
               />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-slate-500 hover:text-[#0D2137] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
 

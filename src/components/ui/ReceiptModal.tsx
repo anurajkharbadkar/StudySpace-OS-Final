@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Printer, X, CheckCircle2, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { Printer, X, CheckCircle2, MessageCircle, User } from "lucide-react";
 import { PaymentTransaction } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { buildReceiptWhatsAppLink } from "@/lib/whatsapp";
@@ -219,6 +220,16 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
             <Printer className="w-4 h-4 shrink-0" />
             <span>Print 80mm Receipt</span>
           </button>
+          {receipt.studentId && (
+            <Link
+              href={`/students/${encodeURIComponent(receipt.studentId)}`}
+              onClick={onClose}
+              className="py-2.5 px-3 rounded-xl border border-[#CBD5E1] text-[#0D2137] hover:bg-[#F1F5F9] font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <User className="w-4 h-4 shrink-0" />
+              <span>Profile</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={onClose}

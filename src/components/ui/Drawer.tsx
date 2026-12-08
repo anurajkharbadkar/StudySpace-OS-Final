@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 
 interface DrawerProps {
   isOpen: boolean;
@@ -10,6 +10,7 @@ interface DrawerProps {
   subtitle?: string;
   children: React.ReactNode;
   width?: string;
+  mobileMode?: "sheet" | "fullscreen";
 }
 
 export function Drawer({
@@ -19,6 +20,7 @@ export function Drawer({
   subtitle,
   children,
   width = "max-w-xl",
+  mobileMode = "sheet",
 }: DrawerProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(false);
@@ -115,6 +117,7 @@ export function Drawer({
   }, [isDragging, endDrag]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    if (mobileMode === "fullscreen") return;
     // Bottom sheet drag applies on mobile (< 640px)
     if (typeof window !== "undefined" && window.innerWidth >= 640) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -136,47 +139,77 @@ export function Drawer({
         }`}
       />
 
-      {/* Mobile: Bottom Sheet | Desktop (sm+): Right Side Drawer */}
-      <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto flex items-end sm:items-stretch justify-center sm:justify-end sm:pl-10 max-w-full pointer-events-none">
+      {/* Mobile: Bottom Sheet or Fullscreen | Desktop (sm+): Right Side Drawer */}
+      <div
+        className={`fixed max-w-full pointer-events-none flex ${
+          mobileMode === "fullscreen"
+            ? "inset-0 items-stretch justify-stretch sm:inset-y-0 sm:right-0 sm:left-auto sm:justify-end sm:pl-10"
+            : "inset-x-0 bottom-0 items-end justify-center sm:inset-y-0 sm:right-0 sm:left-auto sm:items-stretch sm:justify-end sm:pl-10"
+        }`}
+      >
         <div
           style={
-            isDragging || dragOffsetY !== 0
+            mobileMode === "sheet" && (isDragging || dragOffsetY !== 0)
               ? { transform: `translateY(${dragOffsetY}px)` }
               : undefined
           }
-          className={`pointer-events-auto w-full sm:w-screen ${width} bg-white dark:bg-slate-900 shadow-2xl flex flex-col max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-2xl sm:rounded-t-none sm:rounded-l-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0 ${
+          className={`pointer-events-auto w-full sm:w-screen ${width} bg-white dark:bg-slate-900 shadow-2xl flex flex-col ${
+            mobileMode === "fullscreen"
+              ? "h-dvh max-h-dvh rounded-none sm:h-full sm:rounded-l-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
+              : "max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-2xl sm:rounded-t-none sm:rounded-l-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
+          } ${
             isDragging
               ? "transition-none"
               : "transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
           } ${
             isVisible
-              ? "translate-y-0 sm:translate-x-0"
+              ? "translate-y-0 translate-x-0"
+              : mobileMode === "fullscreen"
+              ? "translate-x-full"
               : "translate-y-full sm:translate-y-0 sm:translate-x-full"
           }`}
         >
-          {/* Center Drag Handle + Header (Slide smoothly to dismiss on mobile; X button only on desktop) */}
+          {/* Header (Slide-to-dismiss on sheet mode; Back button on mobile fullscreen mode; X on desktop) */}
           <div
             onPointerDown={handlePointerDown}
-            className="touch-none select-none px-4 sm:px-6 pt-2.5 sm:pt-4 pb-3.5 sm:pb-4 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 rounded-t-2xl sm:rounded-tl-2xl sm:rounded-tr-none cursor-grab active:cursor-grabbing sm:cursor-default"
+            className={`select-none px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 sm:rounded-tl-2xl sm:rounded-tr-none ${
+              mobileMode === "fullscreen"
+                ? "py-3 sm:py-4 rounded-none"
+                : "touch-none pt-2.5 sm:pt-4 pb-3.5 sm:pb-4 rounded-t-2xl cursor-grab active:cursor-grabbing sm:cursor-default"
+            }`}
           >
-            {/* Center Handle Pill (Mobile) */}
-            <div className="sm:hidden flex justify-center pb-2.5">
-              <span
-                aria-hidden="true"
-                className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700"
-              />
-            </div>
+            {/* Center Handle Pill (Mobile sheet mode only) */}
+            {mobileMode === "sheet" && (
+              <div className="sm:hidden flex justify-center pb-2.5">
+                <span
+                  aria-hidden="true"
+                  className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700"
+                />
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-base sm:text-lg font-bold text-[#0D2137] dark:text-slate-100 truncate">
-                  {title}
-                </h2>
-                {subtitle && (
-                  <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
-                    {subtitle}
-                  </p>
+              <div className="flex items-center gap-2 min-w-0">
+                {mobileMode === "fullscreen" && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Back"
+                    className="sm:hidden min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center rounded-lg text-[#475569] hover:text-[#0D2137] hover:bg-[#E2E8F0] dark:text-slate-300 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
                 )}
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-lg font-bold text-[#0D2137] dark:text-slate-100 truncate">
+                    {title}
+                  </h2>
+                  {subtitle && (
+                    <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
               </div>
               <button
                 type="button"

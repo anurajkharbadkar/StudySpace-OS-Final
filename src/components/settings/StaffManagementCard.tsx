@@ -19,6 +19,9 @@ import { Badge } from "@/components/ui/Badge";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Section } from "@/components/ui/Section";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import { sortStaff, type StaffSortKey } from "@/lib/domain/sorting";
 import {
   CANONICAL_ROLE_META,
   PERMISSION_CATALOG,
@@ -65,6 +68,15 @@ export function StaffManagementCard({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
+  const {
+    sortKey: staffSortKey,
+    defaultKey: staffDefaultKey,
+    setSortKey: setStaffSortKey,
+    resetSort: resetStaffSort,
+  } = useModuleSort<StaffSortKey>({
+    moduleKey: "staff",
+    userId: tenantId,
+  });
 
   // Invite form state
   const [fullName, setFullName] = useState("");
@@ -298,16 +310,25 @@ export function StaffManagementCard({
     });
   };
 
-  const filteredStaff = staff.filter((u) => {
-    const canonical = u.canonicalRole ?? toCanonicalRoleSafe(u.role);
-    const matchesRole = roleFilter === "ALL" || canonical === roleFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      u.fullName.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q);
-    return matchesRole && matchesQuery;
-  });
+  const filteredStaff = sortStaff(
+    staff
+      .filter((u) => {
+        const canonical = u.canonicalRole ?? toCanonicalRoleSafe(u.role);
+        const matchesRole = roleFilter === "ALL" || canonical === roleFilter;
+        const q = searchQuery.trim().toLowerCase();
+        const matchesQuery =
+          !q ||
+          u.fullName.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q);
+        return matchesRole && matchesQuery;
+      })
+      .map((u) => ({
+        ...u,
+        name: u.fullName,
+        role: u.canonicalRole ?? toCanonicalRoleSafe(u.role),
+      })),
+    staffSortKey
+  );
 
   const getBranchLabel = (branchId: string | null, mode: BranchAccessMode) => {
     if (mode === "MULTI_BRANCH") return "All / Multi-Branch";
@@ -472,6 +493,19 @@ export function StaffManagementCard({
           <option value="LIBRARY_MANAGER">Library Managers</option>
           <option value="FRONT_DESK_OPERATOR">Front-Desk Operators</option>
         </SelectDropdown>
+      </div>
+
+      <div className="flex justify-end">
+        <SortControl
+          value={staffSortKey}
+          defaultValue={staffDefaultKey}
+          onChange={setStaffSortKey}
+          onReset={resetStaffSort}
+          options={[
+            { key: "default", label: "Role, then name", description: "Owner, Manager, Front desk" },
+            { key: "last_active", label: "Last active" },
+          ]}
+        />
       </div>
 
       {error ? (

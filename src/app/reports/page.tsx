@@ -18,6 +18,13 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import {
+  compareNames,
+  compareNullableNumber,
+  type DuesReportSortKey,
+} from "@/lib/domain/sorting";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
@@ -29,17 +36,47 @@ export default function ReportsPage() {
     expenses,
     seats,
     students,
+    currentTenantId,
+    sessionUser,
     isHydrating,
     hydrationError,
     hasUserPermission,
     retryHydration,
   } = useStudySpace();
   const { locale } = useLanguage();
+  const {
+    sortKey: duesSortKey,
+    defaultKey: duesDefaultKey,
+    setSortKey: setDuesSortKey,
+    resetSort: resetDuesSort,
+    stabilizeOrder: stabilizeDuesOrder,
+  } = useModuleSort<DuesReportSortKey | "highest_amount">({
+    moduleKey: "reports_dues",
+    userId: sessionUser?.id || currentTenantId,
+  });
   const [todayIso, setTodayIso] = useState("2026-12-02");
   useEffect(() => {
     setTodayIso(new Date().toISOString().slice(0, 10));
   }, []);
   const duesAgeing = computeDuesAgeing(students, todayIso);
+  const sortedDuesItems = stabilizeDuesOrder(
+    [...duesAgeing.items].sort((a, b) => {
+      let cmp = 0;
+      if (duesSortKey === "name_asc") {
+        cmp = compareNames(a.studentName, b.studentName);
+      } else if (duesSortKey === "highest_amount") {
+        cmp = compareNullableNumber(a.balanceDuePaise, b.balanceDuePaise, "desc");
+      } else {
+        cmp = compareNullableNumber(a.daysOverdue, b.daysOverdue, "desc");
+        if (cmp === 0) {
+          cmp = compareNullableNumber(a.balanceDuePaise, b.balanceDuePaise, "desc");
+        }
+      }
+      if (cmp !== 0) return cmp;
+      return compareNames(a.studentName, b.studentName) || a.studentId.localeCompare(b.studentId);
+    }),
+    (item) => item.studentId
+  );
 
   // Metrics calculation
   let totalCollectionsPaise = 0;
@@ -291,9 +328,22 @@ export default function ReportsPage() {
               Sorted oldest due first. Tap WhatsApp to send a pre-filled reminder in the selected language.
             </p>
           </div>
-          <span className="font-mono tabular-nums text-xs font-bold text-red-700 bg-red-50 px-3 py-1 rounded-full self-start sm:self-center">
-            Total Dues: {formatPaise(duesAgeing.totalDuesPaise)}
-          </span>
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
+            <SortControl
+              value={duesSortKey}
+              defaultValue={duesDefaultKey}
+              onChange={setDuesSortKey}
+              onReset={resetDuesSort}
+              options={[
+                { key: "default", label: "Oldest & largest", description: "90+ days first, then amount high to low" },
+                { key: "highest_amount", label: "Highest amount" },
+                { key: "name_asc", label: "Student name" },
+              ]}
+            />
+            <span className="font-mono tabular-nums text-xs font-bold text-red-700 bg-red-50 px-3 py-1 rounded-full">
+              Total Dues: {formatPaise(duesAgeing.totalDuesPaise)}
+            </span>
+          </div>
         </div>
 
         {/* Hairline-divided ageing buckets (no nested card borders) */}
@@ -321,7 +371,7 @@ export default function ReportsPage() {
           <>
             {/* Mobile & Tablet Rows */}
             <div className="lg:hidden">
-              {duesAgeing.items.slice(0, 10).map((item, idx) => (
+              {sortedDuesItems.slice(0, 10).map((item, idx) => (
                 <RecordRow
                   key={item.studentId}
                   title={item.studentName}
@@ -348,7 +398,7 @@ export default function ReportsPage() {
 
             {/* Desktop Rows */}
             <div className="hidden lg:block divide-y divide-[#F1F5F9]">
-              {duesAgeing.items.slice(0, 10).map((item) => (
+              {sortedDuesItems.slice(0, 10).map((item) => (
                 <div
                   key={item.studentId}
                   className="px-6 py-3.5 flex items-center justify-between gap-4 text-xs hover:bg-[#F8FAFC] transition-colors"

@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/settings",
+  useSearchParams: () => new URLSearchParams(),
+}));
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import { ThemeProvider } from "@/context/ThemeContext";

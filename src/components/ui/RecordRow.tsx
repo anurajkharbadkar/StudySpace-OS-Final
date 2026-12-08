@@ -12,7 +12,7 @@ export interface RecordRowStatus {
 export interface RecordRowAction {
   label: string;
   onClick: () => void;
-  tone?: "primary" | "soft" | "outline";
+  tone?: "primary" | "soft" | "outline" | "link";
   ariaLabel?: string;
 }
 
@@ -27,6 +27,8 @@ export interface RecordRowProps {
   status?: RecordRowStatus | null;
   /** Additional short context segments shown alongside status on line 2. */
   context?: Array<string | null | undefined | false>;
+  /** Optional prefix before the metric (e.g. "Ended", "Ends"). */
+  keyPrefix?: string;
   /** Right-aligned primary metric (tabular numerals). */
   keyMetric: React.ReactNode;
   /** Optional unit beside the metric (e.g. "days left", "due"). */
@@ -106,6 +108,7 @@ const ACTION_TONE_STYLES: Record<
     "bg-[#E6F7F5] text-[#00796B] hover:bg-[#D1F2ED] dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-900/60",
   outline:
     "bg-white text-[#0D2137] border border-[#CBD5E1] hover:bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700",
+  link: "text-[#008F80] hover:text-[#00796B] hover:underline dark:text-[#2DD4BF]",
 };
 
 export function RecordRow({
@@ -114,6 +117,7 @@ export function RecordRow({
   twoLineTitle = false,
   status,
   context = [],
+  keyPrefix,
   keyMetric,
   keyUnit,
   keyTone = "default",
@@ -206,7 +210,7 @@ export function RecordRow({
               <span
                 key={`${segment}-${index}`}
                 className={`inline-flex items-center gap-2 ${
-                  segment.length <= 14 ? "shrink-0 whitespace-nowrap" : "min-w-0"
+                  segment.length <= 14 ? "shrink-0 whitespace-nowrap" : "min-w-[56px]"
                 }`}
               >
                 {(status || index > 0) && (
@@ -226,11 +230,16 @@ export function RecordRow({
 
       <div className="flex flex-col items-end justify-center gap-1.5 shrink-0">
         <div
-          className={`font-bold text-[15px] leading-tight tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
+          className={`font-semibold text-[14px] leading-tight tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
         >
+          {keyPrefix && (
+            <span className="font-normal text-xs text-[#5E7279] dark:text-slate-400 mr-1">
+              {keyPrefix}
+            </span>
+          )}
           <span>{keyMetric}</span>
           {keyUnit && (
-            <span className="font-medium text-xs text-[#5E7279] dark:text-slate-400 ml-1">
+            <span className="font-normal text-xs text-[#5E7279] dark:text-slate-400 ml-1">
               {keyUnit}
             </span>
           )}
@@ -244,9 +253,11 @@ export function RecordRow({
               e.stopPropagation();
               primaryAction.onClick();
             }}
-            className={`relative min-h-[32px] px-3.5 rounded-[9px] text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-[6px] after:-inset-x-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${
-              ACTION_TONE_STYLES[primaryAction.tone || "primary"]
-            }`}
+            className={`relative transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${
+              primaryAction.tone === "link"
+                ? `text-[12.5px] font-semibold leading-tight py-0.5 rounded after:content-[""] after:absolute after:-inset-y-2.5 after:-inset-x-2`
+                : `min-h-[32px] px-3.5 rounded-[9px] text-[13px] font-bold after:content-[""] after:absolute after:-inset-y-[6px] after:-inset-x-1`
+            } ${ACTION_TONE_STYLES[primaryAction.tone || "primary"]}`}
           >
             {primaryAction.label}
           </button>

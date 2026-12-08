@@ -295,6 +295,15 @@ export function SeatDetailModal({
                   </span>
                 </div>
               </div>
+              {seat.currentStudentId && (
+                <Link
+                  href={`/students/${encodeURIComponent(seat.currentStudentId)}`}
+                  onClick={onClose}
+                  className="mt-3 inline-flex items-center justify-center w-full min-h-[40px] px-3 rounded-xl bg-[#E6F7F5] hover:bg-[#D1F2ED] text-[#00796B] text-xs font-semibold transition-colors"
+                >
+                  Open Student Profile →
+                </Link>
+              )}
             </div>
 
             {/* Attendance Snapshot */}

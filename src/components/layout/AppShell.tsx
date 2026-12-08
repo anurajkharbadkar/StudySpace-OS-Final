@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -76,12 +77,16 @@ function MobileFabSlot() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TopbarActionsProvider>
-      <AppShellInner>{children}</AppShellInner>
+      <Suspense fallback={<div className="min-h-dvh bg-[#F8FAFC]" />}>
+        <AppShellInner>{children}</AppShellInner>
+      </Suspense>
     </TopbarActionsProvider>
   );
 }
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isDetailSubpage = Boolean(pathname && /^\/students\/[^/]+$/.test(pathname));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const { activeReceipt, setActiveReceipt, toast, clearToast } = useStudySpace();
@@ -105,21 +110,31 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Main Container offset by sidebar width on large viewports */}
       <div className="lg:pl-64 flex flex-col flex-1 min-w-0">
-        <TopNavbar
-          onMenuClick={() => setSidebarOpen(true)}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-        />
+        {!isDetailSubpage && (
+          <TopNavbar
+            onMenuClick={() => setSidebarOpen(true)}
+            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          />
+        )}
 
-        <main className="flex-1 min-w-0 p-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(8rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200">
+        <main
+          className={`flex-1 min-w-0 p-4 sm:p-6 lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200 ${
+            isDetailSubpage
+              ? "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+              : "pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-[calc(8rem+env(safe-area-inset-bottom))]"
+          }`}
+        >
           {children}
         </main>
       </div>
 
       {/* Mobile Floating Primary Action (+) */}
-      <MobileFabSlot />
+      {!isDetailSubpage && <MobileFabSlot />}
 
       {/* Mobile 5-Tab Bottom Navigation */}
-      <MobileBottomNav onMoreClick={() => setSidebarOpen(true)} />
+      {!isDetailSubpage && (
+        <MobileBottomNav onMoreClick={() => setSidebarOpen(true)} />
+      )}
 
       {/* Spotlight Command Palette */}
       <CommandPalette
@@ -151,6 +166,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <Info className="w-5 h-5 text-cyan-400 shrink-0" />
           )}
           <span className="flex-1">{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action?.onClick();
+                clearToast();
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             onClick={clearToast}
             className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer"

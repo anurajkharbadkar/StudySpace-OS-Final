@@ -4,6 +4,17 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Lock, Clock, Plus, KeyRound, MessageCircle, CheckCircle2, XCircle } from "lucide-react";
 import type { Locker, Seat, Shift, Student, WaitlistEntry } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import {
+  compareCodes,
+  compareDates,
+  compareNames,
+  getStudentUrgencyTier,
+  type LockerSortKey,
+  type WaitlistSortKey,
+} from "@/lib/domain/sorting";
+import { getTodayIstDateString } from "@/lib/domain/formatters";
 import { formatPaise } from "@/lib/money";
 import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
 import { useOptionalStudySpace } from "@/context/StudySpaceContext";
@@ -31,6 +42,25 @@ export function LockersAndWaitlistPanel({
   const canManageLockers = studySpace
     ? studySpace.hasUserPermission("LOCKER_MANAGE")
     : true;
+  const userSortId = studySpace?.sessionUser?.id || tenantId;
+  const {
+    sortKey: lockerSortKey,
+    defaultKey: lockerDefaultKey,
+    setSortKey: setLockerSortKey,
+    resetSort: resetLockerSort,
+  } = useModuleSort<LockerSortKey>({
+    moduleKey: "lockers",
+    userId: userSortId,
+  });
+  const {
+    sortKey: waitlistSortKey,
+    defaultKey: waitlistDefaultKey,
+    setSortKey: setWaitlistSortKey,
+    resetSort: resetWaitlistSort,
+  } = useModuleSort<WaitlistSortKey>({
+    moduleKey: "waitlist",
+    userId: userSortId,
+  });
   const [activeTab, setActiveTab] = useState<"lockers" | "waitlist">(initialTab);
   useEffect(() => {
     setActiveTab(initialTab);
@@ -182,7 +212,39 @@ export function LockersAndWaitlistPanel({
     }
   };
 
-  const floorLockers = lockers.filter((l) => l.floor === floor);
+  const todayIso = getTodayIstDateString();
+  const studentById = new Map(students.map((s) => [s.id, s]));
+  const floorLockers = lockers
+    .filter((l) => l.floor === floor)
+    .sort((a, b) => {
+      let cmp = 0;
+      if (lockerSortKey === "default") {
+        const aUrg = a.assignedStudentId
+          ? (getStudentUrgencyTier(studentById.get(a.assignedStudentId)!, todayIso) <= 2 ? 0 : 1)
+          : 1;
+        const bUrg = b.assignedStudentId
+          ? (getStudentUrgencyTier(studentById.get(b.assignedStudentId)!, todayIso) <= 2 ? 0 : 1)
+          : 1;
+        cmp = aUrg - bUrg;
+      } else if (lockerSortKey === "status") {
+        cmp = compareNames(a.status, b.status);
+      } else if (lockerSortKey === "student") {
+        cmp = compareNames(a.assignedStudentName, b.assignedStudentName);
+      }
+      if (cmp !== 0) return cmp;
+      return compareCodes(a.lockerCode, b.lockerCode) || a.id.localeCompare(b.id);
+    });
+
+  const sortedWaitlist = [...waitlist].sort((a, b) => {
+    let cmp = 0;
+    if (waitlistSortKey === "shift") {
+      cmp = compareNames(a.preferredShiftId, b.preferredShiftId);
+    }
+    if (cmp === 0) {
+      cmp = compareDates(a.createdAt, b.createdAt, "asc");
+    }
+    return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+  });
 
   return (
     <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-4">
@@ -252,6 +314,20 @@ export function LockersAndWaitlistPanel({
               </button>
             </div>
           )}
+
+          <div className="flex justify-end">
+            <SortControl
+              value={lockerSortKey}
+              defaultValue={lockerDefaultKey}
+              onChange={setLockerSortKey}
+              onReset={resetLockerSort}
+              options={[
+                { key: "default", label: "Locker # (urgent pinned)", description: "Overdue or expiring pinned on top" },
+                { key: "status", label: "Status" },
+                { key: "student", label: "Student" },
+              ]}
+            />
+          </div>
 
           {floorLockers.length === 0 ? (
             <p className="text-slate-500 py-4">
@@ -356,7 +432,20 @@ export function LockersAndWaitlistPanel({
           </form>
           )}
 
-          {waitlist.length === 0 ? (
+          <div className="flex justify-end">
+            <SortControl
+              value={waitlistSortKey}
+              defaultValue={waitlistDefaultKey}
+              onChange={setWaitlistSortKey}
+              onReset={resetWaitlistSort}
+              options={[
+                { key: "default", label: "Oldest first (FIFO)", description: "First come, first served" },
+                { key: "shift", label: "Shift preference" },
+              ]}
+            />
+          </div>
+
+          {sortedWaitlist.length === 0 ? (
             <p className="text-slate-500 py-4">No students on the waitlist.</p>
           ) : (
             <div className="overflow-x-auto">
@@ -370,7 +459,7 @@ export function LockersAndWaitlistPanel({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {waitlist.map((w) => (
+                  {sortedWaitlist.map((w) => (
                     <tr key={w.id}>
                       <td className="py-2.5 px-3 font-semibold text-[#0D2137]">
                         {w.studentName}

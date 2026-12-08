@@ -17,6 +17,14 @@ import { MetricCard } from "@/components/ui/MetricCard";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import {
+  getPassGroup,
+  sortPassesInGroup,
+  type PassGroupKey,
+  type PassSortKey,
+} from "@/lib/domain/sorting";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
@@ -43,11 +51,24 @@ export default function MembershipsPage() {
     students,
     pauseMembership,
     resumeMembership,
+    currentTenantId,
+    sessionUser,
     hasUserPermission,
     showToast,
   } = useStudySpace();
 
   const canManageMembership = hasUserPermission("ADMISSION_CREATE");
+
+  const {
+    sortKey,
+    defaultKey,
+    setSortKey,
+    resetSort,
+    stabilizeOrder,
+  } = useModuleSort<PassSortKey>({
+    moduleKey: "memberships",
+    userId: sessionUser?.id || currentTenantId,
+  });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "EXPIRING" | "PAUSED" | "OVERDUE">("ALL");
@@ -98,6 +119,28 @@ export default function MembershipsPage() {
 
     return matchesSearch && matchesStatus;
   });
+
+  const groupedItems = (["NEEDS_ACTION", "ACTIVE", "ENDED_EARLIER"] as PassGroupKey[]).map(
+    (groupKey) => {
+      const inGroup = filteredItems.filter(
+        (item) => getPassGroup(item, todayIso) === groupKey
+      );
+      const sorted = stabilizeOrder(
+        sortPassesInGroup(inGroup, groupKey, sortKey) as MembershipRowItem[],
+        (i) => i.studentId
+      );
+      return {
+        key: groupKey,
+        label:
+          groupKey === "NEEDS_ACTION"
+            ? "Needs action"
+            : groupKey === "ACTIVE"
+            ? "Active"
+            : "Ended earlier",
+        items: sorted,
+      };
+    }
+  ).filter((g) => g.items.length > 0);
 
   const activeCount = membershipItems.filter((i) => i.membership?.status === "ACTIVE").length;
   const pausedCount = membershipItems.filter((i) => i.membership?.status === "PAUSED").length;
@@ -196,25 +239,46 @@ export default function MembershipsPage() {
           />
         </div>
 
-        <p className="text-xs text-[#5E7279] px-0.5 tabular-nums">
-          <strong className="text-[#0D2137] font-semibold">{expiringCount}</strong> ending soon
-          {"  "}
-          <strong className={overdueCount > 0 ? "text-[#B91C1C] font-semibold" : "text-[#0D2137] font-semibold"}>
-            {overdueCount}
-          </strong>{" "}
-          with dues
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7279] px-0.5 tabular-nums">
+          <span>
+            <strong className="text-[#0D2137] font-semibold">{expiringCount}</strong> ending soon
+            {"  "}
+            <strong className={overdueCount > 0 ? "text-[#B91C1C] font-semibold" : "text-[#0D2137] font-semibold"}>
+              {overdueCount}
+            </strong>{" "}
+            with dues
+          </span>
+          <SortControl
+            value={sortKey}
+            defaultValue={defaultKey}
+            onChange={setSortKey}
+            onReset={resetSort}
+            options={[
+              { key: "default", label: "Urgency", description: "Needs action, Active, then Ended earlier" },
+              { key: "highest_dues", label: "Highest dues" },
+              { key: "plan", label: "Plan" },
+              { key: "shift", label: "Shift" },
+              { key: "name_asc", label: "Name (A to Z)" },
+            ]}
+          />
+        </div>
       </div>
 
       <Section variant="bleed">
         {/* Mobile & Tablet 2-Line Pass Rows */}
         <div className="lg:hidden">
-          {filteredItems.length === 0 ? (
+          {groupedItems.length === 0 ? (
             <div className="py-10 text-center text-slate-400 text-xs">
               No memberships matching the current filter.
             </div>
           ) : (
-            filteredItems.map((item, idx) => {
+            groupedItems.map((group) => (
+              <div key={group.key}>
+                <div className="px-4 py-2 bg-[#F8FAFC] dark:bg-slate-800/60 border-y border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#5E7279] dark:text-slate-400">
+                  <span>{group.label}</span>
+                  <span className="tabular-nums">{group.items.length}</span>
+                </div>
+                {group.items.map((item, idx) => {
               const m = item.membership!;
               const isPaused = m.status === "PAUSED";
               const balanceDuePaise = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue);
@@ -235,21 +299,34 @@ export default function MembershipsPage() {
                 ? "Expiring"
                 : "Active";
 
+              const keyPrefix =
+                !isPaused && m.endDate
+                  ? relEnd.isExpired
+                    ? "Ended"
+                    : "Ends"
+                  : undefined;
+
               const keyMetric = isPaused
                 ? "Paused"
                 : m.endDate
-                ? relEnd.isExpired
-                  ? `Ended ${formatShortDate(m.endDate)}`
-                  : `Ends ${formatShortDate(m.endDate)}`
+                ? formatShortDate(m.endDate)
                 : "Active";
 
               const primaryAction =
                 canManageMembership && isPaused
                   ? {
                       label: "Resume",
-                      tone: "soft" as const,
+                      tone: "link" as const,
                       onClick: () => handleResume(item.studentId, item.studentName),
                       ariaLabel: `Resume pass for ${item.studentName}`,
+                    }
+                  : canManageMembership &&
+                    (relEnd.isExpired || item.studentStatus === "EXPIRING")
+                  ? {
+                      label: "Renew",
+                      tone: "link" as const,
+                      onClick: () => setSelectedMembershipItem(item),
+                      ariaLabel: `Renew pass for ${item.studentName}`,
                     }
                   : null;
 
@@ -260,15 +337,10 @@ export default function MembershipsPage() {
                   avatarText=""
                   title={item.studentName}
                   status={{ tone: statusTone, label: statusLabel }}
-                  context={[m.planName, m.shiftName, m.seatCode]}
+                  context={[m.planName, m.shiftName, m.seatCode].filter(Boolean)}
+                  keyPrefix={keyPrefix}
                   keyMetric={keyMetric}
-                  keyTone={
-                    balanceDuePaise > 0 || relEnd.isExpired
-                      ? "bad"
-                      : item.studentStatus === "EXPIRING"
-                      ? "warn"
-                      : "default"
-                  }
+                  keyTone={balanceDuePaise > 0 ? "bad" : "default"}
                   subNote={
                     !primaryAction && balanceDuePaise > 0
                       ? `${formatPaise(balanceDuePaise)} due`
@@ -278,7 +350,9 @@ export default function MembershipsPage() {
                   primaryAction={primaryAction}
                 />
               );
-            })
+            })}
+              </div>
+            ))
           )}
         </div>
 
@@ -297,14 +371,24 @@ export default function MembershipsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
-              {filteredItems.length === 0 ? (
+              {groupedItems.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
                     No memberships matching the current filter.
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => {
+                groupedItems.map((group) => (
+                  <React.Fragment key={group.key}>
+                    <tr className="bg-[#F8FAFC] dark:bg-slate-800/60">
+                      <td
+                        colSpan={7}
+                        className="py-2 px-5 text-[11px] font-bold uppercase tracking-wider text-[#5E7279] dark:text-slate-400"
+                      >
+                        {group.label} ({group.items.length})
+                      </td>
+                    </tr>
+                    {group.items.map((item) => {
                   const m = item.membership!;
                   const isPaused = m.status === "PAUSED";
                   const balanceDuePaise = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue);
@@ -393,7 +477,9 @@ export default function MembershipsPage() {
                       </td>
                     </tr>
                   );
-                })
+                    })}
+                  </React.Fragment>
+                ))
               )}
             </tbody>
           </table>

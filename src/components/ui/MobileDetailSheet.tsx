@@ -196,25 +196,27 @@ export function MobileDetailSheet({
         ) : (
           <div className="space-y-4">
             {/* Key-value details grid */}
-            <dl className="grid grid-cols-2 gap-2.5">
-              {fields.map((field) => (
-                <div
-                  key={field.label}
-                  className="bg-[#F5F8F8] dark:bg-slate-800/70 rounded-xl px-3 py-2.5 min-w-0"
-                >
-                  <dt className="text-[11.5px] font-medium text-[#5E7279] dark:text-slate-400">
-                    {field.label}
-                  </dt>
-                  <dd
-                    className={`mt-0.5 text-sm font-semibold text-[#0D2137] dark:text-slate-100 break-words ${
-                      field.mono ? "font-mono tabular-nums" : "tabular-nums"
-                    }`}
+            {fields.length > 0 && (
+              <dl className="grid grid-cols-2 gap-2.5">
+                {fields.map((field) => (
+                  <div
+                    key={field.label}
+                    className="bg-[#F5F8F8] dark:bg-slate-800/70 rounded-xl px-3 py-2.5 min-w-0"
                   >
-                    {field.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+                    <dt className="text-[11.5px] font-medium text-[#5E7279] dark:text-slate-400">
+                      {field.label}
+                    </dt>
+                    <dd
+                      className={`mt-0.5 text-sm font-semibold text-[#0D2137] dark:text-slate-100 break-words ${
+                        field.mono ? "font-mono tabular-nums" : "tabular-nums"
+                      }`}
+                    >
+                      {field.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
 
             {children}
 

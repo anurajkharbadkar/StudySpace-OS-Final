@@ -1,13 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { StudySpaceProvider } from "@/context/StudySpaceContext";
 import AppShell from "@/components/layout/AppShell";
 
 const STANDALONE_ROUTES = new Set(["/", "/login", "/start-trial", "/request-demo", "/privacy"]);
 
-export default function AppFrame({ children }: { children: React.ReactNode }) {
+function AppFrameInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isStandalone = STANDALONE_ROUTES.has(pathname);
 
@@ -19,5 +19,13 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
     <StudySpaceProvider>
       <AppShell>{children}</AppShell>
     </StudySpaceProvider>
+  );
+}
+
+export default function AppFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-[#F8FAFC]" />}>
+      <AppFrameInner>{children}</AppFrameInner>
+    </Suspense>
   );
 }

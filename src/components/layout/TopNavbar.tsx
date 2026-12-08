@@ -82,6 +82,7 @@ export default function TopNavbar({
       return libraryTitle;
     }
     if (pathname.startsWith("/seats")) return "Seat Matrix";
+    if (pathname.startsWith("/students/")) return "Student Profile";
     if (pathname.startsWith("/students")) return "Student Registry";
     if (pathname.startsWith("/admissions")) return "New Admission";
     if (pathname.startsWith("/attendance")) return "Attendance Terminal";

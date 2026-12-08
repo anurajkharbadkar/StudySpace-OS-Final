@@ -410,7 +410,8 @@ export type AuditAction =
   | 'CHECK_OUT'
   | 'QR_SCAN_CHECK_IN'
   | 'QR_SCAN_CHECK_OUT'
-  | 'DAILY_CLOSING_COMMITTED';
+  | 'DAILY_CLOSING_COMMITTED'
+  | 'VIEW_STUDENT_PII';
 
 export interface AuditLog {
   id: string;

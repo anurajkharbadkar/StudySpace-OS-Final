@@ -26,6 +26,9 @@ import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import { sortPayments, type PaymentSortKey } from "@/lib/domain/sorting";
 import { CashDenominations, DailyClosingRecord, PaymentMethod } from "@/types";
 import {
   extractTimePart,
@@ -58,8 +61,10 @@ function getIstTodayDate(): string {
 export default function PaymentsPage() {
   const {
     payments,
+    students,
     dailyClosings,
     currentTenantId,
+    sessionUser,
     currentRole,
     isHydrating,
     hydrationError,
@@ -199,8 +204,32 @@ export default function PaymentsPage() {
     await executeClosingSubmission();
   };
 
+  const {
+    sortKey,
+    defaultKey,
+    setSortKey,
+    resetSort,
+    stabilizeOrder,
+  } = useModuleSort<PaymentSortKey>({
+    moduleKey: "payments",
+    userId: sessionUser?.id || currentTenantId,
+  });
+
+  const studentDuesMap = new Map<string, number>();
+  for (const s of students) {
+    const due =
+      s.activeMembership?.balanceDuePaise ??
+      rupeesToPaise(s.activeMembership?.balanceDue || 0);
+    if (due > 0) studentDuesMap.set(s.id, due);
+  }
+
+  const sortedPayments = stabilizeOrder(
+    sortPayments(payments, sortKey, studentDuesMap),
+    (p) => p.id
+  );
+
   // Filter payments
-  const filteredPayments = payments.filter((p) => {
+  const filteredPayments = sortedPayments.filter((p) => {
     const matchesSearch =
       p.receiptNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -375,12 +404,26 @@ export default function PaymentsPage() {
           />
         </div>
 
-        <p className="text-xs text-[#5E7279] px-0.5 tabular-nums">
-          <strong className="text-[#0D2137] font-semibold">{formatPaise(todayCollectionTotalPaise)}</strong>{" "}
-          collected
-          {"  "}
-          <strong className="text-[#0D2137] font-semibold">{filteredPayments.length}</strong> receipts
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7279] px-0.5 tabular-nums">
+          <span>
+            <strong className="text-[#0D2137] font-semibold">{formatPaise(todayCollectionTotalPaise)}</strong>{" "}
+            collected
+            {"  "}
+            <strong className="text-[#0D2137] font-semibold">{filteredPayments.length}</strong> receipts
+          </span>
+          <SortControl
+            value={sortKey}
+            defaultValue={defaultKey}
+            onChange={setSortKey}
+            onReset={resetSort}
+            options={[
+              { key: "default", label: "Newest first", description: "Grouped by day, latest time first" },
+              { key: "highest_amount", label: "Highest amount" },
+              { key: "mode", label: "Payment mode" },
+              { key: "has_dues", label: "Has dues left" },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Loading Skeleton or Transaction Ledger */}
@@ -436,9 +479,12 @@ export default function PaymentsPage() {
                         p.balanceRemainingPaise !== undefined
                           ? p.balanceRemainingPaise
                           : rupeesToPaise(p.balanceRemaining);
-                      const groupLabel = formatDayGroupLabel(p.date, targetDate);
-                      const isNewGroup = groupLabel !== prevGroup;
-                      prevGroup = groupLabel;
+                      const groupLabel =
+                        sortKey === "default"
+                          ? formatDayGroupLabel(p.date, targetDate)
+                          : "";
+                      const isNewGroup = Boolean(groupLabel) && groupLabel !== prevGroup;
+                      if (groupLabel) prevGroup = groupLabel;
                       const timeStr =
                         extractTimePart(p.date) || formatShortDate(p.date, targetDate);
 

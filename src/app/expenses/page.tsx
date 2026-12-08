@@ -21,6 +21,9 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import { sortExpenses, type ExpenseSortKey } from "@/lib/domain/sorting";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
@@ -28,14 +31,34 @@ import { SelectDropdown } from "@/components/ui/Dropdown";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { ExpenseCategory } from "@/types";
 import {
+  formatDayGroupLabel,
   formatExpenseCategoryLabel,
   formatShortDate,
+  getTodayIstDateString,
 } from "@/lib/domain/formatters";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 export default function ExpensesPage() {
-  const { expenses, addExpense, hasUserPermission, showToast } = useStudySpace();
+  const {
+    expenses,
+    addExpense,
+    currentTenantId,
+    sessionUser,
+    hasUserPermission,
+    showToast,
+  } = useStudySpace();
   const canRecordExpense = hasUserPermission("EXPENSE_CREATE");
+
+  const {
+    sortKey,
+    defaultKey,
+    setSortKey,
+    resetSort,
+    stabilizeOrder,
+  } = useModuleSort<ExpenseSortKey>({
+    moduleKey: "expenses",
+    userId: sessionUser?.id || currentTenantId,
+  });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | ExpenseCategory>("ALL");
@@ -61,7 +84,12 @@ export default function ExpensesPage() {
     };
   }, []);
 
-  const filteredExpenses = expenses.filter((e) => {
+  const sortedExpenses = stabilizeOrder(
+    sortExpenses(expenses, sortKey),
+    (e) => e.id
+  );
+
+  const filteredExpenses = sortedExpenses.filter((e) => {
     const matchesSearch =
       e.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (e.reference && e.reference.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -261,19 +289,32 @@ export default function ExpensesPage() {
           />
         </div>
 
-        <p className="text-xs text-[#5E7279] px-0.5 tabular-nums">
-          <strong className="text-[#0D2137] font-semibold">
-            {formatPaise(
-              filteredExpenses.reduce(
-                (acc, e) => acc + (e.amountPaise ?? rupeesToPaise(e.amount)),
-                0
-              )
-            )}
-          </strong>{" "}
-          total
-          {"  "}
-          <strong className="text-[#0D2137] font-semibold">{filteredExpenses.length}</strong> entries
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7279] px-0.5 tabular-nums">
+          <span>
+            <strong className="text-[#0D2137] font-semibold">
+              {formatPaise(
+                filteredExpenses.reduce(
+                  (acc, e) => acc + (e.amountPaise ?? rupeesToPaise(e.amount)),
+                  0
+                )
+              )}
+            </strong>{" "}
+            total
+            {"  "}
+            <strong className="text-[#0D2137] font-semibold">{filteredExpenses.length}</strong> entries
+          </span>
+          <SortControl
+            value={sortKey}
+            defaultValue={defaultKey}
+            onChange={setSortKey}
+            onReset={resetSort}
+            options={[
+              { key: "default", label: "Newest first", description: "Grouped by day" },
+              { key: "highest_amount", label: "Highest amount" },
+              { key: "category", label: "Category" },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Expenses List & Table */}
@@ -285,29 +326,45 @@ export default function ExpensesPage() {
               No operating expenses recorded matching the query.
             </div>
           ) : (
-            filteredExpenses.map((exp, idx) => {
-              const catTone: RecordRowTone =
-                exp.category === "ELECTRICITY" || exp.category === "MAINTENANCE"
-                  ? "warn"
-                  : exp.category === "OTHER"
-                  ? "neutral"
-                  : "ok";
-              return (
-                <RecordRow
-                  key={exp.id}
-                  showDivider={idx > 0}
-                  twoLineTitle
-                  title={exp.description}
-                  status={{
-                    tone: catTone,
-                    label: formatExpenseCategoryLabel(exp.category),
-                  }}
-                  context={[formatShortDate(exp.date), exp.recordedBy]}
-                  keyMetric={formatPaise(exp.amountPaise ?? rupeesToPaise(exp.amount))}
-                  onPress={() => setSelectedExpense(exp)}
-                />
-              );
-            })
+            (() => {
+              const todayIst = formDate || getTodayIstDateString();
+              let prevGroup = "";
+              return filteredExpenses.map((exp, idx) => {
+                const catTone: RecordRowTone =
+                  exp.category === "ELECTRICITY" || exp.category === "MAINTENANCE"
+                    ? "warn"
+                    : exp.category === "OTHER"
+                    ? "neutral"
+                    : "ok";
+                const groupLabel =
+                  sortKey === "default"
+                    ? formatDayGroupLabel(exp.date, todayIst)
+                    : "";
+                const isNewGroup = Boolean(groupLabel) && groupLabel !== prevGroup;
+                if (groupLabel) prevGroup = groupLabel;
+                return (
+                  <React.Fragment key={exp.id}>
+                    {isNewGroup && (
+                      <div className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-slate-800/70 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5E7279] dark:text-slate-400 border-y border-[#E2E8F0] dark:border-slate-800 first:border-t-0">
+                        {groupLabel}
+                      </div>
+                    )}
+                    <RecordRow
+                      showDivider={idx > 0 && !isNewGroup}
+                      twoLineTitle
+                      title={exp.description}
+                      status={{
+                        tone: catTone,
+                        label: formatExpenseCategoryLabel(exp.category),
+                      }}
+                      context={[formatShortDate(exp.date), exp.recordedBy]}
+                      keyMetric={formatPaise(exp.amountPaise ?? rupeesToPaise(exp.amount))}
+                      onPress={() => setSelectedExpense(exp)}
+                    />
+                  </React.Fragment>
+                );
+              });
+            })()
           )}
         </div>
 

@@ -1,5 +1,11 @@
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/students",
+  useSearchParams: () => new URLSearchParams(),
+}));
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { StudySpaceProvider, useStudySpace } from "@/context/StudySpaceContext";
 import { getDatabase, resetDatabase, saveDatabase } from "@/lib/db";
@@ -133,7 +139,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     const overstayFilter = await waitFor(() =>
       screen.getByRole("button", { name: /Overstaying\s*\(1\)/i })
     );
-    expect(screen.getByText(/Urgent Shift Overstay Alert/i)).toBeTruthy();
+    expect(screen.getByText(/\d+\s+active over 45m/i)).toBeTruthy();
     expect(screen.getAllByText(/CRITICAL/i).length).toBeGreaterThan(0);
 
     fireEvent.click(overstayFilter);

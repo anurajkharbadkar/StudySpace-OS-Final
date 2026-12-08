@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   LogOut,
@@ -19,6 +20,15 @@ import { Badge } from "@/components/ui/Badge";
 import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { SortControl } from "@/components/ui/SortControl";
+import { useModuleSort } from "@/hooks/useModuleSort";
+import {
+  compareCodes,
+  compareDates,
+  compareNames,
+  compareNullableNumber,
+  type AttendanceSortKey,
+} from "@/lib/domain/sorting";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -67,6 +77,7 @@ function getMobileAttendanceStatus(
 }
 
 export default function AttendanceTerminalPage() {
+  const router = useRouter();
   const {
     students,
     seats,
@@ -83,6 +94,7 @@ export default function AttendanceTerminalPage() {
     checkOutStudent,
     currentlyInsideCount,
     currentTenantId,
+    sessionUser,
     tenantMeta,
     exportCsv,
     hasUserPermission,
@@ -91,6 +103,17 @@ export default function AttendanceTerminalPage() {
 
   const canPunchAttendance = hasUserPermission("ATTENDANCE_PUNCH");
   const canExportCsv = hasUserPermission("CSV_EXPORT");
+
+  const {
+    sortKey,
+    defaultKey,
+    setSortKey,
+    resetSort,
+    stabilizeOrder,
+  } = useModuleSort<AttendanceSortKey>({
+    moduleKey: "attendance",
+    userId: sessionUser?.id || currentTenantId,
+  });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterFloor, setFilterFloor] = useState<number | "ALL">("ALL");
@@ -207,7 +230,27 @@ export default function AttendanceTerminalPage() {
     (s) => s.overstayStatus === "CRITICAL_OVERSTAY"
   );
 
-  const filteredSessions = resolvedSessions.filter((s) => {
+  const sortedSessions = stabilizeOrder(
+    [...resolvedSessions].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "default") {
+        // Longest time inside on top (highest elapsedMinutes / earliest checkInTime)
+        cmp = compareNullableNumber(a.elapsedMinutes ?? null, b.elapsedMinutes ?? null, "desc");
+        if (cmp === 0) cmp = compareDates(a.checkInTime, b.checkInTime, "asc");
+      } else if (sortKey === "name_asc") {
+        cmp = compareNames(a.studentName, b.studentName);
+      } else if (sortKey === "seat_number") {
+        cmp = compareCodes(a.seatCode, b.seatCode);
+      } else if (sortKey === "check_in_time") {
+        cmp = compareDates(a.checkInTime, b.checkInTime, "desc");
+      }
+      if (cmp !== 0) return cmp;
+      return compareNames(a.studentName, b.studentName) || a.studentId.localeCompare(b.studentId);
+    }),
+    (s) => s.studentId
+  );
+
+  const filteredSessions = sortedSessions.filter((s) => {
     if (onlyOverstaying && !s.isOverstaying) return false;
     if (filterFloor === "ALL") return true;
     const seatRecord = seats.find((seat) => seat.seatCode === s.seatCode);
@@ -278,32 +321,32 @@ export default function AttendanceTerminalPage() {
         </div>
       )}
 
-      {/* Urgent Overstay Alert Banner */}
+      {/* Minimal Overstay Status Strip */}
       {criticalSessions.length > 0 && (
         <div
           role="status"
-          className="p-3.5 sm:p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex flex-wrap items-center justify-between gap-2.5"
+          className="px-3.5 py-2.5 rounded-xl bg-[#FEF2F2]/70 border border-[#FECACA] flex items-center justify-between gap-3 text-xs"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5 text-[#DC2626] shrink-0" />
-            <div className="text-xs text-[#991B1B] min-w-0">
-              <p className="font-bold">
-                Urgent Shift Overstay Alert ({criticalSessions.length} active over 45m)
-              </p>
-              <p className="mt-0.5 font-mono tabular-nums hidden sm:block">
-                Seats:{" "}
+          <div className="flex items-center gap-2 min-w-0 text-[#7F1D1D]">
+            <span className="w-2 h-2 rounded-full bg-[#DC2626] shrink-0" />
+            <div className="min-w-0 truncate">
+              <span className="font-semibold tabular-nums">
+                {criticalSessions.length} active over 45m
+              </span>
+              <span className="hidden sm:inline text-[#991B1B]/80 font-mono tabular-nums ml-2">
+                |{" "}
                 {criticalSessions
                   .map((s) => `${s.seatCode} (+${s.overstayMinutes ?? 0}m)`)
                   .join(" | ")}
-              </p>
+              </span>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => setOnlyOverstaying(true)}
-            className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+            onClick={() => setOnlyOverstaying((prev) => !prev)}
+            className="shrink-0 font-semibold text-[#B91C1C] hover:underline cursor-pointer whitespace-nowrap min-h-[28px] px-1"
           >
-            Isolate Overstaying
+            {onlyOverstaying ? "Show all" : "Filter"}
           </button>
         </div>
       )}
@@ -482,6 +525,21 @@ export default function AttendanceTerminalPage() {
                   { value: "ALL", label: "All Floors", count: resolvedSessions.length },
                   { value: 1, label: "Floor 1" },
                   { value: 2, label: "Floor 2" },
+                ]}
+              />
+            </div>
+
+            <div className="flex items-center justify-end px-0.5 pt-1">
+              <SortControl
+                value={sortKey}
+                defaultValue={defaultKey}
+                onChange={setSortKey}
+                onReset={resetSort}
+                options={[
+                  { key: "default", label: "Longest inside", description: "Overstays and longest sessions on top" },
+                  { key: "name_asc", label: "Name (A to Z)" },
+                  { key: "seat_number", label: "Seat number" },
+                  { key: "check_in_time", label: "Check-in time" },
                 ]}
               />
             </div>
@@ -766,18 +824,32 @@ export default function AttendanceTerminalPage() {
             : null
         }
         secondaryActions={
-          selectedSession && selectedSession.isOverstaying
+          selectedSession
             ? [
                 {
-                  id: "notify-overstay",
-                  label: "Notify about overstay on WhatsApp",
-                  icon: MessageCircle,
+                  id: "view-student-profile",
+                  label: "Open student profile",
+                  icon: UserCheck,
                   onClick: () => {
-                    const sess = selectedSession;
+                    const id = selectedSession.studentId;
                     setSelectedSession(null);
-                    handleNotifyOverstay(sess);
+                    router.push(`/students/${encodeURIComponent(id)}`);
                   },
                 },
+                ...(selectedSession.isOverstaying
+                  ? [
+                      {
+                        id: "notify-overstay",
+                        label: "Notify about overstay on WhatsApp",
+                        icon: MessageCircle,
+                        onClick: () => {
+                          const sess = selectedSession;
+                          setSelectedSession(null);
+                          handleNotifyOverstay(sess);
+                        },
+                      },
+                    ]
+                  : []),
               ]
             : []
         }
