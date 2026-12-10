@@ -90,6 +90,13 @@ export interface FocusRulesConfig {
   lowOccupancyThresholdPercent?: number;
   quietStudentDays?: number;
   whatsappMorningSummaryEnabled?: boolean;
+  holidays?: HolidayConfig[];
+}
+
+export interface HolidayConfig {
+  date: string; // YYYY-MM-DD
+  name: string;
+  autoExtendExpiry?: boolean;
 }
 
 export interface DailyBranchSummary {
@@ -287,6 +294,10 @@ export interface MembershipPlan {
   shiftName?: string;
   seatType?: SeatingType;
   maxPauseDays?: number;
+  billingMode?: 'FIXED_DAYS' | 'CALENDAR_MONTH';
+  proRataFirstMonth?: boolean;
+  roundingRule?: 'NEAREST_RUPEE' | 'CEIL_RUPEE' | 'FLOOR_RUPEE';
+  depositPaise?: number;
   savePercent?: number;
   popular?: boolean;
 }
@@ -307,7 +318,18 @@ export interface ActiveMembership {
   paidAmountPaise?: number;
   balanceDue: number;
   balanceDuePaise?: number;
-  status: 'ACTIVE' | 'EXPIRING' | 'OVERDUE' | 'PAUSED';
+  status:
+    | 'ACTIVE'
+    | 'EXPIRING'
+    | 'GRACE'
+    | 'OVERDUE'
+    | 'EXPIRED'
+    | 'PAUSED'
+    | 'FROZEN'
+    | 'EXITED'
+    | 'BLOCKED'
+    | 'PENDING'
+    | 'ENQUIRY';
   studentId?: string;
   studentName?: string;
 }
@@ -387,12 +409,15 @@ export interface AttendanceRecord {
   overstayStatus?: OverstayStatus;
   overstayMinutes?: number;
   source?: 'MANUAL' | 'QR_SCAN';
+  operatorId?: string;
   idempotencyKey?: string;
 }
 
 export interface DailyClosing {
   id: string;
   tenantId?: string;
+  branchId?: string;
+  scope?: 'TENANT' | 'BRANCH' | 'STAFF';
   date: string;
   systemCash: number;
   systemCashPaise?: number;
@@ -419,7 +444,18 @@ export interface AdmissionFormData {
   phone: string;
   email: string;
   kycType: string;
+  kycDocNumber?: string;
   emergencyContact: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
+  examTarget?: string;
+  avatarUrl?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  guardianConsentGiven?: boolean;
+  allowSharedFamilyPhone?: boolean;
+  privacyNoticeVersion?: string;
   planId: string;
   shiftId: string;
   seatId: string;
@@ -498,7 +534,22 @@ export type AuditAction =
   | 'WHATSAPP_REMINDER'
   | 'PAUSE_REQUEST'
   | 'BACKDATED_ENTRY'
-  | 'DASHBOARD_PREFS_UPDATE';
+  | 'DASHBOARD_PREFS_UPDATE'
+  | 'DEPOSIT_LEDGER';
+
+export interface DepositLedgerEntry {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  type: 'COLLECTED' | 'REFUNDED' | 'ADJUSTED' | 'FORFEITED';
+  amountPaise: number;
+  balanceAfterPaise: number;
+  method?: PaymentMethod;
+  paymentId?: string;
+  reason?: string;
+  recordedBy?: string;
+  createdAt: string;
+}
 
 export interface AuditLog {
   id: string;
@@ -630,6 +681,7 @@ export interface StudySpaceDatabase {
   reminderLogs?: ReminderLog[];
   dailySummaries?: DailyBranchSummary[];
   focusEvents?: FocusEvent[];
+  depositLedger?: DepositLedgerEntry[];
   idempotencyRecords?: IdempotencyRecord[];
   counters?: SequenceCounters;
   lastUpdated: string;

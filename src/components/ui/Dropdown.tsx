@@ -27,15 +27,22 @@ export interface DropdownProps<T extends string = string> {
   onOpenChange?: (open: boolean) => void;
   /** Optional custom callback when clicking trigger before/while toggling menu. */
   onTriggerClick?: (currentlyOpen: boolean) => void;
+  id?: string;
   ariaLabel?: string;
+  ariaLabelledBy?: string;
   menuAriaLabel?: string;
+  dataTestId?: string;
   /** "responsive" spans tablist width on <640px and anchors left at sm:w-56 above. */
   menuAlign?: "left" | "right" | "responsive";
+  menuPlacement?: "bottom" | "top";
   menuWidthClassName?: string;
-  triggerVariant?: "tab" | "field";
+  triggerVariant?: "tab" | "field" | "ghost" | "dark";
+  surface?: "light" | "dark";
   fullWidth?: boolean;
   disabled?: boolean;
   className?: string;
+  wrapperClassName?: string;
+  style?: React.CSSProperties;
 }
 
 export function Dropdown<T extends string = string>({
@@ -47,16 +54,23 @@ export function Dropdown<T extends string = string>({
   triggerRole = "button",
   active = false,
   onTriggerClick,
+  id,
   ariaLabel,
+  ariaLabelledBy,
   menuAriaLabel,
+  dataTestId,
   menuAlign = "left",
-  menuWidthClassName = "sm:w-56",
+  menuPlacement = "bottom",
+  menuWidthClassName = "min-w-full sm:w-56",
   triggerVariant = triggerRole === "tab" ? "tab" : "field",
+  surface = triggerVariant === "dark" ? "dark" : "light",
   open: controlledOpen,
   onOpenChange,
   fullWidth = false,
   disabled = false,
   className = "",
+  wrapperClassName = "",
+  style,
 }: DropdownProps<T>) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
@@ -68,6 +82,8 @@ export function Dropdown<T extends string = string>({
     onOpenChange?.(resolved);
   };
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const menuId = useId();
 
   useEffect(() => {
@@ -82,8 +98,10 @@ export function Dropdown<T extends string = string>({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.stopPropagation();
         if (controlledOpen === undefined) setUncontrolledOpen(false);
         onOpenChange?.(false);
+        triggerRef.current?.focus();
       }
     };
 
@@ -97,17 +115,27 @@ export function Dropdown<T extends string = string>({
     };
   }, [open, controlledOpen, onOpenChange]);
 
-  const selected = options.find((opt) => opt.value === value);
+  const selected = options.find((opt) => opt.value === value) ?? options[0];
   const displayLabel = triggerLabel ?? selected?.label ?? "";
 
   const triggerClasses =
     triggerVariant === "tab"
-      ? `min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/40 ${
+      ? `min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/40 ${
           active
             ? "bg-[#00A896] text-white shadow-2xs"
             : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
         }`
-      : `min-h-[34px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#0D2137] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center justify-between gap-2 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/30 ${
+      : triggerVariant === "dark"
+      ? `min-h-[34px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#081625] text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/40 ${
+          active ? "border-[#00A896]" : ""
+        }`
+      : triggerVariant === "ghost"
+      ? `min-h-[30px] px-1.5 py-0.5 rounded-md text-xs font-semibold border-b border-dashed inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/25 ${
+          surface === "dark"
+            ? "text-white bg-transparent border-white/25 hover:bg-white/10"
+            : "sm:text-sm font-bold text-[#0D2137] dark:text-white bg-transparent border-slate-300 dark:border-slate-700 hover:bg-slate-100/70 dark:hover:bg-slate-800/70"
+        } ${active ? "border-[#00A896]" : ""}`
+      : `min-h-[34px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#0D2137] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/30 ${
           active ? "border-[#00A896]" : ""
         }`;
 
@@ -115,30 +143,87 @@ export function Dropdown<T extends string = string>({
     menuAlign === "responsive"
       ? `left-0 right-0 sm:right-auto ${menuWidthClassName}`
       : menuAlign === "right"
-      ? `right-0 min-w-[220px] ${menuWidthClassName}`
-      : `left-0 min-w-[220px] ${menuWidthClassName}`;
+      ? `right-0 ${menuWidthClassName}`
+      : `left-0 ${menuWidthClassName}`;
 
-  const wrapperClasses =
+  const menuVerticalClasses =
+    menuPlacement === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5";
+
+  const surfaceMenuClasses =
+    surface === "dark"
+      ? "border-white/15 bg-[#0D2137] text-slate-100 shadow-2xl"
+      : "border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg";
+
+  const hasHiddenDisplay = /\bhidden\b/.test(wrapperClassName);
+  const resolvedWrapperClasses =
     menuAlign === "responsive"
-      ? `sm:relative ${fullWidth ? "w-full" : "shrink-0"} ${className}`
-      : `relative ${fullWidth ? "w-full" : "inline-block shrink-0"} ${className}`;
+      ? `sm:relative ${fullWidth ? "w-full" : "shrink-0"} ${wrapperClassName}`
+      : `relative ${
+          hasHiddenDisplay ? "" : fullWidth ? "w-full" : "inline-block shrink-0"
+        } ${wrapperClassName}`;
+
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") {
+      return;
+    }
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)') ?? []
+    );
+    if (items.length === 0) return;
+    event.preventDefault();
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Home") {
+      items[0]?.focus();
+      return;
+    }
+    if (event.key === "End") {
+      items[items.length - 1]?.focus();
+      return;
+    }
+    const delta = event.key === "ArrowDown" ? 1 : -1;
+    const nextIndex =
+      currentIndex === -1
+        ? event.key === "ArrowDown"
+          ? 0
+          : items.length - 1
+        : (currentIndex + delta + items.length) % items.length;
+    items[nextIndex]?.focus();
+  };
 
   return (
-    <div ref={rootRef} className={wrapperClasses}>
+    <div ref={rootRef} className={resolvedWrapperClasses}>
       <button
+        ref={triggerRef}
+        id={id}
+        data-testid={dataTestId}
         type="button"
         role={triggerRole}
         disabled={disabled}
+        style={style}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         aria-selected={triggerRole === "tab" ? active : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        onKeyDown={(event) => {
+          if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !open) {
+            event.preventDefault();
+            onTriggerClick?.(open);
+            setOpen(true);
+            requestAnimationFrame(() => {
+              const first = menuRef.current?.querySelector<HTMLButtonElement>(
+                '[role="menuitemradio"]:not(:disabled)'
+              );
+              first?.focus();
+            });
+          }
+        }}
         onClick={() => {
           onTriggerClick?.(open);
           setOpen((prev) => !prev);
         }}
-        className={`${triggerClasses} ${fullWidth ? "w-full" : ""}`}
+        className={`${triggerClasses} ${fullWidth ? "w-full" : ""} ${className}`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {TriggerIcon && (
@@ -158,6 +243,8 @@ export function Dropdown<T extends string = string>({
           } ${
             triggerVariant === "tab" && active
               ? "text-white"
+              : surface === "dark"
+              ? "text-slate-300"
               : "text-[#64748B] dark:text-slate-400"
           }`}
         />
@@ -165,10 +252,12 @@ export function Dropdown<T extends string = string>({
 
       {open && (
         <div
+          ref={menuRef}
           id={menuId}
           role="menu"
           aria-label={menuAriaLabel || ariaLabel || displayLabel}
-          className={`absolute top-full mt-2 ${menuPositionClasses} rounded-2xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg p-1.5 z-40 space-y-1`}
+          onKeyDown={handleMenuKeyDown}
+          className={`absolute ${menuVerticalClasses} ${menuPositionClasses} rounded-xl border ${surfaceMenuClasses} p-1 z-50 space-y-0.5 max-h-60 overflow-y-auto`}
         >
           {options.map((opt) => {
             const OptIcon = opt.icon;
@@ -184,8 +273,12 @@ export function Dropdown<T extends string = string>({
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ${
-                  isSelected
+                className={`w-full min-h-[36px] px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ${
+                  surface === "dark"
+                    ? isSelected
+                      ? "bg-[#00A896]/20 text-[#2DD4BF]"
+                      : "text-slate-200 hover:bg-white/10"
+                    : isSelected
                     ? "bg-[#E6F7F5] dark:bg-[#00A896]/15 text-[#007A6E] dark:text-[#2DD4BF]"
                     : "text-[#0D2137] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
@@ -196,6 +289,8 @@ export function Dropdown<T extends string = string>({
                       className={`w-4 h-4 shrink-0 ${
                         isSelected
                           ? "text-[#00A896]"
+                          : surface === "dark"
+                          ? "text-slate-300"
                           : "text-[#64748B] dark:text-slate-400"
                       }`}
                     />
@@ -205,7 +300,11 @@ export function Dropdown<T extends string = string>({
                   </span>
                 </span>
                 {isSelected && (
-                  <Check className="w-4 h-4 shrink-0 text-[#00A896]" />
+                  <Check
+                    className={`w-4 h-4 shrink-0 ${
+                      surface === "dark" ? "text-[#2DD4BF]" : "text-[#00A896]"
+                    }`}
+                  />
                 )}
               </button>
             );
@@ -216,13 +315,28 @@ export function Dropdown<T extends string = string>({
   );
 }
 
-export interface SelectDropdownProps
-  extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "children"> {
+export interface SelectDropdownProps {
   options?: Array<DropdownOption<string>>;
   children?: React.ReactNode;
-  variant?: "default" | "compact" | "ghost";
+  value?: string | number | readonly string[];
+  defaultValue?: string | number | readonly string[];
+  onChange?: (event: React.ChangeEvent<HTMLSelectElement>) => void;
+  variant?: "default" | "compact" | "ghost" | "dark";
+  surface?: "light" | "dark";
+  menuPlacement?: "bottom" | "top";
+  menuAlign?: "left" | "right" | "responsive";
+  menuWidthClassName?: string;
   fullWidth?: boolean;
   containerClassName?: string;
+  className?: string;
+  id?: string;
+  name?: string;
+  disabled?: boolean;
+  required?: boolean;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "data-testid"?: string;
+  style?: React.CSSProperties;
 }
 
 function extractOptionText(node: React.ReactNode): string {
@@ -236,20 +350,30 @@ function extractOptionText(node: React.ReactNode): string {
 
 function extractOptionsFromChildren(
   children: React.ReactNode
-): Array<{ value: string; label: string }> {
-  const result: Array<{ value: string; label: string }> = [];
+): Array<DropdownOption<string>> {
+  const result: Array<DropdownOption<string>> = [];
   React.Children.forEach(children, (child) => {
     if (!child) return;
     if (Array.isArray(child)) {
       result.push(...extractOptionsFromChildren(child));
       return;
     }
-    if (React.isValidElement<{ value?: string | number; children?: React.ReactNode }>(child)) {
+    if (
+      React.isValidElement<{
+        value?: string | number;
+        disabled?: boolean;
+        children?: React.ReactNode;
+      }>(child)
+    ) {
       if (child.type === "option") {
         const label = extractOptionText(child.props.children);
         const val =
           child.props.value !== undefined ? String(child.props.value) : label;
-        result.push({ value: val, label });
+        result.push({
+          value: val,
+          label,
+          disabled: Boolean(child.props.disabled),
+        });
       } else if (child.props.children) {
         result.push(...extractOptionsFromChildren(child.props.children));
       }
@@ -262,66 +386,79 @@ export function SelectDropdown({
   options,
   children,
   variant = "default",
+  surface,
+  menuPlacement = "bottom",
+  menuAlign = "left",
+  menuWidthClassName,
   fullWidth = false,
   containerClassName = "",
   className = "",
+  value,
+  defaultValue,
+  onChange,
+  id,
+  name,
+  disabled = false,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "data-testid": dataTestId,
   style,
-  ...selectProps
 }: SelectDropdownProps) {
-  const resolvedOptions =
-    options ?? extractOptionsFromChildren(children);
+  const resolvedOptions = options ?? extractOptionsFromChildren(children);
+  const initialDefault =
+    defaultValue !== undefined
+      ? String(defaultValue)
+      : resolvedOptions[0]?.value ?? "";
+  const [uncontrolledValue, setUncontrolledValue] = useState(initialDefault);
   const currentValue =
-    selectProps.value !== undefined
-      ? String(selectProps.value)
-      : selectProps.defaultValue !== undefined
-      ? String(selectProps.defaultValue)
-      : undefined;
-  const matchedOption =
-    currentValue !== undefined
-      ? resolvedOptions.find((o) => o.value === currentValue)
-      : resolvedOptions[0];
-  const displayLabel = matchedOption?.label ?? currentValue ?? "";
+    value !== undefined ? String(value) : uncontrolledValue;
 
-  const visualClasses =
-    variant === "ghost"
-      ? "min-h-[34px] pl-1 pr-2 py-1 text-xs sm:text-sm font-bold text-[#0D2137] dark:text-white bg-transparent border-b border-dashed border-slate-300 dark:border-slate-700"
-      : variant === "compact"
-      ? "min-h-[34px] px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#0D2137] dark:text-white"
-      : "min-h-[34px] px-3 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-[#0D2137] dark:text-white peer-disabled:bg-slate-50 dark:peer-disabled:bg-slate-800";
+  const triggerVariant: DropdownProps["triggerVariant"] =
+    variant === "dark"
+      ? "dark"
+      : variant === "ghost"
+      ? "ghost"
+      : "field";
 
-  const hasHiddenDisplay = /\bhidden\b/.test(containerClassName);
+  const compactClass =
+    variant === "compact"
+      ? "min-h-[34px] border-[#E2E8F0] dark:border-slate-700"
+      : "";
+
+  const handleSelectChange = (nextValue: string) => {
+    if (value === undefined) {
+      setUncontrolledValue(nextValue);
+    }
+    if (onChange) {
+      const syntheticEvent = {
+        target: { value: nextValue, name: name ?? "" },
+        currentTarget: { value: nextValue, name: name ?? "" },
+      } as unknown as React.ChangeEvent<HTMLSelectElement>;
+      onChange(syntheticEvent);
+    }
+  };
 
   return (
-    <div
-      className={`relative ${hasHiddenDisplay ? "" : "inline-flex items-center"} min-w-0 ${
-        fullWidth ? "w-full" : ""
-      } ${containerClassName}`}
-    >
-      {/* Native <select> renders transparent overlay for native pickers, keyboard & tests */}
-      <select
-        {...selectProps}
-        style={style}
-        className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed text-base sm:text-xs z-10"
-      >
-        {options
-          ? options.map((opt) => (
-              <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-                {opt.label}
-              </option>
-            ))
-          : children}
-      </select>
-
-      {/* Clean visual presentation: single crisp ChevronDown & zero native arrow collision */}
-      <div
-        aria-hidden="true"
-        className={`${visualClasses} ${
-          fullWidth ? "w-full" : "w-full sm:w-auto"
-        } flex items-center justify-between gap-2 min-w-0 pointer-events-none select-none transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#00A896]/25 peer-focus-visible:border-[#00A896] peer-disabled:opacity-60 ${className}`}
-      >
-        <span className="truncate">{displayLabel}</span>
-        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#64748B] dark:text-slate-400" />
-      </div>
-    </div>
+    <Dropdown
+      id={id}
+      dataTestId={dataTestId}
+      options={resolvedOptions}
+      value={currentValue}
+      onChange={handleSelectChange}
+      triggerVariant={triggerVariant}
+      surface={surface ?? (variant === "dark" ? "dark" : "light")}
+      menuPlacement={menuPlacement}
+      menuAlign={menuAlign}
+      menuWidthClassName={
+        menuWidthClassName ?? (fullWidth ? "w-full min-w-[200px]" : "min-w-full sm:w-56")
+      }
+      fullWidth={fullWidth}
+      disabled={disabled}
+      ariaLabel={ariaLabel}
+      ariaLabelledBy={ariaLabelledBy}
+      wrapperClassName={`min-w-0 ${containerClassName}`}
+      className={`${compactClass} ${className}`.trim()}
+      style={style}
+    />
   );
 }

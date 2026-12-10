@@ -25,9 +25,19 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
       })
     );
     expect(getRes.status).toBe(200);
-    const getJson = (await getRes.json()) as { data?: Record<string, unknown> };
+    const getJson = (await getRes.json()) as {
+      data?: { students?: Array<Record<string, unknown>>; users?: unknown; tenants?: unknown };
+    };
     expect(getJson.data?.users).toBeUndefined();
     expect(getJson.data?.tenants).toBeUndefined();
+    const withEmergency = (getJson.data?.students ?? []).filter((s) => s.emergencyContact);
+    for (const s of withEmergency) {
+      expect(s.emergencyContact).toBe("******");
+    }
+    const withGuardian = (getJson.data?.students ?? []).filter((s) => s.guardianPhone);
+    for (const s of withGuardian) {
+      expect(s.guardianPhone).toBe("******");
+    }
 
     for (const role of ["RECEPTIONIST", "LIBRARY_MANAGER", "OWNER"]) {
       const postRes = await postDataHandler(

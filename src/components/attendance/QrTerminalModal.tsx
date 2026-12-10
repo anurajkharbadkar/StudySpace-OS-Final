@@ -49,6 +49,35 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
   const [isSubmittingScan, setIsSubmittingScan] = useState<boolean>(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanSuccess, setScanSuccess] = useState<string | null>(null);
+  const [scanWarning, setScanWarning] = useState<string | null>(null);
+
+  const playScanFeedback = (allowed: boolean) => {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate(allowed ? [40] : [80, 40, 80]);
+      }
+      const AudioCtx =
+        typeof window !== "undefined"
+          ? window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          : undefined;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(allowed ? 880 : 280, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      }
+    } catch {
+      // Audio / vibration may be disabled in headless environments
+    }
+  };
 
   const isFetchingRef = useRef<boolean>(false);
 
@@ -159,6 +188,9 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
       return;
     }
 
+    setScanError(null);
+    setScanSuccess(null);
+    setScanWarning(null);
     setIsSubmittingScan(true);
     try {
       let activeToken = tokenData?.token || "";
@@ -193,11 +225,17 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
 
       const successMsg = data.message || `QR scan verified (${data.action}).`;
       setScanSuccess(successMsg);
+      setScanWarning(data.warningMessage ? String(data.warningMessage) : null);
       setStudentInput("");
-      showToast(successMsg, "success");
+      playScanFeedback(true);
+      showToast(
+        data.warningMessage ? `${successMsg} · ${data.warningMessage}` : successMsg,
+        data.warningMessage ? "warning" : "success"
+      );
       await refreshAttendance();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to verify QR scan.";
+      playScanFeedback(false);
       setScanError(msg);
     } finally {
       setIsSubmittingScan(false);
@@ -383,26 +421,50 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
           {scanError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2"
+              className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-start gap-2.5"
             >
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-              <span>{scanError}</span>
+              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold uppercase tracking-wider text-[11px] text-red-700">
+                  Not Allowed
+                </p>
+                <p className="font-medium">{scanError}</p>
+              </div>
             </div>
           )}
 
           {scanSuccess && (
             <div
               role="status"
-              className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center justify-between gap-2"
+              className={`p-4 rounded-2xl border text-xs flex items-start justify-between gap-2 ${
+                scanWarning
+                  ? "bg-amber-50 border-amber-200 text-amber-900"
+                  : "bg-emerald-50 border-emerald-200 text-emerald-900"
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="font-semibold">{scanSuccess}</span>
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2
+                  className={`w-5 h-5 shrink-0 mt-0.5 ${
+                    scanWarning ? "text-amber-600" : "text-emerald-600"
+                  }`}
+                />
+                <div className="space-y-0.5">
+                  <p className="font-bold uppercase tracking-wider text-[11px]">
+                    {scanWarning ? "Allowed (Due / Shift Notice)" : "Allowed"}
+                  </p>
+                  <p className="font-semibold">{scanSuccess}</p>
+                  {scanWarning && (
+                    <p className="text-[11px] font-medium text-amber-800">{scanWarning}</p>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setScanSuccess(null)}
-                className="text-emerald-700 hover:underline font-semibold cursor-pointer"
+                onClick={() => {
+                  setScanSuccess(null);
+                  setScanWarning(null);
+                }}
+                className="hover:underline font-semibold cursor-pointer shrink-0"
               >
                 Next Scan
               </button>

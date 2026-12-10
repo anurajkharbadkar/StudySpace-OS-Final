@@ -16,10 +16,12 @@ import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
 import StudentsDirectoryPage from "@/app/students/page";
 import { GET as branchesGetHandler, POST as branchesPostHandler, PATCH as branchesPatchHandler } from "@/app/api/branches/route";
+import { resetDatabase } from "@/lib/db";
 
 describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission Gating", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
+    await resetDatabase();
   });
 
   it("supports creating branches and atomically switching default branch via /api/branches", async () => {
@@ -148,7 +150,7 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
     );
 
     // Verify Receptionist (no REFUND_ISSUE) cannot see Refund Deposit
-    const viewButtons = await screen.findAllByRole("button", { name: /View 360°/i });
+    const viewButtons = await screen.findAllByRole("button", { name: /^View$/i });
     fireEvent.click(viewButtons[0]);
     const ledgerTabs = screen.getAllByRole("button", { name: /Ledger & Dues/i });
     fireEvent.click(ledgerTabs[0]);
@@ -249,7 +251,7 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
 
       fireEvent.click(screen.getByTestId("switch-manager"));
 
-      const viewButtons = await screen.findAllByRole("button", { name: /View 360°/i });
+      const viewButtons = await screen.findAllByRole("button", { name: /^View$/i });
       fireEvent.click(viewButtons[0]);
 
       const ledgerTabs = screen.getAllByRole("button", { name: /Ledger & Dues/i });

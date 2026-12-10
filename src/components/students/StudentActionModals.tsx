@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { paiseToRupees, formatPaise } from "@/lib/money";
+import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import type {
   Locker,
   MembershipPlan,
@@ -123,6 +124,7 @@ export function RenewPlanModal({
   isOpen,
   onClose,
   student,
+  students = [],
   plans,
   shifts,
   seats,
@@ -131,6 +133,7 @@ export function RenewPlanModal({
   isOpen: boolean;
   onClose: () => void;
   student: Student;
+  students?: Student[];
   plans: MembershipPlan[];
   shifts: Shift[];
   seats: Seat[];
@@ -149,10 +152,15 @@ export function RenewPlanModal({
   const [shiftId, setShiftId] = useState(
     student.activeMembership?.shiftId || shifts[0]?.id || ""
   );
+  const selectableSeats = seats.filter(
+    (s) =>
+      s.id === student.activeMembership?.seatId ||
+      (students.length > 0
+        ? deriveSeatStatusForShift(s, students, shiftId).status === "AVAILABLE"
+        : s.status === "AVAILABLE")
+  );
   const [seatId, setSeatId] = useState(
-    student.activeMembership?.seatId ||
-      seats.find((s) => s.status === "AVAILABLE")?.id ||
-      ""
+    student.activeMembership?.seatId || selectableSeats[0]?.id || ""
   );
   const selectedPlan = plans.find((p) => p.id === planId) || defaultPlan;
   const planPriceRupees = selectedPlan
@@ -239,13 +247,7 @@ export function RenewPlanModal({
               Seat
             </label>
             <SelectDropdown value={seatId} onChange={(e) => setSeatId(e.target.value)}>
-              {seats
-                .filter(
-                  (s) =>
-                    s.id === student.activeMembership?.seatId ||
-                    s.status === "AVAILABLE"
-                )
-                .map((s) => (
+              {selectableSeats.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.seatCode} (Floor {s.floor})
                   </option>
@@ -321,18 +323,27 @@ export function TransferSeatModal({
   isOpen,
   onClose,
   student,
+  students = [],
   seats,
   onSubmit,
 }: {
   isOpen: boolean;
   onClose: () => void;
   student: Student;
+  students?: Student[];
   seats: Seat[];
   onSubmit: (newSeatId: string) => Promise<void>;
 }) {
-  const availableSeats = seats.filter(
-    (s) => s.status === "AVAILABLE" && s.id !== student.activeMembership?.seatId
-  );
+  const availableSeats = seats.filter((s) => {
+    if (s.id === student.activeMembership?.seatId) return false;
+    if (students.length > 0 && student.activeMembership?.shiftId) {
+      return (
+        deriveSeatStatusForShift(s, students, student.activeMembership.shiftId).status ===
+        "AVAILABLE"
+      );
+    }
+    return s.status === "AVAILABLE";
+  });
   const [newSeatId, setNewSeatId] = useState(availableSeats[0]?.id || "");
   const [busy, setBusy] = useState(false);
 
@@ -411,6 +422,8 @@ export function EditStudentModal({
     address: string;
     kycDocType: string;
     examTarget: string;
+    dateOfBirth?: string;
+    gender?: string;
     notes: string;
     avatarUrl?: string;
   }) => Promise<void>;
@@ -426,6 +439,8 @@ export function EditStudentModal({
     student.kycDocType || "Aadhaar Card"
   );
   const [examTarget, setExamTarget] = useState(student.examTarget || "");
+  const [dateOfBirth, setDateOfBirth] = useState(student.dateOfBirth || "");
+  const [gender, setGender] = useState(student.gender || "");
   const [notes, setNotes] = useState(student.notes || "");
   const [avatarUrl, setAvatarUrl] = useState(student.avatarUrl || "");
   const [uploadErr, setUploadErr] = useState<string | null>(null);
@@ -470,6 +485,8 @@ export function EditStudentModal({
               address,
               kycDocType,
               examTarget,
+              dateOfBirth,
+              gender,
               notes,
               ...(avatarUrl !== (student.avatarUrl || "") ? { avatarUrl } : {}),
             });
@@ -566,6 +583,30 @@ export function EditStudentModal({
               onChange={(e) => setExamTarget(e.target.value)}
               className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
             />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Date of Birth
+            </label>
+            <input
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Gender
+            </label>
+            <SelectDropdown value={gender} onChange={(e) => setGender(e.target.value)}>
+              <option value="">Prefer not to say</option>
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="OTHER">Other</option>
+            </SelectDropdown>
           </div>
         </div>
         <div>

@@ -45,9 +45,25 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     const nowIso = new Date().toISOString();
     const created: ReminderLog[] = [];
+    const skippedStudentIds: string[] = [];
+
+    const optedOutStudentIds = new Set(
+      (db.consentRecords || [])
+        .filter(
+          (c) =>
+            (c.tenantId || "tenant-apex") === sec.tenantId &&
+            (c.purpose === "WHATSAPP_SERVICE" || c.purpose === "WHATSAPP_MARKETING") &&
+            Boolean(c.withdrawnAt)
+        )
+        .map((c) => c.studentId)
+    );
 
     for (const item of entries.slice(0, 100)) {
       if (!item.studentId || !item.studentName) continue;
+      if (optedOutStudentIds.has(item.studentId)) {
+        skippedStudentIds.push(item.studentId);
+        continue;
+      }
       const log: ReminderLog = {
         id: `rem-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
         tenantId: sec.tenantId,
@@ -61,6 +77,18 @@ export async function POST(request: Request) {
         sentAt: nowIso,
       };
       created.push(log);
+    }
+
+    if (created.length === 0 && skippedStudentIds.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "All selected students have withdrawn WhatsApp consent.",
+          skippedOptOutCount: skippedStudentIds.length,
+          skippedStudentIds,
+        },
+        { status: 400 }
+      );
     }
 
     db.reminderLogs = [...created, ...(db.reminderLogs || [])].slice(0, 500);
@@ -79,6 +107,12 @@ export async function POST(request: Request) {
     });
 
     await saveDatabase(db);
-    return NextResponse.json({ success: true, count: created.length, logs: created });
+    return NextResponse.json({
+      success: true,
+      count: created.length,
+      skippedOptOutCount: skippedStudentIds.length,
+      skippedStudentIds,
+      logs: created,
+    });
   });
 }

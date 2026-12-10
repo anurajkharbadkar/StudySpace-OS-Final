@@ -155,6 +155,7 @@ export async function POST(request: Request) {
         overstayStatus: finalOverstayStatus,
         overstayMinutes: finalOverstayMinutes,
         source: "MANUAL",
+        operatorId: context.userId,
       };
 
       db.attendance = [record, ...(db.attendance || [])];

@@ -6,7 +6,7 @@ import {
   verifyPassword,
 } from "@/lib/auth/session";
 import { normalizeCanonicalRole } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/domain/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 
 export async function POST(request: Request) {
   try {
@@ -31,7 +31,11 @@ export async function POST(request: Request) {
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       request.headers.get("x-real-ip")?.trim() ||
       "local";
-    const rate = checkRateLimit(`login:${clientIp}:${email}`, 10, 15 * 60 * 1000);
+    const rate = await checkDistributedRateLimit(
+      `login:${clientIp}:${email}`,
+      10,
+      15 * 60 * 1000
+    );
     if (!rate.allowed) {
       return NextResponse.json(
         {

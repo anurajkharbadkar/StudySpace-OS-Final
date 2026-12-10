@@ -198,34 +198,38 @@ export function RecordRow({
         </p>
 
         {(status || cleanContext.length > 0) && (
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] leading-[1.35] text-[#5E7279] dark:text-slate-400 min-w-0">
+          <div className="flex flex-nowrap items-center gap-x-1.5 text-[12px] leading-[1.35] text-[#5E7279] dark:text-slate-400 min-w-0 overflow-hidden">
             {status && (
               <span
-                className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider whitespace-nowrap ${
+                className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${
                   STATUS_DOT_STYLES[status.tone].text
                 }`}
               >
                 {status.label}
               </span>
             )}
-            {cleanContext.map((segment, index) => (
-              <span
-                key={`${segment}-${index}`}
-                className={`inline-flex items-center gap-1.5 ${
-                  segment.length <= 14 ? "shrink-0 whitespace-nowrap" : "min-w-0"
-                }`}
-              >
-                {(status || index > 0) && (
-                  <span
-                    aria-hidden="true"
-                    className="w-px h-3 bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
-                  />
-                )}
-                <span className={segment.length <= 14 ? "whitespace-nowrap" : "truncate"}>
-                  {segment}
+            {cleanContext.map((segment, index) => {
+              const keepWhole =
+                segment.length <= 14 && index < cleanContext.length - 1;
+              return (
+                <span
+                  key={`${segment}-${index}`}
+                  className={`inline-flex items-center gap-1.5 ${
+                    keepWhole ? "shrink-0 whitespace-nowrap" : "min-w-0"
+                  }`}
+                >
+                  {(status || index > 0) && (
+                    <span
+                      aria-hidden="true"
+                      className="w-px h-3 bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
+                    />
+                  )}
+                  <span className={keepWhole ? "whitespace-nowrap" : "truncate"}>
+                    {segment}
+                  </span>
                 </span>
-              </span>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

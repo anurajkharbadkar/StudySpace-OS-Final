@@ -16,12 +16,13 @@ export interface SortControlProps<K extends string = string> {
   defaultValue?: K;
   onChange: (key: K) => void;
   onReset?: () => void;
+  showPrefix?: boolean;
   className?: string;
 }
 
 /**
- * Compact "Sorted by: <Label>" trigger that opens a clean bottom sheet on mobile
- * (or centered modal on desktop) with 3-4 sort choices and Reset to default.
+ * Compact sort trigger ("Newest first ▾" or "Sorted by: Newest first ▾") that opens a clean
+ * bottom sheet on mobile (or centered modal on desktop) with 3-4 sort choices and Reset to default.
  */
 export function SortControl<K extends string = string>({
   options,
@@ -29,6 +30,7 @@ export function SortControl<K extends string = string>({
   defaultValue = "default" as K,
   onChange,
   onReset,
+  showPrefix = true,
   className = "",
 }: SortControlProps<K>) {
   const [open, setOpen] = useState(false);
@@ -55,9 +57,9 @@ export function SortControl<K extends string = string>({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Sorted by: ${activeOption?.label || "Default"}`}
-        className={`relative inline-flex items-center gap-1 min-h-[32px] py-1 text-xs font-medium text-[#5E7279] hover:text-[#0D2137] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer after:content-[""] after:absolute after:-inset-y-1.5 after:-inset-x-2 ${className}`}
+        className={`relative inline-flex items-center gap-1 min-h-[28px] py-0.5 text-xs font-medium text-[#5E7279] hover:text-[#0D2137] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer after:content-[""] after:absolute after:-inset-y-2 after:-inset-x-2 ${className}`}
       >
-        <span>Sorted by:</span>
+        {showPrefix && <span>Sorted by:</span>}
         <span className="font-semibold text-[#0D2137] dark:text-slate-200">
           {activeOption?.label}
         </span>

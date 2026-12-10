@@ -9,7 +9,14 @@ const STANDALONE_ROUTES = new Set(["/", "/login", "/start-trial", "/request-demo
 
 function AppFrameInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isStandalone = STANDALONE_ROUTES.has(pathname);
+  const isStandalone =
+    STANDALONE_ROUTES.has(pathname) ||
+    pathname === "/student" ||
+    pathname.startsWith("/student/") ||
+    pathname === "/join" ||
+    pathname.startsWith("/join/") ||
+    pathname === "/b" ||
+    pathname.startsWith("/b/");
 
   if (isStandalone) {
     return <>{children}</>;

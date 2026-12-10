@@ -12,7 +12,8 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { PaymentMethod } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
-import { validateMinorGuardianConsent } from "@/lib/domain/dpdp";
+import { validateMinorGuardianConsent, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Step1StudentKYC, StudentKYCData } from "@/components/admissions/Step1StudentKYC";
 import { Step2PlanShift } from "@/components/admissions/Step2PlanShift";
 import { Step3SeatPicker } from "@/components/admissions/Step3SeatPicker";
@@ -24,22 +25,31 @@ function NewAdmissionContent() {
   const searchParams = useSearchParams();
   const preselectSeatId = searchParams.get("preselectSeat");
   const preselectShiftId = searchParams.get("preselectShift");
+  const initialMode = searchParams.get("mode") === "quick" ? "quick" : "wizard";
 
   const {
+    students,
     seats,
     shifts,
     plans,
     admitNewStudent,
     getSeatForShift,
     hasUserPermission,
+    isAuthReady,
+    sessionUser,
   } = useStudySpace();
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
   const canAdmitStudent = hasUserPermission("ADMISSION_CREATE");
 
+  const [admissionMode, setAdmissionMode] = useState<"wizard" | "quick">(initialMode);
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [allowSharedFamilyPhone, setAllowSharedFamilyPhone] = useState<boolean>(false);
 
   // Form State: Step 1 (KYC)
   const [kycData, setKycData] = useState<StudentKYCData>({
@@ -50,8 +60,20 @@ function NewAdmissionContent() {
     kycDocNumber: "",
     emergencyContact: "",
     academicGoal: "UPSC_CIVIL_SERVICES",
+    privacyNoticeAccepted: true,
     notes: "",
   });
+
+  const phoneDigits = kycData.phone.replace(/\D/g, "").slice(-10);
+  const duplicateStudentMatch = React.useMemo(() => {
+    if (phoneDigits.length < 10) return null;
+    const match = students.find((s) => {
+      const activeStatus =
+        s.status === "ACTIVE" || s.status === "EXPIRING" || s.status === "OVERDUE" || s.status === "GRACE";
+      return activeStatus && s.phone.replace(/\D/g, "").slice(-10) === phoneDigits;
+    });
+    return match ? { id: match.id, fullName: match.fullName, studentCode: match.studentCode } : null;
+  }, [students, phoneDigits]);
 
   // Form State: Step 2 (Plan & Shift)
   const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || "");
@@ -130,6 +152,12 @@ function NewAdmissionContent() {
     if (!minorCheck.valid && minorCheck.error) {
       errors.guardian = minorCheck.error;
     }
+    if (kycData.privacyNoticeAccepted === false) {
+      errors.privacyNotice = "Member must accept Library Rules & Privacy Notice before admission.";
+    }
+    if (duplicateStudentMatch && !allowSharedFamilyPhone) {
+      errors.phone = `Mobile number already active for ${duplicateStudentMatch.fullName} (${duplicateStudentMatch.studentCode}). Confirm shared family number to continue.`;
+    }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       return Object.values(errors)[0];
@@ -199,16 +227,25 @@ function NewAdmissionContent() {
       const cleanDigits = cleanPhone.replace(/\D/g, "");
       const generatedEmail = kycData.email.trim() || `${cleanDigits}@studyspace.local`;
 
-      const notesWithGoal = kycData.academicGoal
-        ? `[Goal: ${kycData.academicGoal}] ${kycData.notes || ""}`.trim()
-        : kycData.notes;
+      const notesWithGoal = kycData.notes?.trim() || undefined;
 
       const res = await admitNewStudent({
         fullName: kycData.fullName.trim(),
         phone: cleanPhone,
         email: generatedEmail,
         kycType: kycData.kycType,
+        kycDocNumber: kycData.kycDocNumber?.trim() || undefined,
         emergencyContact: kycData.emergencyContact,
+        dateOfBirth: kycData.dateOfBirth || undefined,
+        gender: kycData.gender || undefined,
+        address: kycData.address?.trim() || undefined,
+        examTarget: kycData.academicGoal || undefined,
+        avatarUrl: kycData.avatarUrl || undefined,
+        guardianName: kycData.guardianName?.trim() || undefined,
+        guardianPhone: kycData.guardianPhone?.trim() || undefined,
+        guardianConsentGiven: Boolean(kycData.guardianConsentGiven),
+        allowSharedFamilyPhone,
+        privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
         planId: plan.id,
         shiftId: shift.id,
         seatId: selectedSeatId,
@@ -239,6 +276,43 @@ function NewAdmissionContent() {
     { num: 5, label: "Review & Enact" },
   ];
 
+  if (!authReady) {
+    return (
+      <div
+        data-testid="loading-skeleton"
+        aria-busy="true"
+        className="max-w-5xl mx-auto space-y-4 animate-pulse"
+      >
+        <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
+        <div className="h-48 rounded-2xl bg-slate-100 border border-slate-200/60" />
+      </div>
+    );
+  }
+
+  if (isPlatformAdmin) {
+    return (
+      <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 text-center">
+        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+        <div className="space-y-1">
+          <h1 className="text-lg font-bold text-[#0D2137]">
+            Platform Admin Console Scope
+          </h1>
+          <p className="text-xs text-[#64748B]">
+            Platform Admin accounts manage SaaS tenants from the Platform Console rather than admitting library students.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => router.push("/admin")}
+          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Platform Console
+        </button>
+      </div>
+    );
+  }
+
   if (!canAdmitStudent) {
     return (
       <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 text-center">
@@ -265,22 +339,40 @@ function NewAdmissionContent() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Title (Desktop lg+; Mobile uses TopNavbar) */}
-      <div className="flex flex-wrap items-center justify-end lg:justify-between gap-2">
+      {/* Title & Mode Switcher (Quick Walk-In < 2m vs 5-Step Guided Wizard) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="hidden lg:block min-w-0">
           <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
-            New Student Intake Wizard
+            {admissionMode === "quick" ? "Quick Walk-In Admission" : "New Student Intake Wizard"}
           </h1>
           <p className="text-xs text-[#64748B] mt-0.5">
-            Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation.
+            {admissionMode === "quick"
+              ? "Single-screen desk flow designed to finish a walk-in admission in under 2 minutes."
+              : "Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation."}
           </p>
         </div>
-        <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#E6F7F5] text-[#00877A] border border-[#99E2D8] whitespace-nowrap shrink-0">
-          Step {currentStep} of 5
-        </span>
+        <div className="flex items-center gap-2 ml-auto">
+          <SegmentedControl
+            value={admissionMode}
+            onChange={(val) => {
+              setValidationError(null);
+              setAdmissionMode(val as "wizard" | "quick");
+            }}
+            options={[
+              { value: "quick", label: "Quick Walk-In" },
+              { value: "wizard", label: "5-Step Wizard" },
+            ]}
+          />
+          {admissionMode === "wizard" && (
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#E6F7F5] text-[#00877A] border border-[#99E2D8] whitespace-nowrap shrink-0">
+              Step {currentStep} of 5
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Stepper Progress Bar */}
+      {/* Stepper Progress Bar (Wizard Mode only) */}
+      {admissionMode === "wizard" && (
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
         <div className="flex items-center justify-between relative">
           <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-slate-200 z-0" />
@@ -322,6 +414,7 @@ function NewAdmissionContent() {
           })}
         </div>
       </div>
+      )}
 
       {/* Validation Error Banner */}
       {validationError && (
@@ -335,12 +428,18 @@ function NewAdmissionContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Step Form Container (8 Cols) */}
         <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-6">
-          {/* STEP 1 */}
-          {currentStep === 1 && (
+          {/* STEP 1 (or all sections stacked in Quick Walk-In Mode) */}
+          {(admissionMode === "quick" || currentStep === 1) && (
             <Step1StudentKYC
               formData={kycData}
+              duplicateStudent={duplicateStudentMatch}
+              allowSharedFamilyPhone={allowSharedFamilyPhone}
+              onToggleSharedFamily={setAllowSharedFamilyPhone}
               onChange={(updates) => {
                 setKycData((prev) => ({ ...prev, ...updates }));
+                if (updates.phone !== undefined) {
+                  setAllowSharedFamilyPhone(false);
+                }
                 setFieldErrors((prev) => {
                   const next = { ...prev };
                   for (const k of Object.keys(updates)) {
@@ -354,49 +453,55 @@ function NewAdmissionContent() {
           )}
 
           {/* STEP 2 */}
-          {currentStep === 2 && (
-            <Step2PlanShift
-              plans={plans}
-              shifts={shifts}
-              selectedPlanId={selectedPlanId}
-              onSelectPlan={setSelectedPlanId}
-              selectedShiftId={selectedShiftId}
-              onSelectShift={setSelectedShiftId}
-              startDate={startDate}
-              onChangeStartDate={setStartDate}
-            />
+          {(admissionMode === "quick" || currentStep === 2) && (
+            <div className={admissionMode === "quick" ? "pt-6 border-t border-[#E2E8F0]" : ""}>
+              <Step2PlanShift
+                plans={plans}
+                shifts={shifts}
+                selectedPlanId={selectedPlanId}
+                onSelectPlan={setSelectedPlanId}
+                selectedShiftId={selectedShiftId}
+                onSelectShift={setSelectedShiftId}
+                startDate={startDate}
+                onChangeStartDate={setStartDate}
+              />
+            </div>
           )}
 
           {/* STEP 3 */}
-          {currentStep === 3 && (
-            <Step3SeatPicker
-              seats={shiftAwareSeats}
-              shift={shift}
-              floor={seatFloor}
-              onSelectFloor={setSeatFloor}
-              selectedSeatId={selectedSeatId}
-              onSelectSeat={setSelectedSeatId}
-              error={validationError || undefined}
-            />
+          {(admissionMode === "quick" || currentStep === 3) && (
+            <div className={admissionMode === "quick" ? "pt-6 border-t border-[#E2E8F0]" : ""}>
+              <Step3SeatPicker
+                seats={shiftAwareSeats}
+                shift={shift}
+                floor={seatFloor}
+                onSelectFloor={setSeatFloor}
+                selectedSeatId={selectedSeatId}
+                onSelectSeat={setSelectedSeatId}
+                error={validationError || undefined}
+              />
+            </div>
           )}
 
           {/* STEP 4 */}
-          {currentStep === 4 && (
-            <Step4Commercials
-              plan={plan}
-              deposit={deposit}
-              onChangeDeposit={setDeposit}
-              paidAmount={paidAmount}
-              onChangePaidAmount={setCustomPaidAmount}
-              paymentMethod={paymentMethod}
-              onChangePaymentMethod={setPaymentMethod}
-              paymentRef={paymentRef}
-              onChangePaymentRef={setPaymentRef}
-            />
+          {(admissionMode === "quick" || currentStep === 4) && (
+            <div className={admissionMode === "quick" ? "pt-6 border-t border-[#E2E8F0]" : ""}>
+              <Step4Commercials
+                plan={plan}
+                deposit={deposit}
+                onChangeDeposit={setDeposit}
+                paidAmount={paidAmount}
+                onChangePaidAmount={setCustomPaidAmount}
+                paymentMethod={paymentMethod}
+                onChangePaymentMethod={setPaymentMethod}
+                paymentRef={paymentRef}
+                onChangePaymentRef={setPaymentRef}
+              />
+            </div>
           )}
 
           {/* STEP 5 */}
-          {currentStep === 5 && (
+          {admissionMode === "wizard" && currentStep === 5 && (
             <Step5ReviewEnact
               kycData={kycData}
               plan={plan}
@@ -412,9 +517,9 @@ function NewAdmissionContent() {
             />
           )}
 
-          {/* Stepper Navigation Buttons */}
+          {/* Stepper / Quick Submit Navigation Buttons */}
           <div className="pt-4 border-t border-[#E2E8F0] flex justify-between items-center">
-            {currentStep > 1 ? (
+            {admissionMode === "wizard" && currentStep > 1 ? (
               <button
                 type="button"
                 data-testid="admissions-back-btn"
@@ -428,7 +533,7 @@ function NewAdmissionContent() {
               <div />
             )}
 
-            {currentStep < 5 ? (
+            {admissionMode === "wizard" && currentStep < 5 ? (
               <button
                 type="button"
                 data-testid="admissions-continue-btn"
@@ -444,7 +549,7 @@ function NewAdmissionContent() {
                 data-testid="admissions-submit-btn"
                 disabled={isSubmitting}
                 onClick={handleFinalSubmit}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {isSubmitting ? "Committing Admission..." : "Commit Admission & Print Receipt"}

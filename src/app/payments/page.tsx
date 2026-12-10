@@ -16,18 +16,17 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
-import { MetricCard } from "@/components/ui/MetricCard";
-import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
+import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
-import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
-import { FilterChips } from "@/components/ui/FilterChips";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
-import { SummaryBar } from "@/components/ui/SummaryBar";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SummaryStrip } from "@/components/ui/SummaryStrip";
+import { ControlsRow } from "@/components/ui/ControlsRow";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
-import { SortControl } from "@/components/ui/SortControl";
+import { FinanceControlsPanel } from "@/components/payments/FinanceControlsPanel";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortPayments, type PaymentSortKey } from "@/lib/domain/sorting";
 import { CashDenominations, DailyClosingRecord, PaymentMethod } from "@/types";
@@ -38,7 +37,7 @@ import {
   formatShortDate,
   formatShortDateTime,
 } from "@/lib/domain/formatters";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 import {
   calculateDenominationsTotalPaise,
   computeSystemCashBreakdownPaise,
@@ -68,6 +67,7 @@ export default function PaymentsPage() {
     sessionUser,
     currentRole,
     isHydrating,
+    isAuthReady,
     hydrationError,
     retryHydration,
     dailyClosingMeta,
@@ -242,97 +242,92 @@ export default function PaymentsPage() {
   });
 
   const canExportCsv = hasUserPermission("CSV_EXPORT");
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
   useRegisterMobileActions(
     {
-      menuItems: canExportCsv
-        ? [
-            {
-              id: "export-payments-csv",
-              label: "Export Payments CSV",
-              icon: Download,
-              onClick: () => exportCsv("payments"),
-            },
-          ]
-        : [],
+      menuItems:
+        authReady && !isPlatformAdmin && canExportCsv
+          ? [
+              {
+                id: "export-payments-csv",
+                label: "Export Payments CSV",
+                icon: Download,
+                onClick: () => exportCsv("payments"),
+              },
+            ]
+          : [],
     },
-    [canExportCsv]
+    [authReady, isPlatformAdmin, canExportCsv]
   );
 
-  return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Desktop Header (Mobile uses TopNavbar ⋯ + calm closing status line below) */}
-      <div className="hidden lg:flex lg:items-center lg:justify-between gap-2.5">
-        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
-          Payments & Daily Closing
-        </h1>
-        <div className="flex items-center gap-2">
-          {canExportCsv && (
-            <CsvActionIcon onExport={() => exportCsv("payments")} />
-          )}
+  if (!authReady) {
+    return (
+      <div
+        data-testid="loading-skeleton"
+        aria-busy="true"
+        className="space-y-4 animate-pulse"
+      >
+        <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
+        <div className="h-24 rounded-2xl bg-slate-200/70" />
+        <div className="h-48 rounded-2xl bg-slate-100 border border-slate-200/60" />
+      </div>
+    );
+  }
 
+  if (isPlatformAdmin) {
+    return (
+      <AccessRestrictedCard
+        title="Platform Admin Console Scope"
+        description="Platform Admin accounts manage SaaS tenants from the Platform Console rather than an individual library branch."
+        backHref="/admin"
+        backLabel="Back to Platform Console"
+      />
+    );
+  }
+
+  const desktopOverflowItems: PageHeaderOverflowItem[] = canExportCsv
+    ? [
+        {
+          id: "export-payments-csv",
+          label: "Export Payments CSV",
+          icon: Download,
+          onClick: () => exportCsv("payments"),
+        },
+      ]
+    : [];
+
+  return (
+    <div className="space-y-2.5 lg:space-y-4">
+      {/* Desktop Header (Mobile uses TopNavbar ⋯ + calm closing status line below) */}
+      <PageHeader
+        title="Payments & Daily Closing"
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
+        actions={
           <Button onClick={handleOpenClosingModal}>
             <Lock className="w-3.5 h-3.5" />
             <span>Perform Daily Cash Closing</span>
           </Button>
-        </div>
-      </div>
-
-      {/* Calm Daily Closing Status Line (Mobile/Tablet primary entry; unobtrusive & safe from accidental taps) */}
-      <div
-        className={`lg:hidden flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-xs ${
-          dailyClosingMeta?.alreadyClosed
-            ? "bg-emerald-50/80 border-emerald-200 text-emerald-900"
-            : "bg-white border-[#E2E8F0] text-[#475569]"
-        }`}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="truncate font-medium">
-            {dailyClosingMeta?.alreadyClosed ? (
-              <span className="text-[#047857] font-semibold">Today&apos;s closing: Done</span>
-            ) : (
-              <>
-                <span className="text-[#B45309] font-semibold">Today&apos;s closing: Not done</span>
-                {!isBlindMode && (
-                  <span className="inline-flex items-center gap-2 font-mono tabular-nums text-[#0D2137] font-semibold ml-2">
-                    <span
-                      aria-hidden="true"
-                      className="w-px h-3 bg-[#CBD5E1] shrink-0"
-                    />
-                    {formatPaise(expectedBreakdown.systemCashPaise)}
-                  </span>
-                )}
-              </>
-            )}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={handleOpenClosingModal}
-          className={`shrink-0 font-semibold cursor-pointer whitespace-nowrap ${
-            dailyClosingMeta?.alreadyClosed
-              ? "text-emerald-700 hover:underline"
-              : "text-[#008F80] hover:underline"
-          }`}
-        >
-          {dailyClosingMeta?.alreadyClosed ? "View" : "Start closing"}
-        </button>
-      </div>
+        }
+      />
 
       {/* Hydration Error Banner */}
       {hydrationError && (
         <div
           role="alert"
-          className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-3 text-xs text-red-800"
+          className="py-2 flex items-center justify-between gap-3 text-xs text-[#B91C1C]"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{hydrationError}</span>
           </div>
           <button
             type="button"
             onClick={() => void retryHydration()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 font-semibold underline cursor-pointer shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Retry
@@ -340,85 +335,134 @@ export default function PaymentsPage() {
         </div>
       )}
 
-      {/* Unified Calm Summary Bar across all viewports */}
-      <SummaryBar
-        items={[
+      {/* Layer 1: Summary Strip */}
+      <SummaryStrip
+        mainLabel={isBlindMode ? "Blind Closing" : "Total collected"}
+        mainValue={
+          isBlindMode ? "Blind Mode" : formatWholeRupees(todayCollectionTotalPaise)
+        }
+        secondary={[
+          ...(isBlindMode
+            ? [{ label: "Cash hidden until closing" }]
+            : [{ label: "cash", value: formatWholeRupees(todayCashTotalPaise) }]),
+          { label: "UPI/bank", value: formatWholeRupees(todayUpiTotalPaise) },
           {
-            label: "Total Collected",
-            value: formatPaise(todayCollectionTotalPaise),
-            subLabel: `${payments.length} ledger receipts`,
-          },
-          {
-            label: "Cash Drawer",
-            value: formatPaise(todayCashTotalPaise),
-            subLabel: "Physical cash ledger",
-          },
-          {
-            label: "UPI / Bank",
-            value: formatPaise(todayUpiTotalPaise),
-            subLabel: "Direct bank settlement",
-          },
-          {
-            label: "Pending Dues",
-            value: formatPaise(duesOutstandingTotalPaise),
-            subLabel: "Across all members",
+            label: "due",
+            value: formatWholeRupees(duesOutstandingTotalPaise),
             tone: duesOutstandingTotalPaise > 0 ? "bad" : "default",
           },
         ]}
+        desktopItems={[
+          {
+            label: "Total Collected",
+            value: isBlindMode
+              ? "Blind Mode"
+              : formatWholeRupees(todayCollectionTotalPaise),
+          },
+          {
+            label: "Cash Drawer",
+            value: isBlindMode ? "Hidden" : formatWholeRupees(todayCashTotalPaise),
+          },
+          { label: "UPI / Bank", value: formatWholeRupees(todayUpiTotalPaise) },
+          {
+            label: "Pending Dues",
+            value: formatWholeRupees(duesOutstandingTotalPaise),
+            tone: duesOutstandingTotalPaise > 0 ? "bad" : "default",
+          },
+        ]}
+        breakdownTitle="Collections Breakdown"
+        breakdownRows={[
+          {
+            label: "Total Collected",
+            value: isBlindMode ? "Blind Mode" : formatPaise(todayCollectionTotalPaise),
+          },
+          {
+            label: "Cash Drawer",
+            value: isBlindMode ? "Hidden until closing" : formatPaise(todayCashTotalPaise),
+          },
+          { label: "UPI / Bank", value: formatPaise(todayUpiTotalPaise) },
+          {
+            label: "Pending Dues",
+            value: formatPaise(duesOutstandingTotalPaise),
+            tone: duesOutstandingTotalPaise > 0 ? "bad" : "default",
+          },
+          { label: "Total Receipts", value: payments.length },
+        ]}
       />
 
-      {/* Minimal Search and Filter Strip */}
-      <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search receipt no, name, mobile..."
-            className="flex-1"
+      {/* Layer 2: Allowed Blocking Alert Line (plain text with dot + link, no box) */}
+      <div
+        role="status"
+        className="min-h-[28px] flex items-center justify-between gap-3 py-0.5 text-xs"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            aria-hidden="true"
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              dailyClosingMeta?.alreadyClosed ? "bg-[#10B981]" : "bg-[#D97706]"
+            }`}
           />
-
-          <FilterChips
-            ariaLabel="Filter payment method"
-            className="sm:flex-wrap"
-            value={methodFilter}
-            onChange={setMethodFilter}
-            options={[
-              { value: "ALL", label: "All", count: payments.length },
-              { value: "UPI", label: "UPI", count: payments.filter((p) => p.method === "UPI").length },
-              { value: "CASH", label: "Cash", count: payments.filter((p) => p.method === "CASH").length },
-              { value: "CARD", label: "Card", count: payments.filter((p) => p.method === "CARD").length },
-              {
-                value: "BANK_TRANSFER",
-                label: "Bank",
-                count: payments.filter((p) => p.method === "BANK_TRANSFER").length,
-              },
-            ]}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7279] px-0.5 tabular-nums">
-          <span>
-            <strong className="text-[#0D2137] font-semibold">{formatPaise(todayCollectionTotalPaise)}</strong>{" "}
-            collected
-            {"  "}
-            <strong className="text-[#0D2137] font-semibold">{filteredPayments.length}</strong> receipts
+          <span className="truncate font-medium text-[#0D2137] dark:text-slate-200">
+            {dailyClosingMeta?.alreadyClosed ? (
+              <span className="text-[#047857] dark:text-emerald-300">
+                Today&apos;s closing: done
+              </span>
+            ) : (
+              <span className="text-[#92400E] dark:text-amber-300">
+                Today&apos;s closing: not done
+              </span>
+            )}
+            {!dailyClosingMeta?.alreadyClosed && !isBlindMode && (
+              <span className="text-[#64748B] dark:text-slate-400 tabular-nums ml-2">
+                {formatWholeRupees(expectedBreakdown.systemCashPaise)} expected
+              </span>
+            )}
           </span>
-          <SortControl
-            value={sortKey}
-            defaultValue={defaultKey}
-            onChange={setSortKey}
-            onReset={resetSort}
-            options={[
-              { key: "default", label: "Newest first", description: "Grouped by day, latest time first" },
-              { key: "highest_amount", label: "Highest amount" },
-              { key: "mode", label: "Payment mode" },
-              { key: "has_dues", label: "Has dues left" },
-            ]}
-          />
         </div>
+        <button
+          type="button"
+          onClick={handleOpenClosingModal}
+          className="shrink-0 font-semibold text-[#008F80] hover:underline cursor-pointer whitespace-nowrap"
+        >
+          {dailyClosingMeta?.alreadyClosed ? "View closing" : "Start closing"}
+        </button>
       </div>
 
-      {/* Loading Skeleton or Transaction Ledger */}
+      {/* Layer 3: Controls Row */}
+      <ControlsRow
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search receipt no, name, mobile..."
+        filterAriaLabel="Filter payment method"
+        filterValue={methodFilter}
+        onFilterChange={(next) =>
+          setMethodFilter((prev) => (prev === next ? "ALL" : next))
+        }
+        chips={[
+          { value: "UPI", label: "UPI", count: payments.filter((p) => p.method === "UPI").length },
+          { value: "CASH", label: "Cash", count: payments.filter((p) => p.method === "CASH").length },
+          { value: "CARD", label: "Card", count: payments.filter((p) => p.method === "CARD").length },
+          {
+            value: "BANK_TRANSFER",
+            label: "Bank",
+            count: payments.filter((p) => p.method === "BANK_TRANSFER").length,
+          },
+        ]}
+        resultCount={filteredPayments.length}
+        resultNoun={filteredPayments.length === 1 ? "receipt" : "receipts"}
+        sortValue={sortKey}
+        defaultSortValue={defaultKey}
+        onSortChange={setSortKey}
+        onSortReset={resetSort}
+        sortOptions={[
+          { key: "default", label: "Newest first", description: "Grouped by day, latest time first" },
+          { key: "highest_amount", label: "Highest amount" },
+          { key: "mode", label: "Payment mode" },
+          { key: "has_dues", label: "Has dues left" },
+        ]}
+      />
+
+      {/* Loading Skeleton or Transaction List / Table */}
       {isHydrating ? (
         <div
           data-testid="loading-skeleton"
@@ -430,15 +474,8 @@ export default function PaymentsPage() {
           <div className="h-12 w-full bg-slate-100 rounded-xl" />
         </div>
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#0D2137]">Transaction Ledger</h2>
-            <span className="text-xs text-[#64748B] font-mono tabular-nums">
-              Showing <strong className="text-[#0D2137]">{filteredPayments.length}</strong> receipts
-            </span>
-          </div>
-
-          <Section variant="bleed">
+        <div className="space-y-4">
+          <Section variant="list">
 
           {/* Mobile & Tablet Grouped 2-Line Receipt Rows */}
           <div className="lg:hidden">
@@ -511,10 +548,10 @@ export default function PaymentsPage() {
                                 ? [p.receiptNo, formatPaymentMethodLabel(p.method), timeStr]
                                 : [p.receiptNo, timeStr]
                             }
-                            keyMetric={formatPaise(amtPaise)}
+                            keyMetric={formatWholeRupees(amtPaise)}
                             keyTone="default"
                             subNote={
-                              duePaise > 0 ? `${formatPaise(duePaise)} due` : undefined
+                              duePaise > 0 ? `${formatWholeRupees(duePaise)} due` : undefined
                             }
                             onPress={() => setActiveReceipt(p)}
                             pressAriaLabel={`Open receipt ${p.receiptNo} for ${p.studentName}`}
@@ -539,20 +576,20 @@ export default function PaymentsPage() {
             )}
           </div>
 
-          <div className="hidden lg:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F8FAFC] text-[11px] font-bold text-[#64748B] uppercase tracking-wider border-b border-[#E2E8F0]">
-                  <th className="py-3 px-6">Receipt No</th>
+                <tr className="bg-[#F8FAFC] dark:bg-slate-950/60 text-[11px] font-semibold text-[#64748B] uppercase tracking-[0.06em] border-b border-[#E2E8F0] dark:border-slate-800">
+                  <th className="py-3 px-4">Receipt No</th>
                   <th className="py-3 px-4">Student</th>
-                  <th className="py-3 px-4">Plan & Seat</th>
-                  <th className="py-3 px-4">Mode & Ref</th>
+                  <th className="py-3 px-4">Plan &amp; Seat</th>
+                  <th className="py-3 px-4">Mode &amp; Ref</th>
                   <th className="py-3 px-4 text-right">Amount</th>
                   <th className="py-3 px-4 text-right">Dues Left</th>
-                  <th className="py-3 px-6 text-right">Receipt</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
+              <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
                 {filteredPayments.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12 px-6 text-center text-[#64748B]">
@@ -580,32 +617,33 @@ export default function PaymentsPage() {
                     <tr
                       key={p.id}
                       onClick={() => setActiveReceipt(p)}
-                      className="hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                      className="h-[60px] hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
                     >
-                      <td className="py-3.5 px-6 font-mono tabular-nums font-bold text-xs text-[#0D2137]">
-                        <div>{p.receiptNo}</div>
-                        <div className="text-[11px] font-sans font-normal text-slate-500">
+                      <td className="py-2.5 px-4 tabular-nums text-xs text-[#0D2137] dark:text-slate-100">
+                        <div className="font-mono font-bold">{p.receiptNo}</div>
+                        <div className="text-[11px] text-slate-500">
                           {formatShortDateTime(p.date, targetDate)}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <p className="font-bold text-[#0D2137] text-sm">{p.studentName}</p>
-                        <p className="text-xs text-[#64748B] font-mono tabular-nums">
-                          {p.studentPhone}
-                        </p>
+                      <td className="py-2.5 px-4">
+                        <EntityCell
+                          title={p.studentName}
+                          subtitle={p.studentPhone}
+                        />
                       </td>
 
-                      <td className="py-3.5 px-4 text-xs">
-                        <p className="font-medium text-[#0D2137]">{p.planName}</p>
-                        <p className="text-[11px] text-[#64748B] font-mono tabular-nums">
-                          Seat {p.seatCode}
-                        </p>
+                      <td className="py-2.5 px-4 text-xs">
+                        <p className="font-semibold text-[#0D2137] dark:text-slate-100">{p.planName}</p>
+                        <div className="mt-0.5">
+                          <SeatPill seatCode={p.seatCode} />
+                        </div>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="space-y-0.5">
+                      <td className="py-2.5 px-4">
+                        <div className="space-y-1">
                           <Badge
+                            dot
                             variant={
                               p.method === "CASH"
                                 ? "cash"
@@ -624,38 +662,38 @@ export default function PaymentsPage() {
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-sm text-[#00A896]">
+                      <td className="py-2.5 px-4 text-right tabular-nums font-bold text-sm text-[#0D2137] dark:text-slate-100">
                         {p.amountPaise !== undefined
-                          ? formatPaise(p.amountPaise)
-                          : formatPaise(rupeesToPaise(p.amount))}
+                          ? formatWholeRupees(p.amountPaise)
+                          : formatWholeRupees(rupeesToPaise(p.amount))}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-xs">
                         <span
                           className={
                             p.balanceRemaining > 0
-                              ? "text-red-600 font-bold"
+                              ? "text-[#B91C1C] font-semibold"
                               : "text-slate-400"
                           }
                         >
                           {p.balanceRemainingPaise !== undefined
-                            ? formatPaise(p.balanceRemainingPaise)
-                            : formatPaise(rupeesToPaise(p.balanceRemaining))}
+                            ? p.balanceRemainingPaise > 0
+                              ? `${formatWholeRupees(p.balanceRemainingPaise)} due`
+                              : formatWholeRupees(0)
+                            : p.balanceRemaining > 0
+                            ? `${formatWholeRupees(rupeesToPaise(p.balanceRemaining))} due`
+                            : formatWholeRupees(0)}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-6 text-right">
-                        <button
-                          type="button"
+                      <td className="py-2.5 px-4 text-right">
+                        <TableActionPill
+                          label="Receipt"
                           onClick={(e) => {
                             e.stopPropagation();
                             setActiveReceipt(p);
                           }}
-                          className="px-2.5 py-1 rounded-lg border border-slate-300 hover:border-[#00A896] hover:bg-[#E6F7F5] text-slate-700 hover:text-[#00877A] text-xs font-semibold flex items-center gap-1.5 ml-auto transition-colors cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Reprint
-                        </button>
+                        />
                       </td>
                     </tr>
                   ))
@@ -778,7 +816,7 @@ export default function PaymentsPage() {
                         {formatPaise(varPaise)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <Badge variant={isReconciled ? "active" : "expiring"}>
+                        <Badge variant={isReconciled ? "active" : "expiring"} dot>
                           {isReconciled ? "Reconciled" : "Variance flagged"}
                         </Badge>
                       </td>
@@ -794,6 +832,8 @@ export default function PaymentsPage() {
           </table>
         </div>
       </Section>
+
+      <FinanceControlsPanel />
 
       {selectedClosing && (
         <MobileDetailSheet

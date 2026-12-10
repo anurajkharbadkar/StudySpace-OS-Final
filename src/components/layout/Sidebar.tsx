@@ -18,8 +18,11 @@ import {
   Settings,
   LogOut,
   X,
+  LifeBuoy,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { Dropdown } from "@/components/ui/Dropdown";
 
 export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
@@ -30,6 +33,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentTenantId,
     tenantMeta,
     isHydrating,
+    isAuthReady,
     branches,
     currentBranchId,
     setCurrentBranchId,
@@ -44,6 +48,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     logout,
     showToast,
   } = useStudySpace();
+  const { locale, t } = useLanguage();
 
   // Drawer behaviour below lg: Escape closes, body scroll is locked while open.
   useEffect(() => {
@@ -60,8 +65,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     };
   }, [isOpen, onClose]);
 
-  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
-  const isSidebarLoading = isHydrating && !tenantMeta && !isPlatformAdmin;
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const isSidebarLoading =
+    !authReady || (isHydrating && !tenantMeta && !isPlatformAdmin);
   const isZenith = currentTenantId === "tenant-zenith";
   const tenantName = isPlatformAdmin
     ? "StudySpace Platform HQ"
@@ -109,13 +117,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       ]
     : [
         {
-          name: "Dashboard",
+          name: locale === "en" ? "Dashboard" : t.nav.home,
           href: "/dashboard",
           icon: LayoutDashboard,
           visible: true,
         },
     {
-      name: "Attendance",
+      name: locale === "en" ? "Attendance" : t.nav.attendance,
       href: "/attendance",
       icon: CheckSquare,
       visible: true,
@@ -123,13 +131,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       dotLabel: currentlyInsideCount > 0 ? `${currentlyInsideCount} currently inside` : undefined,
     },
     {
-      name: "Seat Map",
+      name: locale === "en" ? "Seat Map" : t.nav.seats,
       href: "/seats",
       icon: Grid3X3,
       visible: true,
     },
     {
-      name: "Students",
+      name: locale === "en" ? "Students" : t.nav.members,
       href: "/students",
       icon: Users,
       visible: true,
@@ -143,7 +151,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       visible: true,
     },
     {
-      name: "Payments & Ledger",
+      name: locale === "en" ? "Payments & Ledger" : t.nav.money,
       href: "/payments",
       icon: CreditCard,
       visible: true,
@@ -159,7 +167,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         hasUserPermission("REPORTS_FINANCIAL_VIEW"),
     },
     {
-      name: "Reports & Exports",
+      name: locale === "en" ? "Reports & Exports" : t.nav.reports,
       href: "/reports",
       icon: BarChart3,
       visible:
@@ -167,7 +175,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         hasUserPermission("CSV_EXPORT"),
     },
     {
-      name: "Settings",
+      name: "Helpdesk & Leads",
+      href: "/helpdesk",
+      icon: LifeBuoy,
+      visible: true,
+    },
+    {
+      name: locale === "en" ? "Settings" : t.nav.settings,
       href: "/settings",
       icon: Settings,
       visible: true,
@@ -251,11 +265,16 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
           )}
 
           {!isPlatformAdmin && activeBranches.length > 0 && !isBranchLocked && (
-            <select
-              aria-label="Sidebar active branch"
+            <Dropdown
+              ariaLabel="Sidebar active branch"
+              triggerVariant="dark"
+              surface="dark"
+              fullWidth
+              wrapperClassName="sm:hidden"
+              menuWidthClassName="w-full"
+              className="min-h-[36px] rounded-lg px-2.5 text-xs font-medium"
               value={currentBranchId}
-              onChange={(e) => {
-                const next = e.target.value;
+              onChange={(next) => {
                 setCurrentBranchId(next);
                 const match = branches.find((b) => b.id === next);
                 showToast(
@@ -265,85 +284,99 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                   "info"
                 );
               }}
-              className="w-full sm:hidden min-h-[36px] rounded-lg bg-[#081625] border border-white/15 px-2.5 text-xs text-white font-medium focus:outline-hidden"
-            >
-              <option value="ALL">All Branches ({activeBranches.length})</option>
-              {activeBranches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.code})
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "ALL", label: `All Branches (${activeBranches.length})` },
+                ...activeBranches.map((b) => ({
+                  value: b.id,
+                  label: `${b.name} (${b.code})`,
+                })),
+              ]}
+            />
           )}
         </div>
 
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
-            const isActive = pathname === item.href;
-            const Icon = item.icon;
+          {!authReady ? (
+            <div className="space-y-1.5 px-1 py-1" aria-label="Loading navigation" aria-busy="true">
+              {[0, 1, 2, 3].map((slot) => (
+                <div
+                  key={slot}
+                  className="h-10 rounded-xl bg-white/8 border border-white/5 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : (
+            navItems.map((item) => {
+              const isActive = pathname === item.href;
+              const Icon = item.icon;
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onClose}
-                className={`flex items-center justify-between px-3.5 py-3 lg:py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all group ${
-                  isActive
-                    ? "bg-[#00A896] text-white shadow-md shadow-[#00A896]/25 font-semibold"
-                    : "text-slate-300 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon
-                    className={`w-4 h-4 transition-transform group-hover:scale-110 ${
-                      isActive ? "text-white" : "text-slate-400"
-                    }`}
-                  />
-                  <span className="relative inline-flex items-center">
-                    {item.dotVariant && (
-                      <span
-                        title={item.dotLabel}
-                        aria-label={item.dotLabel}
-                        className={`absolute -top-0.5 -left-2 w-1.5 h-1.5 rounded-full ${
-                          isActive
-                            ? "bg-white"
-                            : item.dotVariant === "teal"
-                            ? "bg-[#2DD4BF]"
-                            : item.dotVariant === "amber"
-                            ? "bg-amber-400"
-                            : "bg-rose-400"
-                        }`}
-                      />
-                    )}
-                    <span>{item.name}</span>
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onClose}
+                  className={`flex items-center justify-between px-3.5 py-3 lg:py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all group ${
+                    isActive
+                      ? "bg-[#00A896] text-white shadow-md shadow-[#00A896]/25 font-semibold"
+                      : "text-slate-300 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon
+                      className={`w-4 h-4 transition-transform group-hover:scale-110 ${
+                        isActive ? "text-white" : "text-slate-400"
+                      }`}
+                    />
+                    <span className="relative inline-flex items-center">
+                      {item.dotVariant && (
+                        <span
+                          title={item.dotLabel}
+                          aria-label={item.dotLabel}
+                          className={`absolute -top-0.5 -left-2 w-1.5 h-1.5 rounded-full ${
+                            isActive
+                              ? "bg-white"
+                              : item.dotVariant === "teal"
+                              ? "bg-[#2DD4BF]"
+                              : item.dotVariant === "amber"
+                              ? "bg-amber-400"
+                              : "bg-rose-400"
+                          }`}
+                        />
+                      )}
+                      <span>{item.name}</span>
+                    </span>
+                  </div>
+                </Link>
+              );
+            })
+          )}
         </nav>
 
         {/* Shift Live Indicator (Library operators only) */}
-        {!isPlatformAdmin && (
+        {authReady && !isPlatformAdmin && (
           <div className="p-3 mx-3 mb-3 rounded-xl bg-white/5 border border-white/10">
-          <div className="flex items-center justify-between text-xs gap-2">
-            <label htmlFor="sidebar-shift-select" className="text-slate-400 shrink-0">
+          <div className="flex items-center justify-between text-xs gap-1.5">
+            <label htmlFor="sidebar-shift-select" className="text-[11px] text-slate-400 shrink-0">
               Current Shift:
             </label>
-            <select
+            <Dropdown
               id="sidebar-shift-select"
-              aria-label="Current Shift"
+              ariaLabel="Current Shift"
+              triggerVariant="ghost"
+              surface="dark"
+              menuPlacement="top"
+              menuAlign="right"
+              menuWidthClassName="w-48"
+              wrapperClassName="min-w-0 flex justify-end"
+              className="min-h-[28px] px-1.5 py-0.5 text-[11px] font-mono tabular-nums gap-1 rounded-md border-white/20"
               value={activeShift?.id || selectedShiftId}
-              onChange={(e) => setSelectedShiftId(e.target.value)}
-              className="bg-transparent text-white font-semibold font-mono tabular-nums text-xs text-right min-w-0 flex-1 cursor-pointer rounded px-1 py-0.5 hover:bg-white/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00A896]"
-            >
-              {shifts.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#0D2137] text-white">
-                  {s.code} ({s.startTime})
-                </option>
-              ))}
-            </select>
+              onChange={(nextShiftId) => setSelectedShiftId(nextShiftId)}
+              options={shifts.map((s) => ({
+                value: s.id,
+                label: `${s.code} (${s.startTime})`,
+              }))}
+            />
           </div>
           <Link
             href="/seats"
@@ -375,7 +408,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             className="flex items-center gap-3 min-w-0 flex-1 rounded-xl p-1.5 hover:bg-white/5 transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-[#132A45] border border-white/20 flex items-center justify-center font-bold text-xs text-[#00A896] shrink-0">
-              {isHydrating && !sessionUser
+              {!authReady || (isHydrating && !sessionUser)
                 ? "··"
                 : (sessionUser?.fullName || "Desk")
                     .trim()
@@ -386,7 +419,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                     .toUpperCase() || "D"}
             </div>
             <div className="min-w-0">
-              {isHydrating && !sessionUser ? (
+              {!authReady || (isHydrating && !sessionUser) ? (
                 <div className="space-y-1.5">
                   <div className="h-3 w-24 rounded bg-white/15 animate-pulse" />
                   <div className="h-2.5 w-16 rounded bg-white/10 animate-pulse" />

@@ -308,7 +308,11 @@ function buildBranchPayload(b: Branch) {
     expiringWindowDays: b.expiringWindowDays ?? 7,
     seatHoldMinutes: b.seatHoldMinutes ?? 10,
     dailyClosingCutoffTime: b.dailyClosingCutoffTime || "22:00",
-    focusRulesConfigJson: JSON.stringify(b.focusRulesConfig ?? {}),
+    focusRulesConfigJson: JSON.stringify({
+      ...(b.focusRulesConfig ?? {}),
+      ...(b.renewalStartPolicy ? { _renewalStartPolicy: b.renewalStartPolicy } : {}),
+      ...(b.pauseSeatPolicy ? { _pauseSeatPolicy: b.pauseSeatPolicy } : {}),
+    }),
     refundPolicy: b.refundPolicy || "",
     isDefault: Boolean(b.isDefault),
     isActive: b.isActive !== false,
@@ -498,11 +502,17 @@ function buildExpensePayload(e: Expense, fallbackTenantId: string) {
 }
 
 function buildDailyClosingPayload(c: DailyClosing, fallbackTenantId: string) {
+  const scopedClosingDate =
+    c.scope === "STAFF"
+      ? `${c.date}#STAFF:${c.closedByUserId || c.closedBy || "staff"}`
+      : c.branchId
+      ? `${c.date}#BRANCH:${c.branchId}`
+      : c.date;
   return {
     id: c.id,
     tenantId: c.tenantId || fallbackTenantId,
-    branchId: null,
-    closingDate: c.date,
+    branchId: c.branchId ?? null,
+    closingDate: scopedClosingDate,
     systemCashPaise: c.systemCashPaise ?? rupeesToPaise(c.systemCash ?? 0),
     countedCashPaise: c.countedCashPaise ?? rupeesToPaise(c.countedCash ?? 0),
     variancePaise: c.variancePaise ?? rupeesToPaise(c.variance ?? 0),
@@ -934,6 +944,18 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
 
   const branches: Branch[] = branchRows.map((row) => {
     const amenities = safeParseJsonArray<string>(row.amenitiesJson);
+    const rawFocusRules = safeParseJson<Record<string, unknown>>(
+      (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
+    );
+    const rawRenewalPolicy = rawFocusRules?._renewalStartPolicy;
+    const rawPausePolicy = rawFocusRules?._pauseSeatPolicy;
+    const cleanFocusRules = rawFocusRules
+      ? (Object.fromEntries(
+          Object.entries(rawFocusRules).filter(
+            ([k]) => k !== "_renewalStartPolicy" && k !== "_pauseSeatPolicy" && k !== "_planMeta"
+          )
+        ) as FocusRulesConfig)
+      : undefined;
     const b: Branch = {
       id: row.id,
       tenantId: row.tenantId,
@@ -953,12 +975,14 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...((row as { dailyClosingCutoffTime?: string }).dailyClosingCutoffTime
         ? { dailyClosingCutoffTime: (row as { dailyClosingCutoffTime?: string }).dailyClosingCutoffTime }
         : {}),
-      ...(safeParseJsonRecord((row as { focusRulesConfigJson?: string }).focusRulesConfigJson)
-        ? {
-            focusRulesConfig: safeParseJsonRecord(
-              (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
-            ) as FocusRulesConfig,
-          }
+      ...(rawRenewalPolicy === "TODAY" || rawRenewalPolicy === "OLD_END_DATE"
+        ? { renewalStartPolicy: rawRenewalPolicy }
+        : {}),
+      ...(rawPausePolicy === "HOLD_SEAT" || rawPausePolicy === "RELEASE_SEAT"
+        ? { pauseSeatPolicy: rawPausePolicy }
+        : {}),
+      ...(cleanFocusRules && Object.keys(cleanFocusRules).length > 0
+        ? { focusRulesConfig: cleanFocusRules }
         : {}),
       ...(row.refundPolicy ? { refundPolicy: row.refundPolicy } : {}),
       isDefault: row.isDefault,
@@ -968,6 +992,19 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     nextSnapshot.branches.set(b.id, canonicalString(buildBranchPayload(b)));
     return b;
   });
+
+  // Hydrate tenant-level renewal/pause policy from default branch if persisted there
+  for (const tenant of tenants) {
+    const defBranch =
+      branches.find((b) => b.tenantId === tenant.id && b.isDefault) ??
+      branches.find((b) => b.tenantId === tenant.id);
+    if (defBranch?.renewalStartPolicy) {
+      tenant.renewalStartPolicy = defBranch.renewalStartPolicy;
+    }
+    if (defBranch?.pauseSeatPolicy) {
+      tenant.pauseSeatPolicy = defBranch.pauseSeatPolicy;
+    }
+  }
 
   const shifts: Shift[] = shiftRows.map((row) => {
     const s: Shift = {
@@ -984,7 +1021,23 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     return s;
   });
 
+  const planMetaById = new Map<string, Record<string, unknown>>();
+  for (const row of branchRows) {
+    const rawRules = safeParseJson<Record<string, unknown>>(
+      (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
+    );
+    const metaMap = rawRules?._planMeta;
+    if (metaMap && typeof metaMap === "object" && !Array.isArray(metaMap)) {
+      for (const [planId, meta] of Object.entries(metaMap as Record<string, unknown>)) {
+        if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+          planMetaById.set(planId, meta as Record<string, unknown>);
+        }
+      }
+    }
+  }
+
   const plans: MembershipPlan[] = planRows.map((row) => {
+    const meta = planMetaById.get(row.id) || {};
     const p: MembershipPlan = {
       id: row.id,
       tenantId: row.tenantId,
@@ -993,6 +1046,20 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       durationDays: row.durationDays,
       basePrice: paiseToRupees(row.basePricePaise),
       basePricePaise: row.basePricePaise,
+      ...(typeof meta.shiftId === "string" ? { shiftId: meta.shiftId } : {}),
+      ...(typeof meta.shiftName === "string" ? { shiftName: meta.shiftName } : {}),
+      ...(meta.seatType === "FLEXIBLE" || meta.seatType === "DEDICATED" ? { seatType: meta.seatType } : {}),
+      ...(typeof meta.maxPauseDays === "number" ? { maxPauseDays: meta.maxPauseDays } : {}),
+      ...(meta.billingMode === "CALENDAR_MONTH" || meta.billingMode === "FIXED_DAYS"
+        ? { billingMode: meta.billingMode }
+        : {}),
+      ...(typeof meta.proRataFirstMonth === "boolean" ? { proRataFirstMonth: meta.proRataFirstMonth } : {}),
+      ...(meta.roundingRule === "CEIL_RUPEE" ||
+      meta.roundingRule === "FLOOR_RUPEE" ||
+      meta.roundingRule === "NEAREST_RUPEE"
+        ? { roundingRule: meta.roundingRule }
+        : {}),
+      ...(typeof meta.depositPaise === "number" ? { depositPaise: meta.depositPaise } : {}),
       ...(row.savePercent !== null ? { savePercent: row.savePercent } : {}),
       ...(row.popular ? { popular: true } : {}),
     };
@@ -1116,11 +1183,21 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
           ? student.activeMembership.status
           : row.status === "EXPIRED"
             ? "OVERDUE"
-            : row.status === "EXPIRING"
-              ? "EXPIRING"
-              : row.status === "PAUSED"
-                ? "PAUSED"
-                : "ACTIVE",
+            : row.status === "GRACE"
+              ? "GRACE"
+              : row.status === "EXPIRING"
+                ? "EXPIRING"
+                : row.status === "PAUSED" || row.status === "FROZEN"
+                  ? "PAUSED"
+                  : row.status === "BLOCKED"
+                    ? "BLOCKED"
+                    : row.status === "EXITED"
+                      ? "EXITED"
+                      : row.status === "PENDING"
+                        ? "PENDING"
+                        : row.status === "ENQUIRY"
+                          ? "ENQUIRY"
+                          : "ACTIVE",
       studentId: row.studentId,
       ...(student?.fullName ? { studentName: student.fullName } : {}),
     };
@@ -1199,10 +1276,18 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
 
   const dailyClosings: DailyClosing[] = closingRows.map((row) => {
     const denominations = safeParseJson<CashDenominations>(row.denominationsJson);
+    const [baseDate, scopePart] = row.closingDate.split("#");
+    const inferredScope: DailyClosing["scope"] = scopePart?.startsWith("STAFF:")
+      ? "STAFF"
+      : row.branchId || scopePart?.startsWith("BRANCH:")
+      ? "BRANCH"
+      : "TENANT";
     const c: DailyClosing = {
       id: row.id,
       tenantId: row.tenantId,
-      date: row.closingDate,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
+      scope: inferredScope,
+      date: baseDate,
       systemCash: paiseToRupees(row.systemCashPaise),
       systemCashPaise: row.systemCashPaise,
       countedCash: paiseToRupees(row.countedCashPaise),
@@ -1636,9 +1721,38 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   const userPayloads = (data.users ?? []).map(buildUserPayload);
   const validUserIds = new Set(userPayloads.map((u) => u.id));
 
+  const planMetaByTenant = new Map<string, Record<string, Record<string, unknown>>>();
+  for (const p of data.plans ?? []) {
+    const tid = p.tenantId || fallbackTenantId;
+    const meta: Record<string, unknown> = {};
+    if (p.shiftId) meta.shiftId = p.shiftId;
+    if (p.shiftName) meta.shiftName = p.shiftName;
+    if (p.seatType) meta.seatType = p.seatType;
+    if (typeof p.maxPauseDays === "number") meta.maxPauseDays = p.maxPauseDays;
+    if (p.billingMode) meta.billingMode = p.billingMode;
+    if (typeof p.proRataFirstMonth === "boolean") meta.proRataFirstMonth = p.proRataFirstMonth;
+    if (p.roundingRule) meta.roundingRule = p.roundingRule;
+    if (typeof p.depositPaise === "number") meta.depositPaise = p.depositPaise;
+    if (Object.keys(meta).length > 0) {
+      const tMap = planMetaByTenant.get(tid) ?? {};
+      tMap[p.id] = meta;
+      planMetaByTenant.set(tid, tMap);
+    }
+  }
+
   const branchPayloads = (data.branches ?? [])
     .filter((b) => validTenantIds.has(b.tenantId))
-    .map(buildBranchPayload);
+    .map((b) => {
+      const payload = buildBranchPayload(b);
+      if (b.isDefault) {
+        const planMeta = planMetaByTenant.get(b.tenantId);
+        if (planMeta) {
+          const existing = safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {};
+          payload.focusRulesConfigJson = JSON.stringify({ ...existing, _planMeta: planMeta });
+        }
+      }
+      return payload;
+    });
 
   const shiftPayloads = (data.shifts ?? [])
     .map((s) => buildShiftPayload(s, fallbackTenantId))

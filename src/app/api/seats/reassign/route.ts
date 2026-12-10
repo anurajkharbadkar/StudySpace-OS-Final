@@ -187,6 +187,40 @@ export async function POST(request: Request) {
           }
         : undefined;
 
+      const effectiveDate =
+        typeof body.effectiveDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.effectiveDate.trim())
+          ? body.effectiveDate.trim()
+          : new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
+      const startMs = Date.parse(`${currentMembership.startDate}T00:00:00Z`);
+      const endMs = Date.parse(`${currentMembership.endDate}T00:00:00Z`);
+      const effMs = Date.parse(`${effectiveDate}T00:00:00Z`);
+      const totalDays = Number.isFinite(startMs) && Number.isFinite(endMs)
+        ? Math.max(1, Math.round((endMs - startMs) / 86_400_000))
+        : 30;
+      const remainingDays = Number.isFinite(effMs) && Number.isFinite(endMs)
+        ? Math.max(0, Math.round((endMs - effMs) / 86_400_000))
+        : 0;
+      const periodDeltaPaise =
+        typeof body.zonePriceDeltaPaise === "number" && Number.isFinite(body.zonePriceDeltaPaise)
+          ? Math.round(body.zonePriceDeltaPaise)
+          : 0;
+      const proRataAdjustmentPaise =
+        periodDeltaPaise !== 0 && remainingDays > 0
+          ? Math.round((periodDeltaPaise * remainingDays) / totalDays)
+          : 0;
+
+      const updatedBalancePaise = Math.max(
+        0,
+        (currentMembership.balanceDuePaise ?? Math.round((currentMembership.balanceDue || 0) * 100)) +
+          proRataAdjustmentPaise
+      );
+      const updatedFeePaise = Math.max(
+        0,
+        (currentMembership.feePaise ?? Math.round((currentMembership.fee || 0) * 100)) +
+          proRataAdjustmentPaise
+      );
+
       const updatedDestinationSeat: Seat = {
         ...destinationSeat,
         status: "OCCUPIED",
@@ -195,8 +229,8 @@ export async function POST(request: Request) {
         currentStudentPhone: student.phone,
         currentShiftId: currentMembership.shiftId,
         expiryDate: currentMembership.endDate,
-        balanceDue: currentMembership.balanceDue,
-        balanceDuePaise: currentMembership.balanceDuePaise,
+        balanceDue: Math.round(updatedBalancePaise / 100),
+        balanceDuePaise: updatedBalancePaise,
         blockedReason: undefined,
       };
 
@@ -204,6 +238,10 @@ export async function POST(request: Request) {
         ...currentMembership,
         seatId: destinationSeat.id,
         seatCode: destinationSeat.seatCode,
+        feePaise: updatedFeePaise,
+        fee: Math.round(updatedFeePaise / 100),
+        balanceDuePaise: updatedBalancePaise,
+        balanceDue: Math.round(updatedBalancePaise / 100),
       };
 
       const updatedStudent: Student = {
@@ -221,6 +259,29 @@ export async function POST(request: Request) {
       db.memberships = db.memberships.map((m) =>
         m.id === currentMembership.id ? updatedMembership : m
       );
+
+      db.seatAssignments = [
+        ...(db.seatAssignments ?? []).map((sa) =>
+          sa.membershipId === currentMembership.id && sa.status === "ACTIVE"
+            ? { ...sa, status: "REASSIGNED" as const, releasedAt: effectiveDate, reassignedToSeatId: destinationSeat.id }
+            : sa
+        ),
+        {
+          id: `sa-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
+          tenantId: effectiveTenantId,
+          seatId: destinationSeat.id,
+          seatCode: destinationSeat.seatCode,
+          studentId: student.id,
+          studentName: student.fullName,
+          membershipId: currentMembership.id,
+          shiftId: currentMembership.shiftId,
+          shiftCode: currentMembership.shiftName,
+          startDate: effectiveDate,
+          endDate: currentMembership.endDate,
+          status: "ACTIVE" as const,
+          assignedAt: new Date().toISOString(),
+        },
+      ];
 
       await saveDatabase(db);
 
@@ -255,6 +316,9 @@ export async function POST(request: Request) {
         {
           success: true,
           message: `Reassigned ${student.fullName} to Seat ${destinationSeat.seatCode}.`,
+          effectiveDate,
+          remainingDays,
+          proRataAdjustmentPaise,
           updatedSeat: updatedDestinationSeat,
           previousSeat: releasedOldSeat,
           student: updatedStudent,

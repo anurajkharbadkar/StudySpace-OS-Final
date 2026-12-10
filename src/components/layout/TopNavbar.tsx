@@ -13,6 +13,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 
 export default function TopNavbar({
   onMenuClick,
@@ -25,6 +26,7 @@ export default function TopNavbar({
     currentTenantId,
     tenantMeta,
     isHydrating,
+    isAuthReady,
     branches,
     currentBranchId,
     setCurrentBranchId,
@@ -57,8 +59,10 @@ export default function TopNavbar({
     };
   }, [menuOpen]);
 
+  const authReady = isAuthReady !== false;
   const isAuthenticatedCookie = Boolean(sessionUser?.authenticatedByCookie);
-  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const isOwnerOrAdmin =
     sessionUser?.canonicalRole === "LIBRARY_OWNER" || isPlatformAdmin;
   const isBranchLocked =
@@ -68,7 +72,8 @@ export default function TopNavbar({
     Boolean(sessionUser?.defaultBranchId);
 
   const pathname = usePathname();
-  const isLibraryLoading = isHydrating && !tenantMeta && !isPlatformAdmin;
+  const isLibraryLoading =
+    !authReady || (isHydrating && !tenantMeta && !isPlatformAdmin);
   const libraryTitle = isPlatformAdmin
     ? "StudySpace Platform HQ"
     : tenantMeta
@@ -157,7 +162,7 @@ export default function TopNavbar({
         </div>
 
         {/* Multi-Branch Switcher (Tenant operators only, not Platform Admin) */}
-        {!isPlatformAdmin && activeBranches.length > 0 && (
+        {authReady && !isPlatformAdmin && activeBranches.length > 0 && (
           <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-[#E2E8F0] min-w-0">
             {isBranchLocked ? (
               <span
@@ -194,6 +199,7 @@ export default function TopNavbar({
       <div className="flex items-center gap-1.5 shrink-0">
         {onOpenCommandPalette && (
           <>
+            <OfflineSyncChip />
             <button
               type="button"
               onClick={onOpenCommandPalette}

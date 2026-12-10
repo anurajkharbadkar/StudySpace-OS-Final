@@ -9,6 +9,7 @@ import {
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
+import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   authorizeRequest,
@@ -113,6 +114,16 @@ export async function POST(request: Request) {
       }
 
       const idempotencyKey = extractIdempotencyKey(request, body);
+      if (idempotencyKey) {
+        const fastCached = await getFastPostgresIdempotentResponse(
+          context.tenantId,
+          "DAILY_CLOSING",
+          idempotencyKey
+        );
+        if (fastCached) {
+          return NextResponse.json(fastCached.responseBody, { status: fastCached.statusCode });
+        }
+      }
       const db = await getDatabase();
 
       if (idempotencyKey) {
@@ -129,6 +140,16 @@ export async function POST(request: Request) {
 
       const rawDate = typeof body.date === "string" ? body.date.trim() : "";
       const targetDate = rawDate || getIstTodayDate();
+      const requestedBranchId =
+        typeof body.branchId === "string" && body.branchId.trim()
+          ? body.branchId.trim()
+          : undefined;
+      const requestedScope: "TENANT" | "BRANCH" | "STAFF" =
+        body.scope === "STAFF"
+          ? "STAFF"
+          : body.scope === "BRANCH" || requestedBranchId
+          ? "BRANCH"
+          : "TENANT";
 
       if (!isValidIsoCalendarDate(targetDate)) {
         return NextResponse.json(
@@ -137,9 +158,18 @@ export async function POST(request: Request) {
         );
       }
 
-      const existingClosing = (db.dailyClosings || []).find(
-        (c) => (c.tenantId || "tenant-apex") === context.tenantId && c.date === targetDate
-      );
+      const existingClosing = (db.dailyClosings || []).find((c) => {
+        if ((c.tenantId || "tenant-apex") !== context.tenantId || c.date !== targetDate) {
+          return false;
+        }
+        if (requestedScope === "BRANCH") {
+          return c.scope === "BRANCH" && (c.branchId || "") === (requestedBranchId || "");
+        }
+        if (requestedScope === "STAFF") {
+          return c.scope === "STAFF" && c.closedByUserId === context.userId;
+        }
+        return c.scope !== "STAFF" && c.scope !== "BRANCH";
+      });
       if (existingClosing) {
         return NextResponse.json(
           {
@@ -151,6 +181,18 @@ export async function POST(request: Request) {
         );
       }
 
+      const allowedStudentIds = requestedBranchId
+        ? new Set(
+            db.students
+              .filter(
+                (s) =>
+                  (s.tenantId || "tenant-apex") === context.tenantId &&
+                  s.branchId === requestedBranchId
+              )
+              .map((s) => s.id)
+          )
+        : undefined;
+
       let evaluation;
       try {
         evaluation = evaluateDailyClosing({
@@ -159,6 +201,7 @@ export async function POST(request: Request) {
           date: targetDate,
           denominations: body.denominations as CashDenominations,
           reason: typeof body.reason === "string" ? body.reason : undefined,
+          allowedStudentIds,
         });
       } catch (err: unknown) {
         return NextResponse.json(
@@ -194,6 +237,8 @@ export async function POST(request: Request) {
       const closing: DailyClosing = {
         id: `dc-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
         tenantId: context.tenantId,
+        ...(requestedBranchId ? { branchId: requestedBranchId } : {}),
+        scope: requestedScope,
         date: targetDate,
         systemCash: paiseToRupees(evaluation.breakdown.systemCashPaise),
         systemCashPaise: evaluation.breakdown.systemCashPaise,

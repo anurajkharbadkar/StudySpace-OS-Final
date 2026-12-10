@@ -13,6 +13,30 @@ export interface CachedIdempotentResponse {
   responseBody: Record<string, unknown>;
 }
 
+const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
+
+function shouldQueryPostgresDirectly(): boolean {
+  return (
+    isPostgresConfigured() &&
+    !process.env.VITEST &&
+    process.env.NODE_ENV !== "test"
+  );
+}
+
+/**
+ * Fast-path PostgreSQL lookup executed BEFORE full snapshot loading in Postgres mode.
+ */
+export async function getFastPostgresIdempotentResponse(
+  tenantId: string,
+  operation: string,
+  key: string | null | undefined
+): Promise<CachedIdempotentResponse | null> {
+  if (!key || !key.trim() || !shouldQueryPostgresDirectly()) {
+    return null;
+  }
+  return getIdempotentResponse(tenantId, operation, key.trim());
+}
+
 export async function getIdempotentResponse(
   tenantId: string,
   operation: string,
@@ -26,6 +50,9 @@ export async function getIdempotentResponse(
       where: { operation, key },
     });
     if (!row) return null;
+    if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
+      return null;
+    }
     try {
       return {
         statusCode: row.statusCode,
@@ -54,11 +81,8 @@ export async function saveIdempotentResponse(
 
   if (isPostgresConfigured()) {
     const prisma = createTenantPrismaClient(tenantId);
-    const existing = await prisma.idempotencyRecord.findFirst({
-      where: { operation, key },
-      select: { id: true },
-    });
-    if (!existing) {
+    const expiresAt = new Date(Date.now() + DEFAULT_TTL_MS);
+    try {
       await prisma.idempotencyRecord.create({
         data: {
           id: `idem-${crypto.randomUUID()}`,
@@ -67,8 +91,11 @@ export async function saveIdempotentResponse(
           key,
           statusCode,
           responseJson: JSON.stringify(responseBody),
+          expiresAt,
         },
       });
+    } catch {
+      // Unique constraint hit under concurrent replay — update/ignore safely
     }
     return;
   }

@@ -83,6 +83,7 @@ export async function POST(request: Request) {
       receiptFooter?: string;
       gstin?: string;
       customShift?: {
+        id?: string;
         name: string;
         code: string;
         startTime: string;
@@ -160,13 +161,17 @@ export async function POST(request: Request) {
       db.branches = branches;
     }
 
-    // Create custom shift if provided (SET-03)
+    // Create or update shift if provided (SET-03)
     let createdShift = null;
     if (body.customShift?.name && body.customShift?.code) {
       const shiftCode = body.customShift.code.trim().toUpperCase();
+      const existingById = body.customShift.id
+        ? db.shifts.find((s) => s.id === body.customShift?.id && (!s.tenantId || s.tenantId === sec.tenantId))
+        : undefined;
       createdShift = {
-        id: `shift-${sec.tenantId}-${shiftCode.toLowerCase()}`,
+        id: existingById?.id || `shift-${sec.tenantId}-${shiftCode.toLowerCase()}`,
         tenantId: sec.tenantId,
+        branchId: existingById?.branchId,
         name: body.customShift.name.trim(),
         code: shiftCode,
         startTime: body.customShift.startTime || "06:00 AM",
@@ -174,7 +179,11 @@ export async function POST(request: Request) {
         crossesMidnight: Boolean(body.customShift.crossesMidnight),
       };
       db.shifts = [
-        ...db.shifts.filter((s) => !(s.tenantId === sec.tenantId && s.code === shiftCode)),
+        ...db.shifts.filter(
+          (s) =>
+            s.id !== createdShift!.id &&
+            !(s.tenantId === sec.tenantId && s.code === shiftCode)
+        ),
         createdShift,
       ];
     }

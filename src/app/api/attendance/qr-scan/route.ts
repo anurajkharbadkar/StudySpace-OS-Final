@@ -8,6 +8,7 @@ import {
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
+import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import { verifyQrToken } from "@/lib/domain/qr-token";
@@ -16,6 +17,7 @@ import {
   resolveShiftWindow,
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
+import { validateAttendanceCheckIn } from "@/lib/domain/attendance-validation";
 import type { AttendanceRecord, ActiveSession } from "@/types";
 
 function getIstTodayDate(): string {
@@ -52,6 +54,16 @@ export async function POST(request: Request) {
       }
 
       const idempotencyKey = extractIdempotencyKey(request, body);
+      if (idempotencyKey) {
+        const fastCached = await getFastPostgresIdempotentResponse(
+          context.tenantId,
+          "QR_SCAN",
+          idempotencyKey
+        );
+        if (fastCached) {
+          return NextResponse.json(fastCached.responseBody, { status: fastCached.statusCode });
+        }
+      }
       const db = await getDatabase();
 
       if (idempotencyKey) {
@@ -160,40 +172,23 @@ export async function POST(request: Request) {
           );
         }
 
-        if (student.status === "INACTIVE") {
+        const gate = validateAttendanceCheckIn({
+          student,
+          checkInDate: todayIst,
+          branches: db.branches,
+          shifts: db.shifts,
+          seats: db.seats,
+          requestedBranchId:
+            typeof body.branchId === "string" ? body.branchId : undefined,
+        });
+        if (!gate.allowed || !student.activeMembership) {
           return NextResponse.json(
-            { success: false, error: "Cannot check in: Student account is INACTIVE." },
-            { status: 400 }
-          );
-        }
-
-        if (!student.activeMembership) {
-          return NextResponse.json(
-            { success: false, error: "No active membership found for this student." },
-            { status: 400 }
+            { success: false, error: gate.error || "Check-in denied." },
+            { status: gate.httpStatus }
           );
         }
 
         const membership = student.activeMembership;
-        if (["EXPIRED", "PAUSED", "CANCELLED"].includes(membership.status)) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: `Cannot check in: Membership status is ${membership.status}.`,
-            },
-            { status: 400 }
-          );
-        }
-
-        if (membership.endDate && membership.endDate < todayIst) {
-          return NextResponse.json(
-            {
-              success: false,
-              error: `Cannot check in: Membership expired on ${membership.endDate}.`,
-            },
-            { status: 400 }
-          );
-        }
 
         const matchedShift = db.shifts.find(
           (sh) =>
@@ -245,6 +240,7 @@ export async function POST(request: Request) {
           overstayStatus: overstayCalc.status,
           overstayMinutes: overstayCalc.overstayMinutes,
           source: "QR_SCAN",
+          operatorId: context.userId,
           idempotencyKey: idempotencyKey || undefined,
         };
 
@@ -275,6 +271,11 @@ export async function POST(request: Request) {
           message: `QR Checked in ${student.fullName} at Seat ${membership.seatCode}`,
           session,
           record,
+          graceDueWarning: gate.graceDueWarning,
+          graceDaysLeft: gate.graceDaysLeft,
+          balanceDuePaise: gate.balanceDuePaise,
+          shiftMismatchWarning: gate.shiftMismatchWarning,
+          warningMessage: gate.warningMessage,
         };
 
         if (idempotencyKey) {
@@ -358,6 +359,7 @@ export async function POST(request: Request) {
         overstayStatus: finalOverstayStatus,
         overstayMinutes: finalOverstayMinutes,
         source: "QR_SCAN",
+        operatorId: context.userId,
         idempotencyKey: idempotencyKey || undefined,
       };
 

@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 
 export type PlanInterestCode =
   | "STARTER_499"
@@ -292,17 +293,18 @@ export function LeadCaptureModal({
                   >
                     Total Seat Capacity
                   </label>
-                  <select
+                  <SelectDropdown
                     id="lead-seats"
+                    fullWidth
                     value={seatCount}
                     onChange={(e) => setSeatCount(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    className="min-h-[44px] text-base sm:text-sm"
                   >
                     <option value="1-50">1 to 50 seats</option>
                     <option value="51-150">51 to 150 seats</option>
                     <option value="151-350">151 to 350 seats</option>
                     <option value="350+">350+ seats / Multi-branch</option>
-                  </select>
+                  </SelectDropdown>
                 </div>
                 <div>
                   <label
@@ -311,18 +313,19 @@ export function LeadCaptureModal({
                   >
                     Plan / Service Interest
                   </label>
-                  <select
+                  <SelectDropdown
                     id="lead-plan"
+                    fullWidth
                     value={planInterest}
                     onChange={(e) => setPlanInterest(e.target.value as PlanInterestCode)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    className="min-h-[44px] text-base sm:text-sm"
                   >
                     {Object.entries(PLAN_LABELS).map(([key, label]) => (
                       <option key={key} value={key}>
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </div>
               </div>
 

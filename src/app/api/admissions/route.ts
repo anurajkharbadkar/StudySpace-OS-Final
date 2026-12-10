@@ -7,8 +7,10 @@ import {
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
+import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { rupeesToPaise, paiseToRupees, calculateBalanceDuePaise } from "@/lib/money";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
 import {
   allocateReceiptNumberInDb,
   allocateStudentCodeInDb,
@@ -21,6 +23,8 @@ import {
   createConsentRecord,
   CURRENT_PRIVACY_NOTICE_VERSION,
 } from "@/lib/domain/dpdp";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
+import { recordDepositLedgerEntry } from "@/lib/domain/deposit-ledger";
 import type {
   Student,
   ActiveMembership,
@@ -62,6 +66,16 @@ export async function POST(request: Request) {
       }
 
       const idempotencyKey = extractIdempotencyKey(request, body);
+      if (idempotencyKey) {
+        const fastCached = await getFastPostgresIdempotentResponse(
+          context.tenantId,
+          "ADMISSION",
+          idempotencyKey
+        );
+        if (fastCached) {
+          return NextResponse.json(fastCached.responseBody, { status: fastCached.statusCode });
+        }
+      }
       const db = await getDatabase();
 
       if (idempotencyKey) {
@@ -76,6 +90,7 @@ export async function POST(request: Request) {
         phone,
         email,
         kycType = "Aadhaar Card",
+        kycDocNumber,
         emergencyContact,
         notes,
         planId,
@@ -88,6 +103,7 @@ export async function POST(request: Request) {
         gender,
         address,
         examTarget,
+        avatarUrl,
         guardianName,
         guardianPhone,
         guardianConsentGiven,
@@ -214,7 +230,7 @@ export async function POST(request: Request) {
         );
       }
 
-      // 4. Subscription Date Calculations
+      // 4. Subscription Date & Billing Calculations (FEE-02 / FEE-04 / BR-11)
       const startDate =
         inputStartDate &&
         typeof inputStartDate === "string" &&
@@ -222,9 +238,8 @@ export async function POST(request: Request) {
           ? inputStartDate
           : getIstTodayDate();
 
-      const endCalc = new Date(startDate);
-      endCalc.setDate(endCalc.getDate() + plan.durationDays);
-      const endDate = endCalc.toISOString().split("T")[0];
+      const planCharge = computePlanAdmissionCharge({ plan, startDate });
+      const endDate = planCharge.endDate;
 
       // 5. Atomic Shift Collision & Availability Check (scoped to tenant)
       const tenantSeats = db.seats.filter(
@@ -276,13 +291,33 @@ export async function POST(request: Request) {
         );
       }
 
+      if (seat.type === "FLEXIBLE") {
+        const tenantStudents = db.students.filter(
+          (s) => (s.tenantId || "tenant-apex") === context.tenantId
+        );
+        const floating = evaluateFloatingCapacity({
+          seats: tenantSeats,
+          students: tenantStudents,
+          shiftId: shift.id,
+        });
+        if (!floating.canAdmitFloating) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Floating pool capacity reached for ${shift.name} (${floating.activeFloatingMembers}/${floating.totalFlexibleSeats} flexible desks in use).`,
+            },
+            { status: 409 }
+          );
+        }
+      }
+
       // 6. Financial Calculations in Integer Paise
       const feePaise =
         typeof body.feePaise === "number"
           ? Math.round(body.feePaise)
           : typeof body.fee === "number"
             ? rupeesToPaise(body.fee)
-            : plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
+            : planCharge.feePaise;
 
       const depositPaise =
         typeof body.depositPaise === "number"
@@ -345,6 +380,23 @@ export async function POST(request: Request) {
         studentName: fullName.trim(),
       };
 
+      const validatedAvatarUrl =
+        typeof avatarUrl === "string" &&
+        avatarUrl.trim() &&
+        ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].some(
+          (prefix) => avatarUrl.startsWith(prefix)
+        ) &&
+        Buffer.byteLength(avatarUrl, "utf8") <= 2 * 1024 * 1024
+          ? avatarUrl
+          : undefined;
+
+      const docSuffix =
+        typeof kycDocNumber === "string" && kycDocNumber.trim()
+          ? `ID Ref: ${kycDocNumber.trim().slice(-6)}`
+          : "";
+      const baseNotes = typeof notes === "string" ? notes.trim() : "";
+      const combinedNotes = [baseNotes, docSuffix].filter(Boolean).join(" | ") || undefined;
+
       const student: Student = {
         id: studentId,
         tenantId: context.tenantId,
@@ -359,6 +411,7 @@ export async function POST(request: Request) {
         activeMembership: membership,
         pastMemberships: [],
         kycDocType: typeof kycType === "string" ? kycType : "Aadhaar Card",
+        ...(validatedAvatarUrl ? { avatarUrl: validatedAvatarUrl } : {}),
         emergencyContact:
           typeof emergencyContact === "string" ? emergencyContact : undefined,
         dateOfBirth: typeof dateOfBirth === "string" ? dateOfBirth : undefined,
@@ -368,7 +421,7 @@ export async function POST(request: Request) {
         guardianName: typeof guardianName === "string" ? guardianName.trim() : undefined,
         guardianPhone: typeof guardianPhone === "string" ? guardianPhone.trim() : undefined,
         isMinor: minorCheck.isMinor,
-        notes: typeof notes === "string" ? notes : undefined,
+        notes: combinedNotes,
       };
 
       const noticeVer =
@@ -461,6 +514,19 @@ export async function POST(request: Request) {
       db.memberships = [membership, ...db.memberships];
       db.payments = [payment, ...db.payments];
       db.seats = db.seats.map((s) => (s.id === seat.id ? updatedSeat : s));
+      if (depositPaise > 0) {
+        recordDepositLedgerEntry(db, {
+          tenantId: context.tenantId,
+          studentId: student.id,
+          type: "COLLECTED",
+          amountPaise: depositPaise,
+          balanceAfterPaise: depositPaise,
+          method: resolvedMethod,
+          paymentId: payment.id,
+          reason: "Security deposit collected at admission",
+          recordedBy: context.userName,
+        });
+      }
 
       const responseBody: Record<string, unknown> = {
         success: true,

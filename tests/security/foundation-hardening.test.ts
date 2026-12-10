@@ -5,7 +5,8 @@ import { signSessionToken } from "@/lib/auth/session";
 import { getSecurityContext, verifyActiveSession } from "@/lib/auth";
 import { GET as staffGetHandler, PATCH as staffPatchHandler } from "@/app/api/staff/route";
 import { POST as lifecycleCronHandler } from "@/app/api/cron/lifecycle/route";
-import { getDatabase, saveDatabase } from "@/lib/db";
+import { getDatabase, saveDatabase, upsertIdempotencyRecord, findIdempotencyRecord } from "@/lib/db";
+import { createTenantPrismaClient } from "@/lib/db/prisma-tenant";
 
 describe("Foundation Hardening (F1, F6, F7, F8)", () => {
   beforeEach(() => {
@@ -111,5 +112,73 @@ describe("Foundation Hardening (F1, F6, F7, F8)", () => {
     const body = (await res.json()) as { transitioned: number; seatsReleased: number };
     expect(body.transitioned).toBeGreaterThanOrEqual(1);
     expect(body.seatsReleased).toBeGreaterThanOrEqual(1);
+  });
+
+  it("reads per-branch gracePeriodDays in cron/lifecycle and preserves GRACE status before expiry release", async () => {
+    const db = await getDatabase();
+    const stu = db.students.find((s) => s.tenantId === "tenant-apex" && s.activeMembership);
+    expect(stu).toBeDefined();
+    if (!stu || !stu.activeMembership) return;
+
+    const branch = db.branches?.find(
+      (b) => b.tenantId === "tenant-apex" && (b.id === stu.branchId || b.isDefault)
+    );
+    expect(branch).toBeDefined();
+    if (!branch) return;
+
+    const nowIst = new Date(Date.now() + 330 * 60_000);
+    nowIst.setUTCDate(nowIst.getUTCDate() - 2);
+    const twoDaysAgo = nowIst.toISOString().slice(0, 10);
+
+    branch.gracePeriodDays = 5;
+    stu.activeMembership.endDate = twoDaysAgo;
+    stu.activeMembership.status = "ACTIVE";
+    await saveDatabase(db);
+
+    const res = await lifecycleCronHandler(
+      new Request("http://localhost:3000/api/cron/lifecycle", {
+        method: "POST",
+        headers: { "x-user-role": "PLATFORM_ADMIN" },
+      })
+    );
+    expect(res.status).toBe(200);
+
+    const dbAfter = await getDatabase();
+    const updatedStu = dbAfter.students.find((s) => s.id === stu.id);
+    expect(updatedStu?.activeMembership?.status).toBe("GRACE");
+  });
+
+  it("prunes idempotency records per tenant so one busy tenant never evicts another tenant's keys", async () => {
+    const db = await getDatabase();
+    db.idempotencyRecords = [];
+    upsertIdempotencyRecord(db, {
+      tenantId: "tenant-zenith",
+      scope: "PAYMENT",
+      key: "zenith-keep-me",
+      statusCode: 201,
+      responseBody: { ok: true },
+    });
+    for (let i = 0; i < 505; i++) {
+      upsertIdempotencyRecord(db, {
+        tenantId: "tenant-apex",
+        scope: "PAYMENT",
+        key: `apex-${i}`,
+        statusCode: 201,
+        responseBody: { idx: i },
+      });
+    }
+    const zenithHit = findIdempotencyRecord(db, "tenant-zenith", "PAYMENT", "zenith-keep-me");
+    expect(zenithHit).toBeDefined();
+  });
+
+  it("exposes extended createTenantPrismaClient delegate models for newly scoped tenant entities", () => {
+    const client = createTenantPrismaClient("tenant-apex");
+    expect(typeof client.dailyBranchSummary.findMany).toBe("function");
+    expect(typeof client.focusEvent.findMany).toBe("function");
+    expect(typeof client.roomLayout.findMany).toBe("function");
+    expect(typeof client.seatAssignment.findMany).toBe("function");
+    expect(typeof client.pauseRecord.findMany).toBe("function");
+    expect(typeof client.activeSession.findMany).toBe("function");
+    expect(typeof client.tenantCounter.findMany).toBe("function");
   });
 });

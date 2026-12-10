@@ -23,15 +23,15 @@ import {
   type TopbarMenuItem,
 } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
+import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
 import { Drawer } from "@/components/ui/Drawer";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { CsvActionIcon } from "@/components/ui/CsvActionIcon";
-import { FilterChips } from "@/components/ui/FilterChips";
-import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
+import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { SummaryStrip } from "@/components/ui/SummaryStrip";
+import { ControlsRow } from "@/components/ui/ControlsRow";
 import { buttonClasses } from "@/components/ui/Button";
-import { SearchInput } from "@/components/ui/SearchInput";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
@@ -43,8 +43,7 @@ import {
 import { deriveStudentRecordState } from "@/lib/domain/student-actions";
 import { sortStudents, type StudentSortKey } from "@/lib/domain/sorting";
 import { useModuleSort } from "@/hooks/useModuleSort";
-import { SortControl } from "@/components/ui/SortControl";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
 
 export default function StudentsDirectoryPage() {
@@ -75,7 +74,9 @@ export default function StudentsDirectoryPage() {
   const [showBulkImport, setShowBulkImport] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "EXPIRING" | "OVERDUE">("ALL");
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | "NEEDS_ACTION" | "ACTIVE" | "ENDED"
+  >("ALL");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [mobileActionStudent, setMobileActionStudent] = useState<Student | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "memberships" | "payments" | "attendance">("overview");
@@ -176,8 +177,25 @@ export default function StudentsDirectoryPage() {
       s.studentCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (s.activeMembership?.seatCode && s.activeMembership.seatCode.toLowerCase().includes(searchQuery.toLowerCase()));
 
+    const balPaise =
+      s.activeMembership?.balanceDuePaise ??
+      rupeesToPaise(s.activeMembership?.balanceDue || 0);
+    const needsAction =
+      s.status === "EXPIRING" || s.status === "OVERDUE" || balPaise > 0;
+    const isEnded =
+      s.status === "EXITED" ||
+      s.status === "INACTIVE" ||
+      s.status === "FROZEN" ||
+      (!s.activeMembership && !needsAction && s.status !== "ACTIVE");
+
     const matchesStatus =
-      statusFilter === "ALL" || s.status === statusFilter;
+      statusFilter === "ALL"
+        ? true
+        : statusFilter === "NEEDS_ACTION"
+        ? needsAction
+        : statusFilter === "ACTIVE"
+        ? s.status === "ACTIVE" && !needsAction
+        : isEnded;
 
     return matchesSearch && matchesStatus;
   });
@@ -294,35 +312,41 @@ export default function StudentsDirectoryPage() {
     ]
   );
 
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [];
+  if (canExportCsv && canAdmit) {
+    desktopOverflowItems.push({
+      id: "import-csv",
+      label: "Import Students CSV",
+      icon: Upload,
+      onClick: () => setShowBulkImport(true),
+    });
+  }
+  if (canExportCsv) {
+    desktopOverflowItems.push({
+      id: "export-csv",
+      label: "Export Students CSV",
+      icon: Download,
+      onClick: () => exportCsv("students"),
+    });
+  }
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-2.5 lg:space-y-4">
       {/* Page Title & Minimal Actions (Desktop lg+; Mobile uses TopNavbar ⋯ + FAB) */}
       <PageHeader
         title="Student Registry"
         hideOnMobile
+        overflowItems={desktopOverflowItems}
         actions={
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {hasUserPermission("CSV_EXPORT") && (
-              <CsvActionIcon
-                onImport={
-                  hasUserPermission("ADMISSION_CREATE")
-                    ? () => setShowBulkImport(true)
-                    : undefined
-                }
-                onExport={() => exportCsv("students")}
-              />
-            )}
-            {hasUserPermission("ADMISSION_CREATE") && (
-              <Link
-                href="/admissions/new"
-                className={buttonClasses({ variant: "primary" })}
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span className="sm:hidden">Admit</span>
-                <span className="hidden sm:inline">New Admission</span>
-              </Link>
-            )}
-          </div>
+          canAdmit ? (
+            <Link
+              href="/admissions/new"
+              className={buttonClasses({ variant: "primary" })}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>New Admission</span>
+            </Link>
+          ) : null
         }
       />
 
@@ -330,16 +354,16 @@ export default function StudentsDirectoryPage() {
       {hydrationError && (
         <div
           role="alert"
-          className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-3 text-xs text-red-800"
+          className="py-2 flex items-center justify-between gap-3 text-xs text-[#B91C1C]"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{hydrationError}</span>
           </div>
           <button
             type="button"
             onClick={() => void retryHydration()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 font-semibold underline cursor-pointer shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Retry
@@ -347,68 +371,119 @@ export default function StudentsDirectoryPage() {
         </div>
       )}
 
-      {/* Minimal Filter and Search Strip */}
+      {/* Unified Summary Strip + Controls Row */}
       {(() => {
+        const activeRunningCount = students.filter(
+          (s) => s.status === "ACTIVE" || s.status === "EXPIRING"
+        ).length;
         const expiringCount = students.filter((s) => s.status === "EXPIRING").length;
-        const overdueCount = students.filter((s) => s.status === "OVERDUE").length;
-        const activeCount = students.filter((s) => s.status === "ACTIVE").length;
+        const needsActionCount = students.filter((s) => {
+          const bal =
+            s.activeMembership?.balanceDuePaise ??
+            rupeesToPaise(s.activeMembership?.balanceDue || 0);
+          return s.status === "EXPIRING" || s.status === "OVERDUE" || bal > 0;
+        }).length;
+        const activeClearCount = students.filter((s) => {
+          const bal =
+            s.activeMembership?.balanceDuePaise ??
+            rupeesToPaise(s.activeMembership?.balanceDue || 0);
+          return s.status === "ACTIVE" && bal <= 0;
+        }).length;
+        const endedCount = students.filter((s) => {
+          const bal =
+            s.activeMembership?.balanceDuePaise ??
+            rupeesToPaise(s.activeMembership?.balanceDue || 0);
+          const needs =
+            s.status === "EXPIRING" || s.status === "OVERDUE" || bal > 0;
+          return (
+            s.status === "EXITED" ||
+            s.status === "INACTIVE" ||
+            s.status === "FROZEN" ||
+            (!s.activeMembership && !needs && s.status !== "ACTIVE")
+          );
+        }).length;
         const totalDuePaise = students.reduce((acc, s) => {
-          const bal = s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0);
+          const bal =
+            s.activeMembership?.balanceDuePaise ??
+            rupeesToPaise(s.activeMembership?.balanceDue || 0);
           return acc + (bal > 0 ? bal : 0);
         }, 0);
 
         return (
-          <div className="space-y-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <SearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder="Search name, mobile, ID, seat..."
-                className="flex-1"
-              />
+          <>
+            <SummaryStrip
+              mainLabel="Active students"
+              mainValue={activeRunningCount}
+              secondary={[
+                { label: "expiring", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },
+                {
+                  label: "due",
+                  value: formatWholeRupees(totalDuePaise),
+                  tone: totalDuePaise > 0 ? "bad" : "default",
+                },
+              ]}
+              desktopItems={[
+                { label: "Active Students", value: activeRunningCount },
+                { label: "Expiring Soon", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },
+                {
+                  label: "Dues Pending",
+                  value: formatWholeRupees(totalDuePaise),
+                  tone: totalDuePaise > 0 ? "bad" : "default",
+                },
+              ]}
+              breakdownTitle="Student Summary"
+              breakdownRows={[
+                { label: "Active Students", value: activeRunningCount },
+                { label: "Needs Action", value: needsActionCount, tone: needsActionCount > 0 ? "bad" : "default" },
+                { label: "Expiring", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },
+                { label: "Active (No Issues)", value: activeClearCount, tone: "ok" },
+                { label: "Ended", value: endedCount },
+                {
+                  label: "Total Dues",
+                  value: formatPaise(totalDuePaise),
+                  tone: totalDuePaise > 0 ? "bad" : "default",
+                },
+              ]}
+            />
 
-              {/* Unified 1-tap FilterChips with counts on all viewports */}
-              <FilterChips
-                ariaLabel="Filter members"
-                className="sm:flex-wrap"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={[
-                  { value: "ALL", label: "All", count: students.length },
-                  { value: "EXPIRING", label: "Expiring", count: expiringCount },
-                  { value: "OVERDUE", label: "Overdue", count: overdueCount },
-                  { value: "ACTIVE", label: "Active", count: activeCount },
-                ]}
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E7279] px-0.5 tabular-nums">
-              <span>
-                <strong className="text-[#0D2137] font-semibold">{expiringCount}</strong> expiring
-                {"  "}
-                <strong className={totalDuePaise > 0 ? "text-[#B91C1C] font-semibold" : "text-[#0D2137] font-semibold"}>
-                  {formatPaise(totalDuePaise)}
-                </strong>{" "}
-                due
-                <span className="hidden sm:inline text-slate-400 ml-2">
-                  ({filteredStudents.length} of {students.length})
-                </span>
-              </span>
-              <SortControl
-                value={sortKey}
-                defaultValue={defaultKey}
-                onChange={setSortKey}
-                onReset={resetSort}
-                options={[
-                  { key: "default", label: "Expiry soonest", description: "Needs action first, then soonest end date" },
-                  { key: "name_asc", label: "Name (A to Z)" },
-                  { key: "newest_joined", label: "Newest joined" },
-                  { key: "highest_dues", label: "Highest dues" },
-                  { key: "seat_number", label: "Seat number" },
-                ]}
-              />
-            </div>
-          </div>
+            <ControlsRow
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search name, mobile, ID, seat..."
+              filterAriaLabel="Filter members"
+              filterValue={statusFilter}
+              onFilterChange={(next) =>
+                setStatusFilter((prev) => (prev === next ? "ALL" : next))
+              }
+              chips={[
+                {
+                  value: "NEEDS_ACTION",
+                  label: "Needs action",
+                  count: needsActionCount !== expiringCount ? needsActionCount : undefined,
+                  dotTone: needsActionCount > 0 ? "red" : undefined,
+                },
+                {
+                  value: "ACTIVE",
+                  label: "Active",
+                  count: activeClearCount !== activeRunningCount ? activeClearCount : undefined,
+                },
+                { value: "ENDED", label: "Ended", count: endedCount },
+              ]}
+              resultCount={filteredStudents.length}
+              resultNoun={filteredStudents.length === 1 ? "student" : "students"}
+              sortValue={sortKey}
+              defaultSortValue={defaultKey}
+              onSortChange={setSortKey}
+              onSortReset={resetSort}
+              sortOptions={[
+                { key: "default", label: "Urgency", description: "Needs action first, then soonest end date" },
+                { key: "name_asc", label: "Name (A to Z)" },
+                { key: "newest_joined", label: "Newest joined" },
+                { key: "highest_dues", label: "Highest dues" },
+                { key: "seat_number", label: "Seat number" },
+              ]}
+            />
+          </>
         );
       })()}
 
@@ -424,7 +499,7 @@ export default function StudentsDirectoryPage() {
           <div className="h-12 w-full bg-slate-100 rounded-xl" />
         </div>
       ) : (
-      <Section variant="bleed">
+      <Section variant="list">
         {/* Mobile & Tablet 2-Line RecordRows */}
         <div className="lg:hidden">
           {filteredStudents.length === 0 ? (
@@ -492,7 +567,7 @@ export default function StudentsDirectoryPage() {
                       student.activeMembership?.seatCode || "FLEX",
                       student.activeMembership?.planName || "No active plan",
                     ]}
-                    keyMetric={hasDues ? formatPaise(balancePaise) : relEnd.keyValue}
+                    keyMetric={hasDues ? formatWholeRupees(balancePaise) : relEnd.keyValue}
                     keyUnit={hasDues ? "due" : relEnd.keyUnit}
                     keyTone={hasDues ? "bad" : "default"}
                     onPress={() => {
@@ -517,20 +592,20 @@ export default function StudentsDirectoryPage() {
           )}
         </div>
 
-        <div className="hidden lg:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-[#F8FAFC] text-[11px] font-bold text-[#64748B] uppercase tracking-wider border-b border-[#E2E8F0]">
-                <th className="py-3 px-6">Student</th>
+              <tr className="bg-[#F8FAFC] dark:bg-slate-950/60 text-[11px] font-semibold text-[#64748B] uppercase tracking-[0.06em] border-b border-[#E2E8F0] dark:border-slate-800">
+                <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Seat</th>
-                <th className="py-3 px-4">Shift & Plan</th>
+                <th className="py-3 px-4">Shift &amp; Plan</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Expires</th>
                 <th className="py-3 px-4 text-right">Balance</th>
-                <th className="py-3 px-6 text-right">Action</th>
+                <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
               {filteredStudents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 px-6 text-center text-[#64748B]">
@@ -583,60 +658,52 @@ export default function StudentsDirectoryPage() {
                       onClick={() => {
                         router.push(`/students/${encodeURIComponent(student.id)}`);
                       }}
-                      className="hover:bg-[#F8FAFC] transition-colors cursor-pointer group"
+                      className="h-[60px] hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
                     >
-                      <td className="py-3.5 px-6">
-                        <div>
-                          <p className="font-semibold text-[#0D2137] text-sm group-hover:text-[#00A896] transition-colors">
-                            {student.fullName}
-                          </p>
-                          <p className="text-xs text-[#64748B] font-mono flex items-center gap-1.5">
-                            <span>{student.studentCode}</span>
-                            <span className="text-slate-300">|</span>
-                            <span>{student.phone}</span>
-                          </p>
-                        </div>
+                      <td className="py-2.5 px-4">
+                        <EntityCell
+                          title={student.fullName}
+                          code={student.studentCode}
+                          subtitle={student.phone}
+                        />
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono font-semibold text-xs text-[#0D2137]">
-                        {student.activeMembership?.seatCode || "FLEX"}
+                      <td className="py-2.5 px-4">
+                        <SeatPill seatCode={student.activeMembership?.seatCode} />
                       </td>
 
-                      <td className="py-3.5 px-4 text-xs">
-                        <p className="font-medium text-[#0D2137]">
+                      <td className="py-2.5 px-4 text-xs">
+                        <p className="font-semibold text-[#0D2137] dark:text-slate-100">
                           {student.activeMembership?.planName || "No active plan"}
                         </p>
                         <p className="text-[11px] text-[#64748B]">
-                          {student.activeMembership?.shiftName}
+                          {student.activeMembership?.shiftName || "Unassigned"}
                         </p>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <Badge variant={badgeVariant}>{statusLabel}</Badge>
+                      <td className="py-2.5 px-4">
+                        <Badge variant={badgeVariant} dot>{statusLabel}</Badge>
                       </td>
 
-                      <td className="py-3.5 px-4 text-xs tabular-nums font-medium text-slate-700">
+                      <td className="py-2.5 px-4 text-xs tabular-nums font-medium text-slate-700 dark:text-slate-300">
                         {student.activeMembership?.endDate ? relEnd.summaryText : "-"}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-xs">
-                        <span className={balancePaise > 0 ? "text-[#B91C1C]" : "text-[#13633F]"}>
-                          {formatPaise(balancePaise)}
+                      <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-xs">
+                        <span className={balancePaise > 0 ? "text-[#B91C1C]" : "text-[#0D2137] dark:text-slate-100"}>
+                          {balancePaise > 0 ? `${formatWholeRupees(balancePaise)} due` : formatWholeRupees(balancePaise)}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-6 text-right">
-                        <button
-                          type="button"
+                      <td className="py-2.5 px-4 text-right">
+                        <TableActionPill
+                          label="View"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedStudent(student);
                             setActiveTab("memberships");
                           }}
-                          className="text-[#008F80] hover:text-[#00796B] hover:underline font-semibold text-xs transition-colors cursor-pointer"
-                        >
-                          View 360°
-                        </button>
+                        />
                       </td>
                     </tr>
                   );

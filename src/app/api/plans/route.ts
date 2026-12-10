@@ -60,10 +60,21 @@ export async function POST(request: Request) {
       durationDays,
       basePrice: paiseToRupees(basePricePaise),
       basePricePaise,
+      branchId: typeof body.branchId === "string" ? body.branchId.trim() || undefined : undefined,
       shiftId: typeof body.shiftId === "string" ? body.shiftId.trim() || undefined : undefined,
       shiftName: typeof body.shiftName === "string" ? body.shiftName.trim() || undefined : undefined,
       seatType,
       maxPauseDays,
+      billingMode: body.billingMode === "CALENDAR_MONTH" ? "CALENDAR_MONTH" : "FIXED_DAYS",
+      proRataFirstMonth: Boolean(body.proRataFirstMonth),
+      roundingRule:
+        body.roundingRule === "CEIL_RUPEE" || body.roundingRule === "FLOOR_RUPEE"
+          ? body.roundingRule
+          : "NEAREST_RUPEE",
+      depositPaise:
+        typeof body.depositPaise === "number" && body.depositPaise >= 0
+          ? Math.round(body.depositPaise)
+          : undefined,
       popular: Boolean(body.popular),
     };
 
@@ -126,6 +137,7 @@ export async function PATCH(request: Request) {
         body?.seatType === "FLEXIBLE" || body?.seatType === "DEDICATED"
           ? body.seatType
           : before.seatType,
+      branchId: typeof body?.branchId === "string" ? body.branchId.trim() || undefined : before.branchId,
       shiftId: typeof body?.shiftId === "string" ? body.shiftId.trim() || undefined : before.shiftId,
       shiftName:
         typeof body?.shiftName === "string" ? body.shiftName.trim() || undefined : before.shiftName,
@@ -133,6 +145,24 @@ export async function PATCH(request: Request) {
         typeof body?.maxPauseDays === "number"
           ? Math.max(0, Math.round(body.maxPauseDays))
           : before.maxPauseDays,
+      billingMode:
+        body?.billingMode === "CALENDAR_MONTH" || body?.billingMode === "FIXED_DAYS"
+          ? body.billingMode
+          : before.billingMode,
+      proRataFirstMonth:
+        typeof body?.proRataFirstMonth === "boolean"
+          ? body.proRataFirstMonth
+          : before.proRataFirstMonth,
+      roundingRule:
+        body?.roundingRule === "CEIL_RUPEE" ||
+        body?.roundingRule === "FLOOR_RUPEE" ||
+        body?.roundingRule === "NEAREST_RUPEE"
+          ? body.roundingRule
+          : before.roundingRule,
+      depositPaise:
+        typeof body?.depositPaise === "number" && body.depositPaise >= 0
+          ? Math.round(body.depositPaise)
+          : before.depositPaise,
     };
 
     db.plans[idx] = updated;

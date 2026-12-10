@@ -26,9 +26,12 @@ import {
   type DuesReportSortKey,
 } from "@/lib/domain/sorting";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
 import { computeMembershipMetrics } from "@/lib/domain/membership-metrics";
+import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
+import { downloadXlsx } from "@/lib/domain/xlsx-export";
 
 export default function ReportsPage() {
   const {
@@ -39,13 +42,29 @@ export default function ReportsPage() {
     students,
     shifts,
     plans,
+    branches,
+    attendance,
     currentTenantId,
     sessionUser,
+    isAuthReady,
     isHydrating,
     hydrationError,
     hasUserPermission,
     retryHydration,
+    showToast,
   } = useStudySpace();
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
+  const [planFilter, setPlanFilter] = useState("");
+  const [isQueuingReminders, setIsQueuingReminders] = useState(false);
+  const [analytics, setAnalytics] = useState<{
+    attendanceHeatmap: Array<{ hour: string; checkIns: number }>;
+    cohortRetention: Array<{ month: string; totalJoined: number; stillActive: number; retentionPercent: number }>;
+  } | null>(null);
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const { locale } = useLanguage();
   const {
     sortKey: duesSortKey,
@@ -60,13 +79,46 @@ export default function ReportsPage() {
   const [todayIso, setTodayIso] = useState("2026-12-02");
   useEffect(() => {
     setTodayIso(new Date().toISOString().slice(0, 10));
+    fetch("/api/reports/analytics")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.success && Array.isArray(j.attendanceHeatmap)) setAnalytics(j);
+      })
+      .catch(() => undefined);
   }, []);
-  const duesAgeing = computeDuesAgeing(students, todayIso);
+  const filteredStudents = students.filter((s) => {
+    if (branchFilter && s.branchId !== branchFilter) return false;
+    if (planFilter && s.activeMembership?.planId !== planFilter) return false;
+    return true;
+  });
+  const allowedStudentIds =
+    branchFilter || planFilter ? new Set(filteredStudents.map((s) => s.id)) : null;
+
+  const filteredPayments = payments.filter((p) => {
+    if (allowedStudentIds && !allowedStudentIds.has(p.studentId)) return false;
+    const pDate = (p.date || "").slice(0, 10);
+    if (dateFrom && pDate < dateFrom) return false;
+    if (dateTo && pDate > dateTo) return false;
+    return true;
+  });
+
+  const filteredExpenses = expenses.filter((e) => {
+    const eDate = (e.date || "").slice(0, 10);
+    if (dateFrom && eDate < dateFrom) return false;
+    if (dateTo && eDate > dateTo) return false;
+    return true;
+  });
+
+  const filteredSeats = branchFilter
+    ? seats.filter((s) => s.branchId === branchFilter)
+    : seats;
+
+  const duesAgeing = computeDuesAgeing(filteredStudents, todayIso);
   const membershipMetrics = computeMembershipMetrics({
-    students,
-    payments,
+    students: filteredStudents,
+    payments: filteredPayments,
     shifts,
-    seats,
+    seats: filteredSeats,
     plans,
     todayIso,
   });
@@ -89,30 +141,173 @@ export default function ReportsPage() {
     (item) => item.studentId
   );
 
-  // Metrics calculation
+  // Metrics calculation (filtered)
   let totalCollectionsPaise = 0;
   let cashCollectionsPaise = 0;
   let upiCollectionsPaise = 0;
   let cardCollectionsPaise = 0;
+  const pnlMap = new Map<string, { month: string; revenuePaise: number; expensePaise: number }>();
 
-  for (const p of payments) {
+  for (const p of filteredPayments) {
     const amt = p.amountPaise ?? rupeesToPaise(p.amount);
     totalCollectionsPaise += amt;
     if (p.method === "CASH") cashCollectionsPaise += amt;
     else if (p.method === "UPI") upiCollectionsPaise += amt;
     else if (p.method === "CARD") cardCollectionsPaise += amt;
+
+    const mKey = (p.date || "").slice(0, 7) || "unknown";
+    const row = pnlMap.get(mKey) || { month: mKey, revenuePaise: 0, expensePaise: 0 };
+    row.revenuePaise += amt;
+    pnlMap.set(mKey, row);
   }
 
-  const totalExpensesPaise = expenses.reduce(
-    (acc, e) => acc + (e.amountPaise ?? rupeesToPaise(e.amount)),
-    0
-  );
+  const totalExpensesPaise = filteredExpenses.reduce((acc, e) => {
+    const amt = e.amountPaise ?? rupeesToPaise(e.amount);
+    const mKey = (e.date || "").slice(0, 7) || "unknown";
+    const row = pnlMap.get(mKey) || { month: mKey, revenuePaise: 0, expensePaise: 0 };
+    row.expensePaise += amt;
+    pnlMap.set(mKey, row);
+    return acc + amt;
+  }, 0);
+
+  const monthlyPnL = Array.from(pnlMap.values())
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .slice(0, 6);
 
   const netBalancePaise = totalCollectionsPaise - totalExpensesPaise;
 
-  const totalSeats = seats.length;
-  const occupiedSeats = seats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
+  const totalSeats = filteredSeats.length;
+  const occupiedSeats = filteredSeats.filter((s) => {
+    const derived = deriveSeatStatusForShift(s, filteredStudents);
+    return derived.status === "OCCUPIED" || derived.status === "EXPIRING";
+  }).length;
   const occupancyRate = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
+
+  const handleDownloadXlsx = (key: "students" | "payments" | "attendance" | "memberships") => {
+    if (key === "students") {
+      downloadXlsx("studyspace-students.xlsx", "Students", [
+        ["Student Code", "Full Name", "Phone", "Email", "Status", "Join Date", "Deposit (INR)", "Plan", "Shift", "Seat", "Balance Due (INR)"],
+        ...filteredStudents.map((s) => [
+          s.studentCode,
+          s.fullName,
+          s.phone,
+          s.email || "",
+          s.status,
+          s.joinDate,
+          s.deposit || 0,
+          s.activeMembership?.planName || "None",
+          s.activeMembership?.shiftName || "None",
+          s.activeMembership?.seatCode || "None",
+          s.activeMembership?.balanceDue || 0,
+        ]),
+      ]);
+      return;
+    }
+    if (key === "payments") {
+      downloadXlsx("studyspace-payments.xlsx", "Payments", [
+        ["Receipt No", "Date", "Student Name", "Phone", "Amount (INR)", "Method", "Ref ID", "Plan", "Seat", "Balance Remaining (INR)"],
+        ...filteredPayments.map((p) => [
+          p.receiptNo,
+          p.date,
+          p.studentName,
+          p.studentPhone,
+          p.amount,
+          p.method,
+          p.refId || "",
+          p.planName,
+          p.seatCode,
+          p.balanceRemaining,
+        ]),
+      ]);
+      return;
+    }
+    if (key === "attendance") {
+      downloadXlsx("studyspace-attendance.xlsx", "Attendance", [
+        ["Date", "Time", "Student Name", "Phone", "Seat", "Shift", "Type"],
+        ...attendance.map((a) => [
+          a.date,
+          a.timestamp,
+          a.studentName,
+          a.studentPhone,
+          a.seatCode,
+          a.shiftName,
+          a.type,
+        ]),
+      ]);
+      return;
+    }
+    downloadXlsx("studyspace-memberships.xlsx", "Memberships", [
+      ["Student Code", "Student Name", "Plan", "Shift", "Seat", "Start Date", "End Date", "Status", "Fee (INR)", "Paid (INR)", "Due (INR)"],
+      ...filteredStudents
+        .filter((s) => s.activeMembership)
+        .map((s) => {
+          const m = s.activeMembership!;
+          return [s.studentCode, s.fullName, m.planName, m.shiftName, m.seatCode, m.startDate, m.endDate, m.status, m.fee, m.paidAmount, m.balanceDue];
+        }),
+    ]);
+  };
+
+  const handleBulkQueueReminders = async () => {
+    if (sortedDuesItems.length === 0) return;
+    setIsQueuingReminders(true);
+    try {
+      const res = await fetch("/api/reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entries: sortedDuesItems.slice(0, 25).map((item) => ({
+            studentId: item.studentId,
+            studentName: item.studentName,
+            kind: "DUES" as const,
+            locale,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        count?: number;
+        skippedOptOutCount?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Failed to queue reminders.", "error");
+        return;
+      }
+      const skipNote =
+        data.skippedOptOutCount && data.skippedOptOutCount > 0
+          ? ` (${data.skippedOptOutCount} opted out)`
+          : "";
+      showToast(`Logged ${data.count ?? 0} dues reminders${skipNote}.`, "success");
+    } catch {
+      showToast("Network error while logging reminders.", "error");
+    } finally {
+      setIsQueuingReminders(false);
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <div
+        data-testid="loading-skeleton"
+        aria-busy="true"
+        className="space-y-4 animate-pulse"
+      >
+        <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
+        <div className="h-24 rounded-2xl bg-slate-200/70" />
+      </div>
+    );
+  }
+
+  if (isPlatformAdmin) {
+    return (
+      <AccessRestrictedCard
+        title="Platform Admin Console Scope"
+        description="Platform Admin accounts manage SaaS tenants from the Platform Console rather than an individual library branch."
+        backHref="/admin"
+        backLabel="Back to Platform Console"
+      />
+    );
+  }
 
   if (!hasUserPermission("REPORTS_FINANCIAL_VIEW") && !hasUserPermission("CSV_EXPORT")) {
     return (
@@ -162,8 +357,68 @@ export default function ReportsPage() {
           Reports &amp; Data Exports
         </h1>
         <p className="text-xs text-[#64748B] mt-0.5">
-          Reconcile collections, track facility margins, and export audit-ready CSV reports.
+          Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports.
         </p>
+      </div>
+
+      {/* Report Filters (RPT-02) */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs items-end">
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">From Date</label>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white font-mono text-base sm:text-xs"
+          />
+        </div>
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">To Date</label>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white font-mono text-base sm:text-xs"
+          />
+        </div>
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">Branch</label>
+          <SelectDropdown
+            className="w-full"
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Branches" },
+              ...branches.map((b) => ({ value: b.id, label: b.name })),
+            ]}
+          />
+        </div>
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">Plan</label>
+          <SelectDropdown
+            className="w-full"
+            value={planFilter}
+            onChange={(e) => setPlanFilter(e.target.value)}
+            options={[
+              { value: "", label: "All Plans" },
+              ...plans.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+          />
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom("");
+              setDateTo("");
+              setBranchFilter("");
+              setPlanFilter("");
+            }}
+            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+          >
+            Reset Filters
+          </button>
+        </div>
       </div>
 
       {/* Hydration Error & Loading States */}
@@ -315,24 +570,34 @@ export default function ReportsPage() {
                   </div>
                 </div>
                 {row.allowed ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (row.key === "memberships") {
-                        window.open(
-                          "/api/reports/memberships/export",
-                          "_blank",
-                          "noopener,noreferrer"
-                        );
-                      } else {
-                        exportCsv(row.key);
-                      }
-                    }}
-                    className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Download CSV
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (row.key === "memberships") {
+                          window.open(
+                            "/api/reports/memberships/export",
+                            "_blank",
+                            "noopener,noreferrer"
+                          );
+                        } else {
+                          exportCsv(row.key);
+                        }
+                      }}
+                      className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadXlsx(row.key)}
+                      className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      .xlsx
+                    </button>
+                  </div>
                 ) : (
                   <span className="text-xs font-medium text-slate-400 shrink-0">
                     Restricted by role
@@ -412,6 +677,55 @@ export default function ReportsPage() {
         )}
       </Section>
 
+      {/* Monthly Branch P&L Statement (ACC-06) */}
+      {monthlyPnL.length > 0 && (
+        <Section variant="bleed">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
+            <h2 className="text-sm font-bold text-[#0D2137]">Monthly Branch P&amp;L</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Revenue versus recorded operating expenses grouped by calendar month.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
+                  <th className="py-3 px-4 sm:px-6">Month</th>
+                  <th className="py-3 px-4">Revenue</th>
+                  <th className="py-3 px-4">Expenses</th>
+                  <th className="py-3 px-4 sm:px-6 text-right">Net Margin</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+                {monthlyPnL.map((row) => {
+                  const net = row.revenuePaise - row.expensePaise;
+                  return (
+                    <tr key={row.month}>
+                      <td className="py-3 px-4 sm:px-6 font-semibold text-[#0D2137] whitespace-nowrap">
+                        {row.month}
+                      </td>
+                      <td className="py-3 px-4 text-emerald-700 whitespace-nowrap">
+                        {formatPaise(row.revenuePaise)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                        {formatPaise(row.expensePaise)}
+                      </td>
+                      <td
+                        className={`py-3 px-4 sm:px-6 text-right font-bold whitespace-nowrap ${
+                          net >= 0 ? "text-[#008F80]" : "text-red-700"
+                        }`}
+                      >
+                        {formatPaise(net)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
+
       {/* Dues Ageing & One-Tap Multilingual WhatsApp Reminders */}
       <Section variant="bleed">
         <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -439,6 +753,17 @@ export default function ReportsPage() {
             <span className="font-mono tabular-nums text-xs font-bold text-red-700 bg-red-50 px-3 py-1 rounded-full">
               Total Dues: {formatPaise(duesAgeing.totalDuesPaise)}
             </span>
+            {sortedDuesItems.length > 0 && (
+              <button
+                type="button"
+                disabled={isQueuingReminders}
+                onClick={() => void handleBulkQueueReminders()}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -530,6 +855,45 @@ export default function ReportsPage() {
           </>
         )}
       </Section>
+
+      {/* Deep Analytics & Retention Cohorts (RPT-04..07) */}
+      {analytics && (
+        <Section variant="bleed">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
+            <h2 className="text-sm font-bold text-[#0D2137]">
+              Peak Attendance Hours &amp; Cohort Retention
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Hourly check-in demand (06:00–23:00) and monthly member retention cohorts.
+            </p>
+          </div>
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs font-mono tabular-nums">
+              {(analytics.attendanceHeatmap || []).slice(0, 12).map((h) => (
+                <div
+                  key={h.hour}
+                  className="p-2 rounded-xl border border-slate-200 bg-[#F8FAFC] flex items-center justify-between"
+                >
+                  <span className="text-slate-600">{h.hour}</span>
+                  <span className="font-bold text-[#008F80]">{h.checkIns}</span>
+                </div>
+              ))}
+            </div>
+            {(analytics.cohortRetention || []).length > 0 && (
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl text-xs font-mono tabular-nums">
+                {(analytics.cohortRetention || []).map((c) => (
+                  <div key={c.month} className="px-4 py-2.5 flex items-center justify-between">
+                    <span className="font-semibold text-[#0D2137]">{c.month}</span>
+                    <span className="text-slate-600">
+                      {c.stillActive}/{c.totalJoined} active ({c.retentionPercent}%)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

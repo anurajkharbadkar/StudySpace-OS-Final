@@ -17,6 +17,7 @@ import {
   Trash2,
   CheckSquare,
   Layers,
+  Search,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import type {
@@ -118,6 +119,21 @@ export default function SeatMapPage() {
   const [showQuickGen, setShowQuickGen] = useState(false);
   const [genRows, setGenRows] = useState(5);
   const [genCols, setGenCols] = useState(8);
+
+  // Vacant-Slot Finder Drawer (SEAT-10)
+  const [showVacantFinder, setShowVacantFinder] = useState(false);
+  const [vacantShiftId, setVacantShiftId] = useState<string>("");
+  const [vacantStartDate, setVacantStartDate] = useState<string>(() =>
+    new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+  );
+  const [vacantEndDate, setVacantEndDate] = useState<string>(() => {
+    const d = new Date(Date.now() + 330 * 60_000 + 30 * 86_400_000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [vacantFloor, setVacantFloor] = useState<string>("ALL");
+  const [vacantLoading, setVacantLoading] = useState(false);
+  const [vacantResults, setVacantResults] = useState<Seat[] | null>(null);
+  const [vacantError, setVacantError] = useState<string | null>(null);
   const [genAisleAfter, setGenAisleAfter] = useState("4");
   const [genType, setGenType] = useState<SeatingType>("DEDICATED");
   const [genZone, setGenZone] = useState<SeatZone>("General");
@@ -1151,8 +1167,12 @@ export default function SeatMapPage() {
     );
   };
 
-  const handleConfirmReassign = (studentId: string, newSeatId: string) => {
-    const res = reassignSeat(studentId, newSeatId);
+  const handleConfirmReassign = (
+    studentId: string,
+    newSeatId: string,
+    options?: { effectiveDate?: string; zonePriceDeltaPaise?: number; reason?: string }
+  ) => {
+    const res = reassignSeat(studentId, newSeatId, options);
     void Promise.resolve(res).then((finalRes) => {
       if (finalRes.success) {
         showToast(finalRes.message, "success");
@@ -1163,6 +1183,41 @@ export default function SeatMapPage() {
       }
     });
     return res;
+  };
+
+  const handleFindVacantSlots = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setVacantLoading(true);
+    setVacantError(null);
+    try {
+      const targetShift = vacantShiftId || selectedShiftId || shifts[0]?.id || "";
+      const params = new URLSearchParams({
+        shiftId: targetShift,
+        startDate: vacantStartDate,
+        endDate: vacantEndDate,
+      });
+      if (vacantFloor !== "ALL") params.set("floor", vacantFloor);
+      const res = await fetch(`/api/seats/vacant?${params.toString()}`, {
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        vacantSeats?: Seat[];
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        setVacantError(data.error || "Could not query vacant slots.");
+        return;
+      }
+      setVacantResults(data.vacantSeats ?? []);
+    } catch {
+      setVacantError("Network error while checking vacant slots.");
+    } finally {
+      setVacantLoading(false);
+    }
   };
 
   const handleToggleMaintenance = (seatId: string, reason?: string) => {
@@ -1366,21 +1421,37 @@ export default function SeatMapPage() {
           )}
         </div>
 
-        {activeTab === "map" &&
-          !isEditing &&
-          (hasUserPermission("SEAT_LAYOUT_EDIT") ||
-            hasUserPermission("SETTINGS_MODIFY")) && (
+        {activeTab === "map" && !isEditing && (
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={handleStartEdit}
-              aria-label="Customize layout"
-              title="Customize layout"
+              onClick={() => {
+                if (!vacantShiftId) setVacantShiftId(selectedShiftId || shifts[0]?.id || "");
+                setShowVacantFinder(true);
+              }}
+              aria-label="Find vacant slots"
+              title="Find vacant slots"
               className="min-h-[34px] min-w-[34px] lg:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer shrink-0"
             >
-              <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-[#00A896]" />
-              <span className="hidden lg:inline">Customize</span>
+              <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-[#00A896]" />
+              <span className="hidden lg:inline">Vacant Slots</span>
             </button>
-          )}
+
+            {(hasUserPermission("SEAT_LAYOUT_EDIT") ||
+              hasUserPermission("SETTINGS_MODIFY")) && (
+              <button
+                type="button"
+                onClick={handleStartEdit}
+                aria-label="Customize layout"
+                title="Customize layout"
+                className="min-h-[34px] min-w-[34px] lg:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer shrink-0"
+              >
+                <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-[#00A896]" />
+                <span className="hidden lg:inline">Customize</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Two-Tier Filter Bar (Hidden while customizing) */}
@@ -1956,6 +2027,110 @@ export default function SeatMapPage() {
               Apply Changes
             </button>
           </div>
+        </form>
+      </Drawer>
+
+      {/* Vacant-Slot Finder Drawer (SEAT-10) */}
+      <Drawer
+        isOpen={showVacantFinder}
+        onClose={() => setShowVacantFinder(false)}
+        title="Vacant-Slot Finder"
+        subtitle="Check free seats across any date range & shift"
+      >
+        <form onSubmit={(e) => void handleFindVacantSlots(e)} className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Shift</label>
+              <SelectDropdown
+                fullWidth
+                value={vacantShiftId || selectedShiftId}
+                onChange={(e) => setVacantShiftId(e.target.value)}
+              >
+                {shifts.map((sh) => (
+                  <option key={sh.id} value={sh.id}>
+                    {sh.name} ({sh.startTime})
+                  </option>
+                ))}
+              </SelectDropdown>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Floor</label>
+              <SelectDropdown
+                fullWidth
+                value={vacantFloor}
+                onChange={(e) => setVacantFloor(e.target.value)}
+              >
+                <option value="ALL">All Floors</option>
+                {availableFloors.map((f) => (
+                  <option key={f} value={String(f)}>
+                    Floor {f}
+                  </option>
+                ))}
+              </SelectDropdown>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">From Date</label>
+              <input
+                type="date"
+                value={vacantStartDate}
+                onChange={(e) => setVacantStartDate(e.target.value)}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">To Date</label>
+              <input
+                type="date"
+                value={vacantEndDate}
+                onChange={(e) => setVacantEndDate(e.target.value)}
+                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={vacantLoading}
+            className="w-full min-h-[44px] rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
+          >
+            {vacantLoading ? "Checking availability..." : "Search Vacant Desks"}
+          </button>
+
+          {vacantError && (
+            <p className="text-red-600 font-semibold">{vacantError}</p>
+          )}
+
+          {vacantResults && (
+            <div className="pt-2 space-y-2 border-t border-slate-200">
+              <p className="font-semibold text-slate-700">
+                {vacantResults.length} free {vacantResults.length === 1 ? "seat" : "seats"} available
+              </p>
+              <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                {vacantResults.slice(0, 40).map((s) => (
+                  <div key={s.id} className="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+                    <div>
+                      <span className="font-mono font-bold text-[#0D2137]">{s.seatCode}</span>
+                      <span className="ml-2 text-slate-500">
+                        Floor {s.floor} · {formatZoneLabel(s.zone)}
+                      </span>
+                    </div>
+                    <a
+                      href={`/admissions/new?mode=quick&preselectSeat=${encodeURIComponent(s.id)}&preselectShift=${encodeURIComponent(vacantShiftId || selectedShiftId)}`}
+                      className="text-[#00877A] font-semibold hover:underline shrink-0"
+                    >
+                      Admit
+                    </a>
+                  </div>
+                ))}
+                {vacantResults.length === 0 && (
+                  <p className="p-4 text-center text-slate-500">
+                    No free seats match that date range and shift.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </form>
       </Drawer>
 

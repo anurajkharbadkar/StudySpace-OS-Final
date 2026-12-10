@@ -124,6 +124,7 @@ export default function StudentDetailPage() {
   const params = useParams<{ id: string }>();
   const studentId = decodeURIComponent(params?.id || "");
   const {
+    students,
     plans,
     shifts,
     seats,
@@ -163,6 +164,11 @@ export default function StudentDetailPage() {
   const [showWaiveConfirm, setShowWaiveConfirm] = useState(false);
   const [waiveReason, setWaiveReason] = useState("Approved dues waiver");
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+  const [showBlockDrawer, setShowBlockDrawer] = useState(false);
+  const [blockReason, setBlockReason] = useState("");
+  const [showPrivacyDrawer, setShowPrivacyDrawer] = useState(false);
+  const [erasureReason, setErasureReason] = useState("Member DPDP erasure request");
+  const [privacyBusy, setPrivacyBusy] = useState(false);
   const [showOwnerPinModal, setShowOwnerPinModal] = useState(false);
 
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
@@ -547,6 +553,101 @@ export default function StudentDetailPage() {
     setShowOwnerPinModal(false);
     await syncAllViews();
     showToast(res.message || "Refund issued.", "success");
+  };
+
+  const isBlockedStudent =
+    student?.status === "BLOCKED" ||
+    String(student?.activeMembership?.status || "") === "BLOCKED";
+
+  const handleToggleBlockMember = async () => {
+    if (!student) return;
+    if (!isBlockedStudent && !blockReason.trim()) {
+      showToast("Enter a reason before blocking a member.", "error");
+      return;
+    }
+    setPrivacyBusy(true);
+    try {
+      const res = await fetch(
+        `/api/students/${encodeURIComponent(student.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            isBlockedStudent
+              ? { restore: true }
+              : { blockMember: true, blockReason: blockReason.trim() }
+          ),
+        }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        showToast(data?.error || "Failed to update block status.", "error");
+        return;
+      }
+      setShowBlockDrawer(false);
+      setBlockReason("");
+      await syncAllViews();
+      showToast(
+        isBlockedStudent ? "Member access restored." : "Member blocked from check-in.",
+        "success"
+      );
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
+
+  const handleExportDpdpJson = async () => {
+    if (!student) return;
+    setPrivacyBusy(true);
+    try {
+      const res = await fetch(
+        `/api/students/privacy?studentId=${encodeURIComponent(student.id)}`
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "DPDP export failed.", "error");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `dpdp-export-${student.studentCode || student.id}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast("Exported student DPDP JSON archive.", "success");
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
+
+  const handleEraseDpdpPii = async () => {
+    if (!student) return;
+    setPrivacyBusy(true);
+    try {
+      const res = await fetch("/api/students/privacy", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: student.id,
+          reason: erasureReason.trim() || "Member request",
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || "DPDP erasure failed.", "error");
+        return;
+      }
+      setShowPrivacyDrawer(false);
+      await syncAllViews();
+      showToast("Personal data erased (financial receipts retained).", "success");
+    } finally {
+      setPrivacyBusy(false);
+    }
   };
 
   // Attendance analytics + 28-day heatmap
@@ -964,6 +1065,23 @@ export default function StudentDetailPage() {
                   }
                 />
                 <KvRow label="Email" value={student.email || "—"} />
+                <KvRow
+                  label="Date of birth / Gender"
+                  value={[student.dateOfBirth ? formatShortDateLabel(student.dateOfBirth) : null, student.gender].filter(Boolean).join(" / ") || "—"}
+                />
+                <KvRow
+                  label="Privacy & DPDP"
+                  value={
+                    <button
+                      type="button"
+                      disabled={isOffline}
+                      onClick={() => setShowPrivacyDrawer(true)}
+                      className="text-xs font-semibold text-[#00A896] hover:underline disabled:opacity-50 cursor-pointer"
+                    >
+                      Manage / Export / Erase
+                    </button>
+                  }
+                />
                 <KvRow
                   label="Reminders consent"
                   value={
@@ -1610,6 +1728,36 @@ export default function StudentDetailPage() {
 
           <button
             type="button"
+            disabled={!canAdmit || isOffline || isArchived}
+            onClick={() => {
+              setShowActionsSheet(false);
+              if (isBlockedStudent) {
+                void handleToggleBlockMember();
+              } else {
+                setShowBlockDrawer(true);
+              }
+            }}
+            className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <Lock className="w-5 h-5 text-[#5E7279] shrink-0" />
+            <span>{isBlockedStudent ? "Unblock member access" : "Block member"}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isOffline}
+            onClick={() => {
+              setShowActionsSheet(false);
+              setShowPrivacyDrawer(true);
+            }}
+            className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+          >
+            <ShieldAlert className="w-5 h-5 text-[#5E7279] shrink-0" />
+            <span>DPDP privacy &amp; data rights</span>
+          </button>
+
+          <button
+            type="button"
             disabled={!isOwner || isOffline || isArchived}
             onClick={() => {
               setShowActionsSheet(false);
@@ -1654,6 +1802,7 @@ export default function StudentDetailPage() {
           isOpen={showRenewModal}
           onClose={() => setShowRenewModal(false)}
           student={student}
+          students={students}
           plans={plans}
           shifts={shifts}
           seats={seats}
@@ -1690,6 +1839,7 @@ export default function StudentDetailPage() {
           isOpen={showTransferModal}
           onClose={() => setShowTransferModal(false)}
           student={student}
+          students={students}
           seats={seats}
           onSubmit={async (newSeatId) => {
             const prevSeatId = activeMembership?.seatId;
@@ -1848,6 +1998,91 @@ export default function StudentDetailPage() {
           >
             Archive
           </button>
+        </div>
+      </Drawer>
+
+      <Drawer
+        isOpen={showBlockDrawer}
+        onClose={() => setShowBlockDrawer(false)}
+        title={`Block ${student.fullName}?`}
+        subtitle="Member will be denied attendance scan & check-in until unblocked."
+      >
+        <div className="space-y-4 text-xs">
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Recorded Reason (required)
+            </label>
+            <input
+              type="text"
+              value={blockReason}
+              onChange={(e) => setBlockReason(e.target.value)}
+              placeholder="e.g. Library policy violation / damage dispute"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowBlockDrawer(false)}
+              className="min-h-[44px] rounded-xl border border-slate-200 font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={privacyBusy || !blockReason.trim()}
+              onClick={() => void handleToggleBlockMember()}
+              className="min-h-[44px] rounded-xl bg-[#9B1C1C] text-white font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {privacyBusy ? "Blocking..." : "Block Member"}
+            </button>
+          </div>
+        </div>
+      </Drawer>
+
+      <Drawer
+        isOpen={showPrivacyDrawer}
+        onClose={() => setShowPrivacyDrawer(false)}
+        title="DPDP Data Rights"
+        subtitle={`${student.fullName} (${student.studentCode})`}
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-slate-600 leading-relaxed">
+            Export personal profile, receipts, attendance, and consent history under DPDP Rules, or anonymize PII while retaining financial audit receipts.
+          </p>
+          {canUnmask && (
+            <button
+              type="button"
+              disabled={privacyBusy}
+              onClick={() => void handleExportDpdpJson()}
+              className="w-full min-h-[44px] rounded-xl border border-[#00A896] text-[#00877A] bg-[#E6F7F5] font-semibold cursor-pointer"
+            >
+              Download DPDP JSON Export
+            </button>
+          )}
+          {(isOwner || currentRole === "LIBRARY_MANAGER") && (
+            <div className="pt-3 border-t border-slate-200 space-y-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Erasure Reason
+                </label>
+                <input
+                  type="text"
+                  value={erasureReason}
+                  onChange={(e) => setErasureReason(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={privacyBusy}
+                onClick={() => void handleEraseDpdpPii()}
+                className="w-full min-h-[44px] rounded-xl bg-[#9B1C1C] text-white font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {privacyBusy ? "Processing..." : "Erase Personal Data (Keep Receipts)"}
+              </button>
+            </div>
+          )}
         </div>
       </Drawer>
 

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { User, Mail, ShieldAlert, Calendar } from "lucide-react";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { isMinorFromDob, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 
 export interface StudentKYCData {
@@ -15,7 +16,9 @@ export interface StudentKYCData {
   academicGoal?: string;
   targetExamYear?: number;
   dateOfBirth?: string;
+  gender?: string;
   address?: string;
+  avatarUrl?: string;
   guardianName?: string;
   guardianPhone?: string;
   guardianConsentGiven?: boolean;
@@ -27,6 +30,9 @@ interface Step1StudentKYCProps {
   formData: StudentKYCData;
   onChange: (updates: Partial<StudentKYCData>) => void;
   errors?: Record<string, string>;
+  duplicateStudent?: { id: string; fullName: string; studentCode: string } | null;
+  allowSharedFamilyPhone?: boolean;
+  onToggleSharedFamily?: (allowed: boolean) => void;
 }
 
 export const ACADEMIC_GOALS = [
@@ -41,7 +47,36 @@ export const ACADEMIC_GOALS = [
   { value: "OTHER_ACADEMIC", label: "Other Academic / Professional Research" },
 ];
 
-export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCProps) {
+export function Step1StudentKYC({
+  formData,
+  onChange,
+  errors,
+  duplicateStudent,
+  allowSharedFamilyPhone,
+  onToggleSharedFamily,
+}: Step1StudentKYCProps) {
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setPhotoError("Only PNG, JPEG, or WebP images are supported.");
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) {
+      setPhotoError("Photo must be under 1.5 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onChange({ avatarUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
   return (
     <div className="space-y-5 animate-in fade-in" data-testid="admissions-step-1">
       <div className="border-b border-slate-100 pb-3">
@@ -102,6 +137,25 @@ export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCP
             {errors?.phone && (
               <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.phone}</p>
             )}
+            {duplicateStudent && (
+              <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5 text-[11px] text-amber-900">
+                <p className="font-semibold">
+                  Mobile already linked to {duplicateStudent.fullName} ({duplicateStudent.studentCode}).
+                </p>
+                {onToggleSharedFamily && (
+                  <label className="flex items-start gap-2 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      data-testid="checkbox-shared-family"
+                      checked={Boolean(allowSharedFamilyPhone)}
+                      onChange={(e) => onToggleSharedFamily(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 accent-[#00A896]"
+                    />
+                    <span>Confirm shared family number (allow sibling/parent number)</span>
+                  </label>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
@@ -134,18 +188,19 @@ export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCP
             <label className="block font-bold text-slate-700 mb-1">
               KYC Document Verification
             </label>
-            <select
+            <SelectDropdown
+              fullWidth
               data-testid="select-kyc-type"
+              aria-label="KYC Document Verification"
               value={formData.kycType}
               onChange={(e) => onChange({ kycType: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-xs font-medium bg-white"
             >
               <option value="Aadhaar Card">Aadhaar Card (UIDAI)</option>
               <option value="PAN Card">PAN Card (Income Tax Dept)</option>
               <option value="Voter ID">Voter ID Card (ECI)</option>
               <option value="College ID">College / University ID</option>
               <option value="Passport">Passport</option>
-            </select>
+            </SelectDropdown>
           </div>
 
           <div>
@@ -192,25 +247,24 @@ export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCP
             <label className="block font-bold text-slate-700 mb-1">
               Academic Goal / Target Exam <span className="text-red-500">*</span>
             </label>
-            <div className="relative">
-              <select
-                data-testid="select-academic-goal"
-                value={formData.academicGoal || "UPSC_CIVIL_SERVICES"}
-                onChange={(e) => onChange({ academicGoal: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-xs font-medium bg-white"
-              >
-                {ACADEMIC_GOALS.map((goal) => (
-                  <option key={goal.value} value={goal.value}>
-                    {goal.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectDropdown
+              fullWidth
+              data-testid="select-academic-goal"
+              aria-label="Academic Goal / Target Exam"
+              value={formData.academicGoal || "UPSC_CIVIL_SERVICES"}
+              onChange={(e) => onChange({ academicGoal: e.target.value })}
+            >
+              {ACADEMIC_GOALS.map((goal) => (
+                <option key={goal.value} value={goal.value}>
+                  {goal.label}
+                </option>
+              ))}
+            </SelectDropdown>
           </div>
         </div>
 
-        {/* Date of Birth & Address (MEM-04, MEM-06) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Date of Birth, Gender & Address (MEM-04, MEM-06) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block font-bold text-slate-700 mb-1">
               Date of Birth <span className="text-slate-400 font-normal">(Optional)</span>
@@ -229,6 +283,24 @@ export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCP
 
           <div>
             <label className="block font-bold text-slate-700 mb-1">
+              Gender <span className="text-slate-400 font-normal">(Optional)</span>
+            </label>
+            <SelectDropdown
+              fullWidth
+              data-testid="select-gender"
+              aria-label="Gender"
+              value={formData.gender || ""}
+              onChange={(e) => onChange({ gender: e.target.value })}
+            >
+              <option value="">Prefer not to say</option>
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="OTHER">Other</option>
+            </SelectDropdown>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">
               Local / Home Address <span className="text-slate-400 font-normal">(Optional)</span>
             </label>
             <input
@@ -240,6 +312,38 @@ export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCP
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-sm font-medium"
             />
           </div>
+        </div>
+
+        {/* Optional Member Photo (MEM-04) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">
+              Member Photo <span className="text-slate-400 font-normal">(Optional, PNG/JPG/WebP)</span>
+            </label>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handlePhotoUpload}
+              className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold cursor-pointer"
+            />
+            {photoError && <p className="text-[11px] text-red-600 mt-1">{photoError}</p>}
+          </div>
+          {formData.avatarUrl && (
+            <div className="flex items-center gap-3">
+              <img
+                src={formData.avatarUrl}
+                alt="Member preview"
+                className="w-11 h-11 rounded-full object-cover border border-slate-200"
+              />
+              <button
+                type="button"
+                onClick={() => onChange({ avatarUrl: undefined })}
+                className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+              >
+                Remove photo
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Minor Guardian Consent Gate (MEM-06, DPDP 2025) */}
@@ -297,18 +401,23 @@ export function Step1StudentKYC({ formData, onChange, errors }: Step1StudentKYCP
         )}
 
         {/* Privacy Notice & Rules Acceptance (MEM-07) */}
-        <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer text-xs text-slate-700">
-          <input
-            type="checkbox"
-            data-testid="checkbox-privacy-notice"
-            checked={formData.privacyNoticeAccepted ?? true}
-            onChange={(e) => onChange({ privacyNoticeAccepted: e.target.checked })}
-            className="mt-0.5 w-4 h-4 accent-[#00A896]"
-          />
-          <span>
-            Member accepts Library Rules &amp; Privacy Notice (<span className="font-mono">{CURRENT_PRIVACY_NOTICE_VERSION}</span>).
-          </span>
-        </label>
+        <div>
+          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer text-xs text-slate-700">
+            <input
+              type="checkbox"
+              data-testid="checkbox-privacy-notice"
+              checked={formData.privacyNoticeAccepted ?? true}
+              onChange={(e) => onChange({ privacyNoticeAccepted: e.target.checked })}
+              className="mt-0.5 w-4 h-4 accent-[#00A896]"
+            />
+            <span>
+              Member accepts Library Rules &amp; Privacy Notice (<span className="font-mono">{CURRENT_PRIVACY_NOTICE_VERSION}</span>).
+            </span>
+          </label>
+          {errors?.privacyNotice && (
+            <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.privacyNotice}</p>
+          )}
+        </div>
 
         {/* Optional Notes */}
         <div>

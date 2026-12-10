@@ -65,6 +65,13 @@ const TENANT_SCOPED_MODELS = new Set([
   "Locker",
   "WaitlistEntry",
   "ConsentRecord",
+  "RoomLayout",
+  "TenantCounter",
+  "SeatAssignment",
+  "PauseRecord",
+  "ActiveSession",
+  "DailyBranchSummary",
+  "FocusEvent",
 ]);
 
 /**
@@ -104,6 +111,16 @@ export function createTenantPrismaClient(tenantId: string) {
               ...(args.data as Record<string, unknown>),
               tenantId: scopedTenantId,
             } as typeof args.data;
+          }
+          return query(args);
+        },
+        async upsert({ model, args, query }) {
+          if (TENANT_SCOPED_MODELS.has(model)) {
+            args.where = { ...args.where, tenantId: scopedTenantId };
+            args.create = {
+              ...(args.create as Record<string, unknown>),
+              tenantId: scopedTenantId,
+            } as typeof args.create;
           }
           return query(args);
         },

@@ -1,6 +1,6 @@
 import React from "react";
 
-export type SectionVariant = "plain" | "card" | "bleed";
+export type SectionVariant = "plain" | "card" | "bleed" | "list";
 
 export interface SectionProps {
   variant?: SectionVariant;
@@ -24,6 +24,8 @@ export function Section({
       ? "bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 sm:p-6"
       : variant === "bleed"
       ? "-mx-4 sm:mx-0 bg-white dark:bg-slate-900 border-y sm:border sm:rounded-2xl border-[#E2E8F0] dark:border-slate-800 overflow-hidden"
+      : variant === "list"
+      ? "-mx-4 sm:mx-0 bg-white dark:bg-slate-900 lg:bg-transparent lg:dark:bg-transparent border-y lg:border-0 border-[#E2E8F0] dark:border-slate-800"
       : "space-y-4";
 
   return <div className={`${variantClasses} ${className}`}>{children}</div>;

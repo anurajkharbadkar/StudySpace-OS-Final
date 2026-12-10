@@ -8,6 +8,7 @@ import TopNavbar from "./TopNavbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import { CommandPalette } from "@/components/ui/CommandPalette";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
   TopbarActionsProvider,
@@ -89,7 +90,20 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const isDetailSubpage = Boolean(pathname && /^\/students\/[^/]+$/.test(pathname));
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const { activeReceipt, setActiveReceipt, toast, clearToast } = useStudySpace();
+  const {
+    activeReceipt,
+    setActiveReceipt,
+    toast,
+    clearToast,
+    isAuthReady,
+    sessionUser,
+  } = useStudySpace();
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const isAllowedPlatformRoute =
+    Boolean(pathname) &&
+    (pathname.startsWith("/admin") || pathname.startsWith("/settings"));
 
   // Global Cmd+K / Ctrl+K keyboard shortcut listener
   useEffect(() => {
@@ -118,13 +132,33 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         )}
 
         <main
-          className={`flex-1 min-w-0 p-4 sm:p-6 lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200 ${
+          className={`flex-1 min-w-0 px-4 pt-3 pb-4 sm:p-6 lg:p-8 lg:pb-8 max-w-[1200px] w-full mx-auto animate-in fade-in duration-200 ${
             isDetailSubpage
               ? "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
               : "pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-[calc(8rem+env(safe-area-inset-bottom))]"
           }`}
         >
-          {children}
+          {!authReady ? (
+            <div
+              data-testid="auth-loading-skeleton"
+              aria-busy="true"
+              aria-label="Loading workspace"
+              className="space-y-4 animate-pulse"
+            >
+              <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
+              <div className="h-24 rounded-2xl bg-slate-200/70" />
+              <div className="h-48 rounded-2xl bg-slate-100/90 border border-slate-200/60" />
+            </div>
+          ) : isPlatformAdmin && !isAllowedPlatformRoute ? (
+            <AccessRestrictedCard
+              title="Platform Admin Console Scope"
+              description="Platform Admin accounts manage SaaS tenants and leads from the Platform Console rather than an individual library branch."
+              backHref="/admin"
+              backLabel="Back to Platform Console"
+            />
+          ) : (
+            children
+          )}
         </main>
       </div>
 

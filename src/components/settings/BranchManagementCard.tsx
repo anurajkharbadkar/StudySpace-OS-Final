@@ -581,6 +581,23 @@ export function BranchManagementCard() {
 
                 <div>
                   <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                    Expiring Window (Days)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={30}
+                    value={form.expiringWindowDays}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, expiringWindowDays: e.target.value }))
+                    }
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
                     Seat Hold Window (Minutes)
                   </label>
                   <input

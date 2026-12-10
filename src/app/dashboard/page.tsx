@@ -16,6 +16,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import type { DashboardPayload, FocusItem } from "@/lib/domain/dashboard-engine";
 import { DashboardTrendChart } from "@/components/dashboard/DashboardTrendChart";
 import {
@@ -107,6 +108,7 @@ export default function DashboardPage() {
     currentTenantId,
     currentBranchId,
     currentRole,
+    isAuthReady,
     sessionUser,
     recordPayment,
     checkOutStudent,
@@ -130,6 +132,10 @@ export default function DashboardPage() {
   const [showCollectSheet, setShowCollectSheet] = useState(false);
   const [showOverstaySheet, setShowOverstaySheet] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
+
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
@@ -212,6 +218,7 @@ export default function DashboardPage() {
 
   // Initial load + reload when branch/range/trendMetric/role changes
   useEffect(() => {
+    if (!authReady || isPlatformAdmin) return;
     const scopeChanged =
       prevScopeRef.current.tenantId !== currentTenantId ||
       prevScopeRef.current.role !== currentRole;
@@ -221,10 +228,11 @@ export default function DashboardPage() {
       setIsLoading(true);
     }
     void fetchDashboard();
-  }, [currentBranchId, selectedRange, trendMetric, currentRole, currentTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authReady, isPlatformAdmin, currentBranchId, selectedRange, trendMetric, currentRole, currentTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 30-second live refresh while tab is visible (spec p. 3)
   useEffect(() => {
+    if (!authReady || isPlatformAdmin) return;
     const tickClock = setInterval(() => {
       setClockMs(Date.now());
     }, 15_000);
@@ -247,7 +255,7 @@ export default function DashboardPage() {
       clearInterval(poll);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [fetchDashboard]);
+  }, [authReady, isPlatformAdmin, fetchDashboard]);
 
   // Close rule menu on Escape / click outside
   useEffect(() => {
@@ -428,6 +436,21 @@ export default function DashboardPage() {
       }),
     [students]
   );
+
+  if (!authReady) {
+    return <DashboardSkeleton />;
+  }
+
+  if (isPlatformAdmin) {
+    return (
+      <AccessRestrictedCard
+        title="Platform Admin Console Scope"
+        description="Platform Admin accounts manage SaaS tenants from the Platform Console rather than an individual library branch."
+        backHref="/admin"
+        backLabel="Back to Platform Console"
+      />
+    );
+  }
 
   if (isLoading && !dashboard) {
     return <DashboardSkeleton />;

@@ -2,7 +2,11 @@
 
 import React, { useState } from "react";
 import { Seat, Student } from "@/types";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { ArrowRight, CheckCircle2, AlertCircle, X } from "lucide-react";
+
+import { getTodayIstDateString } from "@/lib/domain/formatters";
+import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 interface SeatReassignModalProps {
   isOpen: boolean;
@@ -10,7 +14,11 @@ interface SeatReassignModalProps {
   currentSeat: Seat;
   student?: Student;
   availableSeats: Seat[];
-  onConfirmReassign: (studentId: string, newSeatId: string) => { success: boolean; message: string };
+  onConfirmReassign: (
+    studentId: string,
+    newSeatId: string,
+    options?: { effectiveDate?: string; zonePriceDeltaPaise?: number; reason?: string }
+  ) => { success: boolean; message: string };
 }
 
 export function SeatReassignModal({
@@ -22,9 +30,32 @@ export function SeatReassignModal({
   onConfirmReassign,
 }: SeatReassignModalProps) {
   const [targetSeatId, setTargetSeatId] = useState<string>("");
+  const [effectiveDate, setEffectiveDate] = useState<string>(() => getTodayIstDateString());
+  const [zoneDiffRupees, setZoneDiffRupees] = useState<string>("0");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const endDate = student?.activeMembership?.endDate || currentSeat.expiryDate;
+  const startDate = student?.activeMembership?.startDate;
+  const totalDays =
+    startDate && endDate
+      ? Math.max(
+          1,
+          Math.round((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000)
+        )
+      : 30;
+  const remainingDays = endDate
+    ? Math.max(
+        0,
+        Math.round((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${effectiveDate}T00:00:00Z`)) / 86_400_000)
+      )
+    : 0;
+  const parsedDeltaPaise = rupeesToPaise(Number(zoneDiffRupees) || 0);
+  const proRataPreviewPaise =
+    parsedDeltaPaise !== 0 && remainingDays > 0
+      ? Math.round((parsedDeltaPaise * remainingDays) / totalDays)
+      : 0;
 
   const handleReassign = () => {
     setErrorMsg(null);
@@ -38,7 +69,14 @@ export function SeatReassignModal({
       return;
     }
 
-    const res = onConfirmReassign(studentId, targetSeatId);
+    const defaultToday = getTodayIstDateString();
+    const hasOptions = effectiveDate !== defaultToday || parsedDeltaPaise !== 0;
+    const res = hasOptions
+      ? onConfirmReassign(studentId, targetSeatId, {
+          effectiveDate,
+          ...(parsedDeltaPaise !== 0 ? { zonePriceDeltaPaise: parsedDeltaPaise } : {}),
+        })
+      : onConfirmReassign(studentId, targetSeatId);
     if (res.success) {
       onClose();
     } else {
@@ -103,14 +141,15 @@ export function SeatReassignModal({
           <label className="block text-xs font-bold text-[#0D2137] uppercase tracking-wider">
             Select Target Vacant Desk
           </label>
-          <select
+          <SelectDropdown
+            fullWidth
             data-testid="reassign-seat-select"
+            aria-label="Select Target Vacant Desk"
             value={targetSeatId}
             onChange={(e) => {
               setTargetSeatId(e.target.value);
               setErrorMsg(null);
             }}
-            className="w-full px-3.5 py-2.5 bg-white rounded-xl border border-slate-300 text-xs font-medium outline-none focus:border-[#00A896]"
           >
             <option value="">Select an available seat...</option>
             {availableSeats.map((s) => (
@@ -118,13 +157,52 @@ export function SeatReassignModal({
                 Seat {s.seatCode} | Floor {s.floor} (Available)
               </option>
             ))}
-          </select>
+          </SelectDropdown>
           {availableSeats.length === 0 && (
             <p className="text-xs text-red-600 font-medium">
               No vacant seats available on this floor/shift.
             </p>
           )}
         </div>
+
+        {/* Effective Date & Optional Pro-Rata Zone Price Difference (SEAT-06, BR-09) */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold text-[#0D2137] uppercase tracking-wider mb-1">
+              Effective Date
+            </label>
+            <input
+              type="date"
+              value={effectiveDate}
+              onChange={(e) => setEffectiveDate(e.target.value)}
+              className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-[#0D2137] uppercase tracking-wider mb-1">
+              Period Diff (₹)
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={zoneDiffRupees}
+              onChange={(e) => setZoneDiffRupees(e.target.value)}
+              placeholder="0"
+              className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-mono"
+            />
+          </div>
+        </div>
+        {proRataPreviewPaise !== 0 && (
+          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between text-xs">
+            <span className="text-slate-600">
+              Pro-rata ({remainingDays}/{totalDays}d remaining)
+            </span>
+            <span className="font-mono font-bold text-[#0D2137]">
+              {proRataPreviewPaise > 0 ? "+" : ""}
+              {formatPaise(proRataPreviewPaise)}
+            </span>
+          </div>
+        )}
 
         {/* Action Preview */}
         {selectedTargetSeat && (

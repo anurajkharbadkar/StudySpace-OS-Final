@@ -124,7 +124,8 @@ export function classifyCashPayment(
 export function computeSystemCashBreakdownPaise(
   payments: readonly PaymentTransaction[],
   tenantId: string,
-  date: string
+  date: string,
+  options?: { allowedStudentIds?: ReadonlySet<string> }
 ): SystemCashBreakdownPaise {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error(`Invalid date "${date}": expected YYYY-MM-DD.`);
@@ -138,6 +139,9 @@ export function computeSystemCashBreakdownPaise(
 
   for (const payment of payments) {
     if ((payment.tenantId || defaultTenantId) !== effectiveTenantId) continue;
+    if (options?.allowedStudentIds && !options.allowedStudentIds.has(payment.studentId)) {
+      continue;
+    }
     if (payment.method !== "CASH") continue;
     if (typeof payment.date !== "string" || !payment.date.startsWith(date)) continue;
 
@@ -198,13 +202,15 @@ export function evaluateDailyClosing(params: {
   date: string;
   denominations: CashDenominations;
   reason?: string;
+  allowedStudentIds?: ReadonlySet<string>;
 }): DailyClosingEvaluation {
   const validDenominations = validateDenominations(params.denominations);
   const countedCashPaise = calculateDenominationsTotalPaise(validDenominations);
   const breakdown = computeSystemCashBreakdownPaise(
     params.payments,
     params.tenantId,
-    params.date
+    params.date,
+    params.allowedStudentIds ? { allowedStudentIds: params.allowedStudentIds } : undefined
   );
   const variancePaise = calculateVariancePaise(
     countedCashPaise,

@@ -415,11 +415,34 @@ export async function verifyOwnerOverrideGrant(
   context: RequestSecurityContext,
   options: { overrideToken?: string; ownerPin?: string }
 ): Promise<{ granted: boolean; configured: boolean; error?: string }> {
-  const { getDatabase } = await import("@/lib/db");
-  const db = await getDatabase();
-  const tenant = (db.tenants ?? []).find((t) => t.id === context.tenantId);
+  let ownerPinHash: string | null | undefined;
+  const isPgDirect =
+    !process.env.VITEST &&
+    process.env.NODE_ENV !== "test" &&
+    Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim());
 
-  if (!tenant?.ownerPinHash) {
+  if (isPgDirect) {
+    try {
+      const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
+      const tenantRow = await getPrismaClient().tenant.findUnique({
+        where: { id: context.tenantId },
+        select: { ownerPinHash: true },
+      });
+      ownerPinHash = tenantRow?.ownerPinHash;
+    } catch {
+      const { getDatabase } = await import("@/lib/db");
+      const db = await getDatabase();
+      const tenant = (db.tenants ?? []).find((t) => t.id === context.tenantId);
+      ownerPinHash = tenant?.ownerPinHash;
+    }
+  } else {
+    const { getDatabase } = await import("@/lib/db");
+    const db = await getDatabase();
+    const tenant = (db.tenants ?? []).find((t) => t.id === context.tenantId);
+    ownerPinHash = tenant?.ownerPinHash;
+  }
+
+  if (!ownerPinHash) {
     return {
       granted: context.isOwnerOrAdmin,
       configured: false,
@@ -442,7 +465,7 @@ export async function verifyOwnerOverrideGrant(
   }
 
   if (options.ownerPin && /^\d{4,6}$/.test(options.ownerPin.trim())) {
-    const matches = verifyPassword(options.ownerPin.trim(), tenant.ownerPinHash);
+    const matches = verifyPassword(options.ownerPin.trim(), ownerPinHash);
     if (matches) {
       return { granted: true, configured: true };
     }

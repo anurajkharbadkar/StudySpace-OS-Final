@@ -30,8 +30,13 @@ function mapLifecycleToActiveMembershipStatus(
   state: string
 ): ActiveMembership["status"] {
   if (state === "EXPIRING") return "EXPIRING";
-  if (state === "GRACE" || state === "EXPIRED") return "OVERDUE";
+  if (state === "GRACE") return "GRACE";
+  if (state === "EXPIRED") return "OVERDUE";
   if (state === "FROZEN") return "PAUSED";
+  if (state === "BLOCKED") return "BLOCKED";
+  if (state === "EXITED") return "EXITED";
+  if (state === "PENDING") return "PENDING";
+  if (state === "ENQUIRY") return "ENQUIRY";
   return "ACTIVE";
 }
 
@@ -98,17 +103,30 @@ export async function POST(request: Request) {
       }
     }
 
+    const studentBranch =
+      (db.branches ?? []).find(
+        (b) => b.tenantId === student.tenantId && b.id === student.branchId
+      ) ??
+      (db.branches ?? []).find(
+        (b) => b.tenantId === student.tenantId && b.isDefault
+      );
+    const expiringWindowDays =
+      studentBranch?.expiringWindowDays ??
+      studentBranch?.focusRulesConfig?.expiringWindowDays ??
+      7;
+    const gracePeriodDays = studentBranch?.gracePeriodDays ?? 3;
+
     const rawStatus = String(m.status);
     const evaluation = evaluateMembershipLifecycle({
       endDate: m.endDate,
       referenceDate,
       isPaused: rawStatus === "PAUSED" || rawStatus === "FROZEN",
       isExited: rawStatus === "EXITED",
-      isBlocked: rawStatus === "BLOCKED",
+      isBlocked: rawStatus === "BLOCKED" || student.status === "BLOCKED",
       isPendingPayment: rawStatus === "PENDING",
       isEnquiry: rawStatus === "ENQUIRY",
-      expiringWindowDays: 7,
-      gracePeriodDays: 3,
+      expiringWindowDays,
+      gracePeriodDays,
     });
 
     const nextStatus = mapLifecycleToActiveMembershipStatus(evaluation.state);
@@ -201,7 +219,45 @@ export async function POST(request: Request) {
     }
   }
 
-  if (transitioned > 0 || summariesWritten > 0) {
+  // Nightly auto-checkout for stale sessions exceeding shift end + 60m grace (ATT-05)
+  let autoCheckedOutCount = 0;
+  const remainingSessions = [];
+  for (const sess of db.activeSessions ?? []) {
+    const matchedShift = (db.shifts ?? []).find(
+      (sh) =>
+        (!sh.tenantId || sh.tenantId === (sess.tenantId || "tenant-apex")) &&
+        (sh.id === sess.shiftId || sh.name === sess.shiftName)
+    );
+    const shouldAutoClose = sess.date < referenceDate || (Boolean(matchedShift) && Boolean(sess.isOverstaying) && (sess.overstayMinutes ?? 0) >= 60);
+    if (shouldAutoClose) {
+      autoCheckedOutCount++;
+      const outRec = {
+        id: `att-auto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        tenantId: sess.tenantId || "tenant-apex",
+        studentId: sess.studentId,
+        studentName: sess.studentName,
+        studentPhone: "",
+        seatCode: sess.seatCode,
+        shiftId: sess.shiftId || matchedShift?.id || "",
+        shiftName: sess.shiftName,
+        type: "CHECK_OUT" as const,
+        timestamp: "11:59 PM",
+        date: sess.date || referenceDate,
+        overstayStatus: "OVERSTAY" as const,
+        overstayMinutes: sess.overstayMinutes ?? 60,
+        source: "MANUAL" as const,
+      };
+      db.attendance = [outRec, ...(db.attendance ?? [])];
+      db.attendances = db.attendance;
+    } else {
+      remainingSessions.push(sess);
+    }
+  }
+  if (autoCheckedOutCount > 0) {
+    db.activeSessions = remainingSessions;
+  }
+
+  if (transitioned > 0 || summariesWritten > 0 || autoCheckedOutCount > 0) {
     if (transitioned > 0) {
       db.auditLogs = [...newLogs, ...(db.auditLogs ?? [])];
     }
@@ -215,6 +271,7 @@ export async function POST(request: Request) {
     transitioned,
     seatsReleased,
     summariesWritten,
+    autoCheckedOutCount,
   });
 }
 

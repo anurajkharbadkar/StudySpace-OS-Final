@@ -12,6 +12,7 @@ import {
   contextHasPermission,
 } from "@/lib/auth";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
@@ -216,6 +217,27 @@ export async function POST(request: Request) {
           { success: false, error: collision.conflictReason || "Seat is occupied for this shift." },
           { status: 409 }
         );
+      }
+
+      if (seat.type === "FLEXIBLE") {
+        const tenantStudents = db.students.filter(
+          (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
+        );
+        const floating = evaluateFloatingCapacity({
+          seats: tenantSeats,
+          students: tenantStudents,
+          shiftId: shift.id,
+          floor: seat.floor,
+        });
+        if (!floating.canAdmitFloating) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Floating pool capacity reached for ${shift.name} (${floating.activeFloatingMembers}/${floating.totalFlexibleSeats} flexible desks in use).`,
+            },
+            { status: 409 }
+          );
+        }
       }
 
       const baseFee =

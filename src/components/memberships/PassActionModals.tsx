@@ -6,6 +6,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { computeProRataPlanChange } from "@/lib/domain/membership-metrics";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
+import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { formatPaise, paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type {
   MembershipPlan,
@@ -48,7 +49,14 @@ export function CreatePassSheet({
   const [planId, setPlanId] = useState(defaultPlan?.id || "");
   const [shiftId, setShiftId] = useState(shifts[0]?.id || "");
   const [seatId, setSeatId] = useState(
-    () => seats.find((s) => s.status === "AVAILABLE")?.id || seats[0]?.id || ""
+    () =>
+      seats.find(
+        (s) =>
+          s.isActive !== false &&
+          deriveSeatStatusForShift(s, students, shifts[0]?.id).status === "AVAILABLE"
+      )?.id ||
+      seats[0]?.id ||
+      ""
   );
   const [startDate, setStartDate] = useState(() => getTodayIstDateString());
   const [customFeeRupees, setCustomFeeRupees] = useState<string>("");
@@ -77,8 +85,15 @@ export function CreatePassSheet({
   const finalFeePaise = Math.max(0, effectiveBasePaise - Math.min(effectiveBasePaise, discountPaise));
 
   const availableSeats = useMemo(
-    () => seats.filter((s) => s.isActive !== false && s.status !== "BLOCKED"),
-    [seats]
+    () =>
+      seats.filter(
+        (s) =>
+          s.isActive !== false &&
+          s.status !== "BLOCKED" &&
+          (s.type === "FLEXIBLE" ||
+            deriveSeatStatusForShift(s, students, shiftId).status === "AVAILABLE")
+      ),
+    [seats, students, shiftId]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -215,11 +230,14 @@ export function CreatePassSheet({
               Seat
             </label>
             <SelectDropdown value={seatId} onChange={(e) => setSeatId(e.target.value)}>
-              {availableSeats.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.seatCode} (Floor {s.floor}, {s.status})
-                </option>
-              ))}
+              {availableSeats.map((s) => {
+                const derivedStatus = deriveSeatStatusForShift(s, students, shiftId).status;
+                return (
+                  <option key={s.id} value={s.id}>
+                    {s.seatCode} (Floor {s.floor}, {s.type === "FLEXIBLE" ? "FLEXIBLE" : derivedStatus})
+                  </option>
+                );
+              })}
             </SelectDropdown>
           </div>
         </div>
@@ -314,6 +332,7 @@ export function ChangePlanSheet({
   isOpen,
   onClose,
   student,
+  students = [],
   plans,
   shifts,
   seats,
@@ -324,6 +343,7 @@ export function ChangePlanSheet({
   isOpen: boolean;
   onClose: () => void;
   student: Student;
+  students?: Student[];
   plans: MembershipPlan[];
   shifts: Shift[];
   seats: Seat[];
@@ -426,7 +446,13 @@ export function ChangePlanSheet({
             <label className="block font-semibold text-slate-700 mb-1">Seat</label>
             <SelectDropdown value={newSeatId} onChange={(e) => setNewSeatId(e.target.value)}>
               {seats
-                .filter((s) => s.id === m?.seatId || s.status === "AVAILABLE")
+                .filter(
+                  (s) =>
+                    s.id === m?.seatId ||
+                    (students.length > 0
+                      ? deriveSeatStatusForShift(s, students, newShiftId).status === "AVAILABLE"
+                      : s.status === "AVAILABLE")
+                )
                 .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.seatCode} (Floor {s.floor})

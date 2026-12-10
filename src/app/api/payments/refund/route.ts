@@ -8,6 +8,7 @@ import {
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
+import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
@@ -75,6 +76,16 @@ export async function POST(request: Request) {
       }
 
       const idempotencyKey = extractIdempotencyKey(request, body);
+      if (idempotencyKey) {
+        const fastCached = await getFastPostgresIdempotentResponse(
+          context.tenantId,
+          "REFUND",
+          idempotencyKey
+        );
+        if (fastCached) {
+          return NextResponse.json(fastCached.responseBody, { status: fastCached.statusCode });
+        }
+      }
       const db = await getDatabase();
 
       if (idempotencyKey) {
@@ -260,6 +271,18 @@ export async function POST(request: Request) {
 
       db.students = db.students.map((s) => (s.id === student.id ? student : s));
       db.payments = [refundPayment, ...(db.payments || [])];
+      const { recordDepositLedgerEntry } = await import("@/lib/domain/deposit-ledger");
+      recordDepositLedgerEntry(db, {
+        tenantId: effectiveTenantId,
+        studentId: student.id,
+        type: "REFUNDED",
+        amountPaise: requestedRefundPaise,
+        balanceAfterPaise: remainingDepositPaise,
+        method: (method as PaymentMethod) || "CASH",
+        paymentId: refundPayment.id,
+        reason: reasonText,
+        recordedBy: context.userName,
+      });
 
       const responseBody: Record<string, unknown> = {
         success: true,

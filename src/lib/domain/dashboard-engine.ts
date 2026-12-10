@@ -762,7 +762,8 @@ export function computeDashboardPayload(params: {
     (dc) => extractIsoDatePart(dc.date) === yesterdayIso
   );
   const closingPending =
-    (isAfterClosing && !todayClosed) || (yesterdayCashExists && !yesterdayClosed);
+    !isNewCoreIncomplete &&
+    ((isAfterClosing && !todayClosed) || (yesterdayCashExists && !yesterdayClosed));
   if (isRuleEnabled(focusConfig, "daily_closing_pending") && closingPending) {
     rawFocus.push({
       rule: "daily_closing_pending",

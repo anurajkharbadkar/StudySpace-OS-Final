@@ -60,7 +60,12 @@ export function Step2PlanShift({
                 key={p.id}
                 type="button"
                 data-testid={`plan-card-${p.id}`}
-                onClick={() => onSelectPlan(p.id)}
+                onClick={() => {
+                  onSelectPlan(p.id);
+                  if (p.shiftId) {
+                    onSelectShift(p.shiftId);
+                  }
+                }}
                 className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative ${
                   isSelected
                     ? "border-[#00A896] bg-[#E6F7F5] shadow-xs ring-2 ring-[#00A896]/20"

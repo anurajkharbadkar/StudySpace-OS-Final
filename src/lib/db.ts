@@ -817,16 +817,21 @@ export function upsertIdempotencyRecord(
     expiresAt: new Date(nowMs + ttlMs).toISOString(),
   };
 
-  const existing = (db.idempotencyRecords || []).filter(
+  const sameTenant = (db.idempotencyRecords || []).filter(
     (rec) =>
+      rec.tenantId === record.tenantId &&
       Date.parse(rec.expiresAt) > nowMs &&
-      !(
-        rec.tenantId === record.tenantId &&
-        rec.scope === record.scope &&
-        rec.key === record.key
-      )
+      !(rec.scope === record.scope && rec.key === record.key)
+  );
+  const otherTenants = (db.idempotencyRecords || []).filter(
+    (rec) =>
+      rec.tenantId !== record.tenantId && Date.parse(rec.expiresAt) > nowMs
   );
 
-  db.idempotencyRecords = [record, ...existing].slice(0, MAX_IDEMPOTENCY_RECORDS);
+  db.idempotencyRecords = [
+    record,
+    ...sameTenant.slice(0, MAX_IDEMPOTENCY_RECORDS - 1),
+    ...otherTenants,
+  ];
   return record;
 }

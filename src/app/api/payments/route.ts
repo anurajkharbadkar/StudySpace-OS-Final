@@ -9,6 +9,7 @@ import {
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
+import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
@@ -79,6 +80,16 @@ export async function POST(request: Request) {
       }
 
       const idempotencyKey = extractIdempotencyKey(request, body);
+      if (idempotencyKey) {
+        const fastCached = await getFastPostgresIdempotentResponse(
+          context.tenantId,
+          "PAYMENT",
+          idempotencyKey
+        );
+        if (fastCached) {
+          return NextResponse.json(fastCached.responseBody, { status: fastCached.statusCode });
+        }
+      }
       const db = await getDatabase();
 
       if (idempotencyKey) {
@@ -259,6 +270,17 @@ export async function POST(request: Request) {
             ? body.startDate.trim().slice(0, 10)
             : "";
 
+        if (baseStartDate) {
+          const { getTenantExtensionMeta } = await import("@/lib/domain/tenant-meta");
+          const lockDate = getTenantExtensionMeta(db, effectiveTenantId).periodLockDate;
+          if (lockDate && baseStartDate <= lockDate) {
+            return NextResponse.json(
+              { success: false, error: `Accounting period is locked through ${lockDate}.` },
+              { status: 403 }
+            );
+          }
+        }
+
         if (baseStartDate && baseStartDate < todayStr) {
           const isOwner =
             context.canonicalRole === "LIBRARY_OWNER" ||
@@ -271,20 +293,43 @@ export async function POST(request: Request) {
           }
         }
 
+        let newEndDate = "";
+        const tenantBranch =
+          (db.branches || []).find(
+            (b) => b.tenantId === effectiveTenantId && (b.id === student.branchId || b.isDefault)
+          ) || (db.branches || []).find((b) => b.tenantId === effectiveTenantId);
+        const branchGraceDays = tenantBranch?.gracePeriodDays ?? 3;
+
         if (!baseStartDate) {
           const oldEnd = student.activeMembership?.endDate?.slice(0, 10);
-          if (oldEnd && (oldEnd > todayStr || renewalPolicy === "OLD_END_DATE")) {
+          if (oldEnd && renewalPolicy === "OLD_END_DATE") {
             const nextDay = new Date(`${oldEnd}T00:00:00Z`);
             nextDay.setUTCDate(nextDay.getUTCDate() + 1);
             baseStartDate = nextDay.toISOString().slice(0, 10);
+            const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
+            endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
+            newEndDate = endCalc.toISOString().slice(0, 10);
+          } else if (oldEnd) {
+            const { computeRenewalPeriod } = await import("@/lib/domain/membership-lifecycle");
+            const renewal = computeRenewalPeriod(
+              oldEnd,
+              todayStr,
+              plan.durationDays,
+              branchGraceDays
+            );
+            baseStartDate = renewal.startDate;
+            newEndDate = renewal.endDate;
           } else {
             baseStartDate = todayStr;
+            const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
+            endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
+            newEndDate = endCalc.toISOString().slice(0, 10);
           }
+        } else {
+          const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
+          endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
+          newEndDate = endCalc.toISOString().slice(0, 10);
         }
-
-        const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
-        endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
-        const newEndDate = endCalc.toISOString().slice(0, 10);
 
         const tenantStudentIds = new Set(
           db.students

@@ -5,6 +5,7 @@ import { Lock, Clock, Plus, KeyRound, MessageCircle, CheckCircle2, XCircle } fro
 import type { Locker, Seat, Shift, Student, WaitlistEntry } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 import { SortControl } from "@/components/ui/SortControl";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import {
   compareCodes,
@@ -292,17 +293,18 @@ export function LockersAndWaitlistPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-slate-600">Assign to:</span>
-                <select
+                <SelectDropdown
+                  variant="compact"
+                  aria-label="Assign locker to student"
                   value={assignStudentId}
                   onChange={(e) => setAssignStudentId(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                 >
                   {students.map((st) => (
                     <option key={st.id} value={st.id}>
                       {st.fullName} ({st.studentCode})
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </div>
               <button
                 type="button"

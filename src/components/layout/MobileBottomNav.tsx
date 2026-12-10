@@ -22,9 +22,11 @@ export function MobileBottomNav({
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const { sessionUser } = useStudySpace();
+  const { sessionUser, isAuthReady } = useStudySpace();
+  const authReady = isAuthReady !== false;
 
-  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
   const tabs = isPlatformAdmin
     ? [
@@ -43,26 +45,37 @@ export function MobileBottomNav({
       aria-label="Mobile bottom navigation"
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
     >
-      {tabs.map((tab) => {
-        const Icon = tab.icon;
-        const isActive = pathname.startsWith(tab.href);
+      {!authReady
+        ? [0, 1].map((slot) => (
+            <div
+              key={slot}
+              aria-hidden="true"
+              className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-1 px-1 py-1"
+            >
+              <span className="w-5 h-5 rounded bg-slate-200 animate-pulse" />
+              <span className="w-10 h-2.5 rounded bg-slate-100 animate-pulse" />
+            </div>
+          ))
+        : tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = pathname.startsWith(tab.href);
 
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={isActive ? "page" : undefined}
-            className={`min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-xs font-semibold transition-colors ${
-              isActive
-                ? "text-[#00A896] bg-[#E6F7F5]"
-                : "text-[#64748B] hover:text-[#0D2137]"
-            }`}
-          >
-            <Icon className="w-5 h-5" />
-            <span className="truncate max-w-full">{tab.label}</span>
-          </Link>
-        );
-      })}
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={isActive ? "page" : undefined}
+                className={`min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  isActive
+                    ? "text-[#00A896] bg-[#E6F7F5]"
+                    : "text-[#64748B] hover:text-[#0D2137]"
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="truncate max-w-full">{tab.label}</span>
+              </Link>
+            );
+          })}
 
       <button
         type="button"

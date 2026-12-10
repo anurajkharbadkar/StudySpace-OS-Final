@@ -40,11 +40,15 @@ describe("Shared Dropdown & SelectDropdown components", () => {
     expect(onChange).toHaveBeenCalledWith("roles");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
 
-    // Reopen and close via Escape
+    // Reopen and close via Escape without bubbling to outer window listeners (e.g. mobile drawer)
+    const outerEscapeHandler = vi.fn();
+    window.addEventListener("keydown", outerEscapeHandler);
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(outerEscapeHandler).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", outerEscapeHandler);
 
     // Reopen and close via outside click
     fireEvent.click(trigger);
@@ -53,7 +57,7 @@ describe("Shared Dropdown & SelectDropdown components", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("renders SelectDropdown with consistent accessible combobox and options", () => {
+  it("renders SelectDropdown with custom menu and synthetic change events", () => {
     const onChange = vi.fn();
     render(
       <SelectDropdown
@@ -67,9 +71,38 @@ describe("Shared Dropdown & SelectDropdown components", () => {
       />
     );
 
-    const select = screen.getByLabelText("Choose branch") as HTMLSelectElement;
-    expect(select.value).toBe("kth");
-    fireEvent.change(select, { target: { value: "main" } });
+    const trigger = screen.getByRole("button", { name: "Choose branch" });
+    expect(trigger.textContent).toContain("Kothrud Branch");
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Main Branch" }));
     expect(onChange).toHaveBeenCalledWith("main");
+  });
+
+  it("supports dark surface and upward placement for sidebar dropdowns", () => {
+    const onChange = vi.fn();
+    render(
+      <Dropdown
+        ariaLabel="Current Shift"
+        triggerVariant="dark"
+        surface="dark"
+        menuPlacement="top"
+        value="s1"
+        onChange={onChange}
+        options={[
+          { value: "s1", label: "MORN (06:00)" },
+          { value: "s2", label: "EVE (14:00)" },
+        ]}
+      />
+    );
+
+    const trigger = screen.getByRole("button", { name: "Current Shift" });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu", { name: "Current Shift" });
+    expect(menu.className).toContain("bottom-full");
+    expect(menu.className).toContain("bg-[#0D2137]");
+
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /EVE \(14:00\)/i }));
+    expect(onChange).toHaveBeenCalledWith("s2");
   });
 });

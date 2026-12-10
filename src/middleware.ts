@@ -86,6 +86,11 @@ export async function evaluateMiddlewareAuth(
   if (
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
+    pathname.startsWith("/join") ||
+    pathname.startsWith("/api/join") ||
+    pathname.startsWith("/b/") ||
+    pathname.startsWith("/student") ||
+    pathname.startsWith("/api/student") ||
     PUBLIC_PATHS.has(pathname)
   ) {
     return NextResponse.next();

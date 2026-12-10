@@ -137,9 +137,10 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     const { container } = renderWithProvider(<AttendanceTerminalPage />);
 
     const overstayFilter = await waitFor(() =>
-      screen.getByRole("button", { name: /Overstaying\s*\(1\)/i })
+      screen.getByRole("button", { name: /Overstaying.*1/i })
     );
-    expect(screen.getByText(/\d+\s+active over 45m/i)).toBeTruthy();
+    expect(screen.queryByText(/active over 45m/i)).toBeNull();
+    expect(screen.queryByText(/Currently Inside Library/i)).toBeNull();
     expect(screen.getAllByText(/CRITICAL/i).length).toBeGreaterThan(0);
 
     fireEvent.click(overstayFilter);
@@ -154,7 +155,8 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     expect(waUrl.startsWith("https://wa.me/919876543210?text=")).toBe(true);
     expect(FORBIDDEN_GLYPHS_REGEX.test(decodeURIComponent(waUrl))).toBe(false);
 
-    expect(screen.getByRole("button", { name: /Export CSV/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /More actions/i }));
+    expect(screen.getByRole("menuitem", { name: /Export Attendance CSV/i })).toBeTruthy();
     expect(FORBIDDEN_GLYPHS_REGEX.test(container.textContent || "")).toBe(false);
   });
 
@@ -184,7 +186,12 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
 
     const { container } = renderWithProvider(<PaymentsPage />);
 
-    expect(await waitFor(() => screen.getByRole("button", { name: /Export CSV/i }))).toBeTruthy();
+    const moreActionsBtn = await waitFor(() =>
+      screen.getByRole("button", { name: /More actions/i })
+    );
+    fireEvent.click(moreActionsBtn);
+    expect(screen.getByRole("menuitem", { name: /Export Payments CSV/i })).toBeTruthy();
+    fireEvent.click(moreActionsBtn);
     fireEvent.click(screen.getByRole("button", { name: /Perform Daily Cash Closing/i }));
 
     const d500 = (await waitFor(() => screen.getByLabelText(/500/i))) as HTMLInputElement;
@@ -222,10 +229,15 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
 
     const { container: stuContainer } = renderWithProvider(<StudentsDirectoryPage />);
-    expect(await waitFor(() => screen.getByRole("button", { name: /Export CSV/i }))).toBeTruthy();
+    const stuMoreBtn = await waitFor(() =>
+      screen.getByRole("button", { name: /More actions/i })
+    );
+    fireEvent.click(stuMoreBtn);
+    expect(screen.getByRole("menuitem", { name: /Export Students CSV/i })).toBeTruthy();
+    fireEvent.click(stuMoreBtn);
 
     const viewButtons = await waitFor(() =>
-      screen.getAllByRole("button", { name: /View 360/i })
+      screen.getAllByRole("button", { name: /^View$/i })
     );
     fireEvent.click(viewButtons[0]);
     const closeBtn = await waitFor(() => screen.getByRole("button", { name: "Close" }));

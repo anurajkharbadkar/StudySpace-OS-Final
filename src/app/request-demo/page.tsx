@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 
 const PLAN_LABELS: Record<PlanInterestCode, string> = {
   DEMO: "Free 14-Day Trial / Live Guided Demo",
@@ -280,17 +281,18 @@ function RequestDemoContent() {
                   >
                     Total Seat Capacity
                   </label>
-                  <select
+                  <SelectDropdown
                     id="demo-seats"
+                    fullWidth
                     value={seatCount}
                     onChange={(e) => setSeatCount(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                    className="min-h-[44px] text-base sm:text-sm"
                   >
                     <option value="1-50">1 to 50 seats</option>
                     <option value="51-150">51 to 150 seats</option>
                     <option value="151-350">151 to 350 seats</option>
                     <option value="350+">350+ seats / Multi-branch</option>
-                  </select>
+                  </SelectDropdown>
                 </div>
                 <div>
                   <label
@@ -299,18 +301,19 @@ function RequestDemoContent() {
                   >
                     Plan / Service Interest
                   </label>
-                  <select
+                  <SelectDropdown
                     id="demo-plan"
+                    fullWidth
                     value={planInterest}
                     onChange={(e) => setPlanInterest(e.target.value as PlanInterestCode)}
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                    className="min-h-[44px] text-base sm:text-sm"
                   >
                     {Object.entries(PLAN_LABELS).map(([key, label]) => (
                       <option key={key} value={key}>
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </div>
               </div>
 

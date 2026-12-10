@@ -37,7 +37,9 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
     seats,
     hasUserPermission,
     sessionUser,
+    isAuthReady,
   } = useStudySpace();
+  const authReady = isAuthReady !== false;
 
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -62,11 +64,12 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const cleanQuery = query.trim().toLowerCase();
-  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
   // Search matched students (tenant operators only)
   const matchedStudents =
-    !isPlatformAdmin && cleanQuery
+    authReady && !isPlatformAdmin && cleanQuery
       ? students
           .filter(
             (s) =>
@@ -81,14 +84,16 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
 
   // Search matched seats (tenant operators only)
   const matchedSeats =
-    !isPlatformAdmin && cleanQuery
+    authReady && !isPlatformAdmin && cleanQuery
       ? seats
           .filter((seat) => seat.seatCode.toLowerCase().includes(cleanQuery))
           .slice(0, 4)
       : [];
 
   // Navigation actions gated by active user permissions
-  const navActions = (
+  const navActions = !authReady
+    ? []
+    : (
     isPlatformAdmin
       ? [
           {
@@ -226,6 +231,11 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
 
         {/* Results Container */}
         <div className="max-h-[380px] overflow-y-auto p-2 space-y-3">
+          {!authReady && (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Loading workspace permissions...
+            </div>
+          )}
           {/* Matched Students */}
           {matchedStudents.length > 0 && (
             <div>

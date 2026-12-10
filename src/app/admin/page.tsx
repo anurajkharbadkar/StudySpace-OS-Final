@@ -43,8 +43,16 @@ interface HealthSummary {
 }
 
 export default function PlatformAdminPage() {
-  const { currentTenantId, hasUserPermission, showToast } = useStudySpace();
-  const canManageTenants = hasUserPermission("TENANT_MANAGE");
+  const {
+    currentTenantId,
+    currentRole,
+    sessionUser,
+    isAuthReady,
+    hasUserPermission,
+    showToast,
+  } = useStudySpace();
+  const authReady = isAuthReady !== false;
+  const canManageTenants = authReady && hasUserPermission("TENANT_MANAGE");
   const [tenants, setTenants] = useState<AdminTenantRow[]>([]);
   const [leads, setLeads] = useState<LeadRequest[]>([]);
   const [adminTab, setAdminTab] = useState<"TENANTS" | "LEADS">("TENANTS");
@@ -59,19 +67,24 @@ export default function PlatformAdminPage() {
   const [selectedTenant, setSelectedTenant] = useState<AdminTenantRow | null>(null);
   const [selectedLead, setSelectedLead] = useState<LeadRequest | null>(null);
 
-  const adminHeaders = {
-    "x-tenant-id": currentTenantId,
-    "x-user-role": "PLATFORM_ADMIN",
-  };
+  const testSecurityHeaders = React.useMemo<Record<string, string>>((): Record<string, string> => {
+    if (process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie) {
+      return {
+        "x-tenant-id": currentTenantId,
+        "x-user-role": String(currentRole),
+      };
+    }
+    return {};
+  }, [currentTenantId, currentRole, sessionUser?.authenticatedByCookie]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [tRes, hRes, lRes] = await Promise.all([
-        fetch("/api/admin/tenants", { headers: { "x-tenant-id": currentTenantId, "x-user-role": "PLATFORM_ADMIN" } }),
+        fetch("/api/admin/tenants", { headers: testSecurityHeaders }),
         fetch("/api/health"),
-        fetch("/api/leads", { headers: { "x-tenant-id": currentTenantId, "x-user-role": "PLATFORM_ADMIN" } }),
+        fetch("/api/leads", { headers: testSecurityHeaders }),
       ]);
       const tData = (await tRes.json()) as { tenants?: AdminTenantRow[]; error?: string };
       if (!tRes.ok) {
@@ -93,10 +106,10 @@ export default function PlatformAdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentTenantId]);
+  }, [testSecurityHeaders]);
 
   useEffect(() => {
-    if (!canManageTenants) return;
+    if (!authReady || !canManageTenants) return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) void loadData();
@@ -117,7 +130,7 @@ export default function PlatformAdminPage() {
     try {
       const res = await fetch("/api/admin/tenants", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...adminHeaders },
+        headers: { "Content-Type": "application/json", ...testSecurityHeaders },
         body: JSON.stringify({
           name: newName.trim(),
           code: newCode.trim(),
@@ -144,7 +157,7 @@ export default function PlatformAdminPage() {
     const nextStatus = tenant.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     const res = await fetch("/api/admin/tenants", {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...adminHeaders },
+      headers: { "Content-Type": "application/json", ...testSecurityHeaders },
       body: JSON.stringify({ tenantId: tenant.id, status: nextStatus }),
     });
     if (res.ok) {
@@ -155,7 +168,7 @@ export default function PlatformAdminPage() {
 
   const handleExportTenant = async (tenantId: string) => {
     const res = await fetch(`/api/admin/tenants?exportTenantId=${encodeURIComponent(tenantId)}`, {
-      headers: adminHeaders,
+      headers: testSecurityHeaders,
     });
     if (!res.ok) {
       showToast("Failed to export tenant data.", "error");
@@ -177,7 +190,7 @@ export default function PlatformAdminPage() {
     }
     const res = await fetch("/api/admin/tenants", {
       method: "DELETE",
-      headers: { "Content-Type": "application/json", ...adminHeaders },
+      headers: { "Content-Type": "application/json", ...testSecurityHeaders },
       body: JSON.stringify({ tenantId: tenant.id, confirmTenantId: tenant.id }),
     });
     if (res.ok) {
@@ -194,7 +207,7 @@ export default function PlatformAdminPage() {
   ) => {
     const res = await fetch("/api/leads", {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...adminHeaders },
+      headers: { "Content-Type": "application/json", ...testSecurityHeaders },
       body: JSON.stringify({ id: lead.id, status }),
     });
     if (res.ok) {
@@ -206,6 +219,20 @@ export default function PlatformAdminPage() {
   };
 
   const newLeadsCount = leads.filter((l) => l.status === "NEW").length;
+
+  if (!authReady) {
+    return (
+      <div
+        data-testid="admin-loading-skeleton"
+        aria-busy="true"
+        className="space-y-6 max-w-6xl animate-pulse"
+      >
+        <div className="h-7 w-56 rounded-lg bg-slate-200/80" />
+        <div className="h-24 rounded-2xl bg-slate-200/70" />
+        <div className="h-48 rounded-2xl bg-slate-100 border border-slate-200/60" />
+      </div>
+    );
+  }
 
   if (!canManageTenants) {
     return (

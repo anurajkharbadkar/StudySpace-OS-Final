@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 import type { AuditLog, ConsentRecord } from "@/types";
 
 const VALID_PURPOSES = new Set<ConsentRecord["purpose"]>([
@@ -74,7 +75,7 @@ export async function POST(
           tenantId: sec.tenantId,
           studentId: student.id,
           purpose: body.purpose,
-          noticeVersion: "v1.0",
+          noticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
           givenBy: body.givenBy?.trim() || student.fullName,
           isGuardian: Boolean(student.isMinor),
           guardianPhone: student.guardianPhone,
@@ -92,7 +93,7 @@ export async function POST(
         tenantId: sec.tenantId,
         studentId: student.id,
         purpose: body.purpose,
-        noticeVersion: "v1.0",
+        noticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
         givenBy: body.givenBy?.trim() || student.fullName,
         isGuardian: Boolean(student.isMinor),
         guardianPhone: student.guardianPhone,

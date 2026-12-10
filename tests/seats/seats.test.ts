@@ -467,8 +467,9 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       })
     );
 
-    const select = screen.getByTestId('reassign-seat-select') as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'seat-10' } });
+    const selectTrigger = screen.getByTestId('reassign-seat-select');
+    fireEvent.click(selectTrigger);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Seat S-010/i }));
 
     const confirmBtn = screen.getByTestId('confirm-reassign-btn');
     fireEvent.click(confirmBtn);

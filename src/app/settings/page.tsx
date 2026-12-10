@@ -63,6 +63,7 @@ export default function SettingsPage() {
     tenantMeta,
     currentRole,
     sessionUser,
+    isAuthReady,
     branches,
     currentBranchId,
     plans,
@@ -78,7 +79,9 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
-  const isPlatformAdmin = sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const activeBranch = branches.find((b) => b.id === currentBranchId) || branches.find((b) => b.isDefault) || branches[0];
   const [libraryName, setLibraryName] = useState(tenantMeta?.name || "");
   const [receiptPrefix, setReceiptPrefix] = useState(tenantMeta?.receiptPrefix || "");
@@ -103,14 +106,33 @@ export default function SettingsPage() {
   const timezone = "Asia/Kolkata (IST +05:30)";
   const [isSaving, setIsSaving] = useState(false);
 
-  // Owner Plan Catalogue editor state
+  // Owner Plan Catalogue & Shift editor state
   const canManagePlans = !isPlatformAdmin && hasUserPermission("PLAN_CATALOGUE_MANAGE");
   const [newPlanName, setNewPlanName] = useState("");
   const [newPlanDays, setNewPlanDays] = useState("30");
   const [newPlanPrice, setNewPlanPrice] = useState("1000");
   const [newPlanMaxPause, setNewPlanMaxPause] = useState("30");
   const [newPlanSeatType, setNewPlanSeatType] = useState<"DEDICATED" | "FLEXIBLE">("DEDICATED");
+  const [newPlanShiftId, setNewPlanShiftId] = useState("");
+  const [newPlanBranchId, setNewPlanBranchId] = useState("");
+  const [newPlanBillingMode, setNewPlanBillingMode] = useState<"FIXED_DAYS" | "CALENDAR_MONTH">("FIXED_DAYS");
+  const [newPlanProRata, setNewPlanProRata] = useState(false);
+  const [newPlanRoundingRule, setNewPlanRoundingRule] = useState<"NEAREST_RUPEE" | "CEIL_RUPEE" | "FLOOR_RUPEE">("NEAREST_RUPEE");
   const [isAddingPlan, setIsAddingPlan] = useState(false);
+
+  // Shift create/edit state (SET-03)
+  const [shiftFormOpen, setShiftFormOpen] = useState(false);
+  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
+  const [shiftName, setShiftName] = useState("");
+  const [shiftCode, setShiftCode] = useState("");
+  const [shiftStartTime, setShiftStartTime] = useState("06:00 AM");
+  const [shiftEndTime, setShiftEndTime] = useState("02:00 PM");
+  const [shiftCrossesMidnight, setShiftCrossesMidnight] = useState(false);
+  const [isSavingShift, setIsSavingShift] = useState(false);
+
+  // Holiday calendar state (SET-05)
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayName, setHolidayName] = useState("");
 
   React.useEffect(() => {
     if (tenantMeta?.name && !libraryName) setLibraryName(tenantMeta.name);
@@ -145,8 +167,10 @@ export default function SettingsPage() {
     }
   }, []);
 
-  const canModifySettings = !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
+  const canModifySettings =
+    authReady && !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
   const canViewTeam =
+    authReady &&
     !isPlatformAdmin &&
     (hasUserPermission("STAFF_VIEW") ||
       hasUserPermission("STAFF_MANAGE") ||
@@ -211,6 +235,7 @@ export default function SettingsPage() {
     if (!newPlanName.trim()) return;
     setIsAddingPlan(true);
     try {
+      const matchedShift = shifts.find((s) => s.id === newPlanShiftId);
       const res = await fetch("/api/plans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -220,6 +245,12 @@ export default function SettingsPage() {
           basePrice: Number(newPlanPrice) || 0,
           maxPauseDays: Number(newPlanMaxPause) || 30,
           seatType: newPlanSeatType,
+          shiftId: newPlanShiftId || undefined,
+          shiftName: matchedShift?.name || undefined,
+          branchId: newPlanBranchId || undefined,
+          billingMode: newPlanBillingMode,
+          proRataFirstMonth: newPlanBillingMode === "CALENDAR_MONTH" ? newPlanProRata : false,
+          roundingRule: newPlanRoundingRule,
         }),
       });
       const data = (await res.json()) as { success?: boolean; error?: string };
@@ -234,6 +265,47 @@ export default function SettingsPage() {
       showToast("Network error while creating plan.", "error");
     } finally {
       setIsAddingPlan(false);
+    }
+  };
+
+  const handleSaveShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shiftName.trim() || !shiftCode.trim()) return;
+    setIsSavingShift(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+        body: JSON.stringify({
+          customShift: {
+            ...(editingShiftId ? { id: editingShiftId } : {}),
+            name: shiftName.trim(),
+            code: shiftCode.trim().toUpperCase(),
+            startTime: shiftStartTime.trim(),
+            endTime: shiftEndTime.trim(),
+            crossesMidnight: shiftCrossesMidnight,
+          },
+        }),
+      });
+      const data = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Failed to save shift.", "error");
+        return;
+      }
+      setShiftFormOpen(false);
+      setEditingShiftId(null);
+      setShiftName("");
+      setShiftCode("");
+      await retryHydration();
+      showToast("Shift schedule saved.", "success");
+    } catch {
+      showToast("Network error while saving shift.", "error");
+    } finally {
+      setIsSavingShift(false);
     }
   };
 
@@ -352,6 +424,19 @@ export default function SettingsPage() {
       </button>
     );
   };
+
+  if (!authReady) {
+    return (
+      <div
+        data-testid="settings-loading-skeleton"
+        aria-busy="true"
+        className="space-y-6 max-w-6xl animate-pulse"
+      >
+        <div className="h-7 w-40 rounded-lg bg-slate-200/80" />
+        <div className="h-64 rounded-2xl bg-slate-100 border border-slate-200/60" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -815,6 +900,75 @@ export default function SettingsPage() {
                     );
                   })}
                 </div>
+
+                {/* Branch Holidays Calendar (SET-05) */}
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                  <div className="font-semibold text-[#0D2137] dark:text-white">
+                    Library Holidays Calendar
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="date"
+                      value={holidayDate}
+                      disabled={!canModifySettings}
+                      onChange={(e) => setHolidayDate(e.target.value)}
+                      className="min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Holiday name (e.g. Diwali)"
+                      value={holidayName}
+                      disabled={!canModifySettings}
+                      onChange={(e) => setHolidayName(e.target.value)}
+                      className="flex-1 min-w-[160px] min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={!canModifySettings || !holidayDate || !holidayName.trim()}
+                      onClick={() => {
+                        setFocusRulesConfig((prev) => ({
+                          ...prev,
+                          holidays: [
+                            ...(prev.holidays ?? []).filter((h) => h.date !== holidayDate),
+                            { date: holidayDate, name: holidayName.trim(), autoExtendExpiry: true },
+                          ].sort((a, b) => a.date.localeCompare(b.date)),
+                        }));
+                        setHolidayDate("");
+                        setHolidayName("");
+                      }}
+                    >
+                      Add Holiday
+                    </Button>
+                  </div>
+                  {(focusRulesConfig.holidays ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {(focusRulesConfig.holidays ?? []).map((h) => (
+                        <span
+                          key={h.date}
+                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-mono"
+                        >
+                          <span>{h.date} - {h.name}</span>
+                          {canModifySettings && (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${h.name}`}
+                              onClick={() =>
+                                setFocusRulesConfig((prev) => ({
+                                  ...prev,
+                                  holidays: (prev.holidays ?? []).filter((x) => x.date !== h.date),
+                                }))
+                              }
+                              className="text-red-600 font-bold cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </Section>
           )}
@@ -844,10 +998,102 @@ export default function SettingsPage() {
           {activeSection === "plans" && (
             <div className="space-y-6">
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-                  <Clock className="w-4 h-4 text-[#00A896]" />
-                  <h2 className="font-bold text-sm">Shift Schedules &amp; Slot Definitions</h2>
+                <div className="flex items-center justify-between gap-2 text-[#0D2137] dark:text-white">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-[#00A896]" />
+                    <h2 className="font-bold text-sm">Shift Schedules &amp; Slot Definitions</h2>
+                  </div>
+                  {canModifySettings && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditingShiftId(null);
+                        setShiftName("");
+                        setShiftCode("");
+                        setShiftStartTime("06:00 AM");
+                        setShiftEndTime("02:00 PM");
+                        setShiftCrossesMidnight(false);
+                        setShiftFormOpen((v) => !v);
+                      }}
+                    >
+                      {shiftFormOpen ? "Close Shift Form" : "Add Shift"}
+                    </Button>
+                  )}
                 </div>
+
+                {shiftFormOpen && canModifySettings && (
+                  <form
+                    onSubmit={handleSaveShift}
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs items-end"
+                  >
+                    <div className="sm:col-span-2">
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Shift Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Early Morning"
+                        value={shiftName}
+                        onChange={(e) => setShiftName(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Code
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="MRN"
+                        value={shiftCode}
+                        onChange={(e) => setShiftCode(e.target.value.toUpperCase())}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Start
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shiftStartTime}
+                        onChange={(e) => setShiftStartTime(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        End
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shiftEndTime}
+                        onChange={(e) => setShiftEndTime(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={shiftCrossesMidnight}
+                          onChange={(e) => setShiftCrossesMidnight(e.target.checked)}
+                          className="accent-[#00A896]"
+                        />
+                        <span>Overnight</span>
+                      </label>
+                      <Button type="submit" disabled={isSavingShift} className="ml-auto">
+                        {isSavingShift ? "Saving..." : "Save"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
                 <Section variant="bleed">
                   <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
@@ -971,6 +1217,89 @@ export default function SettingsPage() {
                         className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
                       />
                     </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Shift Scope
+                      </label>
+                      <SelectDropdown
+                        value={newPlanShiftId}
+                        onChange={(e) => setNewPlanShiftId(e.target.value)}
+                        options={[
+                          { value: "", label: "All Shifts" },
+                          ...shifts.map((sh) => ({ value: sh.id, label: sh.name })),
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Seat Type
+                      </label>
+                      <SelectDropdown
+                        value={newPlanSeatType}
+                        onChange={(e) => setNewPlanSeatType(e.target.value as "DEDICATED" | "FLEXIBLE")}
+                        options={[
+                          { value: "DEDICATED", label: "Dedicated" },
+                          { value: "FLEXIBLE", label: "Floating" },
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Billing Mode
+                      </label>
+                      <SelectDropdown
+                        value={newPlanBillingMode}
+                        onChange={(e) => setNewPlanBillingMode(e.target.value as "FIXED_DAYS" | "CALENDAR_MONTH")}
+                        options={[
+                          { value: "FIXED_DAYS", label: "Fixed Days" },
+                          { value: "CALENDAR_MONTH", label: "Calendar Month" },
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Rounding (BR-11)
+                      </label>
+                      <SelectDropdown
+                        value={newPlanRoundingRule}
+                        onChange={(e) =>
+                          setNewPlanRoundingRule(
+                            e.target.value as "NEAREST_RUPEE" | "CEIL_RUPEE" | "FLOOR_RUPEE"
+                          )
+                        }
+                        options={[
+                          { value: "NEAREST_RUPEE", label: "Nearest Rupee" },
+                          { value: "CEIL_RUPEE", label: "Round Up" },
+                          { value: "FLOOR_RUPEE", label: "Round Down" },
+                        ]}
+                      />
+                    </div>
+                    {branches.length > 1 && (
+                      <div>
+                        <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Branch Scope
+                        </label>
+                        <SelectDropdown
+                          value={newPlanBranchId}
+                          onChange={(e) => setNewPlanBranchId(e.target.value)}
+                          options={[
+                            { value: "", label: "All Branches" },
+                            ...branches.map((b) => ({ value: b.id, label: b.name })),
+                          ]}
+                        />
+                      </div>
+                    )}
+                    {newPlanBillingMode === "CALENDAR_MONTH" && (
+                      <label className="flex items-center gap-2 min-h-[44px] px-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={newPlanProRata}
+                          onChange={(e) => setNewPlanProRata(e.target.checked)}
+                          className="accent-[#00A896]"
+                        />
+                        <span>Pro-rata 1st month</span>
+                      </label>
+                    )}
                     <div>
                       <Button
                         type="submit"

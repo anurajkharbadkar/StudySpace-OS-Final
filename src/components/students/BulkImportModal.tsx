@@ -52,6 +52,24 @@ export function BulkImportModal({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadErrorsCsv = () => {
+    if (!preview || preview.errors.length === 0) return;
+    const rows = [
+      "row,fullName,phone,reason",
+      ...preview.errors.map(
+        (e) =>
+          `${e.row},"${(e.fullName || "").replace(/"/g, '""')}","${(e.phone || "").replace(/"/g, '""')}","${e.reason.replace(/"/g, '""')}"`
+      ),
+    ];
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "studyspace-import-errors.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -222,6 +240,16 @@ export function BulkImportModal({
                 <span className={preview.errorCount > 0 ? "text-red-700" : "text-slate-500"}>
                   Errors: <strong>{preview.errorCount}</strong>
                 </span>
+                {preview.errors.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadErrorsCsv}
+                    className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-white text-red-700 font-sans text-[11px] font-semibold hover:bg-red-50 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Error CSV</span>
+                  </button>
+                )}
               </div>
 
               {preview.errorCount === 0 && preview.validCount > 0 && (

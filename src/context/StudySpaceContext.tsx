@@ -137,7 +137,11 @@ export interface StudySpaceContextType {
     refId?: string,
     notes?: string
   ) => ActionPromise<{ success: boolean; receipt: PaymentTransaction; message?: string }>;
-  reassignSeat: (studentId: string, newSeatId: string) => ActionPromise<{ success: boolean; message: string }>;
+  reassignSeat: (
+    studentId: string,
+    newSeatId: string,
+    options?: { effectiveDate?: string; zonePriceDeltaPaise?: number; reason?: string }
+  ) => ActionPromise<{ success: boolean; message: string }>;
   blockSeat: (seatId: string, reason: string) => ActionPromise<{ success: boolean; message: string }>;
   unblockSeat: (seatId: string) => ActionPromise<{ success: boolean; message: string }>;
   toggleSeatMaintenance: (seatId: string, reason?: string) => ActionPromise<{ success: boolean; message: string }>;
@@ -193,6 +197,7 @@ export interface StudySpaceContextType {
   refreshBranches: () => Promise<void>;
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
+  isAuthReady: boolean;
   sessionUser: {
     id: string;
     fullName: string;
@@ -282,7 +287,10 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [tenantMeta, setTenantMeta] = useState<StudySpaceContextType["tenantMeta"]>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [currentBranchId, setCurrentBranchId] = useState<string | "ALL">("ALL");
-  const [currentRole, setCurrentRole] = useState<UserRole>("OWNER");
+  const [currentRole, setCurrentRole] = useState<UserRole>(
+    IS_TEST_ENV ? "OWNER" : "RECEPTIONIST"
+  );
+  const [isAuthReady, setIsAuthReady] = useState<boolean>(IS_TEST_ENV);
   const [sessionUser, setSessionUser] = useState<StudySpaceContextType["sessionUser"]>(null);
   const [ownerPinConfigured, setOwnerPinConfigured] = useState<boolean>(false);
 
@@ -307,13 +315,17 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const hasUserPermission = useCallback(
-    (action: PermissionAction) =>
-      hasPermission(
+    (action: PermissionAction) => {
+      if (!IS_TEST_ENV && !isAuthReady) {
+        return false;
+      }
+      return hasPermission(
         toCanonicalRoleSafe(currentRole),
         action,
         sessionUser?.permissionOverrides
-      ),
-    [currentRole, sessionUser?.permissionOverrides]
+      );
+    },
+    [isAuthReady, currentRole, sessionUser?.permissionOverrides]
   );
 
   const fetchSessionInfo = useCallback(async (): Promise<{
@@ -322,7 +334,10 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   } | null> => {
     try {
       const res = await fetch("/api/auth/session");
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (!IS_TEST_ENV) setSessionUser(null);
+        return null;
+      }
       const data = (await res.json().catch(() => ({}))) as {
         authenticated?: boolean;
         ownerPinConfigured?: boolean;
@@ -347,9 +362,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         }
         return { authenticated: true, user: data.user };
       }
+      if (!IS_TEST_ENV) setSessionUser(null);
       return { authenticated: false, user: null };
     } catch {
       return null;
+    } finally {
+      setIsAuthReady(true);
     }
   }, []);
 
@@ -524,11 +542,15 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       let resolvedTenantId = securityStateRef.current.currentTenantId;
       if (!IS_TEST_ENV) {
         const sessionInfo = await fetchSessionInfo();
-        if (sessionInfo && !sessionInfo.authenticated) {
+        if (!sessionInfo || !sessionInfo.authenticated) {
           setHydrationError(null);
           return;
         }
-        if (sessionInfo?.user?.tenantId) {
+        if (sessionInfo.user?.canonicalRole === "PLATFORM_ADMIN") {
+          setHydrationError(null);
+          return;
+        }
+        if (sessionInfo.user?.tenantId) {
           resolvedTenantId = sessionInfo.user.tenantId;
           securityStateRef.current.currentTenantId = resolvedTenantId;
         }
@@ -674,17 +696,26 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       };
     }
 
-    const student = students.find(
-      (s) =>
-        s.activeMembership &&
-        s.activeMembership.seatId === seat.id &&
-        (s.activeMembership.shiftId === targetShiftId ||
-          isFullDayShift(s.activeMembership.shiftId) ||
-          isFullDayShift(targetShiftId))
-    );
+    const occupyingStatuses = new Set(["ACTIVE", "EXPIRING", "GRACE", "PENDING"]);
+    const student = students.find((s) => {
+      const m = s.activeMembership;
+      if (!m || m.seatId !== seat.id) return false;
+      if (!occupyingStatuses.has(String(m.status))) return false;
+      if (targetShiftId === "ALL") return true;
+      return (
+        m.shiftId === targetShiftId ||
+        isFullDayShift(m.shiftId) ||
+        isFullDayShift(targetShiftId)
+      );
+    });
 
     if (student && student.activeMembership) {
-      const isExpiring = student.activeMembership.balanceDue > 0 || student.status === "EXPIRING";
+      const statusStr = String(student.activeMembership.status);
+      const isExpiring =
+        student.activeMembership.balanceDue > 0 ||
+        student.status === "EXPIRING" ||
+        statusStr === "EXPIRING" ||
+        statusStr === "GRACE";
       return {
         ...seat,
         status: isExpiring ? "EXPIRING" : "OCCUPIED",
@@ -698,28 +729,17 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       };
     }
 
-    if (seat.currentStudentName) {
-      if (
-        isFullDayShift(seat.currentShiftId) ||
-        isFullDayShift(targetShiftId) ||
-        !seat.currentShiftId ||
-        seat.currentShiftId === targetShiftId
-      ) {
-        return seat;
-      }
-      return {
-        ...seat,
-        status: "AVAILABLE",
-        currentStudentId: undefined,
-        currentStudentName: undefined,
-        currentStudentPhone: undefined,
-        expiryDate: undefined,
-        balanceDue: 0,
-        balanceDuePaise: 0,
-      };
-    }
-
-    return seat;
+    return {
+      ...seat,
+      status: "AVAILABLE",
+      currentStudentId: undefined,
+      currentStudentName: undefined,
+      currentStudentPhone: undefined,
+      currentShiftId: undefined,
+      expiryDate: undefined,
+      balanceDue: 0,
+      balanceDuePaise: 0,
+    };
   };
 
   // =========================================================================
@@ -810,7 +830,15 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
             current.map((s) => (s.studentId === student.id ? data.session : s))
           );
         }
-        return { success: true, message: data.message || syncSuccess.message };
+        if (data.warningMessage) {
+          showToast(String(data.warningMessage), "warning");
+        }
+        return {
+          success: true,
+          message: data.warningMessage
+            ? `${data.message || syncSuccess.message} (${data.warningMessage})`
+            : data.message || syncSuccess.message,
+        };
       })
       .catch((err) => {
         setAttendance((current) => current.filter((a) => a.id !== tempRecord.id));
@@ -963,6 +991,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       depositPaise,
       kycDocType: data.kycType || "Aadhaar Card",
       emergencyContact: data.emergencyContact,
+      dateOfBirth: data.dateOfBirth,
+      gender: data.gender,
+      address: data.address,
+      examTarget: data.examTarget,
+      avatarUrl: data.avatarUrl,
+      guardianName: data.guardianName,
+      guardianPhone: data.guardianPhone,
       notes: data.notes,
       activeMembership: {
         id: `mem-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -1042,7 +1077,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.success) {
-          throw new Error(body.error || `Admission rejected by server (HTTP ${res.status})`);
+          const err = new Error(body.error || `Admission rejected by server (HTTP ${res.status})`) as Error & {
+            allowSharedFamilyHint?: boolean;
+            duplicateStudent?: { id: string; fullName: string; studentCode: string };
+          };
+          err.allowSharedFamilyHint = body.allowSharedFamilyHint;
+          err.duplicateStudent = body.duplicateStudent;
+          throw err;
         }
 
         const reconciledStudent: Student = IS_TEST_ENV
@@ -1437,7 +1478,11 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   // =========================================================================
   // 6. Reassign Seat (Granular: POST /api/seats/reassign)
   // =========================================================================
-  const reassignSeat = (studentId: string, newSeatId: string) => {
+  const reassignSeat = (
+    studentId: string,
+    newSeatId: string,
+    options?: { effectiveDate?: string; zonePriceDeltaPaise?: number; reason?: string }
+  ) => {
     const student = students.find((s) => s.id === studentId);
     const newSeat = seats.find((s) => s.id === newSeatId);
     if (!student || !newSeat) {
@@ -1514,7 +1559,15 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     const asyncWork = fetch("/api/seats/reassign", {
       method: "POST",
       headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ studentId, newSeatId }),
+      body: JSON.stringify({
+        studentId,
+        newSeatId,
+        ...(options?.effectiveDate ? { effectiveDate: options.effectiveDate } : {}),
+        ...(options?.zonePriceDeltaPaise !== undefined
+          ? { zonePriceDeltaPaise: options.zonePriceDeltaPaise }
+          : {}),
+        ...(options?.reason ? { reason: options.reason } : {}),
+      }),
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -2230,6 +2283,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         refreshBranches,
         currentRole,
         setCurrentRole,
+        isAuthReady,
         sessionUser,
         ownerPinConfigured,
         hasUserPermission,

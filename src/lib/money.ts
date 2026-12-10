@@ -75,6 +75,22 @@ export function formatPaise(paise: number, options?: FormatPaiseOptions): string
 }
 
 /**
+ * Formats an integer paise value into whole-rupee Indian currency (e.g. "₹13,700").
+ * Used across lists, summaries, and tiles; full paise remain on receipts, detail views, and CSV exports.
+ */
+export function formatWholeRupees(paise: number): string {
+  const safePaise = typeof paise === "number" && !isNaN(paise) ? paise : 0;
+  const roundedRupees = Math.round(paiseToRupees(safePaise));
+  const cleanRupees = Object.is(roundedRupees, -0) ? 0 : roundedRupees;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(cleanRupees);
+}
+
+/**
  * Computes balance due in integer paise.
  * balanceDue = max(0, (feePaise + depositPaise) - paidAmountPaise)
  */

@@ -20,6 +20,14 @@ export async function GET(request?: Request) {
     const fullDb = await getDatabase();
     const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const canUnmaskPii = contextHasPermission(sec, "STUDENT_PII_UNMASK");
+    const maskedStudents = canUnmaskPii
+      ? tenantDb.students
+      : tenantDb.students.map((s) => ({
+          ...s,
+          emergencyContact: s.emergencyContact ? "******" : undefined,
+          guardianPhone: s.guardianPhone ? "******" : undefined,
+        }));
 
     // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)
     const safeSnapshot = {
@@ -37,7 +45,7 @@ export async function GET(request?: Request) {
       seats: tenantDb.seats,
       shifts: tenantDb.shifts,
       plans: tenantDb.plans,
-      students: tenantDb.students,
+      students: maskedStudents,
       memberships: tenantDb.memberships,
       payments: tenantDb.payments,
       attendance: tenantDb.attendance,

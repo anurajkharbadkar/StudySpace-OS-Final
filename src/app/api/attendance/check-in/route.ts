@@ -8,6 +8,7 @@ import {
   resolveShiftWindow,
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
+import { validateAttendanceCheckIn } from "@/lib/domain/attendance-validation";
 import type { AttendanceRecord, ActiveSession } from "@/types";
 
 function getIstTodayDate(): string {
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const { studentId, timestamp, date } = body;
+      const { studentId, timestamp, date, branchId } = body;
 
       if (!studentId || typeof studentId !== "string" || studentId.trim().length === 0) {
         return NextResponse.json(
@@ -87,39 +88,27 @@ export async function POST(request: Request) {
         );
       }
 
-      if (student.status === "INACTIVE") {
-        return NextResponse.json(
-          { success: false, error: "Cannot check in: Student account is INACTIVE." },
-          { status: 400 }
-        );
-      }
-
-      if (!student.activeMembership) {
-        return NextResponse.json(
-          { success: false, error: "No active membership found for this student." },
-          { status: 400 }
-        );
-      }
-
-      const membership = student.activeMembership;
-      const invalidStatuses = ["EXPIRED", "PAUSED", "CANCELLED"];
-      if (invalidStatuses.includes(membership.status)) {
-        return NextResponse.json(
-          { success: false, error: `Cannot check in: Membership status is ${membership.status}.` },
-          { status: 400 }
-        );
-      }
-
       const currentDate =
         typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
           ? date.trim()
           : getIstTodayDate();
-      if (membership.endDate && membership.endDate < currentDate) {
+
+      const gate = validateAttendanceCheckIn({
+        student,
+        checkInDate: currentDate,
+        branches: db.branches,
+        shifts: db.shifts,
+        seats: db.seats,
+        requestedBranchId: typeof branchId === "string" ? branchId : undefined,
+      });
+      if (!gate.allowed || !student.activeMembership) {
         return NextResponse.json(
-          { success: false, error: `Cannot check in: Membership expired on ${membership.endDate}.` },
-          { status: 400 }
+          { success: false, error: gate.error || "Check-in denied." },
+          { status: gate.httpStatus }
         );
       }
+
+      const membership = student.activeMembership;
 
       const currentTime =
         typeof timestamp === "string" && timestamp.trim().length > 0
@@ -196,6 +185,7 @@ export async function POST(request: Request) {
         overstayStatus: overstayResult.status,
         overstayMinutes: overstayResult.overstayMinutes,
         source: "MANUAL",
+        operatorId: context.userId,
       };
 
       const session: ActiveSession = {
@@ -243,9 +233,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          message: `Checked in ${student.fullName} at Seat ${membership.seatCode}`,
+          message: `Checked in ${student.fullName} at Seat ${assignedSeatCode}`,
           session,
           record,
+          graceDueWarning: gate.graceDueWarning,
+          graceDaysLeft: gate.graceDaysLeft,
+          balanceDuePaise: gate.balanceDuePaise,
+          shiftMismatchWarning: gate.shiftMismatchWarning,
+          warningMessage: gate.warningMessage,
         },
         { status: 200 }
       );

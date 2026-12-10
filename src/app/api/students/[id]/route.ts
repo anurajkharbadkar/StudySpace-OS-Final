@@ -180,11 +180,15 @@ export async function PATCH(
       emergencyContact?: string;
       kycDocType?: string;
       examTarget?: string;
+      dateOfBirth?: string;
+      gender?: string;
       notes?: string;
       guardianName?: string;
       guardianPhone?: string;
       avatarUrl?: string;
       restore?: boolean;
+      blockMember?: boolean;
+      blockReason?: string;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -221,7 +225,20 @@ export async function PATCH(
       return NextResponse.json({ error: "Student not found." }, { status: 404 });
     }
 
+    if (body.blockMember && !body.blockReason?.trim()) {
+      return NextResponse.json(
+        { error: "A recorded reason is required to block a member." },
+        { status: 400 }
+      );
+    }
+
     const before = { ...db.students[idx] };
+    const nextMembership =
+      body.blockMember && before.activeMembership
+        ? { ...before.activeMembership, status: "BLOCKED" as const }
+        : body.restore && before.activeMembership && before.activeMembership.status === "BLOCKED"
+          ? { ...before.activeMembership, status: "ACTIVE" as const }
+          : before.activeMembership;
     const updated: Student = {
       ...before,
       fullName:
@@ -247,7 +264,17 @@ export async function PATCH(
         body.examTarget !== undefined
           ? body.examTarget.trim()
           : before.examTarget,
-      notes: body.notes !== undefined ? body.notes.trim() : before.notes,
+      dateOfBirth:
+        body.dateOfBirth !== undefined
+          ? body.dateOfBirth.trim() || undefined
+          : before.dateOfBirth,
+      gender:
+        body.gender !== undefined ? body.gender.trim() || undefined : before.gender,
+      notes: body.blockMember
+        ? `${before.notes ? `${before.notes} | ` : ""}[Blocked: ${body.blockReason!.trim()}]`
+        : body.notes !== undefined
+          ? body.notes.trim()
+          : before.notes,
       guardianName:
         body.guardianName !== undefined
           ? body.guardianName.trim()
@@ -258,14 +285,22 @@ export async function PATCH(
           : before.guardianPhone,
       avatarUrl:
         body.avatarUrl !== undefined ? body.avatarUrl : before.avatarUrl,
-      status: body.restore
-        ? before.activeMembership
-          ? "ACTIVE"
-          : "PENDING"
-        : before.status,
+      activeMembership: nextMembership,
+      status: body.blockMember
+        ? "BLOCKED"
+        : body.restore
+          ? nextMembership
+            ? "ACTIVE"
+            : "PENDING"
+          : before.status,
     };
 
     db.students[idx] = updated;
+    if (nextMembership) {
+      db.memberships = db.memberships.map((m) =>
+        m.id === nextMembership.id ? nextMembership : m
+      );
+    }
 
     const auditEntry: AuditLog = {
       id: `aud-stu-edit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -276,9 +311,12 @@ export async function PATCH(
       action: "SETTINGS_UPDATE",
       entityType: "STUDENT",
       entityId: updated.id,
-      details: body.restore
-        ? `Restored archived student ${updated.studentCode}`
-        : `Updated profile details for ${updated.studentCode}`,
+      reason: body.blockMember ? body.blockReason?.trim() : undefined,
+      details: body.blockMember
+        ? `Blocked student ${updated.studentCode}: ${body.blockReason!.trim()}`
+        : body.restore
+          ? `Restored / unblocked student ${updated.studentCode}`
+          : `Updated profile details for ${updated.studentCode}`,
       beforeState: {
         fullName: before.fullName,
         notes: before.notes,

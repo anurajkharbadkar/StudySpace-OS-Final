@@ -1,0 +1,99 @@
+import { NextResponse } from "next/server";
+import { getDatabase, saveDatabase } from "@/lib/db";
+import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { authorizeRequest } from "@/lib/auth";
+import {
+  createSeatHoldRecord,
+  isSeatHeldForShift,
+  pruneExpiredHolds,
+} from "@/lib/domain/seat-holds";
+import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+
+export async function POST(request: Request) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  }
+  const sec = auth.context;
+
+  return withRouteMutex(async () => {
+    const body = (await request.json().catch(() => null)) as {
+      seatId?: string;
+      shiftId?: string;
+      holderRef?: string;
+    } | null;
+
+    if (!body?.seatId || !body?.shiftId) {
+      return NextResponse.json(
+        { success: false, error: "seatId and shiftId are required." },
+        { status: 400 }
+      );
+    }
+
+    const db = await getDatabase();
+    const branch =
+      (db.branches || []).find((b) => b.tenantId === sec.tenantId && b.isDefault) ||
+      (db.branches || []).find((b) => b.tenantId === sec.tenantId);
+    const holdMinutes = branch?.seatHoldMinutes ?? 10;
+    const holderRef = body.holderRef?.trim() || sec.userId;
+
+    const meta = getTenantExtensionMeta(db, sec.tenantId);
+    const existing = isSeatHeldForShift(
+      meta.seatHolds || [],
+      body.seatId,
+      body.shiftId,
+      holderRef
+    );
+    if (existing) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Seat is temporarily held until ${existing.expiresAt}.`,
+          hold: existing,
+        },
+        { status: 409 }
+      );
+    }
+
+    const hold = createSeatHoldRecord({
+      tenantId: sec.tenantId,
+      seatId: body.seatId,
+      shiftId: body.shiftId,
+      holderRef,
+      holdMinutes,
+    });
+
+    setTenantExtensionMeta(db, sec.tenantId, (prev) => ({
+      ...prev,
+      seatHolds: [
+        ...pruneExpiredHolds(prev.seatHolds || []).filter(
+          (h) => !(h.seatId === body.seatId && h.shiftId === body.shiftId)
+        ),
+        hold,
+      ],
+    }));
+    await saveDatabase(db);
+
+    return NextResponse.json({ success: true, hold }, { status: 201 });
+  });
+}
+
+export async function DELETE(request: Request) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  }
+  const sec = auth.context;
+  const url = new URL(request.url);
+  const holdId = url.searchParams.get("holdId") || "";
+
+  return withRouteMutex(async () => {
+    const db = await getDatabase();
+    setTenantExtensionMeta(db, sec.tenantId, (prev) => ({
+      ...prev,
+      seatHolds: pruneExpiredHolds(prev.seatHolds || []).filter((h) => h.id !== holdId),
+    }));
+    await saveDatabase(db);
+    return NextResponse.json({ success: true });
+  });
+}
