@@ -26,12 +26,14 @@ import {
   type DuesReportSortKey,
 } from "@/lib/domain/sorting";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
 import { computeMembershipMetrics } from "@/lib/domain/membership-metrics";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { downloadXlsx } from "@/lib/domain/xlsx-export";
+import type { LeadFunnelReport } from "@/lib/domain/student-leads";
 
 export default function ReportsPage() {
   const {
@@ -62,6 +64,7 @@ export default function ReportsPage() {
     attendanceHeatmap: Array<{ hour: string; checkIns: number }>;
     cohortRetention: Array<{ month: string; totalJoined: number; stillActive: number; retentionPercent: number }>;
   } | null>(null);
+  const [leadReport, setLeadReport] = useState<LeadFunnelReport | null>(null);
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
@@ -85,7 +88,16 @@ export default function ReportsPage() {
         if (j?.success && Array.isArray(j.attendanceHeatmap)) setAnalytics(j);
       })
       .catch(() => undefined);
-  }, []);
+    if (hasUserPermission("LEAD_REPORTS")) {
+      const qs = branchFilter ? `?branchId=${encodeURIComponent(branchFilter)}` : "";
+      fetch(`/api/student-leads/reports${qs}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (j?.success && j.report) setLeadReport(j.report as LeadFunnelReport);
+        })
+        .catch(() => undefined);
+    }
+  }, [branchFilter, hasUserPermission]);
   const filteredStudents = students.filter((s) => {
     if (branchFilter && s.branchId !== branchFilter) return false;
     if (planFilter && s.activeMembership?.planId !== planFilter) return false;
@@ -292,8 +304,8 @@ export default function ReportsPage() {
         aria-busy="true"
         className="space-y-4 animate-pulse"
       >
-        <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
-        <div className="h-24 rounded-2xl bg-slate-200/70" />
+        <div className="h-7 w-48 rounded-control bg-sunken" />
+        <div className="h-24 rounded-container bg-sunken" />
       </div>
     );
   }
@@ -323,28 +335,28 @@ export default function ReportsPage() {
       key: "students" as const,
       title: "Student Register",
       description: "All profiles, phone numbers, assigned seats, and balance dues.",
-      iconBg: "bg-emerald-50 text-emerald-700",
+      iconBg: "bg-ok-tint text-ok",
       allowed: hasUserPermission("CSV_EXPORT"),
     },
     {
       key: "payments" as const,
       title: "Payments Ledger",
       description: "Monotonic receipt sequence, tender methods, reference numbers.",
-      iconBg: "bg-teal-50 text-teal-700",
+      iconBg: "bg-accent-soft text-accent",
       allowed: hasUserPermission("REPORTS_FINANCIAL_VIEW"),
     },
     {
       key: "attendance" as const,
       title: "Attendance Audit",
       description: "Complete check-in/out timestamps, shift allocations, student codes.",
-      iconBg: "bg-blue-50 text-blue-700",
+      iconBg: "bg-info-tint text-info",
       allowed: hasUserPermission("CSV_EXPORT"),
     },
     {
       key: "memberships" as const,
       title: "Memberships & Dues Export",
       description: "Pass status, plan, shift, seat, validity window, paid and balance due.",
-      iconBg: "bg-amber-50 text-amber-700",
+      iconBg: "bg-warn-tint text-warn",
       allowed: hasUserPermission("CSV_EXPORT"),
     },
   ];
@@ -353,36 +365,36 @@ export default function ReportsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="hidden lg:block">
-        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
+        <h1 className="text-xl font-semibold tracking-tight text-fg">
           Reports &amp; Data Exports
         </h1>
-        <p className="text-xs text-[#64748B] mt-0.5">
+        <p className="text-caption text-fg-3 mt-0.5">
           Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports.
         </p>
       </div>
 
       {/* Report Filters (RPT-02) */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs items-end">
+      <div className="bg-surface rounded-container border border-line p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-caption items-end">
         <div>
-          <label className="block font-semibold text-slate-600 mb-1">From Date</label>
+          <label className="block font-semibold text-fg-2 mb-1">From Date</label>
           <input
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white font-mono text-base sm:text-xs"
+            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-600 mb-1">To Date</label>
+          <label className="block font-semibold text-fg-2 mb-1">To Date</label>
           <input
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white font-mono text-base sm:text-xs"
+            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-600 mb-1">Branch</label>
+          <label className="block font-semibold text-fg-2 mb-1">Branch</label>
           <SelectDropdown
             className="w-full"
             value={branchFilter}
@@ -394,7 +406,7 @@ export default function ReportsPage() {
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-600 mb-1">Plan</label>
+          <label className="block font-semibold text-fg-2 mb-1">Plan</label>
           <SelectDropdown
             className="w-full"
             value={planFilter}
@@ -406,18 +418,18 @@ export default function ReportsPage() {
           />
         </div>
         <div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => {
               setDateFrom("");
               setDateTo("");
               setBranchFilter("");
               setPlanFilter("");
             }}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+            className="w-full"
           >
             Reset Filters
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -425,20 +437,21 @@ export default function ReportsPage() {
       {hydrationError && (
         <div
           role="alert"
-          className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-3 text-xs text-red-800"
+          className="p-4 rounded-control bg-bad-tint border border-line flex items-center justify-between gap-3 text-caption text-bad"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-bad shrink-0" />
             <span>{hydrationError}</span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={() => void retryHydration()}
-            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer shrink-0"
+            className="shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -446,7 +459,7 @@ export default function ReportsPage() {
         <div
           data-testid="loading-skeleton"
           aria-busy="true"
-          className="h-20 rounded-2xl bg-slate-200/70 border border-slate-200 animate-pulse"
+          className="h-20 rounded-container bg-sunken border border-line animate-pulse"
         />
       )}
 
@@ -484,22 +497,22 @@ export default function ReportsPage() {
         {/* Payment Methods Split */}
         <Section variant="card" className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-[#0D2137] text-sm">Collections by Tender Method</h2>
-            <span className="text-[11px] text-slate-400 font-medium">All-time</span>
+            <h2 className="font-semibold text-fg text-sm">Collections by Tender Method</h2>
+            <span className="text-overline text-fg-3 font-medium">All-time</span>
           </div>
 
           <div className="space-y-3.5">
             <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                  <Smartphone className="w-3.5 h-3.5 text-[#00A896]" />
+              <div className="flex items-center justify-between text-caption mb-1.5">
+                <span className="flex items-center gap-1.5 font-medium text-fg-2">
+                  <Smartphone className="w-3.5 h-3.5 text-accent" />
                   UPI / QR Transfers
                 </span>
-                <span className="font-mono tabular-nums font-bold text-[#0D2137]">{formatPaise(upiCollectionsPaise)}</span>
+                <span className="tabular-nums font-semibold text-fg">{formatPaise(upiCollectionsPaise)}</span>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-2 rounded-full bg-sunken overflow-hidden">
                 <div
-                  className="h-full bg-[#00A896] rounded-full"
+                  className="h-full bg-accent rounded-full"
                   style={{
                     width: `${totalCollectionsPaise > 0 ? (upiCollectionsPaise / totalCollectionsPaise) * 100 : 0}%`,
                   }}
@@ -508,16 +521,16 @@ export default function ReportsPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                  <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
+              <div className="flex items-center justify-between text-caption mb-1.5">
+                <span className="flex items-center gap-1.5 font-medium text-fg-2">
+                  <IndianRupee className="w-3.5 h-3.5 text-ok" />
                   Cash Drawer
                 </span>
-                <span className="font-mono tabular-nums font-bold text-[#0D2137]">{formatPaise(cashCollectionsPaise)}</span>
+                <span className="tabular-nums font-semibold text-fg">{formatPaise(cashCollectionsPaise)}</span>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-2 rounded-full bg-sunken overflow-hidden">
                 <div
-                  className="h-full bg-emerald-500 rounded-full"
+                  className="h-full bg-ok-dot rounded-full"
                   style={{
                     width: `${totalCollectionsPaise > 0 ? (cashCollectionsPaise / totalCollectionsPaise) * 100 : 0}%`,
                   }}
@@ -526,16 +539,16 @@ export default function ReportsPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="flex items-center gap-1.5 font-medium text-slate-700">
-                  <CreditCard className="w-3.5 h-3.5 text-blue-600" />
+              <div className="flex items-center justify-between text-caption mb-1.5">
+                <span className="flex items-center gap-1.5 font-medium text-fg-2">
+                  <CreditCard className="w-3.5 h-3.5 text-info" />
                   Card &amp; POS Swipe
                 </span>
-                <span className="font-mono tabular-nums font-bold text-[#0D2137]">{formatPaise(cardCollectionsPaise)}</span>
+                <span className="tabular-nums font-semibold text-fg">{formatPaise(cardCollectionsPaise)}</span>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-2 rounded-full bg-sunken overflow-hidden">
                 <div
-                  className="h-full bg-blue-500 rounded-full"
+                  className="h-full bg-info-dot rounded-full"
                   style={{
                     width: `${totalCollectionsPaise > 0 ? (cardCollectionsPaise / totalCollectionsPaise) * 100 : 0}%`,
                   }}
@@ -547,32 +560,33 @@ export default function ReportsPage() {
 
         {/* 1-Click CSV Data Exports (Flat list, zero nested borders) */}
         <Section variant="bleed" className="lg:col-span-2">
-          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
-            <h2 className="font-bold text-[#0D2137] text-sm">One-Click CSV / Excel Exports</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+          <div className="px-4 sm:px-6 py-4 border-b border-line">
+            <h2 className="font-semibold text-fg text-sm">One-Click CSV / Excel Exports</h2>
+            <p className="text-caption text-fg-3 mt-0.5">
               Download raw operational tables formatted for Excel, accounting software, or CA filing.
             </p>
           </div>
 
-          <div className="divide-y divide-[#F1F5F9]">
+          <div className="divide-y divide-line">
             {exportRows.map((row) => (
               <div
                 key={row.key}
                 className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${row.iconBg}`}>
+                  <div className={`w-9 h-9 rounded-control flex items-center justify-center shrink-0 ${row.iconBg}`}>
                     <FileSpreadsheet className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="font-semibold text-sm text-[#0D2137]">{row.title}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">{row.description}</p>
+                    <h3 className="font-semibold text-sm text-fg">{row.title}</h3>
+                    <p className="text-caption text-fg-3 mt-0.5">{row.description}</p>
                   </div>
                 </div>
                 {row.allowed ? (
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         if (row.key === "memberships") {
                           window.open(
@@ -584,22 +598,23 @@ export default function ReportsPage() {
                           exportCsv(row.key);
                         }
                       }}
-                      className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
+                      className="shrink-0"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download CSV
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleDownloadXlsx(row.key)}
-                      className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#00A896] hover:text-[#00A896] text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
+                      className="shrink-0"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       .xlsx
-                    </button>
+                    </Button>
                   </div>
                 ) : (
-                  <span className="text-xs font-medium text-slate-400 shrink-0">
+                  <span className="text-caption font-medium text-fg-3 shrink-0">
                     Restricted by role
                   </span>
                 )}
@@ -611,45 +626,45 @@ export default function ReportsPage() {
 
       {/* Membership Lifecycle Metrics & Shift Occupancy */}
       <Section variant="bleed">
-        <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
-          <h2 className="text-sm font-bold text-[#0D2137]">
+        <div className="px-4 sm:px-6 py-4 border-b border-line">
+          <h2 className="text-sm font-semibold text-fg">
             Membership Retention &amp; Shift Occupancy
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-caption text-fg-3 mt-0.5">
             7-day renewal rate, churn, paused passes, and seat occupancy across shifts.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#F1F5F9] border-b border-[#E2E8F0] bg-[#F8FAFC]/60 text-xs tabular-nums">
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-line border-b border-line bg-sunken text-caption tabular-nums">
           <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
               7d Renewal Rate
             </span>
-            <span className="font-mono text-sm font-bold text-[#008F80]">
+            <span className="text-sm font-semibold text-accent">
               {membershipMetrics.renewalRatePercent}%
             </span>
           </div>
           <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
               Active Passes
             </span>
-            <span className="font-mono text-sm font-bold text-[#0D2137]">
+            <span className="text-sm font-semibold text-fg">
               {membershipMetrics.activeCount}
             </span>
           </div>
           <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
               Paused
             </span>
-            <span className="font-mono text-sm font-bold text-[#0D2137]">
+            <span className="text-sm font-semibold text-fg">
               {membershipMetrics.pausedCount}
             </span>
           </div>
           <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
               Churn (Ended)
             </span>
-            <span className="font-mono text-sm font-bold text-[#B91C1C]">
+            <span className="text-sm font-semibold text-bad">
               {membershipMetrics.churnCount}
             </span>
           </div>
@@ -658,16 +673,16 @@ export default function ReportsPage() {
         {membershipMetrics.occupancyByShift.length > 0 && (
           <div className="px-4 sm:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             {membershipMetrics.occupancyByShift.map((sh) => (
-              <div key={sh.shiftId} className="space-y-1 text-xs">
+              <div key={sh.shiftId} className="space-y-1 text-caption">
                 <div className="flex justify-between">
-                  <span className="font-medium text-slate-700">{sh.shiftName}</span>
-                  <span className="font-mono tabular-nums text-slate-600">
+                  <span className="font-medium text-fg-2">{sh.shiftName}</span>
+                  <span className="tabular-nums text-fg-2">
                     {sh.occupiedCount}/{sh.totalSeats} ({sh.occupancyPercent}%)
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-2 rounded-full bg-sunken overflow-hidden">
                   <div
-                    className="h-full bg-[#00A896] rounded-full"
+                    className="h-full bg-brand rounded-full"
                     style={{ width: `${sh.occupancyPercent}%` }}
                   />
                 </div>
@@ -680,39 +695,39 @@ export default function ReportsPage() {
       {/* Monthly Branch P&L Statement (ACC-06) */}
       {monthlyPnL.length > 0 && (
         <Section variant="bleed">
-          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
-            <h2 className="text-sm font-bold text-[#0D2137]">Monthly Branch P&amp;L</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+          <div className="px-4 sm:px-6 py-4 border-b border-line">
+            <h2 className="text-sm font-semibold text-fg">Monthly Branch P&amp;L</h2>
+            <p className="text-caption text-fg-3 mt-0.5">
               Revenue versus recorded operating expenses grouped by calendar month.
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
-                  <th className="py-3 px-4 sm:px-6">Month</th>
-                  <th className="py-3 px-4">Revenue</th>
-                  <th className="py-3 px-4">Expenses</th>
-                  <th className="py-3 px-4 sm:px-6 text-right">Net Margin</th>
+            <table className="w-full text-left text-caption">
+              <thead className="sticky top-0 z-10 bg-page">
+                <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+                  <th className="py-2 px-4 sm:px-6">Month</th>
+                  <th className="py-2 px-4">Revenue</th>
+                  <th className="py-2 px-4">Expenses</th>
+                  <th className="py-2 px-4 sm:px-6 text-right">Net Margin</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] font-mono tabular-nums">
+              <tbody className="divide-y divide-line tabular-nums">
                 {monthlyPnL.map((row) => {
                   const net = row.revenuePaise - row.expensePaise;
                   return (
-                    <tr key={row.month}>
-                      <td className="py-3 px-4 sm:px-6 font-semibold text-[#0D2137] whitespace-nowrap">
+                    <tr key={row.month} className="h-[52px] hover:bg-sunken transition-colors">
+                      <td className="py-2 px-4 sm:px-6 font-semibold text-fg whitespace-nowrap">
                         {row.month}
                       </td>
-                      <td className="py-3 px-4 text-emerald-700 whitespace-nowrap">
+                      <td className="py-2 px-4 text-ok whitespace-nowrap">
                         {formatPaise(row.revenuePaise)}
                       </td>
-                      <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                      <td className="py-2 px-4 text-fg-2 whitespace-nowrap">
                         {formatPaise(row.expensePaise)}
                       </td>
                       <td
-                        className={`py-3 px-4 sm:px-6 text-right font-bold whitespace-nowrap ${
-                          net >= 0 ? "text-[#008F80]" : "text-red-700"
+                        className={`py-2 px-4 sm:px-6 text-right font-semibold whitespace-nowrap ${
+                          net >= 0 ? "text-accent" : "text-bad"
                         }`}
                       >
                         {formatPaise(net)}
@@ -728,13 +743,13 @@ export default function ReportsPage() {
 
       {/* Dues Ageing & One-Tap Multilingual WhatsApp Reminders */}
       <Section variant="bleed">
-        <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#0D2137] flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-600" />
+            <h2 className="text-sm font-semibold text-fg flex items-center gap-2">
+              <Clock className="w-4 h-4 text-warn" />
               Dues Ageing &amp; One-Tap Reminders ({locale.toUpperCase()})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-caption text-fg-3 mt-0.5">
               Sorted oldest due first. Tap WhatsApp to send a pre-filled reminder in the selected language.
             </p>
           </div>
@@ -750,34 +765,33 @@ export default function ReportsPage() {
                 { key: "name_asc", label: "Student name" },
               ]}
             />
-            <span className="font-mono tabular-nums text-xs font-bold text-red-700 bg-red-50 px-3 py-1 rounded-full">
+            <span className="tabular-nums text-caption font-semibold text-bad bg-bad-tint px-3 py-1 rounded-full">
               Total Dues: {formatPaise(duesAgeing.totalDuesPaise)}
             </span>
             {sortedDuesItems.length > 0 && (
-              <button
-                type="button"
+              <Button
+                size="sm"
                 disabled={isQueuingReminders}
                 onClick={() => void handleBulkQueueReminders()}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
         {/* Hairline-divided ageing buckets (no nested card borders) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[#F1F5F9] border-b border-[#E2E8F0] bg-[#F8FAFC]/60">
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-line border-b border-line bg-sunken">
           {(["0-7d", "8-15d", "16-30d", "30+d"] as const).map((bucket) => (
             <div key={bucket} className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
                 {bucket}
               </span>
-              <span className="font-mono tabular-nums text-sm font-bold text-[#0D2137]">
+              <span className="tabular-nums text-sm font-semibold text-fg">
                 {formatPaise(duesAgeing.buckets[bucket].totalPaise)}
               </span>
-              <span className="text-[11px] text-slate-500 tabular-nums">
+              <span className="text-overline text-fg-3 tabular-nums">
                 {duesAgeing.buckets[bucket].count} member(s)
               </span>
             </div>
@@ -785,7 +799,7 @@ export default function ReportsPage() {
         </div>
 
         {duesAgeing.items.length === 0 ? (
-          <p className="px-4 sm:px-6 py-8 text-xs text-slate-500 text-center">
+          <p className="px-4 sm:px-6 py-8 text-caption text-fg-3 text-center">
             No pending dues right now.
           </p>
         ) : (
@@ -818,32 +832,36 @@ export default function ReportsPage() {
             </div>
 
             {/* Desktop Rows */}
-            <div className="hidden lg:block divide-y divide-[#F1F5F9]">
+            <div className="hidden lg:block divide-y divide-line">
               {sortedDuesItems.slice(0, 10).map((item) => (
                 <div
                   key={item.studentId}
-                  className="px-6 py-3.5 flex items-center justify-between gap-4 text-xs hover:bg-[#F8FAFC] transition-colors"
+                  className="px-6 py-3.5 flex items-center justify-between gap-4 text-caption hover:bg-sunken transition-colors"
                 >
                   <div className="min-w-0 flex items-center gap-3">
-                    <span className="font-bold text-[#0D2137] truncate">
+                    <span className="font-semibold text-fg truncate">
                       {item.studentName}
                     </span>
-                    <span className="font-mono text-slate-500">
+                    <span className="font-mono text-fg-3">
                       {item.seatCode}
                     </span>
-                    <span className="inline-flex items-center text-red-700 font-medium">
+                    <span className="inline-flex items-center text-bad font-medium">
                       Overdue {item.bucket}
                     </span>
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
-                    <span className="font-mono tabular-nums text-red-600 font-bold">
+                    <span className="tabular-nums text-bad font-semibold">
                       {formatPaise(item.balanceDuePaise)} due
                     </span>
                     <a
                       href={buildDuesReminderWhatsAppUrl(item, locale)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#059669] font-semibold transition-colors"
+                      className={buttonClasses({
+                        variant: "secondary",
+                        size: "sm",
+                        className: "bg-ok-tint text-ok border-transparent hover:brightness-95",
+                      })}
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>Remind ({locale.toUpperCase()})</span>
@@ -856,35 +874,128 @@ export default function ReportsPage() {
         )}
       </Section>
 
+      {/* Lead Conversion & Source Funnel (LEAD_REPORTS) */}
+      {leadReport && (
+        <Section variant="bleed">
+          <div className="px-4 sm:px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-fg">
+                Lead Conversion &amp; Source Funnel
+              </h2>
+              <p className="text-caption text-fg-3 mt-0.5">
+                Enquiry velocity, conversion rate, source ROI, and lost reasons.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-4 text-caption tabular-nums">
+              <span>
+                Total: <strong className="text-fg">{leadReport.totalLeads}</strong>
+              </span>
+              <span>
+                Conversion: <strong className="text-ok">{leadReport.conversionRatePercent}%</strong>
+              </span>
+              <span>
+                Median 1st Response:{" "}
+                <strong className="text-fg">
+                  {leadReport.medianResponseMinutes !== null
+                    ? `${leadReport.medianResponseMinutes}m`
+                    : "N/A"}
+                </strong>
+              </span>
+            </div>
+          </div>
+          <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 text-caption">
+            <div className="space-y-2.5">
+              <p className="text-overline font-semibold uppercase tracking-wider text-fg-3">
+                Pipeline Funnel
+              </p>
+              {leadReport.stages.map((st) => (
+                <div key={st.stageId} className="space-y-1">
+                  <div className="flex justify-between tabular-nums">
+                    <span className="font-medium text-fg">{st.label}</span>
+                    <span className="text-fg-2">
+                      {st.count} ({st.percent}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-sunken overflow-hidden">
+                    <div
+                      className="h-full bg-accent rounded-full"
+                      style={{ width: `${Math.min(100, st.percent)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <p className="text-overline font-semibold uppercase tracking-wider text-fg-3">
+                  Top Sources
+                </p>
+                <div className="divide-y divide-line border border-line rounded-control">
+                  {leadReport.sources.length === 0 ? (
+                    <p className="p-3 text-fg-3">No source data yet.</p>
+                  ) : (
+                    leadReport.sources.map((src) => (
+                      <div key={src.source} className="px-3 py-2 flex justify-between tabular-nums">
+                        <span className="font-medium text-fg">{src.source}</span>
+                        <span className="text-fg-2">
+                          {src.total} leads / {src.won} joined ({src.conversionPercent}%)
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {leadReport.lostReasons.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-overline font-semibold uppercase tracking-wider text-fg-3">
+                    Lost Reasons
+                  </p>
+                  <div className="divide-y divide-line border border-line rounded-control">
+                    {leadReport.lostReasons.map((lr) => (
+                      <div key={lr.reason} className="px-3 py-2 flex justify-between tabular-nums">
+                        <span className="text-fg">{lr.reason}</span>
+                        <span className="font-semibold text-bad">{lr.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </Section>
+      )}
+
       {/* Deep Analytics & Retention Cohorts (RPT-04..07) */}
       {analytics && (
         <Section variant="bleed">
-          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0]">
-            <h2 className="text-sm font-bold text-[#0D2137]">
+          <div className="px-4 sm:px-6 py-4 border-b border-line">
+            <h2 className="text-sm font-semibold text-fg">
               Peak Attendance Hours &amp; Cohort Retention
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-caption text-fg-3 mt-0.5">
               Hourly check-in demand (06:00–23:00) and monthly member retention cohorts.
             </p>
           </div>
           <div className="p-4 sm:p-6 space-y-4">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs font-mono tabular-nums">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-caption tabular-nums">
               {(analytics.attendanceHeatmap || []).slice(0, 12).map((h) => (
                 <div
                   key={h.hour}
-                  className="p-2 rounded-xl border border-slate-200 bg-[#F8FAFC] flex items-center justify-between"
+                  className="p-2 rounded-control border border-line bg-sunken flex items-center justify-between"
                 >
-                  <span className="text-slate-600">{h.hour}</span>
-                  <span className="font-bold text-[#008F80]">{h.checkIns}</span>
+                  <span className="text-fg-2">{h.hour}</span>
+                  <span className="font-semibold text-accent">{h.checkIns}</span>
                 </div>
               ))}
             </div>
             {(analytics.cohortRetention || []).length > 0 && (
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl text-xs font-mono tabular-nums">
+              <div className="divide-y divide-line border border-line rounded-control text-caption tabular-nums">
                 {(analytics.cohortRetention || []).map((c) => (
                   <div key={c.month} className="px-4 py-2.5 flex items-center justify-between">
-                    <span className="font-semibold text-[#0D2137]">{c.month}</span>
-                    <span className="text-slate-600">
+                    <span className="font-semibold text-fg">{c.month}</span>
+                    <span className="text-fg-2">
                       {c.stillActive}/{c.totalJoined} active ({c.retentionPercent}%)
                     </span>
                   </div>

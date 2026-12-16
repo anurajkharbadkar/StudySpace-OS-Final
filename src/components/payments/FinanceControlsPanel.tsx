@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Lock, Landmark, HandCoins, Tag, QrCode } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Section } from "@/components/ui/Section";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 export function FinanceControlsPanel() {
@@ -144,55 +147,42 @@ export function FinanceControlsPanel() {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+    <Section variant="card" className="p-0 overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full min-h-[48px] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] cursor-pointer"
+        className="w-full min-h-12 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
       >
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[#00A896]" />
-          <span className="text-xs font-bold text-[#0D2137]">
+        <div className="flex items-center gap-2 min-w-0">
+          <ShieldCheck className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
+          <span className="text-secondary font-semibold text-fg truncate">
             Finance Controls: UTR Verify, Settlements, Handover, Coupons &amp; Period Lock
           </span>
         </div>
-        <span className="text-xs font-semibold text-[#008F80]">
+        <span className="text-secondary font-semibold text-accent shrink-0">
           {open ? "Hide" : "Open"}
         </span>
       </button>
 
       {open && (
-        <div className="border-t border-[#E2E8F0] p-4 sm:p-6 space-y-4 text-xs">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["utr", "UPI UTR Verify", QrCode],
-                ["settlements", "Settlements", Landmark],
-                ["handover", "Cash Handover", HandCoins],
-                ["coupons", "Promo Coupons", Tag],
-                ["lock", "Period Lock", Lock],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`min-h-[36px] px-3 rounded-xl inline-flex items-center gap-1.5 font-semibold border cursor-pointer ${
-                  tab === id
-                    ? "bg-[#E6F7F5] border-[#00A896] text-[#008F80]"
-                    : "bg-white border-slate-200 text-slate-600"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
+        <div className="border-t border-line p-4 sm:p-6 space-y-4 text-secondary">
+          <SegmentedControl
+            ariaLabel="Finance controls sections"
+            value={tab}
+            onChange={(val) => setTab(val)}
+            options={[
+              { value: "utr", label: "UPI UTR Verify" },
+              { value: "settlements", label: "Settlements" },
+              { value: "handover", label: "Cash Handover" },
+              { value: "coupons", label: "Promo Coupons" },
+              { value: "lock", label: "Period Lock" },
+            ]}
+          />
 
           {tab === "utr" && (
-            <form onSubmit={handleVerifyUtr} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+            <form onSubmit={handleVerifyUtr} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Student</label>
+                <label className="block font-medium text-fg mb-1.5">Student</label>
                 <SelectDropdown
                   className="w-full"
                   value={utrStudentId}
@@ -207,35 +197,32 @@ export function FinanceControlsPanel() {
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">UTR Reference</label>
+                <label className="block font-medium text-fg mb-1.5">UTR Reference</label>
                 <input
                   type="text"
                   required
                   placeholder="432199887766"
                   value={utrNumber}
                   onChange={(e) => setUtrNumber(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Amount (INR)</label>
+                <label className="block font-medium text-fg mb-1.5">Amount (INR)</label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   required
                   placeholder="1200"
                   value={utrAmount}
                   onChange={(e) => setUtrAmount(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="min-h-[44px] px-4 rounded-xl bg-[#00A896] text-white font-semibold cursor-pointer"
-              >
+              <Button type="submit" disabled={busy} size="lg">
                 Approve &amp; Issue Receipt
-              </button>
+              </Button>
             </form>
           )}
 
@@ -245,21 +232,23 @@ export function FinanceControlsPanel() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
                   <input
                     type="number"
+                    inputMode="numeric"
                     placeholder="Settled Amount (INR)"
                     value={settleAmount}
                     onChange={(e) => setSettleAmount(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                   <input
                     type="text"
                     placeholder="Bank Settlement UTR"
                     value={settleUtr}
                     onChange={(e) => setSettleUtr(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
-                  <button
+                  <Button
                     type="button"
                     disabled={busy}
+                    size="lg"
                     onClick={() =>
                       void handleAccountingAction(
                         {
@@ -270,18 +259,19 @@ export function FinanceControlsPanel() {
                         "Bank settlement reconciled."
                       )
                     }
-                    className="min-h-[44px] px-4 rounded-xl bg-[#00A896] text-white font-semibold cursor-pointer"
                   >
                     Mark Settled
-                  </button>
+                  </Button>
                 </div>
               )}
               {settlements.length > 0 && (
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                <div className="divide-y divide-line border border-line rounded-control">
                   {settlements.slice(0, 5).map((s) => (
-                    <div key={s.id} className="px-3 py-2 flex justify-between font-mono">
-                      <span>{s.date} ({s.utrNumber})</span>
-                      <span className="font-bold text-emerald-700">{formatPaise(s.amountPaise)}</span>
+                    <div key={s.id} className="px-3 py-2 flex justify-between text-caption">
+                      <span className="text-fg-2 tabular-nums">
+                        {s.date} (<span className="font-mono">{s.utrNumber}</span>)
+                      </span>
+                      <span className="font-semibold text-ok tabular-nums">{formatPaise(s.amountPaise)}</span>
                     </div>
                   ))}
                 </div>
@@ -295,21 +285,23 @@ export function FinanceControlsPanel() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
                   <input
                     type="number"
+                    inputMode="numeric"
                     placeholder="Cash Amount (INR)"
                     value={handoverAmount}
                     onChange={(e) => setHandoverAmount(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                   <input
                     type="text"
                     placeholder="Handed Over To"
                     value={handoverOwner}
                     onChange={(e) => setHandoverOwner(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
-                  <button
+                  <Button
                     type="button"
                     disabled={busy}
+                    size="lg"
                     onClick={() =>
                       void handleAccountingAction(
                         {
@@ -320,18 +312,19 @@ export function FinanceControlsPanel() {
                         "Cash handover logged."
                       )
                     }
-                    className="min-h-[44px] px-4 rounded-xl bg-[#00A896] text-white font-semibold cursor-pointer"
                   >
                     Record Handover
-                  </button>
+                  </Button>
                 </div>
               )}
               {handovers.length > 0 && (
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                <div className="divide-y divide-line border border-line rounded-control">
                   {handovers.slice(0, 5).map((h) => (
-                    <div key={h.id} className="px-3 py-2 flex justify-between font-mono">
-                      <span>{h.date}: {h.fromStaff} to {h.toOwner}</span>
-                      <span className="font-bold">{formatPaise(h.amountPaise)}</span>
+                    <div key={h.id} className="px-3 py-2 flex justify-between text-caption">
+                      <span className="text-fg-2 tabular-nums">
+                        {h.date}: {h.fromStaff} to {h.toOwner}
+                      </span>
+                      <span className="font-semibold text-fg tabular-nums">{formatPaise(h.amountPaise)}</span>
                     </div>
                   ))}
                 </div>
@@ -348,34 +341,31 @@ export function FinanceControlsPanel() {
                   placeholder="Code (e.g. EARLY20)"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  className="min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
                 />
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={100}
                   required
                   placeholder="Discount %"
                   value={couponValue}
                   onChange={(e) => setCouponValue(e.target.value)}
-                  className="min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                 />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#00A896] text-white font-semibold cursor-pointer"
-                >
+                <Button type="submit" disabled={busy} size="lg">
                   Save Coupon
-                </button>
+                </Button>
               </form>
               {coupons.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {coupons.map((c) => (
                     <span
                       key={c.code}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 font-mono font-semibold text-[#0D2137]"
+                      className="px-2.5 py-1 rounded-tag bg-sunken border border-line font-medium text-caption text-fg tabular-nums"
                     >
-                      {c.code} ({c.value}%)
+                      <span className="font-mono font-semibold">{c.code}</span> ({c.value}%)
                     </span>
                   ))}
                 </div>
@@ -385,9 +375,9 @@ export function FinanceControlsPanel() {
 
           {tab === "lock" && (
             <div className="space-y-2.5">
-              <p className="text-slate-600">
+              <p className="text-fg-2">
                 Current Accounting Period Lock:{" "}
-                <strong className="font-mono text-[#0D2137]">
+                <strong className="tabular-nums text-fg">
                   {periodLockDate || "Not locked"}
                 </strong>
               </p>
@@ -397,7 +387,7 @@ export function FinanceControlsPanel() {
                     type="date"
                     value={lockInput}
                     onChange={(e) => setLockInput(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"
@@ -408,7 +398,7 @@ export function FinanceControlsPanel() {
                         `Locked accounting period through ${lockInput}.`
                       )
                     }
-                    className="min-h-[44px] px-4 rounded-xl bg-[#0D2137] text-white font-semibold cursor-pointer"
+                    className={buttonClasses({ variant: "secondary", size: "lg" })}
                   >
                     Lock Through Date
                   </button>
@@ -418,6 +408,6 @@ export function FinanceControlsPanel() {
           )}
         </div>
       )}
-    </div>
+    </Section>
   );
 }

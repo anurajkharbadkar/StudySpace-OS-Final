@@ -19,7 +19,7 @@ export function Drawer({
   title,
   subtitle,
   children,
-  width = "max-w-xl",
+  width = "max-w-[560px]",
   mobileMode = "sheet",
 }: DrawerProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
@@ -29,15 +29,23 @@ export function Drawer({
   const dragStartYRef = useRef<number | null>(null);
   const dragStartTimeRef = useRef<number>(0);
   const dragOffsetRef = useRef<number>(0);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Smooth mount/unmount animation lifecycle
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
       setShouldRender(true);
       setDragOffsetY(0);
       dragOffsetRef.current = 0;
       const raf1 = requestAnimationFrame(() => {
-        requestAnimationFrame(() => setIsVisible(true));
+        requestAnimationFrame(() => {
+          setIsVisible(true);
+          panelRef.current?.focus();
+        });
       });
       return () => cancelAnimationFrame(raf1);
     } else {
@@ -46,12 +54,12 @@ export function Drawer({
         setShouldRender(false);
         setDragOffsetY(0);
         dragOffsetRef.current = 0;
-      }, 280);
+        previousFocusRef.current?.focus();
+      }, 180);
       return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
-  // ESC key listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -62,7 +70,6 @@ export function Drawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Lock body scroll when open
   useEffect(() => {
     if (shouldRender) {
       document.body.style.overflow = "hidden";
@@ -118,7 +125,6 @@ export function Drawer({
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (mobileMode === "fullscreen") return;
-    // Bottom sheet drag applies on mobile (< 640px)
     if (typeof window !== "undefined" && window.innerWidth >= 640) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     dragStartYRef.current = e.clientY;
@@ -131,15 +137,13 @@ export function Drawer({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
-      {/* Smooth Backdrop */}
       <div
         onClick={onClose}
-        className={`fixed inset-0 bg-[#0D2137]/40 backdrop-blur-xs transition-opacity duration-300 ease-out ${
+        className={`fixed inset-0 bg-navy/50 backdrop-blur-xs transition-opacity duration-200 ease-out ${
           isVisible ? "opacity-100" : "opacity-0"
         }`}
       />
 
-      {/* Mobile: Bottom Sheet or Fullscreen | Desktop (sm+): Right Side Drawer */}
       <div
         className={`fixed max-w-full pointer-events-none flex ${
           mobileMode === "fullscreen"
@@ -148,22 +152,26 @@ export function Drawer({
         }`}
       >
         <div
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label={title}
+          tabIndex={-1}
           style={
             mobileMode === "sheet" && (isDragging || dragOffsetY !== 0)
               ? { transform: `translateY(${dragOffsetY}px)` }
               : undefined
           }
-          className={`pointer-events-auto w-full sm:w-screen ${width} bg-white dark:bg-slate-900 shadow-2xl flex flex-col ${
+          className={`pointer-events-auto w-full sm:w-screen ${width} bg-surface text-fg border-l border-line elevation-2 flex flex-col focus:outline-none ${
             mobileMode === "fullscreen"
-              ? "h-dvh max-h-dvh rounded-none sm:h-full sm:rounded-l-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
-              : "max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-2xl sm:rounded-t-none sm:rounded-l-2xl pb-[env(safe-area-inset-bottom)] sm:pb-0"
+              ? "h-dvh max-h-dvh rounded-none sm:h-full pb-[env(safe-area-inset-bottom)] sm:pb-0"
+              : "max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-sheet sm:rounded-none pb-[env(safe-area-inset-bottom)] sm:pb-0"
           } ${
             isDragging
               ? "transition-none"
-              : "transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+              : isVisible
+              ? "transition-transform duration-[220ms] ease-out"
+              : "transition-transform duration-[160ms] ease-in"
           } ${
             isVisible
               ? "translate-y-0 translate-x-0"
@@ -172,21 +180,19 @@ export function Drawer({
               : "translate-y-full sm:translate-y-0 sm:translate-x-full"
           }`}
         >
-          {/* Header (Slide-to-dismiss on sheet mode; Back button on mobile fullscreen mode; X on desktop) */}
           <div
             onPointerDown={handlePointerDown}
-            className={`select-none px-4 sm:px-6 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 sm:rounded-tl-2xl sm:rounded-tr-none ${
+            className={`select-none px-4 sm:px-6 border-b border-line bg-surface shrink-0 ${
               mobileMode === "fullscreen"
                 ? "py-3 sm:py-4 rounded-none"
-                : "touch-none pt-2.5 sm:pt-4 pb-3.5 sm:pb-4 rounded-t-2xl cursor-grab active:cursor-grabbing sm:cursor-default"
+                : "touch-none pt-2.5 sm:pt-4 pb-3.5 sm:pb-4 rounded-t-sheet sm:rounded-none cursor-grab active:cursor-grabbing sm:cursor-default"
             }`}
           >
-            {/* Center Handle Pill (Mobile sheet mode only) */}
             {mobileMode === "sheet" && (
               <div className="sm:hidden flex justify-center pb-2.5">
                 <span
                   aria-hidden="true"
-                  className="w-12 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700"
+                  className="w-9 h-1 rounded-full bg-fg-3/40"
                 />
               </div>
             )}
@@ -198,17 +204,17 @@ export function Drawer({
                     type="button"
                     onClick={onClose}
                     aria-label="Back"
-                    className="sm:hidden min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center rounded-lg text-[#475569] hover:text-[#0D2137] hover:bg-[#E2E8F0] dark:text-slate-300 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                    className="sm:hidden w-10 h-10 -ml-2 flex items-center justify-center rounded-control text-fg-2 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <ArrowLeft className="w-5 h-5" />
+                    <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
                   </button>
                 )}
                 <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg font-bold text-[#0D2137] dark:text-slate-100 truncate">
+                  <h2 className="text-sheet-title font-semibold text-fg truncate">
                     {title}
                   </h2>
                   {subtitle && (
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                    <p className="text-secondary text-fg-3 mt-0.5 truncate">
                       {subtitle}
                     </p>
                   )}
@@ -217,15 +223,14 @@ export function Drawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="hidden sm:flex min-w-[44px] min-h-[44px] items-center justify-center rounded-lg text-[#64748B] hover:text-[#0D2137] hover:bg-[#E2E8F0] dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                className="hidden sm:flex w-10 h-10 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 aria-label="Close"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" strokeWidth={1.75} />
               </button>
             </div>
           </div>
 
-          {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5">
             {children}
           </div>

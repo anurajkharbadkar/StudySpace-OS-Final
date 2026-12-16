@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string | number>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-5 border-b border-[#E2E8F0] dark:border-slate-800 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 lg:flex-none ${className}`}
+        className={`flex items-center gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 lg:flex-none ${className}`}
       >
         {options.map((opt) => {
           const isActive = opt.value === value;
@@ -46,22 +46,20 @@ export function SegmentedControl<T extends string | number>({
               aria-selected={isActive}
               disabled={disabled}
               onClick={() => onChange(opt.value)}
-              className={`relative min-h-[34px] pb-2 pt-1 px-1.5 -mb-px text-[13px] whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
-                isActive
-                  ? "text-[#008F80] dark:text-[#2DD4BF] font-semibold"
-                  : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-slate-200 font-medium"
+              className={`relative min-h-11 pb-2 pt-1 px-1.5 -mb-px text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                isActive ? "text-fg" : "text-fg-3 hover:text-fg"
               }`}
             >
               <span>{opt.label}</span>
               {opt.count !== undefined && (
-                <span className="font-mono tabular-nums text-[11px] text-[#64748B] dark:text-slate-400">
+                <span className="tabular-nums text-caption opacity-70">
                   {opt.count}
                 </span>
               )}
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 inset-x-0.5 h-[3px] rounded-full bg-gradient-to-r from-[#00A896] to-[#028090] shadow-[0_1px_4px_rgba(0,168,150,0.35)]"
+                  className="absolute bottom-0 inset-x-0.5 h-0.5 rounded-full bg-accent"
                 />
               )}
             </button>
@@ -79,7 +77,7 @@ export function SegmentedControl<T extends string | number>({
         fullWidthOnMobile
           ? "flex lg:inline-flex flex-1 lg:flex-none w-full lg:w-auto"
           : "inline-flex"
-      } items-center rounded-xl bg-[#F1F5F9] dark:bg-slate-800 p-0.5 text-xs overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
+      } items-center min-h-10 rounded-control bg-sunken p-0.5 text-secondary overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
     >
       {options.map((opt) => {
         const isActive = opt.value === value;
@@ -93,15 +91,15 @@ export function SegmentedControl<T extends string | number>({
             onClick={() => onChange(opt.value)}
             className={`${
               fullWidthOnMobile ? "flex-1 lg:flex-none justify-center" : ""
-            } min-h-[30px] px-2.5 sm:px-3 py-1 rounded-[10px] whitespace-nowrap inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
+            } min-h-9 px-3 py-1 rounded-tag whitespace-nowrap inline-flex items-center gap-1.5 transition-[background-color,color] duration-[120ms] cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               isActive
-                ? "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 shadow-xs font-semibold"
-                : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-slate-200 font-medium"
+                ? "bg-surface text-fg border border-line font-semibold"
+                : "text-fg-2 hover:text-fg font-medium border border-transparent"
             }`}
           >
             <span>{opt.label}</span>
             {opt.count !== undefined && (
-              <span className="font-mono tabular-nums text-[11px] text-[#64748B] dark:text-slate-400">
+              <span className="tabular-nums text-caption opacity-70">
                 {opt.count}
               </span>
             )}

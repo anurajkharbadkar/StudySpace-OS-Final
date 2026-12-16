@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
@@ -227,9 +228,9 @@ export default function PlatformAdminPage() {
         aria-busy="true"
         className="space-y-6 max-w-6xl animate-pulse"
       >
-        <div className="h-7 w-56 rounded-lg bg-slate-200/80" />
-        <div className="h-24 rounded-2xl bg-slate-200/70" />
-        <div className="h-48 rounded-2xl bg-slate-100 border border-slate-200/60" />
+        <div className="h-7 w-56 rounded-control bg-sunken" />
+        <div className="h-24 rounded-container bg-sunken" />
+        <div className="h-48 rounded-container bg-surface border border-line" />
       </div>
     );
   }
@@ -246,10 +247,10 @@ export default function PlatformAdminPage() {
   return (
     <div className="space-y-6 max-w-6xl">
       <div className="hidden lg:block">
-        <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
+        <h1 className="text-xl font-semibold tracking-tight text-fg">
           Platform Admin Console
         </h1>
-        <p className="text-xs text-[#64748B] mt-0.5">
+        <p className="text-caption text-fg-3 mt-0.5">
           Provision tenants, monitor system health, export archives, and execute verified deletions.
         </p>
       </div>
@@ -293,21 +294,21 @@ export default function PlatformAdminPage() {
       <Section variant="card">
         <form
           onSubmit={handleCreateTenant}
-          className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"
+          className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-caption"
         >
           <input
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="New library name"
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896] text-base sm:text-xs"
+            className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent text-base lg:text-sm"
           />
           <input
             type="text"
             value={newCode}
             onChange={(e) => setNewCode(e.target.value)}
             placeholder="Code / Prefix (e.g. KTH)"
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 font-mono uppercase focus:outline-hidden focus:border-[#00A896] text-base sm:text-xs"
+            className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg font-mono uppercase focus:outline-none focus:border-accent text-base lg:text-sm"
           />
           <Dropdown
             triggerVariant="field"
@@ -321,19 +322,15 @@ export default function PlatformAdminPage() {
               { value: "ENTERPRISE", label: "Enterprise" },
             ]}
           />
-          <button
-            type="submit"
-            disabled={isCreating}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-          >
+          <Button type="submit" disabled={isCreating}>
             <Plus className="w-4 h-4" />
             <span>{isCreating ? "Provisioning..." : "Create Tenant"}</span>
-          </button>
+          </Button>
         </form>
       </Section>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-center gap-2 text-xs text-red-700">
+        <div className="p-4 rounded-control bg-bad-tint border border-line flex items-center gap-2 text-caption text-bad">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -344,9 +341,9 @@ export default function PlatformAdminPage() {
         {/* Mobile & Tablet Tenant Rows */}
         <div className="lg:hidden">
           {loading ? (
-            <div className="py-8 text-center text-slate-500 text-xs">Loading tenants...</div>
+            <div className="py-8 text-center text-fg-3 text-caption">Loading tenants...</div>
           ) : tenants.length === 0 ? (
-            <div className="py-8 text-center text-slate-500 text-xs">No tenants provisioned yet.</div>
+            <div className="py-8 text-center text-fg-3 text-caption">No tenants provisioned yet.</div>
           ) : (
             tenants.map((t, idx) => (
               <RecordRow
@@ -370,75 +367,63 @@ export default function PlatformAdminPage() {
         </div>
 
         <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider">
-                <th className="py-3 px-6">Tenant</th>
-                <th className="py-3 px-4">Prefix</th>
-                <th className="py-3 px-4">Plan</th>
-                <th className="py-3 px-4 font-mono">Seats / Students</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-6 text-right">Actions</th>
+          <table className="w-full text-left text-caption">
+            <thead className="sticky top-0 z-10 bg-page">
+              <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+                <th className="py-2 px-6">Tenant</th>
+                <th className="py-2 px-4">Prefix</th>
+                <th className="py-2 px-4">Plan</th>
+                <th className="py-2 px-4">Seats / Students</th>
+                <th className="py-2 px-4">Status</th>
+                <th className="py-2 px-6 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-500">
+                  <td colSpan={6} className="py-6 text-center text-fg-3">
                     Loading tenants...
                   </td>
                 </tr>
               ) : (
                 tenants.map((t) => (
-                  <tr key={t.id} className="hover:bg-[#F8FAFC] transition-colors">
-                    <td className="py-3 px-6">
-                      <div className="font-bold text-[#0D2137]">{t.name}</div>
-                      <div className="text-[11px] font-mono text-slate-400">{t.id}</div>
+                  <tr key={t.id} className="h-[52px] hover:bg-sunken transition-colors">
+                    <td className="py-2 px-6">
+                      <div className="font-semibold text-fg">{t.name}</div>
+                      <div className="text-overline font-mono text-fg-3">{t.id}</div>
                     </td>
-                    <td className="py-3 px-4 font-mono">{t.receiptPrefix}</td>
-                    <td className="py-3 px-4">{t.subscriptionPlan}</td>
-                    <td className="py-3 px-4 font-mono tabular-nums">
+                    <td className="py-2 px-4 font-mono text-fg">{t.receiptPrefix}</td>
+                    <td className="py-2 px-4 text-fg-2">{t.subscriptionPlan}</td>
+                    <td className="py-2 px-4 tabular-nums text-fg-2">
                       {t.seatsCount} seats / {t.studentsCount} students
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-2 px-4">
                       <Badge variant={t.status === "ACTIVE" ? "active" : "overdue"}>
                         {t.status === "ACTIVE" ? "Active" : "Suspended"}
                       </Badge>
                     </td>
-                    <td className="py-3 px-6 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleStatus(t)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
-                      >
+                    <td className="py-2 px-6 text-right space-x-2 whitespace-nowrap">
+                      <Button variant="secondary" size="sm" onClick={() => void handleToggleStatus(t)}>
                         {t.status === "ACTIVE" ? (
                           <>
-                            <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                            <PauseCircle className="w-3.5 h-3.5 text-warn" />
                             <span>Suspend</span>
                           </>
                         ) : (
                           <>
-                            <PlayCircle className="w-3.5 h-3.5 text-emerald-600" />
+                            <PlayCircle className="w-3.5 h-3.5 text-ok" />
                             <span>Activate</span>
                           </>
                         )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleExportTenant(t.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5 text-[#00A896]" />
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => void handleExportTenant(t.id)}>
+                        <Download className="w-3.5 h-3.5 text-accent" />
                         <span>Export</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteTenant(t)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[11px] font-semibold cursor-pointer"
-                      >
+                      </Button>
+                      <Button variant="danger-outline" size="sm" onClick={() => void handleDeleteTenant(t)}>
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Delete</span>
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))
@@ -454,9 +439,9 @@ export default function PlatformAdminPage() {
         <Section variant="bleed">
           <div className="lg:hidden">
             {loading ? (
-              <div className="py-8 text-center text-slate-500 text-xs">Loading requests...</div>
+              <div className="py-8 text-center text-fg-3 text-caption">Loading requests...</div>
             ) : leads.length === 0 ? (
-              <div className="py-8 text-center text-slate-500 text-xs">
+              <div className="py-8 text-center text-fg-3 text-caption">
                 No trial signups or callback requests yet.
               </div>
             ) : (
@@ -493,43 +478,43 @@ export default function PlatformAdminPage() {
           </div>
 
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider">
-                  <th className="py-3 px-6">Library &amp; Contact</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Seats / Plan</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-6 text-right">Actions</th>
+            <table className="w-full text-left text-caption">
+              <thead className="sticky top-0 z-10 bg-page">
+                <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+                  <th className="py-2 px-6">Library &amp; Contact</th>
+                  <th className="py-2 px-4">Type</th>
+                  <th className="py-2 px-4">Seats / Plan</th>
+                  <th className="py-2 px-4">Status</th>
+                  <th className="py-2 px-4">Date</th>
+                  <th className="py-2 px-6 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {leads.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-500">
+                    <td colSpan={6} className="py-8 text-center text-fg-3">
                       No trial signups or callback requests yet.
                     </td>
                   </tr>
                 ) : (
                   leads.map((lead) => (
-                    <tr key={lead.id} className="hover:bg-[#F8FAFC] transition-colors">
-                      <td className="py-3 px-6">
-                        <div className="font-bold text-[#0D2137]">
+                    <tr key={lead.id} className="h-[52px] hover:bg-sunken transition-colors">
+                      <td className="py-2 px-6">
+                        <div className="font-semibold text-fg">
                           {lead.libraryName} ({lead.city})
                         </div>
-                        <div className="text-[11px] text-slate-500">
-                          {lead.fullName} | <span className="font-mono">{lead.phone}</span>
+                        <div className="text-overline text-fg-3 tabular-nums">
+                          {lead.fullName} | <span>{lead.phone}</span>
                           {lead.email ? ` | ${lead.email}` : ""}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-medium text-slate-700">
+                      <td className="py-2 px-4 font-medium text-fg-2">
                         {lead.type === "TRIAL_SIGNUP" ? "Free Trial" : "Demo / Contact"}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums">
+                      <td className="py-2 px-4 tabular-nums text-fg-2">
                         {lead.seatCount} | {lead.planInterest}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2 px-4">
                         <Badge
                           variant={
                             lead.status === "CONVERTED"
@@ -548,27 +533,27 @@ export default function PlatformAdminPage() {
                             : "Archived"}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4 tabular-nums text-slate-600">
+                      <td className="py-2 px-4 tabular-nums text-fg-2">
                         {formatShortDate(lead.createdAt)}
                       </td>
-                      <td className="py-3 px-6 text-right space-x-2 whitespace-nowrap">
+                      <td className="py-2 px-6 text-right space-x-2 whitespace-nowrap">
                         {lead.status !== "CONTACTED" && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => void handleUpdateLeadStatus(lead, "CONTACTED")}
-                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
                           >
                             Mark Contacted
-                          </button>
+                          </Button>
                         )}
                         {lead.status !== "ARCHIVED" && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => void handleUpdateLeadStatus(lead, "ARCHIVED")}
-                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
                           >
                             Archive
-                          </button>
+                          </Button>
                         )}
                       </td>
                     </tr>

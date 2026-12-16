@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Shield, CheckCircle2, X } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { Section } from "@/components/ui/Section";
 import {
@@ -32,19 +33,17 @@ export function RolePermissionsMatrixCard({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-          <Shield className="w-4 h-4 text-[#00A896]" />
+        <div className="flex items-center gap-2 text-fg">
+          <Shield className="w-4 h-4 text-accent" />
           <div>
-            <h2 className="font-bold text-sm">Role Baseline &amp; Permission Matrix</h2>
-            <p className="text-xs text-[#64748B] dark:text-slate-400">
+            <h2 className="font-semibold text-sm">Role Baseline &amp; Permission Matrix</h2>
+            <p className="text-caption text-fg-3">
               Default capabilities per role. Owners can customize individual staff from the Staff Directory tab.
             </p>
           </div>
         </div>
 
-        <span className="text-xs text-[#007A6E] dark:text-[#2DD4BF] bg-[#E6F7F5] dark:bg-[#00A896]/20 px-2.5 py-1 rounded-lg border border-[#99E2D8] dark:border-[#00A896]/40 font-semibold">
-          Active: {activeRoleLabel}
-        </span>
+        <Badge variant="active">Active: {activeRoleLabel}</Badge>
       </div>
 
       <FilterChips
@@ -73,16 +72,16 @@ export function RolePermissionsMatrixCard({
       />
 
       {/* Role Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-caption">
         {ORDERED_ROLES.map((r) => (
           <div
             key={r}
-            className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-1"
+            className="p-3.5 rounded-container bg-surface border border-line space-y-1"
           >
-            <p className="font-bold text-[#0D2137] dark:text-white">
+            <p className="font-semibold text-fg">
               {CANONICAL_ROLE_META[r].label}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            <p className="text-overline text-fg-3 leading-relaxed">
               {CANONICAL_ROLE_META[r].description}
             </p>
           </div>
@@ -91,12 +90,12 @@ export function RolePermissionsMatrixCard({
 
       {/* Permission Matrix List & Table */}
       <Section variant="bleed">
-      <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800">
+      <div className="lg:hidden divide-y divide-line">
         {filteredDefs.map((def) => (
-          <div key={def.action} className="p-3.5 space-y-2 text-xs">
+          <div key={def.action} className="p-3.5 space-y-2 text-caption">
             <div>
-              <p className="font-bold text-[#0D2137] dark:text-white">{def.label}</p>
-              <p className="text-[11px] text-slate-500">{def.description}</p>
+              <p className="font-semibold text-fg">{def.label}</p>
+              <p className="text-overline text-fg-3">{def.description}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {ORDERED_ROLES.map((r) => {
@@ -104,10 +103,10 @@ export function RolePermissionsMatrixCard({
                 return (
                   <span
                     key={r}
-                    className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold inline-flex items-center gap-1 ${
+                    className={`px-2 py-0.5 rounded-tag text-overline font-semibold inline-flex items-center gap-1 ${
                       granted
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-slate-100 text-slate-400"
+                        ? "bg-ok-tint text-ok"
+                        : "bg-sunken text-fg-3"
                     }`}
                   >
                     {granted ? (
@@ -126,46 +125,46 @@ export function RolePermissionsMatrixCard({
 
       {/* Desktop Matrix Table */}
       <div className="hidden lg:block overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
-              <th className="py-3 px-4">Capability</th>
-              <th className="py-3 px-3">Category</th>
+        <table className="w-full text-left text-caption">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+              <th className="py-2 px-4">Capability</th>
+              <th className="py-2 px-3">Category</th>
               {ORDERED_ROLES.map((r) => (
-                <th key={r} className="py-3 px-3 text-center">
+                <th key={r} className="py-2 px-3 text-center">
                   {CANONICAL_ROLE_META[r].shortLabel}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="divide-y divide-line">
             {filteredDefs.map((def) => (
               <tr
                 key={def.action}
-                className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                className="h-[52px] hover:bg-sunken transition-colors"
               >
-                <td className="py-3 px-4">
-                  <p className="font-semibold text-[#0D2137] dark:text-white">
+                <td className="py-2 px-4">
+                  <p className="font-semibold text-fg">
                     {def.label}
                   </p>
-                  <p className="text-[11px] text-slate-500">{def.description}</p>
+                  <p className="text-overline text-fg-3">{def.description}</p>
                 </td>
-                <td className="py-3 px-3 text-slate-500 whitespace-nowrap">
+                <td className="py-2 px-3 text-fg-2 whitespace-nowrap">
                   {def.category}
                 </td>
                 {ORDERED_ROLES.map((r) => {
                   const granted = ROLE_DEFAULT_PERMISSIONS[r].has(def.action);
                   return (
-                    <td key={r} className="py-3 px-3 text-center">
+                    <td key={r} className="py-2 px-3 text-center">
                       {granted ? (
                         <CheckCircle2
                           aria-label={`${CANONICAL_ROLE_META[r].label}: Granted`}
-                          className="w-4 h-4 text-emerald-600 mx-auto"
+                          className="w-4 h-4 text-ok mx-auto"
                         />
                       ) : (
                         <X
                           aria-label={`${CANONICAL_ROLE_META[r].label}: Restricted`}
-                          className="w-4 h-4 text-slate-300 mx-auto"
+                          className="w-4 h-4 text-fg-3 mx-auto"
                         />
                       )}
                     </td>

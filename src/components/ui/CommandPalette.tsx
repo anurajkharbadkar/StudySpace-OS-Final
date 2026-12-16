@@ -15,10 +15,12 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  LifeBuoy,
   X,
   ArrowRight,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { Badge } from "./Badge";
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -42,32 +44,18 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   const authReady = isAuthReady !== false;
 
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 50);
+    const timer = setTimeout(() => inputRef.current?.focus(), 30);
     return () => clearTimeout(timer);
   }, []);
-
-  // Global keydown listener for Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   const cleanQuery = query.trim().toLowerCase();
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
 
-  // Search matched students (tenant operators only)
   const matchedStudents =
     authReady && !isPlatformAdmin && cleanQuery
       ? students
@@ -82,7 +70,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
           .slice(0, 4)
       : [];
 
-  // Search matched seats (tenant operators only)
   const matchedSeats =
     authReady && !isPlatformAdmin && cleanQuery
       ? seats
@@ -90,11 +77,10 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
           .slice(0, 4)
       : [];
 
-  // Navigation actions gated by active user permissions
-  const navActions = !authReady
-    ? []
-    : (
-    isPlatformAdmin
+  const navActions = (
+    !authReady
+      ? []
+      : isPlatformAdmin
       ? [
           {
             label: "Platform Console (Tenants & Leads)",
@@ -155,6 +141,27 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible: true,
           },
           {
+            label: "Student Leads & Enquiries",
+            icon: UserPlus,
+            href: "/leads",
+            category: "Navigation",
+            visible: hasUserPermission("LEAD_VIEW"),
+          },
+          {
+            label: "Quick Add Lead (<10s)",
+            icon: UserPlus,
+            href: "/leads?quickAdd=1",
+            category: "Actions",
+            visible: hasUserPermission("LEAD_CREATE"),
+          },
+          {
+            label: "Helpdesk Support Tickets",
+            icon: LifeBuoy,
+            href: "/helpdesk",
+            category: "Navigation",
+            visible: true,
+          },
+          {
             label: "Payments Ledger & Dues",
             icon: CreditCard,
             href: "/payments",
@@ -193,20 +200,62 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
     ? navActions.filter((a) => a.label.toLowerCase().includes(cleanQuery))
     : navActions.slice(0, 6);
 
+  const navigableHrefs = [
+    ...matchedStudents.map((s) => `/students/${encodeURIComponent(s.id)}`),
+    ...matchedSeats.map((seat) => `/seats?seatId=${seat.id}`),
+    ...filteredNavActions.map((a) => a.href),
+  ];
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === "Escape") {
+        onClose();
+      } else if (e.key === "ArrowDown" && navigableHrefs.length > 0) {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % navigableHrefs.length);
+      } else if (e.key === "ArrowUp" && navigableHrefs.length > 0) {
+        e.preventDefault();
+        setActiveIndex(
+          (prev) => (prev - 1 + navigableHrefs.length) % navigableHrefs.length
+        );
+      } else if (e.key === "Enter" && navigableHrefs[activeIndex]) {
+        e.preventDefault();
+        router.push(navigableHrefs[activeIndex]);
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, router, navigableHrefs, activeIndex]);
+
   const handleSelectAction = (href: string) => {
     router.push(href);
     onClose();
   };
 
+  let flatCursor = 0;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#090D16]/60 backdrop-blur-md animate-in fade-in duration-150">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[70] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-navy/50 backdrop-blur-xs"
+    >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick command palette"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
+        className="w-full max-w-[560px] bg-surface text-fg rounded-container elevation-2 border border-line overflow-hidden flex flex-col"
       >
-        {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100 bg-slate-50/50">
-          <Search className="w-5 h-5 text-[#00A896] shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-line bg-surface">
+          <Search className="w-5 h-5 text-accent shrink-0" strokeWidth={1.75} />
           <input
             ref={inputRef}
             type="text"
@@ -215,145 +264,182 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             placeholder={
               isPlatformAdmin
                 ? "Jump to Platform Console or Settings..."
-                : "Type a command, student name, seat (e.g. S-012), or page..."
+                : "Search students, seats (e.g. S-012), or pages..."
             }
-            className="w-full bg-transparent text-sm sm:text-base text-slate-800 placeholder-slate-400 focus:outline-hidden"
+            className="w-full bg-transparent text-base lg:text-sm text-fg placeholder:text-fg-3 focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Results Container */}
         <div className="max-h-[380px] overflow-y-auto p-2 space-y-3">
           {!authReady && (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-caption text-fg-3">
               Loading workspace permissions...
             </div>
           )}
-          {/* Matched Students */}
+
           {matchedStudents.length > 0 && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">
+              <p className="text-overline uppercase tracking-[0.06em] text-fg-3 px-3 py-1">
                 Students
               </p>
               <div className="space-y-0.5">
-                {matchedStudents.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => {
-                      router.push(`/students/${encodeURIComponent(s.id)}`);
-                      onClose();
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-[#E6F7F5]/60 hover:text-[#00877A] group transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#E6F7F5] text-[#00A896] flex items-center justify-center font-bold text-xs">
-                        {s.fullName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-xs sm:text-sm text-slate-800 group-hover:text-[#00877A]">
-                          {s.fullName}
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-                          {s.studentCode} | {s.phone}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 group-hover:bg-[#00A896]/10 group-hover:text-[#00A896]">
-                      {s.activeMembership?.seatCode || "FLEX"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Matched Seats */}
-          {matchedSeats.length > 0 && (
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">
-                Seats & Desks
-              </p>
-              <div className="space-y-0.5">
-                {matchedSeats.map((seat) => (
-                  <button
-                    key={seat.id}
-                    onClick={() => {
-                      router.push(`/seats?seatId=${seat.id}`);
-                      onClose();
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-slate-50 transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Grid3X3 className="w-4 h-4 text-slate-400" />
-                      <span className="font-bold text-xs sm:text-sm text-slate-800">
-                        {seat.seatCode} (Floor {seat.floor})
-                      </span>
-                    </div>
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
-                        seat.status === "AVAILABLE"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : seat.status === "OCCUPIED"
-                          ? "bg-blue-50 text-blue-700"
-                          : "bg-slate-100 text-slate-600"
+                {matchedStudents.map((s) => {
+                  const idx = flatCursor++;
+                  const isHighlighted = idx === activeIndex;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        router.push(`/students/${encodeURIComponent(s.id)}`);
+                        onClose();
+                      }}
+                      className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-control text-left transition-colors cursor-pointer ${
+                        isHighlighted
+                          ? "bg-sunken text-fg"
+                          : "hover:bg-sunken text-fg"
                       }`}
                     >
-                      {seat.status}
-                    </span>
-                  </button>
-                ))}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-sunken text-fg-2 flex items-center justify-center font-semibold text-caption shrink-0">
+                          {s.fullName.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-secondary text-fg truncate">
+                            {s.fullName}
+                          </div>
+                          <div className="text-caption text-fg-3 tabular-nums">
+                            <span className="font-mono">{s.studentCode}</span>{" "}
+                            <span>{s.phone}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <span className="font-mono text-caption px-2 py-0.5 rounded-tag bg-sunken border border-line text-fg-2 shrink-0">
+                        {s.activeMembership?.seatCode || "FLEX"}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Quick Actions & Navigation */}
+          {matchedSeats.length > 0 && (
+            <div>
+              <p className="text-overline uppercase tracking-[0.06em] text-fg-3 px-3 py-1">
+                Seats
+              </p>
+              <div className="space-y-0.5">
+                {matchedSeats.map((seat) => {
+                  const idx = flatCursor++;
+                  const isHighlighted = idx === activeIndex;
+                  return (
+                    <button
+                      key={seat.id}
+                      type="button"
+                      onClick={() => {
+                        router.push(`/seats?seatId=${seat.id}`);
+                        onClose();
+                      }}
+                      className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-control text-left transition-colors cursor-pointer ${
+                        isHighlighted ? "bg-sunken" : "hover:bg-sunken"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Grid3X3
+                          className="w-4 h-4 text-fg-3"
+                          strokeWidth={1.75}
+                        />
+                        <span className="font-semibold text-secondary text-fg">
+                          <span className="font-mono">{seat.seatCode}</span>{" "}
+                          (Floor {seat.floor})
+                        </span>
+                      </div>
+                      <Badge
+                        variant={
+                          seat.status === "AVAILABLE"
+                            ? "available"
+                            : seat.status === "OCCUPIED"
+                            ? "occupied"
+                            : "blocked"
+                        }
+                      >
+                        {seat.status === "AVAILABLE"
+                          ? "Available"
+                          : seat.status === "OCCUPIED"
+                          ? "Occupied"
+                          : "Blocked"}
+                      </Badge>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">
-              Quick Actions & Shortcuts
+            <p className="text-overline uppercase tracking-[0.06em] text-fg-3 px-3 py-1">
+              Pages & Actions
             </p>
             <div className="space-y-0.5">
               {filteredNavActions.map((action) => {
                 const Icon = action.icon;
+                const idx = flatCursor++;
+                const isHighlighted = idx === activeIndex;
                 return (
                   <button
                     key={action.href}
+                    type="button"
                     onClick={() => handleSelectAction(action.href)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-slate-100/80 group transition-colors"
+                    className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-control text-left group transition-colors cursor-pointer ${
+                      isHighlighted ? "bg-sunken" : "hover:bg-sunken"
+                    }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-[#00A896]/10 text-slate-500 group-hover:text-[#00A896] flex items-center justify-center transition-colors">
-                        <Icon className="w-4 h-4" />
+                      <div className="w-7 h-7 rounded-tag bg-sunken text-fg-2 group-hover:text-accent flex items-center justify-center transition-colors">
+                        <Icon className="w-4 h-4" strokeWidth={1.75} />
                       </div>
-                      <span className="text-xs sm:text-sm font-medium text-slate-700 group-hover:text-slate-900">
+                      <span className="text-sm font-medium text-fg">
                         {action.label}
                       </span>
                     </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#00A896] transition-colors" />
+                    <ArrowRight
+                      className="w-4 h-4 text-fg-3 group-hover:text-accent transition-colors"
+                      strokeWidth={1.75}
+                    />
                   </button>
                 );
               })}
-
             </div>
           </div>
         </div>
 
-        {/* Footer Shortcut Hints */}
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="px-4 py-2.5 bg-sunken border-t border-line flex items-center justify-between text-caption text-fg-3">
           <div className="flex items-center gap-3">
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-600 text-[10px]">ESC</kbd> to close</span>
-            <span><kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-600 text-[10px]">↵</kbd> to select</span>
+            <span>
+              <kbd className="px-1.5 py-0.5 rounded-tag bg-surface border border-line font-mono text-overline text-fg-2">
+                Esc
+              </kbd>{" "}
+              to close
+            </span>
+            <span>
+              <kbd className="px-1.5 py-0.5 rounded-tag bg-surface border border-line font-mono text-overline text-fg-2">
+                Enter
+              </kbd>{" "}
+              to open
+            </span>
           </div>
-          <span className="font-medium text-[#00A896]">StudySpace Spotlight</span>
+          <span className="font-medium text-accent">StudySpace</span>
         </div>
       </div>
     </div>
   );
 }
-

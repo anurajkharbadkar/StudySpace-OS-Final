@@ -24,7 +24,7 @@ import {
   type TopbarMenuItem,
 } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
-import { EntityCell, SeatPill } from "@/components/ui/DataTable";
+import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { MobileDetailSheet, type DetailSheetAction } from "@/components/ui/MobileDetailSheet";
 import { useModuleSort } from "@/hooks/useModuleSort";
@@ -36,7 +36,7 @@ import {
 } from "@/lib/domain/sorting";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import {
@@ -637,9 +637,10 @@ export default function MembershipsPage() {
         filterAriaLabel="Filter passes"
         filterValue={statusFilter}
         onFilterChange={(next) =>
-          setStatusFilter((prev) => (prev === next ? "ALL" : next))
+          setStatusFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
         }
         chips={[
+          { value: "ALL", label: "All" },
           {
             value: "NEEDS_ACTION",
             label: "Needs action",
@@ -675,26 +676,26 @@ export default function MembershipsPage() {
       />
 
       <Section variant="list">
-        {/* Mobile & Tablet Clean 3-Data-Point Rows (no per-row buttons; tap row to open Details Sheet) */}
+        {/* Mobile & Tablet Text-Led 2-Line Rows (no avatars on Passes) */}
         <div className="lg:hidden">
           {groupedItems.length === 0 ? (
-            <div className="py-10 text-center text-slate-400 text-xs space-y-3">
-              <p>No memberships matching the current filter.</p>
+            <div className="py-10 px-4 text-center text-fg-3 text-secondary space-y-3">
+              <p>No passes match the current filter.</p>
               {canManageMembership && (
                 <button
                   type="button"
                   onClick={() => setShowCreateSheet(true)}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] text-white font-semibold cursor-pointer"
+                  className={buttonClasses({ variant: "primary", size: "md" })}
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Create First Pass</span>
+                  <Plus className="w-4 h-4" strokeWidth={1.75} />
+                  <span>New pass</span>
                 </button>
               )}
             </div>
           ) : (
             groupedItems.map((group) => (
               <div key={group.key}>
-                <div className="px-4 py-2 bg-[#F8FAFC] dark:bg-slate-800/60 border-y border-[#E2E8F0] dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-[#5E7279] dark:text-slate-400">
+                <div className="px-4 py-2 bg-page border-y border-line text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                   {group.label}
                 </div>
                 {group.items.map((item, idx) => {
@@ -739,7 +740,6 @@ export default function MembershipsPage() {
                     <RecordRow
                       key={item.studentId}
                       showDivider={idx > 0}
-                      avatarText=""
                       title={item.studentName}
                       status={{ tone: statusTone, label: statusLabel }}
                       context={[m.planName, m.shiftName, m.seatCode].filter(Boolean)}
@@ -761,34 +761,34 @@ export default function MembershipsPage() {
           )}
         </div>
 
-        {/* Memberships Table (Desktop) */}
-        <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900">
+        {/* Memberships Table (Desktop — directly on page background) */}
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-[#F8FAFC] dark:bg-slate-950/60 border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] text-[11px] font-semibold uppercase tracking-[0.06em]">
-                <th className="py-3 px-4">Student</th>
-                <th className="py-3 px-4">Plan &amp; Shift</th>
-                <th className="py-3 px-4">Seat</th>
-                <th className="py-3 px-4">Validity Window</th>
-                <th className="py-3 px-4">Fees &amp; Dues</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
+              <tr className="h-10 bg-page sticky top-0 z-20 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
+                <th className="py-2 px-4">Student</th>
+                <th className="py-2 px-4">Plan &amp; Shift</th>
+                <th className="py-2 px-4">Seat</th>
+                <th className="py-2 px-4">Validity Window</th>
+                <th className="py-2 px-4 text-right">Fees &amp; Dues</th>
+                <th className="py-2 px-4">Status</th>
+                <th className="py-2 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+            <tbody>
               {groupedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    No memberships matching the current filter.
+                  <td colSpan={7} className="py-10 text-center text-fg-3 text-secondary">
+                    No passes match the current filter.
                   </td>
                 </tr>
               ) : (
                 groupedItems.map((group) => (
                   <React.Fragment key={group.key}>
-                    <tr className="bg-[#F8FAFC]/90 dark:bg-slate-800/60">
+                    <tr className="bg-page border-b border-line">
                       <td
                         colSpan={7}
-                        className="py-2 px-4 text-[11px] font-bold uppercase tracking-wider text-[#5E7279] dark:text-slate-400"
+                        className="py-2 px-4 text-overline font-semibold uppercase tracking-[0.06em] text-fg-3"
                       >
                         {group.label}
                       </td>
@@ -824,9 +824,9 @@ export default function MembershipsPage() {
                         <tr
                           key={item.studentId}
                           onClick={() => setSelectedMembershipItem(item)}
-                          className="h-[60px] hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
+                          className="h-[52px] border-b border-line hover:bg-sunken transition-colors duration-[120ms] cursor-pointer group"
                         >
-                          <td className="py-2.5 px-4">
+                          <td className="py-2 px-4">
                             <EntityCell
                               title={item.studentName}
                               code={item.studentCode}
@@ -834,26 +834,30 @@ export default function MembershipsPage() {
                             />
                           </td>
 
-                          <td className="py-2.5 px-4">
-                            <p className="font-semibold text-xs text-[#0D2137] dark:text-slate-100">
+                          <td className="py-2 px-4">
+                            <p className="font-medium text-sm text-fg">
                               {m.planName}
                             </p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-caption text-fg-3">
                               {m.shiftName}
                             </p>
                           </td>
 
-                          <td className="py-2.5 px-4">
+                          <td className="py-2 px-4">
                             <SeatPill seatCode={m.seatCode} />
                           </td>
 
-                          <td className="py-2.5 px-4">
-                            <div className="flex items-center gap-1.5 text-xs tabular-nums text-[#0D2137] dark:text-slate-200">
+                          <td className="py-2 px-4">
+                            <div className="flex items-center gap-1.5 text-secondary tabular-nums text-fg-2">
                               <span>{formatShortDate(m.startDate)}</span>
-                              <ArrowRight className="w-3 h-3 text-slate-400" />
+                              <ArrowRight
+                                aria-hidden="true"
+                                className="w-3 h-3 text-fg-3"
+                                strokeWidth={1.75}
+                              />
                               <span
                                 className={
-                                  relEnd.isExpired ? "text-[#B91C1C] font-semibold" : ""
+                                  relEnd.isExpired ? "text-bad font-semibold" : ""
                                 }
                               >
                                 {formatShortDate(m.endDate)}
@@ -861,30 +865,34 @@ export default function MembershipsPage() {
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-4 tabular-nums text-xs">
-                            <p className="font-semibold text-[#0D2137] dark:text-slate-100">
-                              Paid{" "}
+                          <td className="py-2 px-4 text-right tabular-nums text-sm">
+                            <p className="font-semibold text-fg">
                               {formatWholeRupees(
                                 m.paidAmountPaise ?? rupeesToPaise(m.paidAmount)
                               )}
                             </p>
                             {balanceDuePaise > 0 && (
-                              <p className="text-[11px] text-[#B91C1C] font-semibold">
+                              <p className="text-caption text-bad font-medium">
                                 {formatWholeRupees(balanceDuePaise)} due
                               </p>
                             )}
                           </td>
 
-                          <td className="py-2.5 px-4">
+                          <td className="py-2 px-4">
                             <Badge variant={desktopBadgeVariant} dot>
                               {desktopStatusLabel}
                             </Badge>
                           </td>
 
-                          <td className="py-2.5 px-4 text-right">
-                            <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#E6F7F5] text-[#00796B] group-hover:bg-[#D1F2ED] transition-colors">
-                              Manage
-                            </span>
+                          <td className="py-2 px-4 text-right">
+                            <TableActionPill
+                              label="Manage"
+                              showChevron
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedMembershipItem(item);
+                              }}
+                            />
                           </td>
                         </tr>
                       );
@@ -899,12 +907,21 @@ export default function MembershipsPage() {
 
       {/* Pause / Freeze Modal */}
       {pauseModalStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2137]/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between text-[#0D2137]">
+        <div
+          onClick={() => setPauseModalStudent(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 backdrop-blur-xs p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Pause membership for ${pauseModalStudent.studentName}`}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-surface text-fg border border-line rounded-container max-w-[480px] w-full p-5 space-y-4 elevation-2"
+          >
+            <div className="flex items-center justify-between text-fg">
               <div className="flex items-center gap-2">
-                <PauseCircle className="w-5 h-5 text-amber-500" />
-                <h3 className="font-bold text-base">
+                <PauseCircle className="w-5 h-5 text-warn" strokeWidth={1.75} />
+                <h3 className="font-semibold text-base">
                   {isFrontDesk && !isOwner
                     ? `Request Pause for ${pauseModalStudent.studentName}`
                     : `Pause Membership for ${pauseModalStudent.studentName}`}
@@ -914,43 +931,43 @@ export default function MembershipsPage() {
                 type="button"
                 onClick={() => setPauseModalStudent(null)}
                 aria-label="Close"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-secondary text-fg-3">
               Freezing pauses remaining validity days (up to plan pause limit) and extends the end date automatically on resume.
             </p>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Reason for Pause (Required)
+                <label className="block text-secondary font-medium text-fg mb-1.5">
+                  Reason for Pause
                 </label>
                 <input
                   type="text"
                   placeholder="e.g. UPSC Mains exam trip, family emergency"
                   value={pauseReason}
                   onChange={(e) => setPauseReason(e.target.value)}
-                  className="w-full min-h-[44px] px-3 text-base sm:text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                  className="w-full min-h-11 lg:min-h-10 px-3 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-secondary font-medium text-fg mb-1.5">
                     Pause Start Date
                   </label>
                   <input
                     type="date"
                     value={pauseStartDate}
                     onChange={(e) => setPauseStartDate(e.target.value)}
-                    className="w-full min-h-[44px] px-3 text-base sm:text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-secondary font-medium text-fg mb-1.5">
                     Expected Resume Date
                   </label>
                   <input
@@ -958,7 +975,7 @@ export default function MembershipsPage() {
                     value={expectedResumeDate}
                     min={pauseStartDate || undefined}
                     onChange={(e) => setExpectedResumeDate(e.target.value)}
-                    className="w-full min-h-[44px] px-3 text-base sm:text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                   />
                 </div>
               </div>
@@ -968,14 +985,14 @@ export default function MembershipsPage() {
               <button
                 type="button"
                 onClick={() => setPauseModalStudent(null)}
-                className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className={buttonClasses({ variant: "secondary", size: "md" })}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmPause()}
-                className="min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-[#00A896] hover:bg-[#008f80] text-white cursor-pointer"
+                className={buttonClasses({ variant: "primary", size: "md" })}
               >
                 {isFrontDesk && !isOwner ? "Submit Request" : "Confirm Pause"}
               </button>

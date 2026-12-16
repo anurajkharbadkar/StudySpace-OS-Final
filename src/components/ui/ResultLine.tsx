@@ -31,17 +31,14 @@ export function ResultLine<K extends string = string>({
 }: ResultLineProps<K>) {
   return (
     <div
-      className={`min-h-[28px] flex items-center gap-2 text-xs text-[#64748B] dark:text-slate-400 tabular-nums whitespace-nowrap ${className}`}
+      className={`min-h-7 flex items-center gap-2 text-caption text-fg-3 tabular-nums whitespace-nowrap ${className}`}
     >
       <span>
-        <span className="font-semibold text-[#0D2137] dark:text-slate-200">
-          {count}
-        </span>{" "}
-        {noun}
+        <span className="font-semibold text-fg">{count}</span> {noun}
       </span>
       <span
         aria-hidden="true"
-        className="inline-block w-1 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
+        className="inline-block w-[3px] h-[3px] rounded-full bg-line-strong shrink-0"
       />
       <SortControl
         value={sortValue}

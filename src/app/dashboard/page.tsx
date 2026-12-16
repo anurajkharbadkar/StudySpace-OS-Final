@@ -70,30 +70,30 @@ function DashboardSkeleton() {
       aria-busy="true"
       className="space-y-6 animate-pulse motion-reduce:animate-none"
     >
-      <div className="h-8 w-56 rounded-lg bg-slate-200/70" />
+      <div className="h-8 w-56 rounded-control bg-sunken" />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 space-y-6">
-          <div className="h-52 rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
-            <div className="h-4 w-32 bg-slate-200/70 rounded" />
-            <div className="h-12 bg-slate-100 rounded-lg" />
-            <div className="h-12 bg-slate-100 rounded-lg" />
+          <div className="h-52 rounded-container border border-line bg-surface p-4 space-y-3">
+            <div className="h-4 w-32 bg-sunken rounded-tag" />
+            <div className="h-12 bg-sunken rounded-control" />
+            <div className="h-12 bg-sunken rounded-control" />
           </div>
-          <div className="h-36 rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
-            <div className="h-4 w-28 bg-slate-200/70 rounded" />
-            <div className="h-3 w-full bg-slate-100 rounded-full" />
-            <div className="h-4 w-48 bg-slate-100 rounded" />
+          <div className="h-36 rounded-container border border-line bg-surface p-4 space-y-3">
+            <div className="h-4 w-28 bg-sunken rounded-tag" />
+            <div className="h-3 w-full bg-sunken rounded-full" />
+            <div className="h-4 w-48 bg-sunken rounded-tag" />
           </div>
         </div>
         <div className="lg:col-span-7 space-y-6">
-          <div className="h-28 rounded-xl border border-[#E2E8F0] bg-white p-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="h-28 rounded-container border border-line bg-surface p-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="space-y-2">
-                <div className="h-3 w-16 bg-slate-200/70 rounded" />
-                <div className="h-6 w-20 bg-slate-100 rounded" />
+                <div className="h-3 w-16 bg-sunken rounded-tag" />
+                <div className="h-6 w-20 bg-sunken rounded-tag" />
               </div>
             ))}
           </div>
-          <div className="h-44 rounded-xl border border-[#E2E8F0] bg-white p-4" />
+          <div className="h-44 rounded-container border border-line bg-surface p-4" />
         </div>
       </div>
     </div>
@@ -458,19 +458,15 @@ export default function DashboardPage() {
 
   if (!dashboard) {
     return (
-      <div className="p-6 rounded-xl border border-[#FECACA] bg-[#FEF2F2]/60 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-[#7F1D1D]">
+      <div className="p-6 rounded-container border border-line bg-bad-tint flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm text-bad">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{refreshError || "Unable to load dashboard right now."}</span>
         </div>
-        <button
-          type="button"
-          onClick={() => void fetchDashboard()}
-          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-xl bg-[#B91C1C] text-white text-xs font-semibold cursor-pointer"
-        >
+        <Button variant="danger" onClick={() => void fetchDashboard()}>
           <RefreshCw className="w-3.5 h-3.5" />
           Retry
-        </button>
+        </Button>
       </div>
     );
   }
@@ -481,22 +477,22 @@ export default function DashboardPage() {
   const updatedText = formatRelativeAge(fetchedAtMs, clockMs);
 
   const toneTextColor = (tone: "default" | "ok" | "warn" | "bad" | "neutral") => {
-    if (tone === "ok") return "text-[#047857]";
-    if (tone === "warn") return "text-[#B45309]";
-    if (tone === "bad") return "text-[#B91C1C]";
-    if (tone === "neutral") return "text-[#475569]";
-    return "text-[#0D2137]";
+    if (tone === "ok") return "text-ok";
+    if (tone === "warn") return "text-warn";
+    if (tone === "bad") return "text-bad";
+    if (tone === "neutral") return "text-fg-2";
+    return "text-fg";
   };
 
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Block 1: Header */}
-      <header className="flex items-center justify-between gap-3 pb-2 border-b border-[#E2E8F0]">
+      <header className="flex items-center justify-between gap-3 pb-2 border-b border-line">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#0D2137] truncate">
+          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-fg truncate">
             {greeting}
           </h1>
-          <p className="text-xs text-[#64748B] font-mono tabular-nums truncate mt-0.5">
+          <p className="text-caption text-fg-3 tabular-nums truncate mt-0.5">
             {headerDate} | {dashboard.branchName} | {updatedText}
           </p>
         </div>
@@ -506,7 +502,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => void fetchDashboard()}
-              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 text-xs font-semibold text-[#B91C1C] hover:underline cursor-pointer"
+              className="min-h-11 inline-flex items-center gap-1 px-2.5 text-caption font-semibold text-bad hover:underline cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
@@ -519,7 +515,7 @@ export default function DashboardPage() {
                 variant="secondary"
                 onClick={() => setShowQuickActions(true)}
               >
-                <Plus className="w-3.5 h-3.5 text-[#00A896]" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Quick action</span>
               </Button>
             </div>
@@ -535,18 +531,18 @@ export default function DashboardPage() {
           <section
             aria-labelledby="focus-heading"
             aria-live="polite"
-            className="pb-5 border-b border-[#E2E8F0]"
+            className="pb-5 border-b border-line"
           >
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <h2
                   id="focus-heading"
-                  className="text-sm font-bold text-[#0D2137] tracking-tight"
+                  className="text-sm font-semibold text-fg tracking-tight"
                 >
                   Today&apos;s focus
                 </h2>
                 {dashboard.totalFocusCount > 0 && (
-                  <span className="text-[11px] font-mono font-bold text-[#00796B] tabular-nums">
+                  <span className="text-overline font-semibold text-accent tabular-nums">
                     ({dashboard.totalFocusCount})
                   </span>
                 )}
@@ -557,7 +553,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAllFocus(true)}
-                  className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[#00877A] hover:underline px-1 cursor-pointer"
+                  className="min-h-11 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline px-1 cursor-pointer"
                 >
                   <span>See all</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -566,11 +562,11 @@ export default function DashboardPage() {
             </div>
 
             {dashboard.focus.length === 0 ? (
-              <div className="py-5 px-4 rounded-xl border border-[#E2E8F0] bg-white flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-[#047857] shrink-0" />
+              <div className="py-5 px-4 rounded-container border border-line bg-surface flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-ok shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold text-[#0D2137]">All caught up</p>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-sm font-semibold text-fg">All caught up</p>
+                  <p className="text-caption text-fg-3">
                     Nothing urgent needs your attention right now.
                   </p>
                 </div>
@@ -581,32 +577,32 @@ export default function DashboardPage() {
                   const isTopAction = idx === 0;
                   const priorityColor =
                     item.priority === "high"
-                      ? "text-[#B91C1C]"
+                      ? "text-bad"
                       : item.priority === "medium"
-                        ? "text-[#B45309]"
-                        : "text-[#475569]";
+                        ? "text-warn"
+                        : "text-fg-2";
 
                   return (
                     <div
                       key={item.rule}
-                      className={`px-4 py-3.5 flex items-center justify-between gap-3 bg-white ${
-                        idx > 0 ? "border-t border-[#E2E8F0]" : ""
+                      className={`px-4 py-3.5 flex items-center justify-between gap-3 bg-surface ${
+                        idx > 0 ? "border-t border-line" : ""
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`text-[11px] font-bold uppercase tracking-wider ${priorityColor}`}
+                            className={`text-overline font-semibold uppercase tracking-wider ${priorityColor}`}
                           >
                             {item.priority === "high"
                               ? "Needs action"
                               : item.priority}
                           </span>
-                          <span className="text-[11px] font-mono tabular-nums text-[#64748B]">
+                          <span className="text-overline tabular-nums text-fg-3">
                             | {item.count}
                           </span>
                         </div>
-                        <p className="text-sm font-semibold text-[#0D2137] mt-0.5 leading-snug">
+                        <p className="text-sm font-semibold text-fg mt-0.5 leading-snug">
                           {item.message}
                         </p>
                       </div>
@@ -623,7 +619,7 @@ export default function DashboardPage() {
                                   prev === item.rule ? null : item.rule
                                 );
                               }}
-                              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#64748B] hover:bg-[#F8FAFC] cursor-pointer"
+                              className="min-w-11 min-h-11 flex items-center justify-center rounded-control text-fg-3 hover:bg-sunken cursor-pointer"
                             >
                               <MoreHorizontal className="w-4 h-4" />
                             </button>
@@ -631,7 +627,7 @@ export default function DashboardPage() {
                             {openMenuRule === item.rule && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-11 z-30 w-40 rounded-xl border border-[#E2E8F0] bg-white shadow-lg py-1 text-xs"
+                                className="absolute right-0 top-11 z-40 w-40 rounded-control border border-line bg-surface elevation-2 py-1 text-caption"
                               >
                                 <button
                                   type="button"
@@ -642,7 +638,7 @@ export default function DashboardPage() {
                                       item.count
                                     )
                                   }
-                                  className="w-full min-h-[40px] px-3 text-left text-[#0D2137] hover:bg-[#F8FAFC] cursor-pointer"
+                                  className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
                                 >
                                   Snooze 1 day
                                 </button>
@@ -655,7 +651,7 @@ export default function DashboardPage() {
                                       item.count
                                     )
                                   }
-                                  className="w-full min-h-[40px] px-3 text-left text-[#0D2137] hover:bg-[#F8FAFC] cursor-pointer"
+                                  className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
                                 >
                                   Snooze 7 days
                                 </button>
@@ -668,7 +664,7 @@ export default function DashboardPage() {
                                       item.count
                                     )
                                   }
-                                  className="w-full min-h-[40px] px-3 text-left text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+                                  className="w-full min-h-10 px-3 text-left text-bad hover:bg-bad-tint cursor-pointer"
                                 >
                                   Dismiss
                                 </button>
@@ -680,7 +676,6 @@ export default function DashboardPage() {
                         <Button
                           variant={isTopAction ? "primary" : "secondary"}
                           onClick={() => handleRunFocusAction(item)}
-                          className="font-bold"
                         >
                           {item.actionLabel}
                         </Button>
@@ -696,25 +691,25 @@ export default function DashboardPage() {
           <section
             aria-labelledby="live-now-heading"
             aria-live="polite"
-            className="pb-5 border-b border-[#E2E8F0] space-y-3"
+            className="pb-5 border-b border-line space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="live-now-heading"
-                className="text-sm font-bold text-[#0D2137] tracking-tight"
+                className="text-sm font-semibold text-fg tracking-tight"
               >
                 Live now
               </h2>
-              <div className="flex items-center gap-3 text-xs">
+              <div className="flex items-center gap-3 text-caption">
                 <Link
                   href="/attendance"
-                  className="min-h-[44px] inline-flex items-center font-semibold text-[#00877A] hover:underline"
+                  className="min-h-11 inline-flex items-center font-semibold text-accent hover:underline"
                 >
                   Attendance
                 </Link>
                 <Link
                   href="/seats"
-                  className="min-h-[44px] inline-flex items-center font-semibold text-[#0D2137] hover:underline"
+                  className="min-h-11 inline-flex items-center font-semibold text-fg hover:underline"
                 >
                   Seat matrix
                 </Link>
@@ -723,36 +718,36 @@ export default function DashboardPage() {
 
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="text-2xl font-bold font-mono tabular-nums text-[#0D2137]">
+                <p className="text-figure-lg font-semibold tabular-nums text-fg">
                   {dashboard.live.inside}
-                  <span className="text-sm font-normal text-[#64748B] ml-1.5">
+                  <span className="text-sm font-normal text-fg-3 ml-1.5">
                     / {dashboard.live.capacity} inside
                   </span>
                 </p>
                 <div className="flex items-center gap-2">
                   {dashboard.live.overstayCount > 0 && (
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] tabular-nums">
+                    <span className="text-overline font-semibold uppercase tracking-wider text-warn tabular-nums">
                       {dashboard.live.overstayCount} OVERSTAY
                     </span>
                   )}
-                  <span className="text-xs font-mono font-bold text-[#00796B] tabular-nums">
+                  <span className="text-caption font-semibold text-accent tabular-nums">
                     {dashboard.live.occupancyPercent}%
                   </span>
                 </div>
               </div>
 
-              <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+              <div className="h-2 rounded-full bg-sunken overflow-hidden">
                 <div
-                  className="h-full bg-[#00A896] rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                  className="h-full bg-brand rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                   style={{ width: `${dashboard.live.occupancyPercent}%` }}
                 />
               </div>
 
               {dashboard.live.shifts.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-[#5E7279] tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-caption text-fg-2 tabular-nums">
                   {dashboard.live.shifts.map((sh) => (
                     <span key={sh.shiftId}>
-                      <strong className="font-semibold text-[#0D2137]">
+                      <strong className="font-semibold text-fg">
                         {sh.freeSeats}
                       </strong>{" "}
                       free {sh.shiftName.toLowerCase()}
@@ -761,13 +756,13 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-[11px] text-[#64748B] pt-0.5">
-                <span className="font-mono">{updatedText}</span>
+              <div className="flex items-center justify-between text-overline text-fg-3 pt-0.5">
+                <span className="tabular-nums">{updatedText}</span>
                 {refreshError && (
                   <button
                     type="button"
                     onClick={() => void fetchDashboard()}
-                    className="font-semibold text-[#B91C1C] hover:underline cursor-pointer"
+                    className="font-semibold text-bad hover:underline cursor-pointer"
                   >
                     Refresh failed | Retry
                   </button>
@@ -783,29 +778,29 @@ export default function DashboardPage() {
           {dashboard.setupChecklist && (
             <section
               aria-labelledby="setup-heading"
-              className="pb-5 border-b border-[#E2E8F0] space-y-3"
+              className="pb-5 border-b border-line space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2
                     id="setup-heading"
-                    className="text-sm font-bold text-[#0D2137] tracking-tight"
+                    className="text-sm font-semibold text-fg tracking-tight"
                   >
                     Library setup
                   </h2>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-caption text-fg-3">
                     Complete these steps to unlock live metrics and trends.
                   </p>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#00796B] tabular-nums">
+                <span className="text-caption font-semibold text-accent tabular-nums">
                   {dashboard.setupChecklist.completedCount}/
                   {dashboard.setupChecklist.totalCount}
                 </span>
               </div>
 
-              <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+              <div className="h-2 rounded-full bg-sunken overflow-hidden">
                 <div
-                  className="h-full bg-[#00A896] rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                  className="h-full bg-brand rounded-full transition-[width] duration-300 motion-reduce:transition-none"
                   style={{
                     width: `${Math.round(
                       (dashboard.setupChecklist.completedCount /
@@ -821,22 +816,22 @@ export default function DashboardPage() {
                   <Link
                     key={step.id}
                     href={step.href}
-                    className={`min-h-[48px] px-4 py-2.5 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] ${
-                      idx > 0 ? "border-t border-[#E2E8F0]" : ""
+                    className={`min-h-[48px] px-4 py-2.5 flex items-center justify-between gap-3 bg-surface hover:bg-sunken transition-colors ${
+                      idx > 0 ? "border-t border-line" : ""
                     }`}
                   >
                     <span
                       className={`text-sm font-medium ${
                         step.completed
-                          ? "line-through text-[#64748B]"
-                          : "text-[#0D2137] font-semibold"
+                          ? "line-through text-fg-3"
+                          : "text-fg font-semibold"
                       }`}
                     >
                       {step.label}
                     </span>
                     <span
-                      className={`text-[11px] font-bold uppercase tracking-wider ${
-                        step.completed ? "text-[#047857]" : "text-[#00796B]"
+                      className={`text-overline font-semibold uppercase tracking-wider ${
+                        step.completed ? "text-ok" : "text-accent"
                       }`}
                     >
                       {step.completed ? "Done" : "Start"}
@@ -851,12 +846,12 @@ export default function DashboardPage() {
           {dashboard.tiles && dashboard.tiles.length > 0 && (
             <section
               aria-labelledby="key-numbers-heading"
-              className="pb-5 border-b border-[#E2E8F0] space-y-3"
+              className="pb-5 border-b border-line space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2
                   id="key-numbers-heading"
-                  className="text-sm font-bold text-[#0D2137] tracking-tight"
+                  className="text-sm font-semibold text-fg tracking-tight"
                 >
                   Key numbers
                 </h2>
@@ -865,17 +860,17 @@ export default function DashboardPage() {
                   <div
                     role="group"
                     aria-label="Date range"
-                    className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-xs"
+                    className="inline-flex items-center rounded-control border border-line bg-sunken p-0.5 text-caption"
                   >
                     {(["today", "7d", "30d"] as const).map((r) => (
                       <button
                         key={r}
                         type="button"
                         onClick={() => void handleRangeChange(r)}
-                        className={`min-h-[32px] px-2.5 rounded-md font-semibold uppercase tracking-wider text-[11px] cursor-pointer ${
+                        className={`min-h-8 px-2.5 rounded-tag font-semibold uppercase tracking-wider text-overline transition-colors cursor-pointer ${
                           dashboard.range === r
-                            ? "bg-white text-[#0D2137] shadow-2xs"
-                            : "text-[#64748B] hover:text-[#0D2137]"
+                            ? "bg-surface text-fg"
+                            : "text-fg-3 hover:text-fg"
                         }`}
                       >
                         {r}
@@ -889,7 +884,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setShowCustomizeTiles(true)}
                         aria-label="Customize key numbers tiles"
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#475569] cursor-pointer"
+                        className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-control border border-line bg-surface hover:bg-sunken text-fg-2 cursor-pointer"
                       >
                         <SlidersHorizontal className="w-4 h-4" />
                       </button>
@@ -898,7 +893,7 @@ export default function DashboardPage() {
               </div>
 
               <Section variant="bleed">
-                <div className="grid grid-cols-2 divide-x divide-y divide-[#E2E8F0]">
+                <div className="grid grid-cols-2 divide-x divide-y divide-line">
                   {dashboard.tiles.map((tile) => {
                     const displayValue =
                       tile.kind === "money"
@@ -910,19 +905,19 @@ export default function DashboardPage() {
                       <Link
                         key={tile.id}
                         href={tile.link}
-                        className="px-4 py-3.5 bg-white hover:bg-[#F8FAFC] transition-colors flex flex-col justify-between gap-1 min-w-0"
+                        className="px-4 py-3.5 bg-surface hover:bg-sunken transition-colors flex flex-col justify-between gap-1 min-w-0"
                       >
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] truncate">
+                        <span className="text-overline font-semibold uppercase tracking-wider text-fg-3 truncate">
                           {tile.label}
                         </span>
                         <span
-                          className={`text-xl font-bold font-mono tabular-nums tracking-tight truncate ${toneTextColor(
+                          className={`text-figure-lg font-semibold tabular-nums tracking-tight truncate ${toneTextColor(
                             tile.tone
                           )}`}
                         >
                           {displayValue}
                         </span>
-                        <span className="text-[11px] text-[#64748B] truncate">
+                        <span className="text-overline text-fg-3 truncate">
                           {tile.subLabel}
                         </span>
                       </Link>
@@ -946,18 +941,18 @@ export default function DashboardPage() {
             dashboard.monthEndSummary) && (
             <section
               aria-labelledby="upcoming-heading"
-              className="pb-5 border-b border-[#E2E8F0] space-y-3"
+              className="pb-5 border-b border-line space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="upcoming-heading"
-                  className="text-sm font-bold text-[#0D2137] tracking-tight"
+                  className="text-sm font-semibold text-fg tracking-tight"
                 >
                   Upcoming
                 </h2>
                 <Link
                   href="/memberships?filter=expiring"
-                  className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[#00877A] hover:underline"
+                  className="min-h-11 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
                 >
                   <span>Passes</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -965,21 +960,21 @@ export default function DashboardPage() {
               </div>
 
               {dashboard.monthEndSummary && (
-                <div className="border-y border-[#E2E8F0] py-3 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold uppercase tracking-wider text-[#0D2137]">
+                <div className="border-y border-line py-3 space-y-2">
+                  <div className="flex items-center justify-between text-caption">
+                    <span className="font-semibold uppercase tracking-wider text-fg">
                       Month-end summary ({dashboard.monthEndSummary.monthLabel})
                     </span>
-                    <span className="font-mono tabular-nums font-bold text-[#047857]">
+                    <span className="tabular-nums font-semibold text-ok">
                       Collected{" "}
                       {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-caption tabular-nums">
                     {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
-                      <div key={b} className="text-[#5E7279]">
-                        <span className="uppercase font-bold text-[11px]">{b}: </span>
-                        <span className="font-mono font-semibold text-[#0D2137]">
+                      <div key={b} className="text-fg-2">
+                        <span className="uppercase font-semibold text-overline">{b}: </span>
+                        <span className="font-semibold text-fg">
                           {formatPaise(
                             dashboard.monthEndSummary!.standardBuckets[b].totalPaise
                           )}
@@ -996,15 +991,15 @@ export default function DashboardPage() {
                     <Link
                       key={item.id}
                       href={item.link}
-                      className={`min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] ${
-                        idx > 0 ? "border-t border-[#E2E8F0]" : ""
+                      className={`min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken transition-colors ${
+                        idx > 0 ? "border-t border-line" : ""
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#0D2137] truncate">
+                        <p className="text-sm font-semibold text-fg truncate">
                           {item.title}
                         </p>
-                        <p className="text-xs text-[#5E7279] truncate mt-0.5">
+                        <p className="text-caption text-fg-2 truncate mt-0.5">
                           {item.subtitle}
                           {typeof item.duePaise === "number" && item.duePaise > 0
                             ? ` | Due ${formatPaise(item.duePaise)}`
@@ -1012,7 +1007,7 @@ export default function DashboardPage() {
                         </p>
                       </div>
                       <span
-                        className={`text-[11px] font-bold uppercase tracking-wider shrink-0 ${toneTextColor(
+                        className={`text-overline font-semibold uppercase tracking-wider shrink-0 ${toneTextColor(
                           item.tone
                         )}`}
                       >
@@ -1031,13 +1026,13 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="activity-heading"
-                  className="text-sm font-bold text-[#0D2137] tracking-tight"
+                  className="text-sm font-semibold text-fg tracking-tight"
                 >
                   Recent activity
                 </h2>
                 <Link
                   href="/payments"
-                  className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[#00877A] hover:underline"
+                  className="min-h-11 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
                 >
                   <span>Full log</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1049,15 +1044,15 @@ export default function DashboardPage() {
                   <Link
                     key={act.id}
                     href={act.link}
-                    className={`min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] ${
-                      idx > 0 ? "border-t border-[#E2E8F0]" : ""
+                    className={`min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken transition-colors ${
+                      idx > 0 ? "border-t border-line" : ""
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0D2137] truncate">
+                      <p className="text-sm font-semibold text-fg truncate">
                         {act.title}
                       </p>
-                      <p className="text-xs text-[#5E7279] truncate mt-0.5">
+                      <p className="text-caption text-fg-2 truncate mt-0.5">
                         {act.context}
                         {typeof act.amountPaise === "number"
                           ? ` | ${formatPaise(act.amountPaise)}`
@@ -1065,7 +1060,7 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <span
-                      className={`text-[11px] font-bold uppercase tracking-wider shrink-0 ${toneTextColor(
+                      className={`text-overline font-semibold uppercase tracking-wider shrink-0 ${toneTextColor(
                         act.tone
                       )}`}
                     >

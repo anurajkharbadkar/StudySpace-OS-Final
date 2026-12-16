@@ -75,6 +75,7 @@ model Tenant {
   ownerPinHash       String?
   trialEndsAt        String?
   activeSubscription Boolean  @default(true)
+  leadsConfigJson    String   @default("{}")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -99,6 +100,9 @@ model Tenant {
   activeSessions     ActiveSession[]
   dailySummaries     DailyBranchSummary[]
   focusEvents        FocusEvent[]
+  studentLeads       StudentLead[]
+  leadActivities     LeadActivity[]
+  leadTasks          LeadTask[]
 }
 
 model User {
@@ -247,6 +251,8 @@ model Student {
   guardianPhone        String?
   isMinor              Boolean  @default(false)
   notes                String   @default("")
+  leadId               String?
+  acquisitionSource    String?
   depositPaise         Int      @default(0)
   activeMembershipJson String?
   pastMembershipsJson  String   @default("[]")
@@ -471,6 +477,7 @@ model WaitlistEntry {
   status           String   @default("WAITING")
   notes            String   @default("")
   offeredAt        String?
+  leadId           String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -649,4 +656,113 @@ model FocusEvent {
   @@index([tenantId])
   @@index([tenantId, branchId])
   @@index([tenantId, userId, createdAt])
+}
+
+model StudentLead {
+  id                   String   @id
+  tenantId             String
+  branchId             String?
+  leadCode             String
+  fullName             String
+  phone                String
+  rawPhone             String   @default("")
+  altPhone             String?
+  email                String?
+  stage                String   @default("new")
+  outcome              String   @default("OPEN")
+  lostReason           String?
+  source               String   @default("walk_in")
+  sourceCampaign       String?
+  referrerStudentId    String?
+  priority             String   @default("WARM")
+  score                Int      @default(50)
+  preferredShiftId     String?
+  preferredShiftName   String?
+  preferredSeatType    String?
+  preferredZone        String?
+  preferredPlanId      String?
+  examGoal             String?
+  expectedJoinDate     String?
+  budgetPaise          Int?
+  assignedStaffId      String?
+  assignedStaffName    String?
+  nextActionType       String?
+  nextActionAt         String?
+  lastContactedAt      String?
+  visitScheduledAt     String?
+  visitedAt            String?
+  seatHoldId           String?
+  waitlistEntryId      String?
+  convertedStudentId   String?
+  convertedAt          String?
+  notes                String   @default("")
+  customFieldsJson     String   @default("{}")
+  whatsappOptIn        Boolean  @default(true)
+  consentGivenAt       String?
+  privacyNoticeVersion String?
+  isMinorSuspected     Boolean  @default(false)
+  guardianPhone        String?
+  isArchived           Boolean  @default(false)
+  archivedAt           String?
+  createdByUserId      String?
+  createdByName        String   @default("")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  activities LeadActivity[]
+  tasks      LeadTask[]
+
+  @@unique([tenantId, leadCode])
+  @@index([tenantId, isArchived])
+  @@index([tenantId, branchId])
+  @@index([tenantId, phone])
+  @@index([tenantId, outcome, stage])
+  @@index([tenantId, assignedStaffId])
+  @@index([tenantId, nextActionAt])
+}
+
+model LeadActivity {
+  id           String   @id
+  tenantId     String
+  branchId     String?
+  leadId       String
+  type         String
+  outcome      String?
+  summary      String
+  metadataJson String   @default("{}")
+  actorUserId  String?
+  actorName    String   @default("")
+  createdAt    DateTime @default(now())
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   StudentLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, leadId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model LeadTask {
+  id                String   @id
+  tenantId          String
+  branchId          String?
+  leadId            String
+  title             String
+  kind              String   @default("CALL")
+  dueAt             String
+  assignedStaffId   String?
+  assignedStaffName String?
+  status            String   @default("OPEN")
+  completedAt       String?
+  completedBy       String?
+  notes             String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   StudentLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, dueAt])
+  @@index([tenantId, leadId])
+  @@index([tenantId, assignedStaffId, status])
 }

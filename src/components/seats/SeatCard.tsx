@@ -102,29 +102,29 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   );
 
   let heatStyles =
-    "bg-white border-[#22C55E] text-[#16A34A] hover:bg-[#F0FDF4]";
+    "bg-surface border-line-strong text-fg hover:border-accent hover:bg-accent-soft";
   let statusText = "Vacant";
 
   if (isSelected) {
-    heatStyles = "bg-[#16A34A] border-[#16A34A] text-white";
+    heatStyles = "bg-accent border-accent text-on-accent ring-2 ring-accent ring-offset-1";
     statusText = isOccupied
       ? `Occupied (${seat.currentStudentName || "Selected"})`
       : "Selected";
   } else if (isOccupied) {
     heatStyles =
-      "bg-[#E2E8F0] border-[#CBD5E1] text-[#475569] hover:bg-[#CBD5E1] dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200";
+      "bg-info-tint border-info/30 text-info hover:brightness-95";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";
   } else if (isExpiring) {
     heatStyles =
-      "bg-[#FEF3C7] border-[#F59E0B] text-[#B45309] hover:bg-[#FDE68A]";
+      "bg-warn-tint border-warn/30 text-warn hover:brightness-95";
     statusText = seat.currentStudentName
       ? `Expiring (${seat.currentStudentName})`
       : "Expiring";
   } else if (isBlocked) {
     heatStyles =
-      "bg-[#F1F5F9] border-[#CBD5E1] text-[#64748B] dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400";
+      "bg-neutral-tint border-line-strong text-fg-3";
     statusText = seat.blockedReason
       ? `Blocked (${seat.blockedReason})`
       : "Blocked";
@@ -143,7 +143,15 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
       title={`${seat.seatCode} | ${seat.type} | ${zoneName} | ${statusText}`}
       onClick={() => onClick(seat)}
-      className={`relative w-8 h-8 rounded-[4px] border ${borderStyle} flex items-center justify-center text-[11px] font-medium tabular-nums transition-colors cursor-pointer after:content-[''] after:absolute after:-inset-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${heatStyles}`}
+      style={
+        isBlocked && !isSelected
+          ? {
+              backgroundImage:
+                "repeating-linear-gradient(-45deg, transparent, transparent 4px, var(--border) 4px, var(--border) 5px)",
+            }
+          : undefined
+      }
+      className={`relative w-11 h-11 rounded-control border ${borderStyle} flex items-center justify-center text-caption font-semibold tabular-nums transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${heatStyles}`}
     >
       <span className="leading-none">{displayNum}</span>
     </button>

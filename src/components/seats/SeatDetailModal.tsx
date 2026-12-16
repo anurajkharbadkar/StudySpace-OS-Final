@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Seat, Shift, Student } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { getSeatZoneAndAmenities } from "./SeatCard";
 import {
@@ -136,19 +137,17 @@ export function SeatDetailModal({
     >
       <div className="space-y-5">
         {/* Status Summary Header */}
-        <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 flex items-center justify-between gap-3">
+        <div className="p-4 rounded-control bg-sunken border border-line flex items-center justify-between gap-3">
           <div>
-            <span className="text-[11px] text-[#5E7279] dark:text-slate-400 uppercase font-semibold tracking-wider">
+            <span className="text-overline text-fg-3 uppercase font-semibold tracking-wider">
               Desk Status
             </span>
             <div className="flex items-center gap-2 mt-0.5">
-              <p className="text-base font-bold text-[#0D2137] dark:text-slate-100">
+              <p className="text-base font-semibold text-fg">
                 {STATUS_LABELS[seat.status]}
               </p>
               {isLiveCheckedIn && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">
-                  In hall now
-                </span>
+                <Badge variant="active">In hall now</Badge>
               )}
             </div>
           </div>
@@ -169,19 +168,19 @@ export function SeatDetailModal({
         </div>
 
         {/* Shift Details */}
-        <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2 text-xs">
+        <div className="p-3.5 rounded-control border border-line bg-surface space-y-2 text-caption">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#64748B] dark:text-slate-400 flex items-center gap-1.5 font-medium">
-              <Clock className="w-3.5 h-3.5 text-[#00A896]" />
+            <span className="text-fg-3 flex items-center gap-1.5 font-medium">
+              <Clock className="w-3.5 h-3.5 text-accent" />
               Viewing Shift
             </span>
-            <span className="font-bold text-[#0D2137] dark:text-slate-100">
+            <span className="font-semibold text-fg">
               {shift.name}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[#475569] dark:text-slate-300">
+          <div className="flex items-center justify-between gap-2 text-fg-2">
             <span>Shift Hours</span>
-            <span className="font-mono tabular-nums font-semibold">
+            <span className="tabular-nums font-semibold text-fg">
               {shift.startTime} – {shift.endTime}
             </span>
           </div>
@@ -189,51 +188,51 @@ export function SeatDetailModal({
 
         {/* Station Amenities */}
         <div className="space-y-2">
-          <h4 className="text-[11px] font-semibold text-[#5E7279] dark:text-slate-400 uppercase tracking-wider">
+          <h4 className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
             Desk Amenities
           </h4>
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-2 gap-2 text-caption">
             <div
-              className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+              className={`p-2.5 rounded-control border flex items-center gap-2 ${
                 hasPowerSocket
-                  ? "bg-amber-50/70 border-amber-200 text-amber-900"
-                  : "bg-slate-50 border-slate-200 text-slate-400"
+                  ? "bg-sunken border-line text-fg"
+                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
               }`}
             >
-              <Zap className="w-4 h-4 text-amber-600 shrink-0" />
+              <Zap className={`w-4 h-4 shrink-0 ${hasPowerSocket ? "text-warn" : "text-fg-3"}`} />
               <span className="font-medium">Power Socket</span>
             </div>
 
             <div
-              className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+              className={`p-2.5 rounded-control border flex items-center gap-2 ${
                 hasDeskLamp
-                  ? "bg-blue-50/70 border-blue-200 text-blue-900"
-                  : "bg-slate-50 border-slate-200 text-slate-400"
+                  ? "bg-sunken border-line text-fg"
+                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
               }`}
             >
-              <Lamp className="w-4 h-4 text-blue-600 shrink-0" />
+              <Lamp className={`w-4 h-4 shrink-0 ${hasDeskLamp ? "text-info" : "text-fg-3"}`} />
               <span className="font-medium">Desk Lamp</span>
             </div>
 
             <div
-              className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+              className={`p-2.5 rounded-control border flex items-center gap-2 ${
                 hasErgonomicChair
-                  ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
-                  : "bg-slate-50 border-slate-200 text-slate-400"
+                  ? "bg-sunken border-line text-fg"
+                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
               }`}
             >
-              <Armchair className="w-4 h-4 text-emerald-600 shrink-0" />
+              <Armchair className={`w-4 h-4 shrink-0 ${hasErgonomicChair ? "text-ok" : "text-fg-3"}`} />
               <span className="font-medium">Ergonomic Chair</span>
             </div>
 
             <div
-              className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+              className={`p-2.5 rounded-control border flex items-center gap-2 ${
                 hasLockerAttached
-                  ? "bg-purple-50/70 border-purple-200 text-purple-900"
-                  : "bg-slate-50 border-slate-200 text-slate-400"
+                  ? "bg-sunken border-line text-fg"
+                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
               }`}
             >
-              <Archive className="w-4 h-4 text-purple-600 shrink-0" />
+              <Archive className={`w-4 h-4 shrink-0 ${hasLockerAttached ? "text-accent" : "text-fg-3"}`} />
               <span className="font-medium">Attached Locker</span>
             </div>
           </div>
@@ -242,36 +241,36 @@ export function SeatDetailModal({
         {/* Occupant Information if Occupied or Expiring */}
         {(isOccupied || isExpiring) && studentName ? (
           <div className="space-y-4">
-            <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-800 space-y-3 bg-white dark:bg-slate-900">
+            <div className="p-4 rounded-container border border-line space-y-3 bg-surface">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-[#E6F7F5] text-[#008F80] font-bold text-sm flex items-center justify-center shrink-0 border border-[#99E2D8]">
+                <div className="w-11 h-11 rounded-full bg-sunken text-fg-2 font-semibold text-sm flex items-center justify-center shrink-0">
                   {studentName.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-base font-bold text-[#0D2137] dark:text-slate-100 truncate">
+                  <h4 className="text-base font-semibold text-fg truncate">
                     {studentName}
                   </h4>
-                  <p className="text-xs text-[#64748B] dark:text-slate-400 flex items-center gap-1 font-mono tabular-nums">
+                  <p className="text-caption text-fg-3 flex items-center gap-1 tabular-nums">
                     <Phone className="w-3 h-3 shrink-0" />
                     {studentPhone || "Not provided"}
                   </p>
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-[#F1F5F9] dark:border-slate-800 text-xs space-y-2">
+              <div className="pt-2.5 border-t border-line text-caption space-y-2">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#64748B] dark:text-slate-400">
+                  <span className="text-fg-3">
                     Membership Plan
                   </span>
-                  <span className="font-semibold text-[#0D2137] dark:text-slate-100">
+                  <span className="font-semibold text-fg">
                     {planName}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#64748B] dark:text-slate-400">
+                  <span className="text-fg-3">
                     Valid Until
                   </span>
-                  <span className="font-semibold text-[#0D2137] dark:text-slate-100 tabular-nums">
+                  <span className="font-semibold text-fg tabular-nums">
                     {seat.expiryDate
                       ? `${formatShortDate(seat.expiryDate)} (${
                           formatRelativeMembershipEnd(seat.expiryDate).summaryText
@@ -280,12 +279,12 @@ export function SeatDetailModal({
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#64748B] dark:text-slate-400">
+                  <span className="text-fg-3">
                     Outstanding Balance
                   </span>
                   <span
-                    className={`font-bold font-mono tabular-nums ${
-                      seat.balanceDue ? "text-[#B91C1C]" : "text-[#13633F]"
+                    className={`font-semibold tabular-nums ${
+                      seat.balanceDue ? "text-bad" : "text-ok"
                     }`}
                   >
                     {seat.balanceDuePaise !== undefined
@@ -298,20 +297,24 @@ export function SeatDetailModal({
                 <Link
                   href={`/students/${encodeURIComponent(seat.currentStudentId)}`}
                   onClick={onClose}
-                  className="mt-3 inline-flex items-center justify-center w-full min-h-[40px] px-3 rounded-xl bg-[#E6F7F5] hover:bg-[#D1F2ED] text-[#00796B] text-xs font-semibold transition-colors"
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "md",
+                    className: "mt-3 w-full",
+                  })}
                 >
-                  Open Student Profile →
+                  Open Student Profile
                 </Link>
               )}
             </div>
 
             {/* Attendance Snapshot */}
             <div>
-              <h4 className="text-[11px] font-semibold text-[#5E7279] dark:text-slate-400 uppercase tracking-wider mb-2">
+              <h4 className="text-overline font-semibold text-fg-3 uppercase tracking-wider mb-2">
                 Past 7 Days Presence
               </h4>
-              <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0] dark:border-slate-700">
-                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] text-[#64748B] dark:text-slate-400 font-mono tabular-nums mb-1.5">
+              <div className="p-3 rounded-control bg-sunken border border-line">
+                <div className="grid grid-cols-7 gap-1.5 text-center text-overline text-fg-3 tabular-nums mb-1.5">
                   {last7Days.map((day) => (
                     <span key={day.iso}>{day.label}</span>
                   ))}
@@ -321,21 +324,21 @@ export function SeatDetailModal({
                     <div
                       key={day.iso}
                       title={day.iso}
-                      className={`h-7 rounded-md flex items-center justify-center text-xs font-bold ${
+                      className={`h-7 rounded-tag flex items-center justify-center text-caption font-semibold ${
                         day.attended
-                          ? "bg-[#10B981] text-white"
-                          : "bg-[#E2E8F0] dark:bg-slate-700 text-[#94A3B8]"
+                          ? "bg-ok-dot text-white"
+                          : "bg-surface border border-line text-fg-3"
                       }`}
                     >
                       {day.attended ? (
                         <Check className="w-3.5 h-3.5 text-white" />
                       ) : (
-                        <Minus className="w-3.5 h-3.5 text-[#94A3B8]" />
+                        <Minus className="w-3.5 h-3.5 text-fg-3" />
                       )}
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-[#475569] dark:text-slate-300 mt-2 font-medium font-mono tabular-nums">
+                <p className="text-caption text-fg-2 mt-2 font-medium tabular-nums">
                   {presentDaysCount} / 7 days present ({attendancePercent}% attendance)
                 </p>
               </div>
@@ -343,65 +346,66 @@ export function SeatDetailModal({
 
             {/* Occupied Actions */}
             {(canAllocateSeat || canEditLayout) && (
-              <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+              <div className="space-y-2 pt-2 border-t border-line">
                 {canAllocateSeat && (
-                  <button
-                    type="button"
+                  <Button
                     data-testid="reassign-seat-action-btn"
                     onClick={onOpenReassign}
-                    className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    size="lg"
+                    className="w-full"
                   >
-                    <ArrowRightLeft className="w-4 h-4 text-white" />
+                    <ArrowRightLeft className="w-4 h-4" />
                     Reassign Student to Another Seat
-                  </button>
+                  </Button>
                 )}
 
                 {canEditLayout && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
                     onClick={onOpenMaintenance}
-                    className="w-full min-h-[44px] py-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-[#0D2137] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    size="lg"
+                    className="w-full"
                   >
-                    <Wrench className="w-4 h-4 text-[#64748B]" />
+                    <Wrench className="w-4 h-4 text-fg-3" />
                     Hold / Block for Maintenance
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
           </div>
         ) : isBlocked ? (
           /* Maintenance Blocked View */
-          <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 space-y-4">
-            <div className="flex items-center gap-2 text-[#0D2137] dark:text-slate-100 text-xs font-bold">
-              <Lock className="w-4 h-4 text-[#64748B]" />
+          <div className="p-4 rounded-container bg-sunken border border-line space-y-4">
+            <div className="flex items-center gap-2 text-fg text-caption font-semibold">
+              <Lock className="w-4 h-4 text-fg-3" />
               <span>Blocked from Student Admissions</span>
             </div>
             <div className="space-y-1">
-              <span className="text-[11px] font-semibold text-[#5E7279] uppercase">
+              <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
                 Maintenance Reason
               </span>
-              <p className="text-xs text-[#0D2137] dark:text-slate-200 bg-white dark:bg-slate-900 p-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 font-medium">
+              <p className="text-caption text-fg bg-surface p-3 rounded-control border border-line font-medium">
                 {seat.blockedReason || "Maintenance & repair work in progress."}
               </p>
             </div>
             {canEditLayout && (
-              <button
-                type="button"
+              <Button
                 data-testid="unblock-seat-action-btn"
                 onClick={onOpenMaintenance}
-                className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                size="lg"
+                className="w-full"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Release / Unblock Seat for Assignment
-              </button>
+              </Button>
             )}
           </div>
         ) : (
           /* Vacant / Available View */
           <div className="space-y-3">
-            <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 space-y-1">
-              <p className="font-bold text-sm">Desk is Vacant</p>
-              <p>
+            <div className="p-4 rounded-container bg-ok-tint border border-line text-caption text-ok space-y-1">
+              <p className="font-semibold text-sm">Desk is Vacant</p>
+              <p className="text-fg-2">
                 Ready for assignment in {shift.name} ({shift.startTime} –{" "}
                 {shift.endTime}).
               </p>
@@ -412,23 +416,28 @@ export function SeatDetailModal({
                 href={`/admissions/new?preselectSeat=${encodeURIComponent(
                   seat.id
                 )}&preselectShift=${encodeURIComponent(shift.id)}`}
-                className="w-full min-h-[44px] py-3 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className={buttonClasses({
+                  variant: "primary",
+                  size: "lg",
+                  className: "w-full",
+                })}
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Admit Student to Seat {seat.seatCode}
+                Admit Student to Seat <span className="font-mono">{seat.seatCode}</span>
               </Link>
             )}
 
             {canEditLayout && (
-              <button
-                type="button"
+              <Button
                 data-testid="block-seat-action-btn"
+                variant="secondary"
                 onClick={onOpenMaintenance}
-                className="w-full min-h-[44px] py-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-[#0D2137] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                size="lg"
+                className="w-full"
               >
-                <Wrench className="w-4 h-4 text-[#64748B]" />
+                <Wrench className="w-4 h-4 text-fg-3" />
                 Hold / Block for Maintenance
-              </button>
+              </Button>
             )}
           </div>
         )}

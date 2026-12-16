@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { buttonClasses } from "@/components/ui/Button";
 import type { MembershipPlan } from "@/types";
 
 interface ShowcasePayload {
@@ -43,18 +44,18 @@ export default function PublicBranchShowcasePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] p-4 max-w-2xl mx-auto">
-        <div className="h-44 rounded-2xl bg-slate-200 animate-pulse" />
+      <div className="min-h-screen bg-page p-4 max-w-2xl mx-auto">
+        <div className="h-44 rounded-container bg-sunken animate-pulse" />
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 text-center space-y-3">
-          <h1 className="text-base font-bold text-[#0D2137]">Branch Showcase Unavailable</h1>
-          <Link href="/" className="inline-block text-xs font-semibold text-[#008F80]">
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
+        <div className="bg-surface rounded-container border border-line p-6 text-center space-y-3">
+          <h1 className="text-section font-semibold text-fg">Branch Showcase Unavailable</h1>
+          <Link href="/" className={buttonClasses({ variant: "link", size: "md" })}>
             Return Home
           </Link>
         </div>
@@ -63,42 +64,42 @@ export default function PublicBranchShowcasePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] py-8 px-4">
+    <div className="min-h-screen bg-page py-8 px-4">
       <div className="max-w-2xl mx-auto space-y-5">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3">
-          <span className="inline-block text-[11px] font-mono font-bold text-[#008F80] bg-[#E6F7F5] px-2.5 py-0.5 rounded-full">
+        <div className="bg-surface rounded-container border border-line p-6 space-y-3">
+          <span className="inline-flex items-center px-2.5 h-5.5 rounded-pill text-overline font-mono font-semibold text-accent bg-accent-soft">
             {data.branch.code}
           </span>
-          <h1 className="text-xl font-bold text-[#0D2137]">
+          <h1 className="text-page-title font-semibold text-fg">
             {data.libraryName} - {data.branch.name}
           </h1>
-          {data.branch.address && <p className="text-xs text-slate-600">{data.branch.address}</p>}
-          <p className="text-xs font-mono text-emerald-700 font-semibold">
+          {data.branch.address && <p className="text-secondary text-fg-2">{data.branch.address}</p>}
+          <p className="text-secondary tabular-nums text-ok font-semibold">
             {data.branch.availableSeats} of {data.branch.totalSeats} study seats currently available
           </p>
           <div className="pt-2">
             <Link
               href={`/join/${encodeURIComponent(data.branch.code)}`}
-              className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold"
+              className={buttonClasses({ variant: "primary", size: "lg" })}
             >
               Join This Branch
             </Link>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3">
-          <h2 className="text-sm font-bold text-[#0D2137]">Available Study Plans</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="bg-surface rounded-container border border-line p-6 space-y-3">
+          <h2 className="text-section font-semibold text-fg">Available Study Plans</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-secondary">
             {data.plans.map((p) => (
               <div
                 key={p.id}
-                className="p-3.5 rounded-xl border border-slate-200 flex justify-between items-center"
+                className="p-3.5 rounded-container border border-line bg-surface flex justify-between items-center"
               >
                 <div>
-                  <div className="font-bold text-[#0D2137]">{p.name}</div>
-                  <div className="text-slate-500 font-mono">{p.durationDays} Days</div>
+                  <div className="font-semibold text-fg">{p.name}</div>
+                  <div className="text-fg-2 tabular-nums">{p.durationDays} Days</div>
                 </div>
-                <div className="font-mono font-bold text-[#008F80]">
+                <div className="tabular-nums font-semibold text-accent">
                   {formatPaise(p.basePricePaise ?? rupeesToPaise(p.basePrice))}
                 </div>
               </div>

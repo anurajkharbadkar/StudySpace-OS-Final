@@ -17,9 +17,9 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
-import { EntityCell, SeatPill } from "@/components/ui/DataTable";
+import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
@@ -323,10 +323,10 @@ export default function AttendanceTerminalPage() {
       {(hydrationError || attendanceError) && (
         <div
           role="alert"
-          className="py-2 flex items-center justify-between gap-3 text-xs text-[#B91C1C]"
+          className="py-2 flex items-center justify-between gap-3 text-secondary text-bad"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{hydrationError || attendanceError}</span>
           </div>
           <button
@@ -335,9 +335,9 @@ export default function AttendanceTerminalPage() {
               void retryHydration();
               void refreshAttendance();
             }}
-            className="inline-flex items-center gap-1 font-semibold underline cursor-pointer shrink-0"
+            className={buttonClasses({ variant: "link", size: "sm" })}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
             Retry
           </button>
         </div>
@@ -390,9 +390,9 @@ export default function AttendanceTerminalPage() {
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              className="px-2.5 py-1 rounded-md bg-[#E6F7F5] hover:bg-[#99E2D8]/40 text-[#00877A] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#99E2D8]"
+              className={buttonClasses({ variant: "link", size: "sm" })}
             >
-              <QrCode className="w-3.5 h-3.5" />
+              <QrCode className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>Scan QR</span>
             </button>
           ) : undefined
@@ -400,9 +400,10 @@ export default function AttendanceTerminalPage() {
         filterAriaLabel="Filter attendance sessions"
         filterValue={attendanceFilter}
         onFilterChange={(next) =>
-          setAttendanceFilter((prev) => (prev === next ? "ALL" : next))
+          setAttendanceFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
         }
         chips={[
+          { value: "ALL", label: "All", count: resolvedSessions.length },
           {
             value: "OVERSTAY",
             label: "Overstaying",
@@ -436,54 +437,45 @@ export default function AttendanceTerminalPage() {
 
       {/* Instant Student Match Preview Card */}
       {searchQuery.length > 0 && !matchedStudent && (
-        <p className="text-xs text-[#64748B] px-1">
+        <p className="text-caption text-fg-3 px-1">
           Type at least 2 characters to check in or out.
         </p>
       )}
       {matchedStudent && (
-        <div className="bg-white rounded-2xl border-2 border-[#00A896] p-5 sm:p-6 shadow-lg shadow-[#00A896]/10 animate-in fade-in zoom-in-98 duration-150">
+        <Section variant="card">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             {/* Student info */}
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#0D2137] text-white font-bold text-lg flex items-center justify-center shrink-0 shadow-md">
+              <div className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0">
                 {matchedStudent.fullName.slice(0, 2).toUpperCase()}
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="text-lg font-bold text-[#0D2137]">{matchedStudent.fullName}</h3>
+                  <h3 className="text-lg font-semibold text-fg">{matchedStudent.fullName}</h3>
                   <Badge variant={matchedStudent.status === "ACTIVE" ? "active" : "expiring"}>
                     {matchedStudent.status}
                   </Badge>
-                  {isInside ? (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
-                      Currently Inside
-                    </span>
-                  ) : (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      Not Checked In
-                    </span>
-                  )}
+                  <Badge variant={isInside ? "occupied" : "neutral"}>
+                    {isInside ? "Currently Inside" : "Not Checked In"}
+                  </Badge>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[#64748B] mt-1.5">
-                  <span className="flex items-center gap-1 tabular-nums text-slate-700">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                <div className="flex flex-wrap items-center gap-3 text-caption text-fg-3 mt-1.5">
+                  <span className="flex items-center gap-1 tabular-nums text-fg-2">
+                    <Phone className="w-3.5 h-3.5 text-fg-3" strokeWidth={1.75} />
                     {matchedStudent.phone}
                   </span>
-                  <span className="text-slate-300">|</span>
-                  <span className="font-mono tabular-nums font-bold text-[#0D2137] bg-slate-100 px-2 py-0.5 rounded">
-                    Seat: {matchedStudent.activeMembership?.seatCode || "FLEX"}
+                  <span className="font-mono font-medium text-fg bg-sunken px-2 py-0.5 rounded-tag border border-line">
+                    Seat {matchedStudent.activeMembership?.seatCode || "FLEX"}
                   </span>
-                  <span className="text-slate-300">|</span>
                   <span>{matchedStudent.activeMembership?.shiftName}</span>
-                  <span className="text-slate-300">|</span>
-                  <span className="text-amber-700 tabular-nums font-semibold">
-                    Valid till: {matchedStudent.activeMembership?.endDate}
+                  <span className="text-warn tabular-nums font-medium">
+                    Valid till {matchedStudent.activeMembership?.endDate}
                   </span>
                 </div>
 
                 {matchedStudent.activeMembership?.balanceDue ? (
-                  <p className="text-xs tabular-nums font-bold text-[#B91C1C] mt-1">
+                  <p className="text-caption tabular-nums font-semibold text-bad mt-1">
                     Outstanding balance:{" "}
                     {formatWholeRupees(
                       matchedStudent.activeMembership.balanceDuePaise ??
@@ -502,25 +494,25 @@ export default function AttendanceTerminalPage() {
                   <button
                     type="button"
                     onClick={() => handleCheckOut(matchedStudent.id)}
-                    className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+                    className={buttonClasses({ variant: "danger", size: "lg" })}
                   >
-                    <LogOut className="w-4 h-4 text-white" />
-                    <span>CHECK OUT NOW</span>
+                    <LogOut className="w-4 h-4" strokeWidth={1.75} />
+                    <span>Check out</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => handleCheckIn(matchedStudent.id)}
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg shadow-[#00A896]/25 cursor-pointer transform hover:scale-[1.02]"
+                    className={buttonClasses({ variant: "primary", size: "lg" })}
                   >
-                    <CheckCircle2 className="w-5 h-5 text-white" />
-                    <span>CHECK IN</span>
+                    <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+                    <span>Check in</span>
                   </button>
                 )}
               </div>
             )}
           </div>
-        </div>
+        </Section>
       )}
 
       {/* Loading Skeleton when Hydrating */}
@@ -528,39 +520,39 @@ export default function AttendanceTerminalPage() {
         <div
           data-testid="loading-skeleton"
           aria-busy="true"
-          className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3 animate-pulse"
+          className="py-2 space-y-3 animate-pulse"
         >
-          <div className="h-5 w-48 bg-slate-200 rounded" />
-          <div className="h-12 w-full bg-slate-100 rounded-xl" />
-          <div className="h-12 w-full bg-slate-100 rounded-xl" />
-          <div className="h-12 w-full bg-slate-100 rounded-xl" />
+          <div className="h-5 w-48 bg-sunken rounded-tag" />
+          <div className="h-14 w-full bg-sunken rounded-control" />
+          <div className="h-14 w-full bg-sunken rounded-control" />
+          <div className="h-14 w-full bg-sunken rounded-control" />
         </div>
       ) : (
         <Section variant="list">
 
-          {/* Mobile & Tablet 2-Line RecordRows */}
+          {/* Mobile & Tablet Text-Led 2-Line Rows (no avatars on Attendance) */}
           <div className="lg:hidden">
             {filteredSessions.length === 0 ? (
-              <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
-                <p className="text-sm font-medium">
+              <div className="py-12 px-4 text-center text-fg-3 space-y-3">
+                <p className="text-sm font-medium text-fg">
                   No students currently checked in under this filter.
                 </p>
                 {attendanceFilter !== "ALL" ? (
                   <button
                     type="button"
                     onClick={() => setAttendanceFilter("ALL")}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+                    className={buttonClasses({ variant: "link", size: "md" })}
                   >
-                    Reset Filters
+                    Clear filters
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setShowQrModal(true)}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+                    className={buttonClasses({ variant: "primary", size: "md" })}
                   >
-                    <QrCode className="w-3.5 h-3.5" />
-                    Open Gate Pass QR Terminal
+                    <QrCode className="w-4 h-4" strokeWidth={1.75} />
+                    <span>Open Gate Pass QR Terminal</span>
                   </button>
                 )}
               </div>
@@ -588,7 +580,6 @@ export default function AttendanceTerminalPage() {
                     <RecordRow
                       key={`${session.studentId}-${session.seatCode}`}
                       showDivider={idx > 0}
-                      avatarText=""
                       title={session.studentName}
                       status={mobileStatus}
                       context={[session.seatCode, `In ${session.checkInTime}`]}
@@ -599,7 +590,7 @@ export default function AttendanceTerminalPage() {
                         canPunchAttendance
                           ? {
                               label: "Check out",
-                              tone: session.isOverstaying ? "primary" : "soft",
+                              tone: "link",
                               onClick: () => handleCheckOut(session.studentId),
                               ariaLabel: `Check out ${session.studentName}`,
                             }
@@ -609,11 +600,11 @@ export default function AttendanceTerminalPage() {
                   );
                 })}
                 {filteredSessions.length > visibleLimit && (
-                  <div className="p-3 text-center border-t border-[#E2E8F0]">
+                  <div className="p-3 text-center border-t border-line">
                     <button
                       type="button"
                       onClick={() => setVisibleLimit((n) => n + 25)}
-                      className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#00877A] hover:bg-[#F8FAFC] cursor-pointer"
+                      className={buttonClasses({ variant: "link", size: "md" })}
                     >
                       Load more ({filteredSessions.length - visibleLimit} remaining)
                     </button>
@@ -623,43 +614,43 @@ export default function AttendanceTerminalPage() {
             )}
           </div>
 
-          {/* Table Content (Desktop/Tablet) */}
-          <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900">
+          {/* Table Content (Desktop/Tablet — directly on page background) */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F8FAFC] dark:bg-slate-950/60 text-[11px] font-semibold text-[#64748B] uppercase tracking-[0.06em] border-b border-[#E2E8F0] dark:border-slate-800">
-                  <th className="py-3 px-4">Student</th>
-                  <th className="py-3 px-4">Seat</th>
-                  <th className="py-3 px-4">Check-In Time</th>
-                  <th className="py-3 px-4">Shift</th>
-                  <th className="py-3 px-4">Overstay Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                <tr className="h-10 bg-page sticky top-0 z-20 text-overline font-semibold text-fg-3 uppercase tracking-[0.06em] border-b border-line">
+                  <th className="py-2 px-4">Student</th>
+                  <th className="py-2 px-4">Seat</th>
+                  <th className="py-2 px-4">Check-In Time</th>
+                  <th className="py-2 px-4">Shift</th>
+                  <th className="py-2 px-4">Overstay Status</th>
+                  <th className="py-2 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+              <tbody>
                 {filteredSessions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 px-6 text-center text-[#64748B]">
+                    <td colSpan={6} className="py-12 px-6 text-center text-fg-3">
                       <div className="space-y-3">
-                        <p className="text-sm font-medium">
+                        <p className="text-sm font-medium text-fg">
                           No students currently checked in under this filter.
                         </p>
                         {attendanceFilter !== "ALL" ? (
                           <button
                             type="button"
                             onClick={() => setAttendanceFilter("ALL")}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+                            className={buttonClasses({ variant: "link", size: "md" })}
                           >
-                            Reset Filters
+                            Clear filters
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => setShowQrModal(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
+                            className={buttonClasses({ variant: "primary", size: "md" })}
                           >
-                            <QrCode className="w-3.5 h-3.5" />
-                            Open Gate Pass QR Terminal
+                            <QrCode className="w-4 h-4" strokeWidth={1.75} />
+                            <span>Open Gate Pass QR Terminal</span>
                           </button>
                         )}
                       </div>
@@ -678,42 +669,42 @@ export default function AttendanceTerminalPage() {
                       <tr
                         key={`${session.studentId}-${session.seatCode}`}
                         onClick={() => setSelectedSession(session)}
-                        className="h-[60px] hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors group cursor-pointer"
+                        className="h-[52px] border-b border-line hover:bg-sunken transition-colors duration-[120ms] group cursor-pointer"
                       >
-                        <td className="py-2.5 px-4">
+                        <td className="py-2 px-4">
                           <EntityCell
                             title={session.studentName}
                             subtitle={student?.phone || session.studentId}
                           />
                         </td>
-                        <td className="py-2.5 px-4">
+                        <td className="py-2 px-4">
                           <SeatPill seatCode={session.seatCode} />
                         </td>
-                        <td className="py-2.5 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                          <div className="flex items-center gap-1.5 tabular-nums">
-                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <td className="py-2 px-4 text-secondary text-fg-2">
+                          <div className="flex items-center gap-1.5 tabular-nums font-medium text-fg">
+                            <Clock className="w-3.5 h-3.5 text-fg-3" strokeWidth={1.75} />
                             <span>{session.checkInTime}</span>
                           </div>
                           {typeof session.elapsedMinutes === "number" && (
-                            <p className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                            <p className="text-caption text-fg-3 tabular-nums mt-0.5">
                               Elapsed {formatCompactDuration(session.elapsedMinutes)}
                             </p>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 text-xs font-medium text-slate-600 dark:text-slate-300">
-                          <div className="font-semibold text-[#0D2137] dark:text-slate-100">{session.shiftName}</div>
+                        <td className="py-2 px-4">
+                          <div className="font-medium text-sm text-fg">{session.shiftName}</div>
                           {session.shiftEndTime && (
-                            <div className="text-[11px] text-slate-500 tabular-nums">
+                            <div className="text-caption text-fg-3 tabular-nums">
                               Ends {session.shiftEndTime}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-4">
+                        <td className="py-2 px-4">
                           <Badge variant={badgeProps.variant} dot>
                             <span className="tabular-nums">{badgeProps.label}</span>
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-4 text-right">
+                        <td className="py-2 px-4 text-right">
                           {isOverstaying ? (
                             <button
                               type="button"
@@ -721,21 +712,23 @@ export default function AttendanceTerminalPage() {
                                 e.stopPropagation();
                                 handleNotifyOverstay(session);
                               }}
-                              className="text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                              className={buttonClasses({
+                                variant: "link",
+                                size: "sm",
+                                className: "text-bad hover:text-bad",
+                              })}
                             >
                               Notify Overstay
                             </button>
                           ) : canPunchAttendance ? (
-                            <button
-                              type="button"
+                            <TableActionPill
+                              label="Check out"
+                              showChevron
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleCheckOut(session.studentId);
                               }}
-                              className="text-xs font-medium text-[#008F80] hover:underline cursor-pointer"
-                            >
-                              Check out
-                            </button>
+                            />
                           ) : null}
                         </td>
                       </tr>

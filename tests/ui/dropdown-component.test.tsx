@@ -100,7 +100,7 @@ describe("Shared Dropdown & SelectDropdown components", () => {
     fireEvent.click(trigger);
     const menu = screen.getByRole("menu", { name: "Current Shift" });
     expect(menu.className).toContain("bottom-full");
-    expect(menu.className).toContain("bg-[#0D2137]");
+    expect(menu.className).toContain("bg-navy");
 
     fireEvent.click(screen.getByRole("menuitemradio", { name: /EVE \(14:00\)/i }));
     expect(onChange).toHaveBeenCalledWith("s2");

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Upload, FileSpreadsheet, AlertTriangle, CheckCircle2, X, Download } from "lucide-react";
+import { buttonClasses } from "@/components/ui/Button";
 
 interface PreviewError {
   row: number;
@@ -144,22 +145,22 @@ export function BulkImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-navy/50 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Bulk Student CSV Import"
     >
-      <div className="w-full max-w-2xl bg-white rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+      <div className="w-full max-w-[560px] bg-surface text-fg rounded-container border border-line elevation-2 overflow-hidden">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#00A896]/10 text-[#00A896] flex items-center justify-center">
-              <FileSpreadsheet className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-control bg-accent-soft text-accent flex items-center justify-center">
+              <FileSpreadsheet className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#0D2137]">
+              <h2 className="text-base font-semibold text-fg">
                 Bulk Student CSV Import
               </h2>
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-caption text-fg-3">
                 Validate rows before committing to the library register.
               </p>
             </div>
@@ -169,16 +170,16 @@ export function BulkImportModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+        <div className="p-5 space-y-4 text-sm max-h-[75dvh] overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
+            <label className={buttonClasses({ variant: "secondary", size: "md" })}>
+              <Upload className="w-4 h-4" strokeWidth={1.75} />
               <span>Choose CSV File</span>
               <input
                 type="file"
@@ -191,9 +192,9 @@ export function BulkImportModal({
             <button
               type="button"
               onClick={handleDownloadTemplate}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer"
+              className={buttonClasses({ variant: "secondary", size: "md" })}
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4" strokeWidth={1.75} />
               <span>Download Template</span>
             </button>
           </div>
@@ -201,7 +202,7 @@ export function BulkImportModal({
           <div>
             <label
               htmlFor="bulk-csv-textarea"
-              className="block font-semibold text-slate-700 mb-1"
+              className="block text-secondary font-medium text-fg mb-1.5"
             >
               CSV Content (Columns: fullName, phone, email, kycDocType, examTarget, notes)
             </label>
@@ -214,69 +215,73 @@ export function BulkImportModal({
                 setPreview(null);
               }}
               placeholder="fullName,phone,email,kycDocType,examTarget&#10;Aarav Patil,9822112233,aarav@example.com,Aadhaar Card,MPSC"
-              className="w-full p-3 rounded-xl border border-slate-300 font-mono text-[11px] focus:outline-hidden focus:border-[#00A896]"
+              className="w-full p-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-caption focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
           </div>
 
           {errorMsg && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-center gap-2 text-red-700"
+              className="p-3 rounded-control bg-bad-tint border border-bad/25 flex items-center gap-2 text-secondary text-bad"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+              <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {preview && (
-            <div className="space-y-3 border border-slate-200 rounded-xl p-4 bg-slate-50">
-              <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
-                <span className="text-slate-700">
-                  Total Rows: <strong>{preview.totalRows}</strong>
+            <div className="space-y-3 border border-line rounded-container p-4 bg-sunken">
+              <div className="flex flex-wrap items-center gap-4 tabular-nums text-secondary">
+                <span className="text-fg-2">
+                  Total rows: <strong className="text-fg">{preview.totalRows}</strong>
                 </span>
-                <span className="text-emerald-700">
+                <span className="text-ok">
                   Valid: <strong>{preview.validCount}</strong>
                 </span>
-                <span className={preview.errorCount > 0 ? "text-red-700" : "text-slate-500"}>
+                <span className={preview.errorCount > 0 ? "text-bad" : "text-fg-3"}>
                   Errors: <strong>{preview.errorCount}</strong>
                 </span>
                 {preview.errors.length > 0 && (
                   <button
                     type="button"
                     onClick={handleDownloadErrorsCsv}
-                    className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-white text-red-700 font-sans text-[11px] font-semibold hover:bg-red-50 cursor-pointer"
+                    className={buttonClasses({
+                      variant: "danger-outline",
+                      size: "sm",
+                      className: "ml-auto",
+                    })}
                   >
-                    <Download className="w-3 h-3" />
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                     <span>Error CSV</span>
                   </button>
                 )}
               </div>
 
               {preview.errorCount === 0 && preview.validCount > 0 && (
-                <div className="flex items-center gap-2 text-emerald-700 font-medium">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-2 text-ok font-medium text-secondary">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                   <span>All rows passed validation. Ready to import.</span>
                 </div>
               )}
 
               {preview.errors.length > 0 && (
-                <div className="max-h-40 overflow-y-auto border border-red-200 rounded-lg bg-white">
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="bg-red-50 text-red-800 border-b border-red-200">
+                <div className="max-h-40 overflow-y-auto border border-bad/25 rounded-control bg-surface">
+                  <table className="w-full text-left text-caption">
+                    <thead className="bg-bad-tint text-bad border-b border-line">
                       <tr>
-                        <th className="py-1.5 px-2.5">Row</th>
-                        <th className="py-1.5 px-2.5">Name</th>
-                        <th className="py-1.5 px-2.5">Phone</th>
-                        <th className="py-1.5 px-2.5">Validation Error</th>
+                        <th className="py-1.5 px-2.5 text-overline uppercase">Row</th>
+                        <th className="py-1.5 px-2.5 text-overline uppercase">Name</th>
+                        <th className="py-1.5 px-2.5 text-overline uppercase">Phone</th>
+                        <th className="py-1.5 px-2.5 text-overline uppercase">Validation Error</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line">
                       {preview.errors.map((err) => (
                         <tr key={`${err.row}-${err.phone}`}>
-                          <td className="py-1.5 px-2.5 font-mono">{err.row}</td>
-                          <td className="py-1.5 px-2.5">{err.fullName || "-"}</td>
-                          <td className="py-1.5 px-2.5 font-mono">{err.phone || "-"}</td>
-                          <td className="py-1.5 px-2.5 text-red-700">{err.reason}</td>
+                          <td className="py-1.5 px-2.5 tabular-nums">{err.row}</td>
+                          <td className="py-1.5 px-2.5 text-fg">{err.fullName || "—"}</td>
+                          <td className="py-1.5 px-2.5 tabular-nums">{err.phone || "—"}</td>
+                          <td className="py-1.5 px-2.5 text-bad">{err.reason}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -287,11 +292,11 @@ export function BulkImportModal({
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 border-t border-line bg-surface flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+            className={buttonClasses({ variant: "secondary", size: "md" })}
           >
             Cancel
           </button>
@@ -299,7 +304,7 @@ export function BulkImportModal({
             type="button"
             disabled={isLoading}
             onClick={handlePreview}
-            className="px-3.5 py-2 rounded-xl border border-[#00A896] text-[#00A896] hover:bg-[#E6F7F5] text-xs font-semibold cursor-pointer"
+            className={buttonClasses({ variant: "secondary", size: "md" })}
           >
             {isLoading ? "Validating..." : "Validate & Preview"}
           </button>
@@ -312,7 +317,7 @@ export function BulkImportModal({
               preview.validCount === 0
             }
             onClick={handleCommit}
-            className="px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className={buttonClasses({ variant: "primary", size: "md" })}
           >
             Confirm &amp; Import
           </button>

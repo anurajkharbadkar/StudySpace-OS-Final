@@ -18,7 +18,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0D2137] dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-page text-fg">
       <LandingNavbar onOpenLeadModal={() => navigateToTrial("DEMO")} />
 
       <main className="flex-1">

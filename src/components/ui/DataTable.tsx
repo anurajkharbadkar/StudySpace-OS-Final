@@ -1,22 +1,7 @@
 "use client";
 
 import React from "react";
-
-const AVATAR_TONES = [
-  "bg-[#E0F4F1] text-[#0F5249] dark:bg-teal-950/60 dark:text-teal-200",
-  "bg-[#EFF6FF] text-[#1E40AF] dark:bg-blue-950/60 dark:text-blue-200",
-  "bg-[#FEF3C7] text-[#92400E] dark:bg-amber-950/60 dark:text-amber-200",
-  "bg-[#F3E8FF] text-[#6B21A8] dark:bg-purple-950/60 dark:text-purple-200",
-  "bg-[#ECFDF5] text-[#065F46] dark:bg-emerald-950/60 dark:text-emerald-200",
-] as const;
-
-function getAvatarTone(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) % AVATAR_TONES.length;
-  }
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
-}
+import { ChevronRight, MoreHorizontal } from "lucide-react";
 
 function deriveInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -29,11 +14,12 @@ export function EntityCell({
   title,
   subtitle,
   code,
-  showAvatar = true,
+  showAvatar = false,
 }: {
   title: string;
   subtitle?: string | null;
   code?: string | null;
+  /** Avatars appear only on people-centric modules (Students, Staff). */
   showAvatar?: boolean;
 }) {
   return (
@@ -41,21 +27,26 @@ export function EntityCell({
       {showAvatar && (
         <span
           aria-hidden="true"
-          className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold tracking-tight ${getAvatarTone(
-            title
-          )}`}
+          className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-secondary font-semibold bg-sunken text-fg-2"
         >
           {deriveInitials(title)}
         </span>
       )}
       <div className="min-w-0">
-        <p className="font-semibold text-[#0D2137] dark:text-slate-100 text-[13px] leading-snug truncate group-hover:text-[#008F80] transition-colors">
+        <p className="font-semibold text-fg text-row leading-5 truncate group-hover:text-accent transition-colors duration-[120ms]">
           {title}
         </p>
         {(code || subtitle) && (
-          <p className="text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums flex items-center gap-1.5 mt-0.5 truncate">
-            {code && <span className="font-mono font-medium text-slate-600 dark:text-slate-300">{code}</span>}
-            {code && subtitle && <span className="text-slate-300 dark:text-slate-700">/</span>}
+          <p className="text-secondary text-fg-3 tabular-nums flex items-center gap-1.5 mt-0.5 truncate">
+            {code && (
+              <span className="font-mono font-medium text-fg-2">{code}</span>
+            )}
+            {code && subtitle && (
+              <span
+                aria-hidden="true"
+                className="inline-block w-[3px] h-[3px] rounded-full bg-line-strong shrink-0"
+              />
+            )}
             {subtitle && <span className="truncate">{subtitle}</span>}
           </p>
         )}
@@ -66,7 +57,7 @@ export function EntityCell({
 
 export function SeatPill({ seatCode }: { seatCode?: string | null }) {
   return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-xs font-semibold text-[#0D2137] dark:text-slate-200 whitespace-nowrap">
+    <span className="inline-flex items-center px-2 py-0.5 rounded-tag bg-sunken border border-line font-mono text-caption font-medium text-fg whitespace-nowrap">
       {seatCode || "FLEX"}
     </span>
   );
@@ -75,26 +66,46 @@ export function SeatPill({ seatCode }: { seatCode?: string | null }) {
 export function TableActionPill({
   label,
   onClick,
-  tone = "soft",
+  tone = "link",
+  showChevron = false,
 }: {
   label: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  tone?: "soft" | "primary" | "outline";
+  tone?: "soft" | "primary" | "outline" | "link";
+  showChevron?: boolean;
 }) {
   const toneClass =
-    tone === "primary"
-      ? "bg-[#00A896] text-white hover:bg-[#008F80]"
-      : tone === "outline"
-      ? "bg-white dark:bg-slate-900 border border-[#CBD5E1] dark:border-slate-700 text-[#0D2137] dark:text-slate-200 hover:bg-[#F8FAFC]"
-      : "bg-[#E6F7F5] text-[#00796B] hover:bg-[#D1F2ED] dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-900/60";
+    tone === "outline"
+      ? "bg-surface border border-line-strong text-fg hover:bg-sunken px-3 py-1.5 rounded-control text-caption font-semibold"
+      : "text-accent hover:text-accent-hover hover:underline text-secondary font-semibold px-1 py-1 rounded-tag";
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${toneClass}`}
+      className={`inline-flex items-center gap-0.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${toneClass}`}
     >
-      {label}
+      <span>{label}</span>
+      {showChevron && <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
+    </button>
+  );
+}
+
+export function TableRowMoreButton({
+  ariaLabel = "Row actions",
+  onClick,
+}: {
+  ariaLabel?: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      onClick={onClick}
+      className="w-9 h-9 inline-flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-all duration-[120ms] cursor-pointer opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <MoreHorizontal className="w-4 h-4" />
     </button>
   );
 }

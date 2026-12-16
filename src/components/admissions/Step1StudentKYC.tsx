@@ -3,6 +3,7 @@
 import React from "react";
 import { User, Mail, ShieldAlert, Calendar } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button } from "@/components/ui/Button";
 import { isMinorFromDob, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 
 export interface StudentKYCData {
@@ -79,21 +80,21 @@ export function Step1StudentKYC({
   };
   return (
     <div className="space-y-5 animate-in fade-in" data-testid="admissions-step-1">
-      <div className="border-b border-slate-100 pb-3">
-        <h2 className="text-base font-bold text-[#0D2137] flex items-center gap-2">
-          <User className="w-5 h-5 text-[#00A896]" />
-          Student Contact, KYC & Academic Target
+      <div className="border-b border-line pb-3">
+        <h2 className="text-section font-semibold text-fg flex items-center gap-2">
+          <User className="w-5 h-5 text-brand" />
+          Student Contact, KYC &amp; Academic Target
         </h2>
-        <p className="text-xs text-[#64748B] mt-0.5">
+        <p className="text-secondary text-fg-2 mt-0.5">
           Step 1: Enter identity KYC verification and emergency guardian credentials.
         </p>
       </div>
 
-      <div className="space-y-4 text-xs">
+      <div className="space-y-4 text-secondary">
         {/* Full Name */}
         <div>
-          <label className="block font-bold text-slate-700 mb-1">
-            Student Full Name <span className="text-red-500">*</span>
+          <label className="block font-semibold text-fg mb-1">
+            Student Full Name <span className="text-bad">*</span>
           </label>
           <div className="relative">
             <input
@@ -102,24 +103,24 @@ export function Step1StudentKYC({
               value={formData.fullName}
               onChange={(e) => onChange({ fullName: e.target.value })}
               placeholder="e.g. Arjun Kumar"
-              className={`w-full px-3.5 py-2.5 rounded-xl border ${
-                errors?.fullName ? "border-red-500 bg-red-50/20" : "border-slate-300"
-              } focus:border-[#00A896] outline-none text-sm font-medium`}
+              className={`w-full px-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg ${
+                errors?.fullName ? "border-bad bg-bad-tint" : "border-line-strong"
+              } focus:border-accent outline-none text-base lg:text-sm font-medium`}
             />
           </div>
           {errors?.fullName && (
-            <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.fullName}</p>
+            <p className="text-overline text-bad font-semibold mt-1">{errors.fullName}</p>
           )}
         </div>
 
         {/* Phone & Email */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Mobile Number (10 Digits) <span className="text-red-500">*</span>
+            <label className="block font-semibold text-fg mb-1">
+              Mobile Number (10 Digits) <span className="text-bad">*</span>
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-xs">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-3 tabular-nums text-secondary">
                 +91
               </span>
               <input
@@ -129,18 +130,18 @@ export function Step1StudentKYC({
                 value={formData.phone.replace(/^\+91\s*/, "")}
                 onChange={(e) => onChange({ phone: `+91 ${e.target.value.replace(/\D/g, "").slice(0, 10)}` })}
                 placeholder="98765 43210"
-                className={`w-full pl-12 pr-3.5 py-2.5 rounded-xl border ${
-                  errors?.phone ? "border-red-500 bg-red-50/20" : "border-slate-300"
-                } focus:border-[#00A896] outline-none text-sm font-mono font-medium`}
+                className={`w-full pl-12 pr-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg tabular-nums ${
+                  errors?.phone ? "border-bad bg-bad-tint" : "border-line-strong"
+                } focus:border-accent outline-none text-base lg:text-sm font-medium`}
               />
             </div>
             {errors?.phone && (
-              <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.phone}</p>
+              <p className="text-overline text-bad font-semibold mt-1">{errors.phone}</p>
             )}
             {duplicateStudent && (
-              <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5 text-[11px] text-amber-900">
+              <div className="mt-2 p-2.5 rounded-container bg-warn-tint border border-warn/30 space-y-1.5 text-overline text-warn">
                 <p className="font-semibold">
-                  Mobile already linked to {duplicateStudent.fullName} ({duplicateStudent.studentCode}).
+                  Mobile already linked to {duplicateStudent.fullName} (<span className="font-mono">{duplicateStudent.studentCode}</span>).
                 </p>
                 {onToggleSharedFamily && (
                   <label className="flex items-start gap-2 cursor-pointer font-medium">
@@ -149,7 +150,7 @@ export function Step1StudentKYC({
                       data-testid="checkbox-shared-family"
                       checked={Boolean(allowSharedFamilyPhone)}
                       onChange={(e) => onToggleSharedFamily(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 accent-[#00A896]"
+                      className="mt-0.5 w-4 h-4 accent-accent"
                     />
                     <span>Confirm shared family number (allow sibling/parent number)</span>
                   </label>
@@ -159,11 +160,11 @@ export function Step1StudentKYC({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Email Address <span className="text-slate-400 font-normal">(Optional)</span>
+            <label className="block font-semibold text-fg mb-1">
+              Email Address <span className="text-fg-3 font-normal">(Optional)</span>
             </label>
             <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-3" />
               <input
                 type="email"
                 inputMode="email"
@@ -171,13 +172,13 @@ export function Step1StudentKYC({
                 value={formData.email}
                 onChange={(e) => onChange({ email: e.target.value })}
                 placeholder="student@example.com"
-                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border ${
-                  errors?.email ? "border-red-500 bg-red-50/20" : "border-slate-300"
-                } focus:border-[#00A896] outline-none text-sm font-medium`}
+                className={`w-full pl-10 pr-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg ${
+                  errors?.email ? "border-bad bg-bad-tint" : "border-line-strong"
+                } focus:border-accent outline-none text-base lg:text-sm font-medium`}
               />
             </div>
             {errors?.email && (
-              <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.email}</p>
+              <p className="text-overline text-bad font-semibold mt-1">{errors.email}</p>
             )}
           </div>
         </div>
@@ -185,7 +186,7 @@ export function Step1StudentKYC({
         {/* KYC Document Type and Masked Number */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-semibold text-fg mb-1">
               KYC Document Verification
             </label>
             <SelectDropdown
@@ -204,8 +205,8 @@ export function Step1StudentKYC({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Document ID / Number <span className="text-slate-400 font-normal">(Optional)</span>
+            <label className="block font-semibold text-fg mb-1">
+              Document ID / Number <span className="text-fg-3 font-normal">(Optional)</span>
             </label>
             <input
               type="text"
@@ -213,7 +214,7 @@ export function Step1StudentKYC({
               value={formData.kycDocNumber || ""}
               onChange={(e) => onChange({ kycDocNumber: e.target.value })}
               placeholder="e.g. XXXX-4921 or ABCDE1234F"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-xs font-mono font-medium"
+              className="w-full px-3.5 min-h-11 lg:min-h-10 rounded-control border border-line-strong bg-surface text-fg focus:border-accent outline-none text-base lg:text-sm font-mono font-medium"
             />
           </div>
         </div>
@@ -221,31 +222,32 @@ export function Step1StudentKYC({
         {/* Emergency Guardian Contact */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Emergency Contact / Guardian Phone <span className="text-red-500">*</span>
+            <label className="block font-semibold text-fg mb-1">
+              Emergency Contact / Guardian Phone <span className="text-bad">*</span>
             </label>
             <div className="relative">
-              <ShieldAlert className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <ShieldAlert className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-3" />
               <input
                 type="text"
+                inputMode="tel"
                 data-testid="input-emergency-contact"
                 value={formData.emergencyContact}
                 onChange={(e) => onChange({ emergencyContact: e.target.value })}
                 placeholder="+91 98111 22334 (Father/Mother)"
-                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border ${
-                  errors?.emergencyContact ? "border-red-500 bg-red-50/20" : "border-slate-300"
-                } focus:border-[#00A896] outline-none text-xs font-medium`}
+                className={`w-full pl-10 pr-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg tabular-nums ${
+                  errors?.emergencyContact ? "border-bad bg-bad-tint" : "border-line-strong"
+                } focus:border-accent outline-none text-base lg:text-sm font-medium`}
               />
             </div>
             {errors?.emergencyContact && (
-              <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.emergencyContact}</p>
+              <p className="text-overline text-bad font-semibold mt-1">{errors.emergencyContact}</p>
             )}
           </div>
 
           {/* Academic Goal Dropdown */}
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Academic Goal / Target Exam <span className="text-red-500">*</span>
+            <label className="block font-semibold text-fg mb-1">
+              Academic Goal / Target Exam <span className="text-bad">*</span>
             </label>
             <SelectDropdown
               fullWidth
@@ -266,24 +268,24 @@ export function Step1StudentKYC({
         {/* Date of Birth, Gender & Address (MEM-04, MEM-06) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Date of Birth <span className="text-slate-400 font-normal">(Optional)</span>
+            <label className="block font-semibold text-fg mb-1">
+              Date of Birth <span className="text-fg-3 font-normal">(Optional)</span>
             </label>
             <div className="relative">
-              <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Calendar className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-3" />
               <input
                 type="date"
                 data-testid="input-dob"
                 value={formData.dateOfBirth || ""}
                 onChange={(e) => onChange({ dateOfBirth: e.target.value })}
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-sm font-medium bg-white"
+                className="w-full pl-10 pr-3.5 min-h-11 lg:min-h-10 rounded-control border border-line-strong focus:border-accent outline-none text-base lg:text-sm font-medium bg-surface text-fg"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Gender <span className="text-slate-400 font-normal">(Optional)</span>
+            <label className="block font-semibold text-fg mb-1">
+              Gender <span className="text-fg-3 font-normal">(Optional)</span>
             </label>
             <SelectDropdown
               fullWidth
@@ -300,8 +302,8 @@ export function Step1StudentKYC({
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Local / Home Address <span className="text-slate-400 font-normal">(Optional)</span>
+            <label className="block font-semibold text-fg mb-1">
+              Local / Home Address <span className="text-fg-3 font-normal">(Optional)</span>
             </label>
             <input
               type="text"
@@ -309,7 +311,7 @@ export function Step1StudentKYC({
               value={formData.address || ""}
               onChange={(e) => onChange({ address: e.target.value })}
               placeholder="e.g. Sadashiv Peth, Pune"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-sm font-medium"
+              className="w-full px-3.5 min-h-11 lg:min-h-10 rounded-control border border-line-strong bg-surface text-fg focus:border-accent outline-none text-base lg:text-sm font-medium"
             />
           </div>
         </div>
@@ -317,46 +319,48 @@ export function Step1StudentKYC({
         {/* Optional Member Photo (MEM-04) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Member Photo <span className="text-slate-400 font-normal">(Optional, PNG/JPG/WebP)</span>
+            <label className="block font-semibold text-fg mb-1">
+              Member Photo <span className="text-fg-3 font-normal">(Optional, PNG/JPG/WebP)</span>
             </label>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={handlePhotoUpload}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold cursor-pointer"
+              className="block w-full text-secondary text-fg-2 file:mr-3 file:py-2 file:px-3 file:rounded-control file:border-0 file:bg-sunken file:text-fg file:font-semibold cursor-pointer"
             />
-            {photoError && <p className="text-[11px] text-red-600 mt-1">{photoError}</p>}
+            {photoError && <p className="text-overline text-bad mt-1">{photoError}</p>}
           </div>
           {formData.avatarUrl && (
             <div className="flex items-center gap-3">
               <img
                 src={formData.avatarUrl}
                 alt="Member preview"
-                className="w-11 h-11 rounded-full object-cover border border-slate-200"
+                className="w-11 h-11 rounded-full object-cover border border-line"
               />
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={() => onChange({ avatarUrl: undefined })}
-                className="text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+                className="text-bad hover:text-bad"
               >
                 Remove photo
-              </button>
+              </Button>
             </div>
           )}
         </div>
 
         {/* Minor Guardian Consent Gate (MEM-06, DPDP 2025) */}
         {isMinorFromDob(formData.dateOfBirth) && (
-          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
-            <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="p-4 rounded-container bg-warn-tint border border-warn/30 space-y-3">
+            <div className="flex items-center gap-2 text-warn font-semibold text-secondary">
+              <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
               <span>Under-18 Minor Detected — Guardian Consent Required (DPDP)</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-amber-900 mb-1">
-                  Parent / Guardian Name <span className="text-red-500">*</span>
+                <label className="block font-semibold text-warn mb-1">
+                  Parent / Guardian Name <span className="text-bad">*</span>
                 </label>
                 <input
                   type="text"
@@ -364,12 +368,12 @@ export function Step1StudentKYC({
                   value={formData.guardianName || ""}
                   onChange={(e) => onChange({ guardianName: e.target.value })}
                   placeholder="Parent full name"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-medium outline-none focus:border-[#00A896]"
+                  className="w-full px-3 min-h-11 lg:min-h-10 rounded-control border border-warn/40 bg-surface text-fg text-base lg:text-sm font-medium outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-bold text-amber-900 mb-1">
-                  Guardian Mobile (10 Digits) <span className="text-red-500">*</span>
+                <label className="block font-semibold text-warn mb-1">
+                  Guardian Mobile (10 Digits) <span className="text-bad">*</span>
                 </label>
                 <input
                   type="tel"
@@ -378,50 +382,50 @@ export function Step1StudentKYC({
                   value={formData.guardianPhone || ""}
                   onChange={(e) => onChange({ guardianPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                   placeholder="9876543210"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono font-medium outline-none focus:border-[#00A896]"
+                  className="w-full px-3 min-h-11 lg:min-h-10 rounded-control border border-warn/40 bg-surface text-fg text-base lg:text-sm tabular-nums font-medium outline-none focus:border-accent"
                 />
               </div>
             </div>
-            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-amber-900 font-medium">
+            <label className="flex items-start gap-2.5 cursor-pointer text-secondary text-warn font-medium">
               <input
                 type="checkbox"
                 data-testid="checkbox-guardian-consent"
                 checked={Boolean(formData.guardianConsentGiven)}
                 onChange={(e) => onChange({ guardianConsentGiven: e.target.checked })}
-                className="mt-0.5 w-4 h-4 accent-[#00A896]"
+                className="mt-0.5 w-4 h-4 accent-accent"
               />
               <span>
                 Guardian verified &amp; consented to admission, attendance logs, and privacy notice ({CURRENT_PRIVACY_NOTICE_VERSION}).
               </span>
             </label>
             {errors?.guardian && (
-              <p className="text-[11px] text-red-600 font-semibold">{errors.guardian}</p>
+              <p className="text-overline text-bad font-semibold">{errors.guardian}</p>
             )}
           </div>
         )}
 
         {/* Privacy Notice & Rules Acceptance (MEM-07) */}
         <div>
-          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer text-xs text-slate-700">
+          <label className="flex items-start gap-2.5 p-3 rounded-container bg-sunken border border-line cursor-pointer text-secondary text-fg-2">
             <input
               type="checkbox"
               data-testid="checkbox-privacy-notice"
               checked={formData.privacyNoticeAccepted ?? true}
               onChange={(e) => onChange({ privacyNoticeAccepted: e.target.checked })}
-              className="mt-0.5 w-4 h-4 accent-[#00A896]"
+              className="mt-0.5 w-4 h-4 accent-accent"
             />
             <span>
               Member accepts Library Rules &amp; Privacy Notice (<span className="font-mono">{CURRENT_PRIVACY_NOTICE_VERSION}</span>).
             </span>
           </label>
           {errors?.privacyNotice && (
-            <p className="text-[11px] text-red-600 font-semibold mt-1">{errors.privacyNotice}</p>
+            <p className="text-overline text-bad font-semibold mt-1">{errors.privacyNotice}</p>
           )}
         </div>
 
         {/* Optional Notes */}
         <div>
-          <label className="block font-bold text-slate-700 mb-1">
+          <label className="block font-semibold text-fg mb-1">
             Internal Staff Notes / Student Preferences
           </label>
           <textarea
@@ -430,7 +434,7 @@ export function Step1StudentKYC({
             value={formData.notes || ""}
             onChange={(e) => onChange({ notes: e.target.value })}
             placeholder="e.g. UPSC Aspirant with History optional. Prefers quiet corner station near electrical socket."
-            className="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-xs"
+            className="w-full px-3.5 py-2.5 rounded-control border border-line-strong bg-surface text-fg focus:border-accent outline-none text-base lg:text-sm"
           />
         </div>
       </div>

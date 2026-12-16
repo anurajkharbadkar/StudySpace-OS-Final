@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 interface TrialOnboardingWizardProps {
   initialPlan?: PlanInterestCode;
@@ -229,19 +230,19 @@ export function TrialOnboardingWizard({
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0D2137] flex flex-col">
+    <div className="min-h-screen bg-page text-fg flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#E2E8F0]">
+      <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-line">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2.5 min-h-[44px]">
-            <div className="w-9 h-9 rounded-xl bg-[#0D2137] text-white flex items-center justify-center font-bold text-sm tracking-tight">
+          <Link href="/" className="flex items-center gap-2.5 min-h-11">
+            <div className="w-9 h-9 rounded-control bg-navy text-white flex items-center justify-center font-semibold text-sm tracking-tight">
               SS
             </div>
             <div className="leading-tight">
-              <div className="text-sm font-bold text-[#0D2137] tracking-tight">
+              <div className="text-sm font-semibold text-fg tracking-tight">
                 StudySpace OS
               </div>
-              <div className="text-[11px] font-medium text-[#64748B]">
+              <div className="text-overline font-medium text-fg-2">
                 14-Day Free Trial
               </div>
             </div>
@@ -249,7 +250,7 @@ export function TrialOnboardingWizard({
 
           <Link
             href="/login"
-            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#0D2137] transition-colors"
+            className={buttonClasses({ variant: "secondary", size: "md" })}
           >
             Sign In
           </Link>
@@ -260,10 +261,10 @@ export function TrialOnboardingWizard({
         <div className="space-y-6">
           {/* Title */}
           <div className="text-center space-y-1.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0D2137]">
+            <h1 className="text-page-title sm:text-2xl font-semibold tracking-tight text-fg">
               Create your library workspace
             </h1>
-            <p className="text-sm text-[#64748B]">
+            <p className="text-sm text-fg-2">
               14-day full access, zero credit card required.
             </p>
           </div>
@@ -280,23 +281,23 @@ export function TrialOnboardingWizard({
                 <React.Fragment key={item.num}>
                   <div className="flex items-center gap-2">
                     <span
-                      className={`w-6 h-6 rounded-full text-xs font-bold font-mono tabular-nums flex items-center justify-center transition-colors ${
+                      className={`w-6 h-6 rounded-full text-secondary font-semibold tabular-nums flex items-center justify-center transition-colors ${
                         isDone
-                          ? "bg-[#00A896] text-white"
+                          ? "bg-accent text-on-accent"
                           : isActive
-                          ? "bg-[#0D2137] text-white ring-4 ring-[#0D2137]/10"
-                          : "bg-slate-200 text-[#64748B]"
+                          ? "bg-navy text-white ring-4 ring-navy/15"
+                          : "bg-sunken text-fg-2"
                       }`}
                     >
                       {isDone ? <Check className="w-3.5 h-3.5" /> : item.num}
                     </span>
                     <span
-                      className={`text-xs font-semibold whitespace-nowrap ${
+                      className={`text-secondary font-semibold whitespace-nowrap ${
                         isActive
-                          ? "text-[#0D2137]"
+                          ? "text-fg"
                           : isDone
-                          ? "text-[#008F80]"
-                          : "text-[#64748B]"
+                          ? "text-accent"
+                          : "text-fg-2"
                       }`}
                     >
                       {item.label}
@@ -305,7 +306,7 @@ export function TrialOnboardingWizard({
                   {idx < stepItems.length - 1 && (
                     <div
                       className={`flex-1 h-0.5 mx-3 rounded-full transition-colors ${
-                        step > item.num ? "bg-[#00A896]" : "bg-slate-200"
+                        step > item.num ? "bg-accent" : "bg-line"
                       }`}
                     />
                   )}
@@ -317,12 +318,12 @@ export function TrialOnboardingWizard({
           {/* Main Form Card */}
           <form
             onSubmit={handleSubmit}
-            className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5"
+            className="bg-surface rounded-container border border-line elevation-1 p-5 sm:p-7 space-y-5"
           >
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm"
+                className="flex items-start gap-2.5 p-3 rounded-container bg-bad-tint border border-bad/30 text-bad text-secondary sm:text-sm"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
@@ -336,19 +337,19 @@ export function TrialOnboardingWizard({
                   <div>
                     <label
                       htmlFor="trial-library-name"
-                      className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                      className="block text-secondary font-semibold text-fg mb-1.5"
                     >
                       Library / Abhyasika Name
                     </label>
                     <div className="relative">
-                      <Building2 className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Building2 className="w-4 h-4 text-fg-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="trial-library-name"
                         type="text"
                         value={libraryName}
                         onChange={(e) => setLibraryName(e.target.value)}
                         placeholder="e.g. Sankalp Study Hall"
-                        className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                        className="w-full min-h-11 lg:min-h-10 pl-10 pr-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                       />
                     </div>
                   </div>
@@ -356,19 +357,19 @@ export function TrialOnboardingWizard({
                   <div>
                     <label
                       htmlFor="trial-city"
-                      className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                      className="block text-secondary font-semibold text-fg mb-1.5"
                     >
                       City
                     </label>
                     <div className="relative">
-                      <MapPin className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <MapPin className="w-4 h-4 text-fg-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="trial-city"
                         type="text"
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
                         placeholder="e.g. Pune / Delhi / Jaipur"
-                        className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                        className="w-full min-h-11 lg:min-h-10 pl-10 pr-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                       />
                     </div>
                   </div>
@@ -378,7 +379,7 @@ export function TrialOnboardingWizard({
                   <div>
                     <label
                       htmlFor="trial-full-name"
-                      className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                      className="block text-secondary font-semibold text-fg mb-1.5"
                     >
                       Your Name (Owner)
                     </label>
@@ -388,26 +389,26 @@ export function TrialOnboardingWizard({
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Rajesh Deshmukh"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                      className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="trial-contact"
-                      className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                      className="block text-secondary font-semibold text-fg mb-1.5"
                     >
                       Mobile / Email
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-fg-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         id="trial-contact"
                         type="text"
                         value={contact}
                         onChange={(e) => setContact(e.target.value)}
                         placeholder="9876543210 or owner@library.com"
-                        className="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                        className="w-full min-h-11 lg:min-h-10 pl-10 pr-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                       />
                     </div>
                   </div>
@@ -416,49 +417,53 @@ export function TrialOnboardingWizard({
                 <div>
                   <label
                     htmlFor="trial-password"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     Create Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-fg-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="trial-password"
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Min 8 characters"
-                      className="w-full min-h-[44px] pl-10 pr-11 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                      className="w-full min-h-11 lg:min-h-10 pl-10 pr-11 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     />
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[#64748B] hover:text-[#0D2137] cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-fg-2 hover:text-fg"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
                       ) : (
                         <Eye className="w-4 h-4" />
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 <div className="pt-2 space-y-3">
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="lg"
                     onClick={handleNextFromStep1}
-                    className="w-full min-h-[44px] px-6 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full justify-center"
                   >
                     <span>Continue to Library Setup</span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </Button>
 
                   <div className="text-center">
                     <Link
                       href="/request-demo"
-                      className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors"
+                      className={buttonClasses({ variant: "link", size: "md" })}
                     >
                       Need a walkthrough first? Request Guided Demo
                     </Link>
@@ -471,7 +476,7 @@ export function TrialOnboardingWizard({
             {step === 2 && (
               <div className="space-y-5">
                 <div>
-                  <span className="block text-xs font-semibold text-[#0D2137] mb-2">
+                  <span className="block text-secondary font-semibold text-fg mb-2">
                     Total Seat Capacity
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -482,16 +487,16 @@ export function TrialOnboardingWizard({
                           key={cap.id}
                           type="button"
                           onClick={() => setSeatCount(cap.id)}
-                          className={`min-h-[56px] p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          className={`min-h-14 p-2.5 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                             selected
-                              ? "border-[#00A896] bg-teal-50/60 ring-2 ring-[#00A896]/15"
-                              : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]"
+                              ? "border-accent bg-accent-soft ring-2 ring-accent/15"
+                              : "border-line bg-surface hover:border-line-strong"
                           }`}
                         >
-                          <div className="text-xs font-bold font-mono tabular-nums text-[#0D2137]">
+                          <div className="text-secondary font-semibold tabular-nums text-fg">
                             {cap.label}
                           </div>
-                          <div className="text-[11px] text-[#64748B]">{cap.sub}</div>
+                          <div className="text-overline text-fg-2">{cap.sub}</div>
                         </button>
                       );
                     })}
@@ -499,7 +504,7 @@ export function TrialOnboardingWizard({
                 </div>
 
                 <div className="space-y-2.5">
-                  <span className="block text-xs font-semibold text-[#0D2137]">
+                  <span className="block text-secondary font-semibold text-fg">
                     Daily Shift Schedule
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -510,16 +515,16 @@ export function TrialOnboardingWizard({
                           key={shift.id}
                           type="button"
                           onClick={() => setShiftPattern(shift.id)}
-                          className={`min-h-[54px] p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          className={`min-h-13.5 p-2.5 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                             selected
-                              ? "border-[#00A896] bg-teal-50/60 ring-2 ring-[#00A896]/15"
-                              : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]"
+                              ? "border-accent bg-accent-soft ring-2 ring-accent/15"
+                              : "border-line bg-surface hover:border-line-strong"
                           }`}
                         >
-                          <div className="text-xs font-bold text-[#0D2137]">
+                          <div className="text-secondary font-semibold text-fg">
                             {shift.label}
                           </div>
-                          <div className="text-[11px] text-[#64748B]">{shift.sub}</div>
+                          <div className="text-overline text-fg-2">{shift.sub}</div>
                         </button>
                       );
                     })}
@@ -531,14 +536,14 @@ export function TrialOnboardingWizard({
                       value={customShiftText}
                       onChange={(e) => setCustomShiftText(e.target.value)}
                       placeholder="Specify your shift timings (e.g. 4 shifts or flexible slots)"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                      className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     />
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <span className="block text-xs font-semibold text-[#0D2137] mb-2">
+                    <span className="block text-secondary font-semibold text-fg mb-2">
                       Branches
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -549,10 +554,10 @@ export function TrialOnboardingWizard({
                             key={branch}
                             type="button"
                             onClick={() => setBranchCount(branch)}
-                            className={`min-h-[44px] px-2 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
+                            className={`min-h-11 px-2 rounded-control border text-overline font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                               selected
-                                ? "border-[#00A896] bg-teal-50/60 text-[#0D2137]"
-                                : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]"
+                                ? "border-accent bg-accent-soft text-accent"
+                                : "border-line bg-surface text-fg-2 hover:border-line-strong"
                             }`}
                           >
                             {branch}
@@ -563,7 +568,7 @@ export function TrialOnboardingWizard({
                   </div>
 
                   <div>
-                    <span className="block text-xs font-semibold text-[#0D2137] mb-2">
+                    <span className="block text-secondary font-semibold text-fg mb-2">
                       Current Workflow
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -574,10 +579,10 @@ export function TrialOnboardingWizard({
                             key={sys}
                             type="button"
                             onClick={() => setCurrentSystem(sys)}
-                            className={`min-h-[44px] px-2 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
+                            className={`min-h-11 px-2 rounded-control border text-overline font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                               selected
-                                ? "border-[#00A896] bg-teal-50/60 text-[#0D2137]"
-                                : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1]"
+                                ? "border-accent bg-accent-soft text-accent"
+                                : "border-line bg-surface text-fg-2 hover:border-line-strong"
                             }`}
                           >
                             {sys}
@@ -589,22 +594,24 @@ export function TrialOnboardingWizard({
                 </div>
 
                 <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="lg"
                     onClick={() => setStep(1)}
-                    className="min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0D2137] inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="lg"
                     onClick={handleNextFromStep2}
-                    className="min-h-[44px] px-6 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Continue to Plan &amp; Launch</span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -614,10 +621,10 @@ export function TrialOnboardingWizard({
               <div className="space-y-5">
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-[#0D2137]">
+                    <span className="text-secondary font-semibold text-fg">
                       Select Your Plan
                     </span>
-                    <span className="text-[11px] text-[#64748B]">
+                    <span className="text-overline text-fg-2">
                       14-day trial free, upgrade anytime
                     </span>
                   </div>
@@ -629,21 +636,21 @@ export function TrialOnboardingWizard({
                           key={plan.code}
                           type="button"
                           onClick={() => setPlanInterest(plan.code)}
-                          className={`min-h-[62px] p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          className={`min-h-15.5 p-3.5 rounded-container border text-left transition-all cursor-pointer flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                             selected
-                              ? "border-[#00A896] bg-teal-50/60 ring-2 ring-[#00A896]/15"
-                              : "border-[#E2E8F0] bg-white hover:border-[#CBD5E1]"
+                              ? "border-accent bg-accent-soft ring-2 ring-accent/15"
+                              : "border-line bg-surface hover:border-line-strong"
                           }`}
                         >
                           <div className="min-w-0">
-                            <div className="text-xs sm:text-sm font-semibold text-[#0D2137]">
+                            <div className="text-secondary sm:text-sm font-semibold text-fg">
                               {plan.name}
                             </div>
-                            <div className="text-[11px] text-[#64748B] truncate">
+                            <div className="text-overline text-fg-2 truncate">
                               {plan.caption}
                             </div>
                           </div>
-                          <span className="text-xs font-bold font-mono tabular-nums text-[#008F80] shrink-0">
+                          <span className="text-secondary font-semibold tabular-nums text-accent shrink-0">
                             {plan.price}
                           </span>
                         </button>
@@ -652,30 +659,32 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-[#E2E8F0] text-xs text-[#475569] space-y-1">
-                  <div className="font-semibold text-[#0D2137]">
-                    Ready to launch: {previewName} ({previewCode})
+                <div className="p-3.5 rounded-container bg-sunken border border-line text-secondary text-fg-2 space-y-1">
+                  <div className="font-semibold text-fg">
+                    Ready to launch: {previewName} (<span className="font-mono">{previewCode}</span>)
                   </div>
                   <div>
-                    Owner: <span className="font-medium">{fullName || "Owner"}</span> |{" "}
-                    <span className="font-mono">{seatCount} seats</span> |{" "}
+                    Owner: <span className="font-medium text-fg">{fullName || "Owner"}</span> |{" "}
+                    <span className="tabular-nums">{seatCount} seats</span> |{" "}
                     <span>{branchCount}</span>
                   </div>
                 </div>
 
                 <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="lg"
                     onClick={() => setStep(2)}
-                    className="min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#0D2137] inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
-                    disabled={isSubmitting}
-                    className="min-h-[44px] px-6 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    variant="primary"
+                    size="lg"
+                    loading={isSubmitting}
                   >
                     <span>
                       {isSubmitting
@@ -683,16 +692,16 @@ export function TrialOnboardingWizard({
                         : `Launch ${previewCode} Workspace`}
                     </span>
                     <ArrowRight className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
           </form>
 
           {/* Subtle Footer Trust Strip */}
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#64748B]">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-secondary text-fg-2">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#00A896]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-brand" />
               14-day full access
             </span>
             <span>No credit card required</span>

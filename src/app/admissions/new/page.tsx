@@ -14,6 +14,8 @@ import { PaymentMethod } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { validateMinorGuardianConsent, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 import { Step1StudentKYC, StudentKYCData } from "@/components/admissions/Step1StudentKYC";
 import { Step2PlanShift } from "@/components/admissions/Step2PlanShift";
 import { Step3SeatPicker } from "@/components/admissions/Step3SeatPicker";
@@ -25,6 +27,7 @@ function NewAdmissionContent() {
   const searchParams = useSearchParams();
   const preselectSeatId = searchParams.get("preselectSeat");
   const preselectShiftId = searchParams.get("preselectShift");
+  const preselectLeadId = searchParams.get("leadId");
   const initialMode = searchParams.get("mode") === "quick" ? "quick" : "wizard";
 
   const {
@@ -50,6 +53,12 @@ function NewAdmissionContent() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [allowSharedFamilyPhone, setAllowSharedFamilyPhone] = useState<boolean>(false);
+  const [convertingLead, setConvertingLead] = useState<{
+    id: string;
+    leadCode: string;
+    source: string;
+    fullName: string;
+  } | null>(null);
 
   // Form State: Step 1 (KYC)
   const [kycData, setKycData] = useState<StudentKYCData>({
@@ -93,6 +102,62 @@ function NewAdmissionContent() {
       setSelectedShiftId(shifts[0].id);
     }
   }, [shifts, selectedShiftId]);
+
+  // Prefill admission intake when converting from a Lead (?leadId=...)
+  useEffect(() => {
+    if (!preselectLeadId || !authReady) return;
+    let cancelled = false;
+    fetch(`/api/student-leads/${encodeURIComponent(preselectLeadId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(async (data) => {
+        if (cancelled || !data?.lead) return;
+        const l = data.lead as {
+          id: string;
+          leadCode: string;
+          fullName: string;
+          phone: string;
+          phoneMasked?: boolean;
+          email?: string;
+          source: string;
+          examGoal?: string;
+          notes?: string;
+          preferredShiftId?: string;
+        };
+        let resolvedPhone = l.phone;
+        if (l.phoneMasked) {
+          const uRes = await fetch(
+            `/api/student-leads/${encodeURIComponent(l.id)}/unmask`,
+            { method: "POST" }
+          );
+          if (uRes.ok) {
+            const uData = await uRes.json().catch(() => ({}));
+            if (uData.phone) resolvedPhone = uData.phone;
+          }
+        }
+        if (cancelled) return;
+        setConvertingLead({
+          id: l.id,
+          leadCode: l.leadCode,
+          source: l.source,
+          fullName: l.fullName,
+        });
+        setKycData((prev) => ({
+          ...prev,
+          fullName: prev.fullName || l.fullName,
+          phone: prev.phone || (resolvedPhone.includes("*") ? "" : resolvedPhone),
+          email: prev.email || l.email || "",
+          academicGoal: l.examGoal || prev.academicGoal,
+          notes: prev.notes || l.notes || `Converted from enquiry ${l.leadCode} (${l.source})`,
+        }));
+        if (l.preferredShiftId) {
+          setSelectedShiftId(l.preferredShiftId);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [preselectLeadId, authReady]);
 
   // Form State: Step 3 (Seat)
   const [selectedSeatId, setSelectedSeatId] = useState<string>(preselectSeatId || "");
@@ -256,6 +321,12 @@ function NewAdmissionContent() {
         paymentMethod,
         paymentRef: paymentRef.trim() || undefined,
         notes: notesWithGoal,
+        ...(convertingLead
+          ? {
+              leadId: convertingLead.id,
+              acquisitionSource: convertingLead.source,
+            }
+          : {}),
       });
 
       if (res.success) {
@@ -283,56 +354,48 @@ function NewAdmissionContent() {
         aria-busy="true"
         className="max-w-5xl mx-auto space-y-4 animate-pulse"
       >
-        <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
-        <div className="h-48 rounded-2xl bg-slate-100 border border-slate-200/60" />
+        <div className="h-7 w-48 rounded-control bg-sunken" />
+        <div className="h-48 rounded-container bg-surface border border-line" />
       </div>
     );
   }
 
   if (isPlatformAdmin) {
     return (
-      <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 text-center">
-        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+      <div className="max-w-xl mx-auto mt-10 bg-surface rounded-container border border-line p-6 space-y-4 text-center">
+        <AlertCircle className="w-10 h-10 text-warn mx-auto" />
         <div className="space-y-1">
-          <h1 className="text-lg font-bold text-[#0D2137]">
+          <h1 className="text-sheet-title font-semibold text-fg">
             Platform Admin Console Scope
           </h1>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-caption text-fg-3">
             Platform Admin accounts manage SaaS tenants from the Platform Console rather than admitting library students.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => router.push("/admin")}
-          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
-        >
+        <Button onClick={() => router.push("/admin")}>
           <ArrowLeft className="w-4 h-4" />
           Back to Platform Console
-        </button>
+        </Button>
       </div>
     );
   }
 
   if (!canAdmitStudent) {
     return (
-      <div className="max-w-xl mx-auto mt-10 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4 text-center">
-        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+      <div className="max-w-xl mx-auto mt-10 bg-surface rounded-container border border-line p-6 space-y-4 text-center">
+        <AlertCircle className="w-10 h-10 text-warn mx-auto" />
         <div className="space-y-1">
-          <h1 className="text-lg font-bold text-[#0D2137]">
+          <h1 className="text-sheet-title font-semibold text-fg">
             Admission Access Restricted
           </h1>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-caption text-fg-3">
             Your role does not currently have the ADMISSION_CREATE permission. Ask a Library Owner or Manager to enable it in Settings.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => router.push("/dashboard")}
-          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
-        >
+        <Button onClick={() => router.push("/dashboard")}>
           <ArrowLeft className="w-4 h-4" />
           Back to Dashboard
-        </button>
+        </Button>
       </div>
     );
   }
@@ -342,10 +405,10 @@ function NewAdmissionContent() {
       {/* Title & Mode Switcher (Quick Walk-In < 2m vs 5-Step Guided Wizard) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="hidden lg:block min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-[#0D2137]">
+          <h1 className="text-xl font-semibold tracking-tight text-fg">
             {admissionMode === "quick" ? "Quick Walk-In Admission" : "New Student Intake Wizard"}
           </h1>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-caption text-fg-3 mt-0.5">
             {admissionMode === "quick"
               ? "Single-screen desk flow designed to finish a walk-in admission in under 2 minutes."
               : "Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation."}
@@ -364,20 +427,18 @@ function NewAdmissionContent() {
             ]}
           />
           {admissionMode === "wizard" && (
-            <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#E6F7F5] text-[#00877A] border border-[#99E2D8] whitespace-nowrap shrink-0">
-              Step {currentStep} of 5
-            </span>
+            <Badge variant="active">Step {currentStep} of 5</Badge>
           )}
         </div>
       </div>
 
       {/* Stepper Progress Bar (Wizard Mode only) */}
       {admissionMode === "wizard" && (
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+      <div className="bg-surface rounded-container border border-line p-4 sm:p-5">
         <div className="flex items-center justify-between relative">
-          <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-slate-200 z-0" />
+          <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-line z-0" />
           <div
-            className="absolute left-6 top-1/2 -translate-y-1/2 h-0.5 bg-[#00A896] transition-all duration-300 z-0"
+            className="absolute left-6 top-1/2 -translate-y-1/2 h-0.5 bg-accent transition-all duration-300 z-0"
             style={{ width: `${((currentStep - 1) / 4) * 100}%` }}
           />
 
@@ -392,19 +453,19 @@ function NewAdmissionContent() {
                     if (step.num < currentStep) setCurrentStep(step.num);
                   }}
                   disabled={step.num > currentStep}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-caption transition-all ${
                     isCompleted
-                      ? "bg-[#00A896] text-white shadow-sm cursor-pointer"
+                      ? "bg-accent text-on-accent cursor-pointer"
                       : isCurrent
-                      ? "bg-[#00A896] text-white ring-4 ring-[#E6F7F5]"
-                      : "bg-white border-2 border-slate-300 text-slate-500 cursor-not-allowed"
+                      ? "bg-accent text-on-accent ring-4 ring-accent-soft"
+                      : "bg-surface border-2 border-line-strong text-fg-3 cursor-not-allowed"
                   }`}
                 >
                   {isCompleted ? <Check className="w-4 h-4 inline" /> : step.num}
                 </button>
                 <span
-                  className={`text-[11px] font-bold mt-1.5 hidden sm:block ${
-                    isCurrent ? "text-[#0D2137]" : "text-[#64748B]"
+                  className={`text-overline font-semibold mt-1.5 hidden sm:block ${
+                    isCurrent ? "text-fg" : "text-fg-3"
                   }`}
                 >
                   {step.label}
@@ -417,9 +478,17 @@ function NewAdmissionContent() {
       )}
 
       {/* Validation Error Banner */}
+      {convertingLead && (
+        <div className="p-3.5 rounded-control bg-accent-soft border border-line text-fg text-caption font-medium flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Converting Enquiry <strong className="font-mono">{convertingLead.leadCode}</strong> ({convertingLead.source}) for{" "}
+            <strong>{convertingLead.fullName}</strong>. Completing admission automatically marks this lead Won.
+          </span>
+        </div>
+      )}
       {validationError && (
-        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-          <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+        <div className="p-3.5 rounded-control bg-bad-tint border border-line text-bad text-caption font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-bad shrink-0" />
           <span>{validationError}</span>
         </div>
       )}
@@ -427,7 +496,7 @@ function NewAdmissionContent() {
       {/* Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Step Form Container (8 Cols) */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-6">
+        <div className="lg:col-span-8 bg-surface rounded-container border border-line p-5 sm:p-6 space-y-6">
           {/* STEP 1 (or all sections stacked in Quick Walk-In Mode) */}
           {(admissionMode === "quick" || currentStep === 1) && (
             <Step1StudentKYC
@@ -454,7 +523,7 @@ function NewAdmissionContent() {
 
           {/* STEP 2 */}
           {(admissionMode === "quick" || currentStep === 2) && (
-            <div className={admissionMode === "quick" ? "pt-6 border-t border-[#E2E8F0]" : ""}>
+            <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step2PlanShift
                 plans={plans}
                 shifts={shifts}
@@ -470,7 +539,7 @@ function NewAdmissionContent() {
 
           {/* STEP 3 */}
           {(admissionMode === "quick" || currentStep === 3) && (
-            <div className={admissionMode === "quick" ? "pt-6 border-t border-[#E2E8F0]" : ""}>
+            <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step3SeatPicker
                 seats={shiftAwareSeats}
                 shift={shift}
@@ -485,7 +554,7 @@ function NewAdmissionContent() {
 
           {/* STEP 4 */}
           {(admissionMode === "quick" || currentStep === 4) && (
-            <div className={admissionMode === "quick" ? "pt-6 border-t border-[#E2E8F0]" : ""}>
+            <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step4Commercials
                 plan={plan}
                 deposit={deposit}
@@ -518,109 +587,105 @@ function NewAdmissionContent() {
           )}
 
           {/* Stepper / Quick Submit Navigation Buttons */}
-          <div className="pt-4 border-t border-[#E2E8F0] flex justify-between items-center">
+          <div className="pt-4 border-t border-line flex justify-between items-center">
             {admissionMode === "wizard" && currentStep > 1 ? (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 data-testid="admissions-back-btn"
                 onClick={handleBack}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
-              </button>
+              </Button>
             ) : (
               <div />
             )}
 
             {admissionMode === "wizard" && currentStep < 5 ? (
-              <button
-                type="button"
+              <Button
                 data-testid="admissions-continue-btn"
                 onClick={handleNext}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
                 data-testid="admissions-submit-btn"
                 disabled={isSubmitting}
                 onClick={handleFinalSubmit}
-                className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full sm:w-auto"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {isSubmitting ? "Committing Admission..." : "Commit Admission & Print Receipt"}
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
         {/* Live Summary Sidebar (4 Cols) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 self-start">
-          <h3 className="text-xs font-bold text-[#0D2137] uppercase tracking-wider pb-2 border-b border-slate-100">
+        <div className="lg:col-span-4 bg-surface rounded-container border border-line p-5 space-y-4 self-start">
+          <h3 className="text-overline font-semibold text-fg uppercase tracking-wider pb-2 border-b border-line">
             Intake Summary
           </h3>
 
-          <div className="space-y-3 text-xs">
+          <div className="space-y-3 text-caption">
             <div>
-              <span className="text-[#64748B] block text-[11px] font-medium">Candidate</span>
-              <span className="font-bold text-[#0D2137] text-sm">
+              <span className="text-fg-3 block text-overline font-medium">Candidate</span>
+              <span className="font-semibold text-fg text-sm">
                 {kycData.fullName || "—"}
               </span>
-              <span className="font-mono text-[#64748B] block">{kycData.phone || "—"}</span>
+              <span className="tabular-nums text-fg-3 block">{kycData.phone || "—"}</span>
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
-              <span className="text-[#64748B] block text-[11px] font-medium">Plan & Shift</span>
-              <span className="font-semibold text-[#0D2137]">{plan.name}</span>
-              <span className="text-slate-500 block">
+            <div className="pt-2 border-t border-line">
+              <span className="text-fg-3 block text-overline font-medium">Plan &amp; Shift</span>
+              <span className="font-semibold text-fg">{plan.name}</span>
+              <span className="text-fg-2 block">
                 {shift.name} ({shift.startTime} – {shift.endTime})
               </span>
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
-              <span className="text-[#64748B] block text-[11px] font-medium">Allocated Desk</span>
-              <span className="font-bold text-[#00A896] text-sm font-mono">
+            <div className="pt-2 border-t border-line">
+              <span className="text-fg-3 block text-overline font-medium">Allocated Desk</span>
+              <span className="font-semibold text-accent text-sm font-mono">
                 {selectedSeat
                   ? `Seat ${selectedSeat.seatCode} (Floor ${selectedSeat.floor})`
                   : "Not Selected"}
               </span>
             </div>
 
-            <div className="pt-2 border-t border-slate-100">
-              <span className="text-[#64748B] block text-[11px] font-medium">Active Validity</span>
-              <span className="font-mono text-slate-700">
+            <div className="pt-2 border-t border-line">
+              <span className="text-fg-3 block text-overline font-medium">Active Validity</span>
+              <span className="tabular-nums text-fg-2">
                 {startDate} to {computeEndDate()}
               </span>
-              <span className="text-[10px] text-slate-400 block font-medium">
+              <span className="text-overline text-fg-3 block font-medium">
                 ({plan.durationDays} days)
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 space-y-1.5 font-medium">
+            <div className="pt-3 border-t border-line space-y-1.5 font-medium">
               <div className="flex justify-between">
-                <span className="text-slate-500">Plan Fee:</span>
-                <span className="font-bold text-slate-800 font-mono">{formatPaise(plan.basePricePaise ?? rupeesToPaise(plan.basePrice))}</span>
+                <span className="text-fg-3">Plan Fee:</span>
+                <span className="font-semibold text-fg tabular-nums">{formatPaise(plan.basePricePaise ?? rupeesToPaise(plan.basePrice))}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Security Deposit:</span>
-                <span className="font-bold text-slate-800 font-mono">{formatPaise(rupeesToPaise(deposit))}</span>
+                <span className="text-fg-3">Security Deposit:</span>
+                <span className="font-semibold text-fg tabular-nums">{formatPaise(rupeesToPaise(deposit))}</span>
               </div>
-              <div className="flex justify-between text-sm font-bold text-[#0D2137] pt-1 border-t border-slate-200">
+              <div className="flex justify-between text-sm font-semibold text-fg pt-1 border-t border-line">
                 <span>Total Payable:</span>
-                <span className="num-tabular font-mono">{formatPaise(rupeesToPaise(totalCharge))}</span>
+                <span className="tabular-nums">{formatPaise(rupeesToPaise(totalCharge))}</span>
               </div>
-              <div className="flex justify-between text-xs font-bold text-[#00A896] pt-1">
+              <div className="flex justify-between text-caption font-semibold text-accent pt-1">
                 <span>Paying Now:</span>
-                <span className="num-tabular font-mono">{formatPaise(rupeesToPaise(paidAmount))}</span>
+                <span className="tabular-nums">{formatPaise(rupeesToPaise(paidAmount))}</span>
               </div>
               {totalCharge - paidAmount > 0 && (
-                <div className="flex justify-between text-xs font-bold text-amber-700 pt-0.5">
+                <div className="flex justify-between text-caption font-semibold text-warn pt-0.5">
                   <span>Balance Due:</span>
-                  <span className="num-tabular font-mono">{formatPaise(rupeesToPaise(totalCharge - paidAmount))}</span>
+                  <span className="tabular-nums">{formatPaise(rupeesToPaise(totalCharge - paidAmount))}</span>
                 </div>
               )}
             </div>
@@ -635,7 +700,7 @@ export default function NewAdmissionPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-12 text-center text-slate-500 font-medium">
+        <div className="p-12 text-center text-fg-3 font-medium">
           Loading admission wizard...
         </div>
       }

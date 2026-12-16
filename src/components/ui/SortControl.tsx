@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Check, ChevronDown, RotateCcw, X } from "lucide-react";
+import { buttonClasses } from "./Button";
 import { useSheetDragToDismiss } from "./useSheetDragToDismiss";
 
 export interface SortOption<K extends string = string> {
@@ -57,20 +58,22 @@ export function SortControl<K extends string = string>({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Sorted by: ${activeOption?.label || "Default"}`}
-        className={`relative inline-flex items-center gap-1 min-h-[28px] py-0.5 text-xs font-medium text-[#5E7279] hover:text-[#0D2137] dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer after:content-[""] after:absolute after:-inset-y-2 after:-inset-x-2 ${className}`}
+        className={`relative inline-flex items-center gap-1 min-h-7 py-0.5 text-caption font-medium text-fg-3 hover:text-fg transition-colors cursor-pointer after:content-[""] after:absolute after:-inset-y-2 after:-inset-x-2 lg:after:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-tag ${className}`}
       >
         {showPrefix && <span>Sorted by:</span>}
-        <span className="font-semibold text-[#0D2137] dark:text-slate-200">
-          {activeOption?.label}
-        </span>
-        <ChevronDown className="w-3.5 h-3.5 opacity-75 shrink-0" />
+        <span className="font-semibold text-fg">{activeOption?.label}</span>
+        <ChevronDown
+          aria-hidden="true"
+          strokeWidth={1.75}
+          className="w-3.5 h-3.5 opacity-75 shrink-0"
+        />
       </button>
 
       {open && (
         <div
           ref={backdropRef}
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0D2137]/50 backdrop-blur-xs p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-navy/50 backdrop-blur-xs p-0 sm:p-4"
         >
           <div
             ref={sheetRef}
@@ -78,34 +81,32 @@ export function SortControl<K extends string = string>({
             aria-modal="true"
             aria-label="Sort options"
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl overflow-hidden"
+            className="w-full sm:max-w-[400px] bg-surface text-fg rounded-t-sheet sm:rounded-container border border-line elevation-2 overflow-hidden"
           >
             <div
               {...handleProps}
-              className="px-5 pt-2.5 pb-3 border-b border-[#E2E8F0] dark:border-slate-800 touch-none select-none"
+              className="px-4 sm:px-5 pt-2.5 pb-3 border-b border-line touch-none select-none"
             >
               <div
                 aria-hidden="true"
                 className="pb-2 flex justify-center sm:hidden"
               >
-                <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700" />
+                <span className="w-9 h-1 rounded-full bg-fg-3/40" />
               </div>
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[#0D2137] dark:text-slate-100">
-                  Sort by
-                </h3>
+                <h3 className="text-base font-semibold text-fg">Sort by</h3>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Close"
-                  className="hidden sm:flex min-w-[36px] min-h-[36px] items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                  className="hidden sm:flex w-9 h-9 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
             </div>
 
-            <div className="px-5 py-2 divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            <div className="px-4 sm:px-5 py-2 divide-y divide-line">
               {options.map((opt) => {
                 const selected = opt.key === value;
                 return (
@@ -116,26 +117,30 @@ export function SortControl<K extends string = string>({
                       onChange(opt.key);
                       setOpen(false);
                     }}
-                    className="w-full min-h-[48px] py-2 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    className="w-full min-h-11 py-2 flex items-center justify-between gap-3 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-tag"
                   >
                     <div className="min-w-0">
                       <p
                         className={`text-sm ${
                           selected
-                            ? "font-bold text-[#008F80] dark:text-teal-400"
-                            : "font-medium text-[#0D2137] dark:text-slate-100"
+                            ? "font-semibold text-accent"
+                            : "font-medium text-fg"
                         }`}
                       >
                         {opt.label}
                       </p>
                       {opt.description && (
-                        <p className="text-xs text-[#5E7279] dark:text-slate-400">
+                        <p className="text-caption text-fg-3">
                           {opt.description}
                         </p>
                       )}
                     </div>
                     {selected && (
-                      <Check className="w-4 h-4 text-[#008F80] dark:text-teal-400 shrink-0" />
+                      <Check
+                        aria-hidden="true"
+                        strokeWidth={1.75}
+                        className="w-4 h-4 text-accent shrink-0"
+                      />
                     )}
                   </button>
                 );
@@ -143,16 +148,20 @@ export function SortControl<K extends string = string>({
             </div>
 
             {value !== defaultValue && onReset && (
-              <div className="px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-[#E2E8F0] dark:border-slate-800">
+              <div className="px-4 sm:px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-line">
                 <button
                   type="button"
                   onClick={() => {
                     onReset();
                     setOpen(false);
                   }}
-                  className="w-full min-h-[44px] rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0D2137] dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "lg",
+                    className: "w-full",
+                  })}
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
                   <span>Reset to default</span>
                 </button>
               </div>

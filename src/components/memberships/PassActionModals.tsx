@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button } from "@/components/ui/Button";
 import { computeProRataPlanChange } from "@/lib/domain/membership-metrics";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
@@ -147,19 +148,19 @@ export function CreatePassSheet({
       title="Create Membership Pass"
       subtitle="Assign plan, shift, seat, and optional initial payment"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        <div className="flex items-center justify-between gap-2 bg-[#F8FAFC] dark:bg-slate-800/70 px-3 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700">
-          <span className="text-[#5E7279] dark:text-slate-400">New walk-in student?</span>
+      <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
+        <div className="flex items-center justify-between gap-2 bg-sunken px-3 py-2.5 rounded-control border border-line">
+          <span className="text-fg-3">New walk-in student?</span>
           <Link
             href="/admissions/new"
-            className="font-semibold text-[#008F80] hover:underline"
+            className="font-semibold text-accent hover:underline"
           >
             Full Admission Form
           </Link>
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Student
           </label>
           <SelectDropdown value={studentId} onChange={(e) => setStudentId(e.target.value)}>
@@ -174,7 +175,7 @@ export function CreatePassSheet({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Plan
             </label>
             <SelectDropdown
@@ -199,7 +200,7 @@ export function CreatePassSheet({
             </SelectDropdown>
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Start Date
             </label>
             <input
@@ -207,14 +208,14 @@ export function CreatePassSheet({
               value={startDate}
               min={isOwner ? undefined : getTodayIstDateString()}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Shift
             </label>
             <SelectDropdown value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
@@ -226,7 +227,7 @@ export function CreatePassSheet({
             </SelectDropdown>
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Seat
             </label>
             <SelectDropdown value={seatId} onChange={(e) => setSeatId(e.target.value)}>
@@ -245,7 +246,7 @@ export function CreatePassSheet({
         {canOverridePrice && (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block font-medium text-fg mb-1.5">
                 Custom Price (₹)
               </label>
               <input
@@ -255,11 +256,11 @@ export function CreatePassSheet({
                 placeholder={String(paiseToRupees(baseFeePaise))}
                 value={customFeeRupees}
                 onChange={(e) => setCustomFeeRupees(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block font-medium text-fg mb-1.5">
                 Discount (₹)
               </label>
               <input
@@ -268,7 +269,7 @@ export function CreatePassSheet({
                 min={0}
                 value={discountRupees}
                 onChange={(e) => setDiscountRupees(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
           </div>
@@ -277,7 +278,7 @@ export function CreatePassSheet({
         {canCollect && (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block font-medium text-fg mb-1.5">
                 Paid Now (₹) — Net {formatPaise(finalFeePaise)}
               </label>
               <input
@@ -287,11 +288,11 @@ export function CreatePassSheet({
                 max={paiseToRupees(finalFeePaise)}
                 value={paidRupees}
                 onChange={(e) => setPaidRupees(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block font-medium text-fg mb-1.5">
                 Mode
               </label>
               <SelectDropdown
@@ -308,20 +309,17 @@ export function CreatePassSheet({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={busy || !studentId || !planId || !shiftId || !seatId}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white font-semibold cursor-pointer disabled:opacity-60"
           >
             {busy ? "Creating..." : "Create Pass"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>
@@ -421,7 +419,7 @@ export function ChangePlanSheet({
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">New Plan</label>
+          <label className="block font-semibold text-fg mb-1">New Plan</label>
           <SelectDropdown value={newPlanId} onChange={(e) => setNewPlanId(e.target.value)}>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
@@ -433,7 +431,7 @@ export function ChangePlanSheet({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Shift</label>
+            <label className="block font-medium text-fg mb-1.5">Shift</label>
             <SelectDropdown value={newShiftId} onChange={(e) => setNewShiftId(e.target.value)}>
               {shifts.map((sh) => (
                 <option key={sh.id} value={sh.id}>
@@ -443,7 +441,7 @@ export function ChangePlanSheet({
             </SelectDropdown>
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Seat</label>
+            <label className="block font-medium text-fg mb-1.5">Seat</label>
             <SelectDropdown value={newSeatId} onChange={(e) => setNewSeatId(e.target.value)}>
               {seats
                 .filter(
@@ -463,16 +461,16 @@ export function ChangePlanSheet({
         </div>
 
         {proRata && (
-          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-1 tabular-nums">
+          <div className="rounded-control bg-sunken border border-line p-3 space-y-1 tabular-nums text-secondary">
             <div className="flex justify-between">
-              <span className="text-slate-500">Unused credit ({proRata.remainingDays}d left)</span>
-              <span className="font-mono font-semibold text-emerald-700">
+              <span className="text-fg-3">Unused credit ({proRata.remainingDays}d left)</span>
+              <span className="font-semibold text-ok">
                 -{formatPaise(proRata.unusedCreditPaise)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Adjusted balance due</span>
-              <span className="font-mono font-bold text-[#0D2137]">
+              <span className="text-fg-3">Adjusted balance due</span>
+              <span className="font-semibold text-fg">
                 {formatPaise(proRata.newBalanceDuePaise)}
               </span>
             </div>
@@ -482,7 +480,7 @@ export function ChangePlanSheet({
         {canCollect && (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label className="block font-medium text-fg mb-1.5">
                 Collect Difference (₹)
               </label>
               <input
@@ -491,11 +489,11 @@ export function ChangePlanSheet({
                 min={0}
                 value={paidRupees}
                 onChange={(e) => setPaidRupees(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Mode</label>
+              <label className="block font-medium text-fg mb-1.5">Mode</label>
               <SelectDropdown
                 value={method}
                 onChange={(e) => setMethod(e.target.value as PaymentMethod)}
@@ -509,20 +507,12 @@ export function ChangePlanSheet({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white font-semibold cursor-pointer disabled:opacity-60"
-          >
+          </Button>
+          <Button type="submit" variant="primary" size="md" disabled={busy}>
             {busy ? "Saving..." : "Apply Plan Change"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>
@@ -597,15 +587,15 @@ export function CancelPassSheet({
       title="Cancel Pass & Optional Refund"
       subtitle={`${student.fullName} (${m?.seatCode || "FLEX"})`}
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B]">
+      <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
+        <div className="p-3.5 rounded-control bg-bad-tint border border-bad/25 text-bad">
           Cancelling ends the membership immediately, releases seat{" "}
-          <strong>{m?.seatCode || "FLEX"}</strong>, and logs an immutable cancellation event.
+          <strong className="font-mono">{m?.seatCode || "FLEX"}</strong>, and logs an immutable cancellation event.
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
-            Cancellation Reason (Required)
+          <label className="block font-medium text-fg mb-1.5">
+            Cancellation Reason
           </label>
           <input
             type="text"
@@ -614,13 +604,13 @@ export function CancelPassSheet({
             placeholder="e.g. Relocating, exam completed"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Refund Amount (₹) — Max {formatPaise(maxRefundPaise)}
             </label>
             <input
@@ -630,11 +620,11 @@ export function CancelPassSheet({
               max={paiseToRupees(maxRefundPaise)}
               value={refundRupees}
               onChange={(e) => setRefundRupees(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Refund Mode</label>
+            <label className="block font-medium text-fg mb-1.5">Refund Mode</label>
             <SelectDropdown
               value={method}
               onChange={(e) => setMethod(e.target.value as PaymentMethod)}
@@ -647,20 +637,17 @@ export function CancelPassSheet({
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Keep Pass
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="danger"
+            size="md"
             disabled={busy || reason.trim().length < 3}
-            className="min-h-[44px] px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-semibold cursor-pointer disabled:opacity-60"
           >
             {busy ? "Cancelling..." : "Confirm Cancel Pass"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>

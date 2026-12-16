@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
+import { buttonClasses } from "@/components/ui/Button";
 
 interface QrTerminalModalProps {
   isOpen: boolean;
@@ -229,7 +230,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
       setStudentInput("");
       playScanFeedback(true);
       showToast(
-        data.warningMessage ? `${successMsg} · ${data.warningMessage}` : successMsg,
+        data.warningMessage ? `${successMsg} — ${data.warningMessage}` : successMsg,
         data.warningMessage ? "warning" : "success"
       );
       await refreshAttendance();
@@ -249,20 +250,24 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Front-Desk Rotating QR Terminal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090D16]/70 backdrop-blur-md p-4 animate-in fade-in duration-150"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 backdrop-blur-xs p-4"
     >
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface text-fg rounded-container max-w-[480px] w-full p-5 sm:p-6 space-y-5 elevation-2 border border-line max-h-[88dvh] overflow-y-auto"
+      >
         {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div className="flex items-center justify-between pb-3 border-b border-line">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#E6F7F5] text-[#00A896] flex items-center justify-center">
-              <QrCode className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-control bg-accent-soft text-accent flex items-center justify-center">
+              <QrCode className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
-              <h3 className="font-bold text-base text-[#0D2137]">
+              <h3 className="font-semibold text-base text-fg">
                 Dynamic Gate Pass QR Terminal
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-caption text-fg-3">
                 HMAC-SHA256 rotating attendance verification
               </p>
             </div>
@@ -271,9 +276,9 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -282,38 +287,38 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
           <div
             data-testid="qr-loading-skeleton"
             aria-busy="true"
-            className="p-8 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center justify-center space-y-3 animate-pulse"
+            className="p-8 rounded-container bg-sunken border border-line flex flex-col items-center justify-center space-y-3 animate-pulse"
           >
-            <div className="w-44 h-44 rounded-xl bg-slate-200" />
-            <div className="h-4 w-48 rounded bg-slate-200" />
+            <div className="w-44 h-44 rounded-control bg-line" />
+            <div className="h-4 w-48 rounded-tag bg-line" />
           </div>
         ) : tokenError ? (
-          <div className="p-5 rounded-2xl bg-red-50 border border-red-200 space-y-3">
-            <div className="flex items-start gap-2.5 text-red-800 text-xs">
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+          <div className="p-5 rounded-container bg-bad-tint border border-bad/25 space-y-3">
+            <div className="flex items-start gap-2.5 text-bad text-secondary">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
               <div>
-                <p className="font-bold">QR Display Interrupted</p>
+                <p className="font-semibold">QR Display Interrupted</p>
                 <p className="mt-0.5">{tokenError}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => void fetchToken(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+              className={buttonClasses({ variant: "danger", size: "md" })}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-4 h-4" strokeWidth={1.75} />
               Retry
             </button>
           </div>
         ) : tokenData ? (
-          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center space-y-3">
-            <div className="flex items-center justify-between w-full text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5" />
+          <div className="p-5 rounded-container bg-sunken border border-line flex flex-col items-center space-y-3">
+            <div className="flex items-center justify-between w-full text-caption">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ok bg-ok-tint px-2.5 h-[22px] rounded-full">
+                <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Tenant: {tokenData.tenantId}
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-[#0D2137] bg-white border border-slate-200 px-2.5 py-1 rounded-full">
-                <Clock className="w-3.5 h-3.5 text-[#00A896]" />
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-semibold text-fg bg-surface border border-line px-2.5 h-[22px] rounded-full">
+                <Clock className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
                 Refreshes in {displaySeconds}s
               </span>
             </div>
@@ -321,7 +326,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
             {svgMarkup ? (
               <div
                 data-testid="qr-code-svg"
-                className="p-3 bg-white rounded-2xl border border-slate-200 shadow-xs"
+                className="p-3 bg-white rounded-container border border-line"
                 dangerouslySetInnerHTML={{ __html: svgMarkup }}
               />
             ) : (
@@ -330,31 +335,31 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                 width="200"
                 height="200"
                 viewBox="0 0 200 200"
-                className="bg-white rounded-2xl border border-slate-200"
+                className="bg-white rounded-container border border-line"
               />
             )}
 
-            <div className="w-full p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono tabular-nums text-slate-600 truncate">
+            <div className="w-full p-2.5 rounded-control bg-surface border border-line flex items-center justify-between gap-2">
+              <span className="text-caption font-mono tabular-nums text-fg-2 truncate">
                 {tokenData.token}
               </span>
               <button
                 type="button"
                 onClick={() => void fetchToken(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Rotate
               </button>
             </div>
           </div>
         ) : (
-          <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
-            <p className="text-xs text-slate-600">No active QR token issued.</p>
+          <div className="p-6 rounded-container bg-sunken border border-line text-center space-y-2">
+            <p className="text-secondary text-fg-2">No active QR token issued.</p>
             <button
               type="button"
               onClick={() => void fetchToken(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-[#00A896] text-white text-xs font-semibold cursor-pointer"
+              className={buttonClasses({ variant: "primary", size: "md" })}
             >
               Generate QR Token
             </button>
@@ -362,22 +367,22 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
         )}
 
         {/* Interactive Scan Verification Form */}
-        <form onSubmit={handleScanSubmit} className="space-y-3 pt-2 border-t border-slate-200">
-          <div className="flex items-center justify-between">
+        <form onSubmit={handleScanSubmit} className="space-y-3 pt-3 border-t border-line">
+          <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="qr-student-input"
-              className="text-xs font-bold text-[#0D2137] uppercase tracking-wider"
+              className="text-overline font-semibold text-fg-3 uppercase tracking-[0.06em]"
             >
               Front-Desk Scan Verification
             </label>
-            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold">
+            <div className="flex items-center gap-1 bg-sunken p-0.5 rounded-control text-caption font-medium">
               <button
                 type="button"
                 onClick={() => setScanAction("CHECK_IN")}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-tag transition-colors cursor-pointer ${
                   scanAction === "CHECK_IN"
-                    ? "bg-white text-[#0D2137] shadow-2xs"
-                    : "text-slate-500 hover:text-slate-700"
+                    ? "bg-surface text-fg border border-line font-semibold"
+                    : "text-fg-2 hover:text-fg"
                 }`}
               >
                 Check In
@@ -385,10 +390,10 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => setScanAction("CHECK_OUT")}
-                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-tag transition-colors cursor-pointer ${
                   scanAction === "CHECK_OUT"
-                    ? "bg-white text-[#0D2137] shadow-2xs"
-                    : "text-slate-500 hover:text-slate-700"
+                    ? "bg-surface text-fg border border-line font-semibold"
+                    : "text-fg-2 hover:text-fg"
                 }`}
               >
                 Check Out
@@ -406,14 +411,14 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                 if (scanError) setScanError(null);
               }}
               placeholder="Enter Student ID or Code (e.g. APX-1039)"
-              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] text-xs font-mono tabular-nums text-[#0D2137] outline-none"
+              className="flex-1 min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm font-mono tabular-nums text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
             <button
               type="submit"
               disabled={isSubmittingScan}
-              className="px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              className={buttonClasses({ variant: "primary", size: "lg" })}
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4" strokeWidth={1.75} />
               <span>{isSubmittingScan ? "Verifying..." : "Verify & Punch"}</span>
             </button>
           </div>
@@ -421,11 +426,11 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
           {scanError && (
             <div
               role="alert"
-              className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-start gap-2.5"
+              className="p-4 rounded-container bg-bad-tint border border-bad/25 text-bad text-secondary flex items-start gap-2.5"
             >
-              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" strokeWidth={1.75} />
               <div className="space-y-0.5">
-                <p className="font-bold uppercase tracking-wider text-[11px] text-red-700">
+                <p className="font-semibold uppercase tracking-[0.06em] text-overline">
                   Not Allowed
                 </p>
                 <p className="font-medium">{scanError}</p>
@@ -436,25 +441,24 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
           {scanSuccess && (
             <div
               role="status"
-              className={`p-4 rounded-2xl border text-xs flex items-start justify-between gap-2 ${
+              className={`p-4 rounded-container border text-secondary flex items-start justify-between gap-2 ${
                 scanWarning
-                  ? "bg-amber-50 border-amber-200 text-amber-900"
-                  : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  ? "bg-warn-tint border-warn/25 text-warn"
+                  : "bg-ok-tint border-ok/25 text-ok"
               }`}
             >
               <div className="flex items-start gap-2.5">
                 <CheckCircle2
-                  className={`w-5 h-5 shrink-0 mt-0.5 ${
-                    scanWarning ? "text-amber-600" : "text-emerald-600"
-                  }`}
+                  className="w-5 h-5 shrink-0 mt-0.5"
+                  strokeWidth={1.75}
                 />
                 <div className="space-y-0.5">
-                  <p className="font-bold uppercase tracking-wider text-[11px]">
+                  <p className="font-semibold uppercase tracking-[0.06em] text-overline">
                     {scanWarning ? "Allowed (Due / Shift Notice)" : "Allowed"}
                   </p>
-                  <p className="font-semibold">{scanSuccess}</p>
+                  <p className="font-semibold text-fg">{scanSuccess}</p>
                   {scanWarning && (
-                    <p className="text-[11px] font-medium text-amber-800">{scanWarning}</p>
+                    <p className="text-caption font-medium">{scanWarning}</p>
                   )}
                 </div>
               </div>
@@ -464,7 +468,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                   setScanSuccess(null);
                   setScanWarning(null);
                 }}
-                className="hover:underline font-semibold cursor-pointer shrink-0"
+                className={buttonClasses({ variant: "link", size: "sm" })}
               >
                 Next Scan
               </button>

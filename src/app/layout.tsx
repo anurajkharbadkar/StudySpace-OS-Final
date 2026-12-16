@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#00A896",
+  themeColor: "#00796B",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -40,7 +40,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className="h-full antialiased">
-      <body className="h-full flex flex-col bg-[#F5F7FA] dark:bg-[#0B1120] text-[#1E293B] dark:text-[#E2E8F0]">
+      <body className="h-full flex flex-col bg-page text-fg">
         <Script id="studyspace-theme-init" strategy="beforeInteractive">
           {THEME_INIT_SCRIPT}
         </Script>

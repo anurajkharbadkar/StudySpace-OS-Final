@@ -354,18 +354,18 @@ export default function StudentsDirectoryPage() {
       {hydrationError && (
         <div
           role="alert"
-          className="py-2 flex items-center justify-between gap-3 text-xs text-[#B91C1C]"
+          className="py-2 flex items-center justify-between gap-3 text-secondary text-bad"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{hydrationError}</span>
           </div>
           <button
             type="button"
             onClick={() => void retryHydration()}
-            className="inline-flex items-center gap-1 font-semibold underline cursor-pointer shrink-0"
+            className={buttonClasses({ variant: "link", size: "sm" })}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
             Retry
           </button>
         </div>
@@ -453,9 +453,10 @@ export default function StudentsDirectoryPage() {
               filterAriaLabel="Filter members"
               filterValue={statusFilter}
               onFilterChange={(next) =>
-                setStatusFilter((prev) => (prev === next ? "ALL" : next))
+                setStatusFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
               }
               chips={[
+                { value: "ALL", label: "All", count: students.length },
                 {
                   value: "NEEDS_ACTION",
                   label: "Needs action",
@@ -492,38 +493,51 @@ export default function StudentsDirectoryPage() {
         <div
           data-testid="loading-skeleton"
           aria-busy="true"
-          className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3 animate-pulse"
+          className="py-2 space-y-3 animate-pulse"
         >
-          <div className="h-5 w-48 bg-slate-200 rounded" />
-          <div className="h-12 w-full bg-slate-100 rounded-xl" />
-          <div className="h-12 w-full bg-slate-100 rounded-xl" />
+          <div className="h-5 w-48 bg-sunken rounded-tag" />
+          <div className="h-14 w-full bg-sunken rounded-control" />
+          <div className="h-14 w-full bg-sunken rounded-control" />
+          <div className="h-14 w-full bg-sunken rounded-control" />
         </div>
       ) : (
       <Section variant="list">
         {/* Mobile & Tablet 2-Line RecordRows */}
         <div className="lg:hidden">
           {filteredStudents.length === 0 ? (
-            <div className="py-10 px-4 text-center text-[#64748B] space-y-3">
-              <p className="text-sm font-medium">No students found matching your criteria.</p>
+            <div className="py-12 px-4 text-center text-fg-3 space-y-3">
               {searchQuery || statusFilter !== "ALL" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setStatusFilter("ALL");
-                  }}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
-                >
-                  Reset Filter
-                </button>
+                <>
+                  <p className="text-sm font-medium text-fg">
+                    {searchQuery.trim()
+                      ? `No students match '${searchQuery.trim()}'`
+                      : "No students match the selected filter."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setStatusFilter("ALL");
+                    }}
+                    className={buttonClasses({ variant: "link", size: "md" })}
+                  >
+                    Clear filters
+                  </button>
+                </>
               ) : (
-                <Link
-                  href="/admissions/new"
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Admit First Student
-                </Link>
+                <>
+                  <p className="text-base font-semibold text-fg">No students yet.</p>
+                  <p className="text-secondary text-fg-3">
+                    Add your first student to assign a seat and pass.
+                  </p>
+                  <Link
+                    href="/admissions/new"
+                    className={buttonClasses({ variant: "primary", size: "md" })}
+                  >
+                    <UserPlus className="w-4 h-4" strokeWidth={1.75} />
+                    <span>Add student</span>
+                  </Link>
+                </>
               )}
             </div>
           ) : (
@@ -578,11 +592,11 @@ export default function StudentsDirectoryPage() {
                 );
               })}
               {filteredStudents.length > visibleLimit && (
-                <div className="p-3 text-center border-t border-[#E2E8F0]">
+                <div className="p-3 text-center border-t border-line">
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((n) => n + 25)}
-                    className="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-[#00877A] hover:bg-[#F8FAFC] cursor-pointer"
+                    className={buttonClasses({ variant: "link", size: "md" })}
                   >
                     Load more ({filteredStudents.length - visibleLimit} remaining)
                   </button>
@@ -592,46 +606,58 @@ export default function StudentsDirectoryPage() {
           )}
         </div>
 
-        <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-[#F8FAFC] dark:bg-slate-950/60 text-[11px] font-semibold text-[#64748B] uppercase tracking-[0.06em] border-b border-[#E2E8F0] dark:border-slate-800">
-                <th className="py-3 px-4">Student</th>
-                <th className="py-3 px-4">Seat</th>
-                <th className="py-3 px-4">Shift &amp; Plan</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Expires</th>
-                <th className="py-3 px-4 text-right">Balance</th>
-                <th className="py-3 px-4 text-right">Action</th>
+              <tr className="h-10 bg-page sticky top-0 z-20 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 border-b border-line">
+                <th className="py-2 px-4">Student</th>
+                <th className="py-2 px-4">Seat</th>
+                <th className="py-2 px-4">Shift &amp; Plan</th>
+                <th className="py-2 px-4">Status</th>
+                <th className="py-2 px-4">Expires</th>
+                <th className="py-2 px-4 text-right">Balance</th>
+                <th className="py-2 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+            <tbody>
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 px-6 text-center text-[#64748B]">
+                  <td colSpan={7} className="py-12 px-6 text-center text-fg-3">
                     <div className="space-y-3">
-                      <p className="text-sm font-medium">
-                        No students found matching your criteria.
-                      </p>
                       {searchQuery || statusFilter !== "ALL" ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearchQuery("");
-                            setStatusFilter("ALL");
-                          }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Reset Filter
-                        </button>
+                        <>
+                          <p className="text-sm font-medium text-fg">
+                            {searchQuery.trim()
+                              ? `No students match '${searchQuery.trim()}'`
+                              : "No students match the selected filter."}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery("");
+                              setStatusFilter("ALL");
+                            }}
+                            className={buttonClasses({ variant: "link", size: "md" })}
+                          >
+                            Clear filters
+                          </button>
+                        </>
                       ) : (
-                        <Link
-                          href="/admissions/new"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          Admit First Student
-                        </Link>
+                        <>
+                          <p className="text-base font-semibold text-fg">
+                            No students yet.
+                          </p>
+                          <p className="text-secondary text-fg-3">
+                            Add your first student to assign a seat and pass.
+                          </p>
+                          <Link
+                            href="/admissions/new"
+                            className={buttonClasses({ variant: "primary", size: "md" })}
+                          >
+                            <UserPlus className="w-4 h-4" strokeWidth={1.75} />
+                            <span>Add student</span>
+                          </Link>
+                        </>
                       )}
                     </div>
                   </td>
@@ -658,46 +684,50 @@ export default function StudentsDirectoryPage() {
                       onClick={() => {
                         router.push(`/students/${encodeURIComponent(student.id)}`);
                       }}
-                      className="h-[60px] hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
+                      className="h-[52px] border-b border-line hover:bg-sunken transition-colors duration-[120ms] cursor-pointer group"
                     >
-                      <td className="py-2.5 px-4">
+                      <td className="py-2 px-4">
                         <EntityCell
+                          showAvatar
                           title={student.fullName}
                           code={student.studentCode}
                           subtitle={student.phone}
                         />
                       </td>
 
-                      <td className="py-2.5 px-4">
+                      <td className="py-2 px-4">
                         <SeatPill seatCode={student.activeMembership?.seatCode} />
                       </td>
 
-                      <td className="py-2.5 px-4 text-xs">
-                        <p className="font-semibold text-[#0D2137] dark:text-slate-100">
+                      <td className="py-2 px-4">
+                        <p className="text-sm font-medium text-fg">
                           {student.activeMembership?.planName || "No active plan"}
                         </p>
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-caption text-fg-3">
                           {student.activeMembership?.shiftName || "Unassigned"}
                         </p>
                       </td>
 
-                      <td className="py-2.5 px-4">
+                      <td className="py-2 px-4">
                         <Badge variant={badgeVariant} dot>{statusLabel}</Badge>
                       </td>
 
-                      <td className="py-2.5 px-4 text-xs tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                        {student.activeMembership?.endDate ? relEnd.summaryText : "-"}
+                      <td className="py-2 px-4 text-secondary tabular-nums text-fg-2">
+                        {student.activeMembership?.endDate ? relEnd.summaryText : "—"}
                       </td>
 
-                      <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-xs">
-                        <span className={balancePaise > 0 ? "text-[#B91C1C]" : "text-[#0D2137] dark:text-slate-100"}>
-                          {balancePaise > 0 ? `${formatWholeRupees(balancePaise)} due` : formatWholeRupees(balancePaise)}
+                      <td className="py-2 px-4 text-right tabular-nums font-semibold text-sm">
+                        <span className={balancePaise > 0 ? "text-bad" : "text-fg"}>
+                          {balancePaise > 0
+                            ? `${formatWholeRupees(balancePaise)} due`
+                            : formatWholeRupees(balancePaise)}
                         </span>
                       </td>
 
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-2 px-4 text-right">
                         <TableActionPill
                           label="View"
+                          showChevron
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedStudent(student);
@@ -711,6 +741,21 @@ export default function StudentsDirectoryPage() {
               )}
             </tbody>
           </table>
+          {filteredStudents.length > visibleLimit && (
+            <div className="py-3 px-4 flex items-center justify-between border-b border-line text-caption text-fg-3">
+              <span>
+                1 to {Math.min(visibleLimit, filteredStudents.length)} of{" "}
+                {filteredStudents.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((n) => n + 25)}
+                className={buttonClasses({ variant: "link", size: "sm" })}
+              >
+                Load more
+              </button>
+            </div>
+          )}
         </div>
       </Section>
       )}
@@ -776,19 +821,23 @@ export default function StudentsDirectoryPage() {
               <button
                 type="button"
                 onClick={handleFocusedClick}
-                className="w-full min-h-[46px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008F80] text-white text-sm font-bold transition-colors cursor-pointer"
+                className={buttonClasses({
+                  variant: "primary",
+                  size: "lg",
+                  className: "w-full",
+                })}
               >
                 {sheetFocusedAction.label}
               </button>
 
-              <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              <div className="divide-y divide-line">
                 {menuFlags.showCollect && (
                   <button
                     type="button"
                     onClick={() => openDetails("collect")}
-                    className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <CreditCard className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                    <CreditCard className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                     <span>Collect {formatPaise(mBalancePaise)}</span>
                   </button>
                 )}
@@ -797,9 +846,9 @@ export default function StudentsDirectoryPage() {
                   <button
                     type="button"
                     onClick={() => openDetails("renew")}
-                    className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <RefreshCw className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                    <RefreshCw className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                     <span>Renew pass</span>
                   </button>
                 )}
@@ -808,9 +857,9 @@ export default function StudentsDirectoryPage() {
                   <button
                     type="button"
                     onClick={() => openDetails("edit")}
-                    className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <Pencil className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                    <Pencil className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                     <span>Edit details</span>
                   </button>
                 )}
@@ -819,9 +868,9 @@ export default function StudentsDirectoryPage() {
                   <button
                     type="button"
                     onClick={() => openDetails("transfer")}
-                    className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <Armchair className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                    <Armchair className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                     <span>Change seat</span>
                   </button>
                 )}
@@ -834,9 +883,9 @@ export default function StudentsDirectoryPage() {
                       setMobileActionStudent(null);
                       void handlePauseMembership(target);
                     }}
-                    className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <Pause className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                    <Pause className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                     <span>Freeze membership</span>
                   </button>
                 )}
@@ -849,9 +898,9 @@ export default function StudentsDirectoryPage() {
                       setMobileActionStudent(null);
                       handleSendWhatsAppReminder(target);
                     }}
-                    className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <MessageCircle className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                    <MessageCircle className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                     <span>
                       {mHasDues ? "Send WhatsApp reminder" : "Message on WhatsApp"}
                     </span>
@@ -860,9 +909,9 @@ export default function StudentsDirectoryPage() {
 
                 <a
                   href={`tel:${mobileActionStudent.phone}`}
-                  className="w-full min-h-[48px] px-1 flex items-center gap-3 text-left text-sm font-medium text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                  className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors"
                 >
-                  <Phone className="w-4 h-4 shrink-0 text-[#5E7279]" />
+                  <Phone className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
                   <span>Call {mobileActionStudent.phone}</span>
                 </a>
               </div>
@@ -871,7 +920,11 @@ export default function StudentsDirectoryPage() {
                 <button
                   type="button"
                   onClick={() => openDetails()}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0D2137] dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 text-sm font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "lg",
+                    className: "w-full",
+                  })}
                 >
                   View student details
                 </button>
@@ -889,34 +942,34 @@ export default function StudentsDirectoryPage() {
           setShowPaymentInput(false);
         }}
         title={selectedStudent?.fullName || "Student Profile"}
-        subtitle={`${selectedStudent?.studentCode} | Enrolled ${selectedStudent?.joinDate}`}
-        width="max-w-2xl"
+        subtitle={`${selectedStudent?.studentCode} — Enrolled ${selectedStudent?.joinDate}`}
+        width="max-w-[560px]"
         mobileMode="fullscreen"
       >
         {selectedStudent && (
           <div className="space-y-6">
-            {/* Header card with avatar & quick tags */}
-            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+            {/* Header block with neutral avatar & quick facts */}
+            <div className="p-4 rounded-container bg-sunken/70 border border-line">
               <div className="flex items-start gap-3.5">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#0D2137] text-white font-bold text-lg sm:text-xl flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0">
                   {selectedStudent.fullName.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base sm:text-lg font-bold text-[#0D2137] truncate">
+                    <h3 className="text-base sm:text-lg font-semibold text-fg truncate">
                       {selectedStudent.fullName}
                     </h3>
                     <Badge variant={selectedStudent.status === "ACTIVE" ? "active" : "expiring"}>
                       {selectedStudent.status}
                     </Badge>
                   </div>
-                  <div className="text-xs text-[#64748B] flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
-                    <span className="inline-flex items-center gap-1 font-mono whitespace-nowrap">
-                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                  <div className="text-caption text-fg-3 flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+                    <span className="inline-flex items-center gap-1 tabular-nums whitespace-nowrap">
+                      <Phone className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                       {selectedStudent.phone}
                     </span>
                     <span className="inline-flex items-center gap-1 min-w-0 break-all">
-                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                       <span>{selectedStudent.email}</span>
                     </span>
                   </div>
@@ -924,26 +977,26 @@ export default function StudentsDirectoryPage() {
               </div>
 
               {/* Quick stats strip */}
-              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-200 text-center text-xs">
+              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-line text-center">
                 <div>
-                  <span className="text-[#64748B] block text-[11px]">Seat</span>
-                  <span className="font-bold text-[#0D2137]">
+                  <span className="text-fg-3 block text-caption">Seat</span>
+                  <span className="font-semibold text-sm text-fg font-mono">
                     {selectedStudent.activeMembership?.seatCode || "FLEX"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#64748B] block text-[11px]">Shift</span>
-                  <span className="font-bold text-[#0D2137]">
+                  <span className="text-fg-3 block text-caption">Shift</span>
+                  <span className="font-semibold text-sm text-fg">
                     {selectedStudent.activeMembership?.shiftName || "Morning"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[#64748B] block text-[11px]">Balance Due</span>
+                  <span className="text-fg-3 block text-caption">Balance Due</span>
                   <span
-                    className={`font-bold font-mono tabular-nums ${
+                    className={`font-semibold text-sm tabular-nums ${
                       (selectedStudent.activeMembership?.balanceDue || 0) > 0
-                        ? "text-red-600"
-                        : "text-emerald-600"
+                        ? "text-bad"
+                        : "text-ok"
                     }`}
                   >
                     {selectedStudent.activeMembership?.balanceDuePaise !== undefined
@@ -953,21 +1006,21 @@ export default function StudentsDirectoryPage() {
                 </div>
               </div>
 
-              {/* 360 Quick Actions (WhatsApp Dues / Renewal Reminder) */}
-              <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+              {/* 360 Quick Actions */}
+              <div className="mt-3 pt-3 border-t border-line flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => handleSendWhatsAppReminder(selectedStudent)}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
+                  className={buttonClasses({ variant: "secondary", size: "sm" })}
                 >
-                  <MessageCircle className="w-3.5 h-3.5" />
+                  <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
                   <span>Send Reminder</span>
                 </button>
               </div>
             </div>
 
             {/* Tab Navigation */}
-            <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#E2E8F0]">
+            <div className="flex items-center gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-line">
               {(
                 [
                   { id: "overview", label: "Overview" },
@@ -978,11 +1031,12 @@ export default function StudentsDirectoryPage() {
               ).map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`min-h-[44px] px-3.5 py-2 text-xs font-bold border-b-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  className={`min-h-11 py-2 text-sm font-semibold border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     activeTab === tab.id
-                      ? "border-[#00A896] text-[#00A896]"
-                      : "border-transparent text-[#64748B] hover:text-[#0D2137]"
+                      ? "border-accent text-fg"
+                      : "border-transparent text-fg-3 hover:text-fg"
                   }`}
                 >
                   {tab.label}
@@ -992,32 +1046,32 @@ export default function StudentsDirectoryPage() {
 
             {/* Tab 1: Overview */}
             {activeTab === "overview" && (
-              <div className="space-y-4 text-xs">
-                <div className="p-4 rounded-xl border border-[#E2E8F0] space-y-2.5">
-                  <h4 className="font-bold text-[#0D2137] text-sm">KYC & Contact Verification</h4>
-                  <div className="flex justify-between py-1 border-b border-slate-100">
-                    <span className="text-[#64748B]">Document Type:</span>
-                    <span className="font-medium text-[#0D2137]">
+              <div className="space-y-4 text-sm">
+                <div className="p-4 rounded-container border border-line space-y-2.5">
+                  <h4 className="font-semibold text-fg text-sm">KYC &amp; Contact Verification</h4>
+                  <div className="flex justify-between py-1.5 border-b border-line">
+                    <span className="text-fg-3 text-secondary">Document Type</span>
+                    <span className="font-medium text-fg text-secondary">
                       {selectedStudent.kycDocType || "Aadhaar Card"}
                     </span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-slate-100">
-                    <span className="text-[#64748B]">Emergency Contact:</span>
-                    <span className="font-medium text-[#0D2137] font-mono">
+                  <div className="flex justify-between py-1.5 border-b border-line">
+                    <span className="text-fg-3 text-secondary">Emergency Contact</span>
+                    <span className="font-medium text-fg text-secondary tabular-nums">
                       {canUnmaskPii
                         ? selectedStudent.emergencyContact || "+91 98111 22334 (Guardian)"
                         : "****** (Requires PII Unmask)"}
                     </span>
                   </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-[#64748B]">Member Since:</span>
-                    <span className="font-mono text-[#0D2137]">{selectedStudent.joinDate}</span>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-fg-3 text-secondary">Member Since</span>
+                    <span className="tabular-nums text-fg text-secondary">{selectedStudent.joinDate}</span>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl border border-[#E2E8F0] space-y-1.5">
-                  <h4 className="font-bold text-[#0D2137] text-sm">Staff Operational Notes</h4>
-                  <p className="text-slate-600 bg-[#F8FAFC] p-3 rounded-lg border border-slate-200">
+                <div className="p-4 rounded-container border border-line space-y-2">
+                  <h4 className="font-semibold text-fg text-sm">Staff Operational Notes</h4>
+                  <p className="text-secondary text-fg-2 bg-sunken p-3 rounded-control">
                     {selectedStudent.notes || "Quiet regular member. Prepares for competitive exams."}
                   </p>
                 </div>
@@ -1026,29 +1080,29 @@ export default function StudentsDirectoryPage() {
 
             {/* Tab 2: Memberships */}
             {activeTab === "memberships" && (
-              <div className="space-y-4 text-xs">
+              <div className="space-y-4 text-sm">
                 {selectedStudent.activeMembership ? (
-                  <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+                  <div className="p-4 rounded-container bg-ok-tint border border-line space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-emerald-900 text-sm">Active Plan</span>
+                      <span className="font-semibold text-fg text-sm">Active Plan</span>
                       <Badge variant="active">Active</Badge>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Plan:</span>
-                      <span className="font-bold text-slate-800">
+                    <div className="flex justify-between text-secondary">
+                      <span className="text-fg-2">Plan</span>
+                      <span className="font-semibold text-fg">
                         {selectedStudent.activeMembership.planName}
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Period:</span>
-                      <span className="font-mono text-slate-800">
+                    <div className="flex justify-between text-secondary">
+                      <span className="text-fg-2">Period</span>
+                      <span className="tabular-nums text-fg">
                         {selectedStudent.activeMembership.startDate} to{" "}
                         {selectedStudent.activeMembership.endDate}
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Fee Charged:</span>
-                      <span className="font-mono font-bold text-slate-900">
+                    <div className="flex justify-between text-secondary">
+                      <span className="text-fg-2">Fee Charged</span>
+                      <span className="tabular-nums font-semibold text-fg">
                         {selectedStudent.activeMembership.feePaise !== undefined
                           ? formatPaise(selectedStudent.activeMembership.feePaise)
                           : formatPaise(rupeesToPaise(selectedStudent.activeMembership.fee))}
@@ -1056,14 +1110,14 @@ export default function StudentsDirectoryPage() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-slate-500">No active membership period.</p>
+                  <p className="text-secondary text-fg-3">No active membership period.</p>
                 )}
 
                 <div>
-                  <h4 className="font-bold text-[#0D2137] mb-2">Past Membership Periods</h4>
-                  <div className="border border-[#E2E8F0] rounded-xl overflow-hidden divide-y divide-slate-100">
-                    <div className="p-3 bg-slate-50 text-[11px] font-bold text-slate-500 flex justify-between">
-                      <span>Plan & Period</span>
+                  <h4 className="font-semibold text-fg text-sm mb-2">Past Membership Periods</h4>
+                  <div className="border border-line rounded-container overflow-hidden divide-y divide-line">
+                    <div className="p-3 bg-sunken text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 flex justify-between">
+                      <span>Plan &amp; Period</span>
                       <span>Status</span>
                     </div>
                     {(selectedStudent.pastMemberships || [
@@ -1074,10 +1128,10 @@ export default function StudentsDirectoryPage() {
                         status: "COMPLETED",
                       },
                     ]).map((pm, idx) => (
-                      <div key={idx} className="p-3 flex justify-between items-center text-xs">
+                      <div key={idx} className="p-3 flex justify-between items-center text-secondary">
                         <div>
-                          <p className="font-semibold text-slate-800">{pm.planName}</p>
-                          <p className="text-[11px] text-slate-500 font-mono">{pm.period}</p>
+                          <p className="font-medium text-fg">{pm.planName}</p>
+                          <p className="text-caption text-fg-3 tabular-nums">{pm.period}</p>
                         </div>
                         <Badge variant="neutral">Completed</Badge>
                       </div>
@@ -1089,17 +1143,17 @@ export default function StudentsDirectoryPage() {
 
             {/* Tab 3: Payments & Ledger */}
             {activeTab === "payments" && (
-              <div className="space-y-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center">
+              <div className="space-y-4 text-sm">
+                <div className="p-4 rounded-container bg-sunken border border-line flex justify-between items-center gap-3">
                   <div>
-                    <span className="text-slate-500 text-[11px] uppercase font-bold tracking-wider">
+                    <span className="text-fg-3 text-overline uppercase font-semibold tracking-[0.06em]">
                       Current Outstanding Balance
                     </span>
                     <p
-                      className={`text-xl font-bold num-tabular mt-0.5 ${
+                      className={`text-xl font-semibold tabular-nums mt-0.5 ${
                         (selectedStudent.activeMembership?.balanceDue || 0) > 0
-                          ? "text-red-600"
-                          : "text-emerald-600"
+                          ? "text-bad"
+                          : "text-ok"
                       }`}
                     >
                       {selectedStudent.activeMembership?.balanceDuePaise !== undefined
@@ -1110,11 +1164,12 @@ export default function StudentsDirectoryPage() {
                   {canCollectPayments &&
                     (selectedStudent.activeMembership?.balanceDue || 0) > 0 && (
                       <button
+                        type="button"
                         onClick={() => {
                           setPaymentAmount(selectedStudent.activeMembership?.balanceDue || 0);
                           setShowPaymentInput(true);
                         }}
-                        className="min-h-[44px] px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-xs transition-colors cursor-pointer"
+                        className={buttonClasses({ variant: "primary", size: "md" })}
                       >
                         Clear Dues
                       </button>
@@ -1122,8 +1177,8 @@ export default function StudentsDirectoryPage() {
                 </div>
 
                 {canCollectPayments && showPaymentInput && (
-                  <div className="p-4 rounded-xl border-2 border-[#00A896] bg-[#E6F7F5]/30 space-y-3">
-                    <h4 className="font-bold text-[#0D2137]">Record Dues Payment</h4>
+                  <div className="p-4 rounded-container border border-accent bg-accent-soft space-y-3">
+                    <h4 className="font-semibold text-fg">Record Dues Payment</h4>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="number"
@@ -1131,7 +1186,7 @@ export default function StudentsDirectoryPage() {
                         value={paymentAmount}
                         onChange={(e) => setPaymentAmount(Number(e.target.value))}
                         placeholder="Amount to collect..."
-                        className="flex-1 min-h-[44px] px-3 py-2 bg-white rounded-lg border border-slate-300 text-base sm:text-xs font-bold outline-none"
+                        className="flex-1 min-h-11 lg:min-h-10 px-3 py-2 bg-surface text-fg rounded-control border border-line-strong text-base lg:text-sm font-semibold tabular-nums focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                       />
                       <SelectDropdown
                         value={paymentMethod}
@@ -1144,14 +1199,20 @@ export default function StudentsDirectoryPage() {
                     </div>
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={handleRecordPayment}
-                        className="flex-1 min-h-[44px] py-2 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-bold transition-colors cursor-pointer"
+                        className={buttonClasses({
+                          variant: "primary",
+                          size: "md",
+                          className: "flex-1",
+                        })}
                       >
-                        Commit & Issue Receipt
+                        Commit &amp; Issue Receipt
                       </button>
                       <button
+                        type="button"
                         onClick={() => setShowPaymentInput(false)}
-                        className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium cursor-pointer"
+                        className={buttonClasses({ variant: "secondary", size: "md" })}
                       >
                         Cancel
                       </button>
@@ -1161,13 +1222,13 @@ export default function StudentsDirectoryPage() {
 
                 {canIssueRefunds &&
                   (selectedStudent.depositPaise ?? rupeesToPaise(selectedStudent.deposit || 0)) > 0 && (
-                    <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 space-y-3">
+                    <div className="p-4 rounded-container border border-bad/25 bg-bad-tint space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <span className="text-rose-700 text-[11px] uppercase font-bold tracking-wider">
+                          <span className="text-bad text-overline uppercase font-semibold tracking-[0.06em]">
                             Refundable Security Deposit
                           </span>
-                          <p className="text-base font-bold font-mono tabular-nums text-[#0D2137]">
+                          <p className="text-base font-semibold tabular-nums text-fg">
                             {formatPaise(
                               selectedStudent.depositPaise ??
                                 rupeesToPaise(selectedStudent.deposit || 0)
@@ -1178,7 +1239,7 @@ export default function StudentsDirectoryPage() {
                           <button
                             type="button"
                             onClick={() => setShowRefundInput(true)}
-                            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                            className={buttonClasses({ variant: "danger-outline", size: "md" })}
                           >
                             Refund Deposit &amp; Vacate
                           </button>
@@ -1186,7 +1247,7 @@ export default function StudentsDirectoryPage() {
                       </div>
 
                       {showRefundInput && (
-                        <div className="space-y-2.5 pt-2 border-t border-rose-200">
+                        <div className="space-y-2.5 pt-2 border-t border-line">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <SelectDropdown
                               fullWidth
@@ -1204,7 +1265,7 @@ export default function StudentsDirectoryPage() {
                               value={refundReason}
                               onChange={(e) => setRefundReason(e.target.value)}
                               placeholder="Reason for deposit refund..."
-                              className="min-h-[44px] px-3 py-2 bg-white rounded-lg border border-slate-300 text-base sm:text-xs"
+                              className="min-h-11 lg:min-h-10 px-3 py-2 bg-surface text-fg rounded-control border border-line-strong text-base lg:text-sm focus:outline-none focus:border-accent"
                             />
                           </div>
                           <div className="flex items-center gap-2">
@@ -1212,7 +1273,11 @@ export default function StudentsDirectoryPage() {
                               type="button"
                               disabled={isRefunding}
                               onClick={() => void executeDepositRefund()}
-                              className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer"
+                              className={buttonClasses({
+                                variant: "danger",
+                                size: "md",
+                                className: "flex-1",
+                              })}
                             >
                               {isRefunding
                                 ? "Processing..."
@@ -1221,7 +1286,7 @@ export default function StudentsDirectoryPage() {
                             <button
                               type="button"
                               onClick={() => setShowRefundInput(false)}
-                              className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium cursor-pointer"
+                              className={buttonClasses({ variant: "secondary", size: "md" })}
                             >
                               Cancel
                             </button>
@@ -1232,29 +1297,29 @@ export default function StudentsDirectoryPage() {
                   )}
 
                 <div>
-                  <h4 className="font-bold text-[#0D2137] mb-2">Transaction History</h4>
+                  <h4 className="font-semibold text-fg text-sm mb-2">Transaction History</h4>
                   {(() => {
                     const studentPayments = payments.filter((p) => p.studentId === selectedStudent.id);
                     if (studentPayments.length === 0) {
                       return (
-                        <div className="p-4 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+                        <div className="p-4 text-center rounded-container bg-sunken border border-line text-secondary text-fg-3">
                           No payment transactions recorded for this student.
                         </div>
                       );
                     }
                     return (
-                      <div className="border border-[#E2E8F0] rounded-xl overflow-hidden divide-y divide-slate-100">
+                      <div className="border border-line rounded-container overflow-hidden divide-y divide-line">
                         {studentPayments.map((p) => (
-                          <div key={p.id} className="p-3 flex justify-between items-center text-xs">
+                          <div key={p.id} className="p-3 flex justify-between items-center text-secondary">
                             <div>
-                              <p className="font-bold text-slate-800">
+                              <p className="font-semibold text-fg tabular-nums">
                                 {formatPaise(p.amountPaise ?? rupeesToPaise(p.amount))} ({p.method})
                               </p>
-                              <p className="text-[11px] text-slate-500">
-                                {p.receiptNo} | {p.date}
+                              <p className="text-caption text-fg-3">
+                                <span className="font-mono">{p.receiptNo}</span>
                               </p>
                             </div>
-                            <Badge variant={p.method === "CASH" ? "cash" : "upi"}>
+                            <Badge variant="neutral">
                               {p.method === "CASH" ? "Cash Receipt" : "UPI Verified"}
                             </Badge>
                           </div>
@@ -1275,58 +1340,54 @@ export default function StudentsDirectoryPage() {
 
               return (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="p-4 rounded-container bg-sunken border border-line">
                     <div className="flex justify-between items-center mb-3">
-                      <h4 className="text-xs font-bold text-[#0D2137] uppercase tracking-wider">
+                      <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                         Attendance Logs
                       </h4>
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E6F7F5] text-[#00877A] border border-[#99E2D8]">
-                        {totalCheckIns} Check-in{totalCheckIns === 1 ? "" : "s"} Recorded
-                      </span>
+                      <Badge variant="neutral">
+                        {totalCheckIns} Check-in{totalCheckIns === 1 ? "" : "s"}
+                      </Badge>
                     </div>
 
                     {studentAttendance.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500 bg-white rounded-lg border border-slate-200">
+                      <div className="p-6 text-center text-secondary text-fg-3 bg-surface rounded-control border border-line">
                         No attendance records logged for this student.
                       </div>
                     ) : (
-                      <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 bg-white max-h-60 overflow-y-auto">
+                      <div className="border border-line rounded-container overflow-hidden divide-y divide-line bg-surface max-h-60 overflow-y-auto">
                         {studentAttendance.map((rec: AttendanceRecord) => (
-                          <div key={rec.id} className="p-3 flex justify-between items-center text-xs">
+                          <div key={rec.id} className="p-3 flex justify-between items-center text-secondary">
                             <div className="flex items-center gap-2">
                               <span
-                                className={`w-2 h-2 rounded-full ${
-                                  rec.type === "CHECK_IN" ? "bg-emerald-500" : "bg-slate-400"
+                                aria-hidden="true"
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  rec.type === "CHECK_IN" ? "bg-ok-dot" : "bg-neutral-dot"
                                 }`}
                               />
                               <div>
-                                <p className="font-semibold text-slate-800">
-                                  {rec.type === "CHECK_IN" ? "Checked In" : "Checked Out"} | Seat {rec.seatCode}
+                                <p className="font-semibold text-fg">
+                                  {rec.type === "CHECK_IN" ? "Checked In" : "Checked Out"}{" "}
+                                  <span className="font-mono">{rec.seatCode}</span>
                                 </p>
-                                <p className="text-[11px] text-slate-500">
-                                  {rec.date} | {rec.timestamp} | {rec.shiftName}
+                                <p className="text-caption text-fg-3 tabular-nums">
+                                  {rec.date}, {rec.timestamp} — {rec.shiftName}
                                 </p>
                               </div>
                             </div>
-                            <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
-                                rec.type === "CHECK_IN"
-                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                  : "bg-slate-100 text-slate-600"
-                              }`}
-                            >
-                              {rec.type}
-                            </span>
+                            <Badge variant={rec.type === "CHECK_IN" ? "active" : "neutral"}>
+                              {rec.type === "CHECK_IN" ? "Checked in" : "Checked out"}
+                            </Badge>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    <div className="flex justify-between items-center text-xs text-slate-600 mt-3 pt-2 border-t border-slate-200">
-                      <span className="font-bold text-[#0D2137]">
+                    <div className="flex justify-between items-center text-caption text-fg-3 mt-3 pt-2 border-t border-line">
+                      <span className="font-semibold text-fg tabular-nums">
                         {totalCheckIns} Session{totalCheckIns === 1 ? "" : "s"} Recorded
                       </span>
-                      <span className="font-semibold text-[#00A896]">
+                      <span className="font-medium text-accent">
                         Verified Member
                       </span>
                     </div>

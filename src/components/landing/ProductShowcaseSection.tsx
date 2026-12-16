@@ -158,14 +158,14 @@ export function ProductShowcaseSection() {
       {/* Section 1: 4-Pillar Platform Showcase */}
       <section
         id="platform"
-        className="py-14 sm:py-20 bg-[#F8FAFC] dark:bg-[#0F172A] border-b border-[#E2E8F0] dark:border-slate-800"
+        className="py-14 sm:py-20 bg-page border-b border-line"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="max-w-2xl space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#00A896]">
+            <span className="text-overline font-semibold uppercase tracking-wider text-accent">
               Unified Platform
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D2137] dark:text-white">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
               Four tightly integrated modules. Zero stitched-together spreadsheets.
             </h2>
           </div>
@@ -187,43 +187,43 @@ export function ProductShowcaseSection() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActivePillar(key)}
-                  className={`min-h-[48px] px-4 py-3 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                  className={`min-h-12 px-4 py-3 rounded-control border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
                     selected
-                      ? "bg-[#00A896] text-white border-[#00A896] shadow-md"
-                      : "bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-200 border-[#E2E8F0] dark:border-slate-800 hover:border-[#00A896]"
+                      ? "bg-accent text-on-accent border-accent elevation-1"
+                      : "bg-surface text-fg border-line hover:border-accent"
                   }`}
                 >
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      selected ? "text-white" : "text-[#64748B] dark:text-slate-400"
+                      selected ? "text-on-accent" : "text-fg-2"
                     }`}
                   />
-                  <span className="text-xs sm:text-sm font-bold truncate">{item.label}</span>
+                  <span className="text-secondary sm:text-sm font-semibold truncate">{item.label}</span>
                 </button>
               );
             })}
           </div>
 
           {/* Active Pillar Content */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="bg-surface rounded-container border border-line p-6 sm:p-8 elevation-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E6F7F5] dark:bg-[#00A896]/20 text-[#007A6E] dark:text-[#2DD4BF] text-xs font-bold">
-                <PillarIcon className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-accent-soft text-accent text-overline font-semibold">
+                <PillarIcon className="w-3.5 h-3.5 text-brand" />
                 <span>{pillar.badge}</span>
               </div>
-              <h3 className="text-xl sm:text-2xl font-extrabold text-[#0D2137] dark:text-white">
+              <h3 className="text-xl sm:text-2xl font-semibold text-fg">
                 {pillar.title}
               </h3>
-              <p className="text-sm sm:text-base text-[#475569] dark:text-slate-300 leading-relaxed">
+              <p className="text-sm sm:text-base text-fg-2 leading-relaxed">
                 {pillar.summary}
               </p>
               <ul className="space-y-2.5 pt-1">
                 {pillar.bullets.map((bullet) => (
                   <li
                     key={bullet}
-                    className="flex items-start gap-2.5 text-sm text-[#334155] dark:text-slate-200"
+                    className="flex items-start gap-2.5 text-sm text-fg"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                     <span>{bullet}</span>
                   </li>
                 ))}
@@ -234,12 +234,12 @@ export function ProductShowcaseSection() {
               {pillar.metrics.map((m) => (
                 <div
                   key={m.label}
-                  className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-950 border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-3"
+                  className="p-4 rounded-control bg-page border border-line flex items-center justify-between gap-3"
                 >
-                  <span className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+                  <span className="text-secondary font-medium text-fg-2">
                     {m.label}
                   </span>
-                  <span className="font-mono tabular-nums text-sm font-bold text-[#0D2137] dark:text-white">
+                  <span className="tabular-nums text-sm font-semibold text-fg">
                     {m.value}
                   </span>
                 </div>
@@ -249,18 +249,18 @@ export function ProductShowcaseSection() {
         </div>
       </section>
 
-      {/* Section 2: Role-Based Solutions (Salesforce Style) */}
+      {/* Section 2: Role-Based Solutions */}
       <section
         id="roles"
-        className="py-14 sm:py-18 bg-white dark:bg-[#0B1120] border-b border-[#E2E8F0] dark:border-slate-800"
+        className="py-14 sm:py-18 bg-surface border-b border-line"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2 max-w-xl">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#00A896]">
+              <span className="text-overline font-semibold uppercase tracking-wider text-accent">
                 Built For Every Role
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D2137] dark:text-white">
+              <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
                 Empower your front desk while protecting owner oversight
               </h2>
             </div>
@@ -268,7 +268,7 @@ export function ProductShowcaseSection() {
             <div
               role="tablist"
               aria-label="Team roles"
-              className="inline-flex flex-wrap gap-2 bg-[#F1F5F9] dark:bg-slate-900 p-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800"
+              className="inline-flex flex-wrap gap-2 bg-sunken p-1.5 rounded-control border border-line"
             >
               {(Object.keys(ROLES) as RoleKey[]).map((key) => {
                 const selected = activeRole === key;
@@ -279,10 +279,10 @@ export function ProductShowcaseSection() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveRole(key)}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`min-h-10 px-3.5 py-1.5 rounded-tag text-secondary font-semibold transition-colors cursor-pointer ${
                       selected
-                        ? "bg-[#00A896] text-white shadow-xs"
-                        : "text-[#475569] dark:text-slate-300 hover:text-[#0D2137] dark:hover:text-white"
+                        ? "bg-accent text-on-accent"
+                        : "text-fg-2 hover:text-fg"
                     }`}
                   >
                     {ROLES[key].title}
@@ -292,17 +292,17 @@ export function ProductShowcaseSection() {
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-4">
-            <h3 className="text-lg sm:text-xl font-bold text-[#0D2137] dark:text-white">
+          <div className="p-6 sm:p-8 rounded-container bg-page border border-line space-y-4">
+            <h3 className="text-lg sm:text-xl font-semibold text-fg">
               {ROLES[activeRole].headline}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {ROLES[activeRole].points.map((point) => (
                 <div
                   key={point}
-                  className="p-4 rounded-xl bg-white dark:bg-slate-950 border border-[#E2E8F0] dark:border-slate-800 flex items-start gap-2.5 text-sm text-[#334155] dark:text-slate-200"
+                  className="p-4 rounded-control bg-surface border border-line flex items-start gap-2.5 text-sm text-fg"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                   <span>{point}</span>
                 </div>
               ))}
@@ -314,46 +314,46 @@ export function ProductShowcaseSection() {
       {/* Section 3: Commercial Trust & Security Band */}
       <section
         id="security"
-        className="py-14 sm:py-18 bg-[#0D2137] text-white border-b border-slate-800"
+        className="py-14 sm:py-18 bg-navy text-white border-b border-line"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="max-w-2xl space-y-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2DD4BF]">
+            <span className="inline-flex items-center gap-1.5 text-overline font-semibold uppercase tracking-wider text-brand">
               <ShieldCheck className="w-4 h-4" />
               Trust &amp; Governance
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold">
+            <h2 className="text-2xl sm:text-3xl font-semibold">
               Enterprise security controls built for growing study halls
             </h2>
-            <p className="text-sm sm:text-base text-slate-300">
+            <p className="text-sm sm:text-base text-white/75">
               Modeled on B2B financial SaaS standards so your student records and
               cash tallies never leak or silently drift.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-              <EyeOff className="w-5 h-5 text-[#2DD4BF]" />
-              <h3 className="text-sm font-bold">Default PII Masking</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
+            <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2">
+              <EyeOff className="w-5 h-5 text-brand" />
+              <h3 className="text-section font-semibold">Default PII Masking</h3>
+              <p className="text-secondary text-white/75 leading-relaxed">
                 Phone numbers stay masked on shared reception desks; explicit unmask
                 actions write an immutable PII audit entry.
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-              <KeyRound className="w-5 h-5 text-[#2DD4BF]" />
-              <h3 className="text-sm font-bold">Owner PIN Elevation</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
+            <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2">
+              <KeyRound className="w-5 h-5 text-brand" />
+              <h3 className="text-section font-semibold">Owner PIN Elevation</h3>
+              <p className="text-secondary text-white/75 leading-relaxed">
                 Cash drawer variance overrides, partial refunds, and critical edits
                 require short-lived Owner PIN authorization.
               </p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white/5 border border-white/10 space-y-2 sm:col-span-2 lg:col-span-1">
-              <Database className="w-5 h-5 text-[#2DD4BF]" />
-              <h3 className="text-sm font-bold">Tenant-Isolated PostgreSQL</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
+            <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2 sm:col-span-2 lg:col-span-1">
+              <Database className="w-5 h-5 text-brand" />
+              <h3 className="text-section font-semibold">Tenant-Isolated PostgreSQL</h3>
+              <p className="text-secondary text-white/75 leading-relaxed">
                 Signed session scope guarantees strict tenant and branch isolation across
                 every query and financial mutation.
               </p>

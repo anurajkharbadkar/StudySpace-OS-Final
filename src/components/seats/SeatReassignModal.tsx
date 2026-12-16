@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Seat, Student } from "@/types";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button } from "@/components/ui/Button";
 import { ArrowRight, CheckCircle2, AlertCircle, X } from "lucide-react";
 
 import { getTodayIstDateString } from "@/lib/domain/formatters";
@@ -87,13 +88,13 @@ export function SeatReassignModal({
   const selectedTargetSeat = availableSeats.find((s) => s.id === targetSeatId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay">
+      <div className="bg-surface rounded-container max-w-md w-full p-5 sm:p-6 elevation-2 border border-line space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-3 border-b border-line">
           <div>
-            <h3 className="text-base font-bold text-[#0D2137]">Reassign Student Seat</h3>
-            <p className="text-xs text-[#64748B]">
+            <h3 className="text-sheet-title font-semibold text-fg">Reassign Student Seat</h3>
+            <p className="text-caption text-fg-3">
               Move student to another vacant desk atomically.
             </p>
           </div>
@@ -101,44 +102,44 @@ export function SeatReassignModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+            className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-control hover:bg-sunken text-fg-3 hover:text-fg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {errorMsg && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+          <div className="p-3 rounded-control bg-bad-tint border border-line text-bad text-caption font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-bad" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {/* Current Allocation Snapshot */}
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+        <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2 text-caption">
           <div className="flex justify-between items-center">
-            <span className="text-slate-500 font-medium">Current Student:</span>
-            <span className="font-bold text-[#0D2137]">
+            <span className="text-fg-3 font-medium">Current Student:</span>
+            <span className="font-semibold text-fg">
               {student?.fullName || currentSeat.currentStudentName || "Assigned Student"}
             </span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-slate-500 font-medium">Source Seat:</span>
-            <span className="font-mono font-bold text-slate-800">
-              Seat {currentSeat.seatCode} (Floor {currentSeat.floor})
+            <span className="text-fg-3 font-medium">Source Seat:</span>
+            <span className="font-semibold text-fg">
+              Seat <span className="font-mono">{currentSeat.seatCode}</span> (Floor {currentSeat.floor})
             </span>
           </div>
           {currentSeat.expiryDate && (
             <div className="flex justify-between items-center">
-              <span className="text-slate-500 font-medium">Membership Expiry:</span>
-              <span className="font-mono text-slate-700">{currentSeat.expiryDate}</span>
+              <span className="text-fg-3 font-medium">Membership Expiry:</span>
+              <span className="tabular-nums text-fg-2">{currentSeat.expiryDate}</span>
             </div>
           )}
         </div>
 
         {/* Target Seat Picker */}
         <div className="space-y-2">
-          <label className="block text-xs font-bold text-[#0D2137] uppercase tracking-wider">
+          <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
             Select Target Vacant Desk
           </label>
           <SelectDropdown
@@ -159,7 +160,7 @@ export function SeatReassignModal({
             ))}
           </SelectDropdown>
           {availableSeats.length === 0 && (
-            <p className="text-xs text-red-600 font-medium">
+            <p className="text-caption text-bad font-medium">
               No vacant seats available on this floor/shift.
             </p>
           )}
@@ -168,18 +169,18 @@ export function SeatReassignModal({
         {/* Effective Date & Optional Pro-Rata Zone Price Difference (SEAT-06, BR-09) */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-[#0D2137] uppercase tracking-wider mb-1">
+            <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider mb-1">
               Effective Date
             </label>
             <input
               type="date"
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
-              className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-mono"
+              className="w-full min-h-11 lg:min-h-10 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-[#0D2137] uppercase tracking-wider mb-1">
+            <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider mb-1">
               Period Diff (₹)
             </label>
             <input
@@ -188,16 +189,16 @@ export function SeatReassignModal({
               value={zoneDiffRupees}
               onChange={(e) => setZoneDiffRupees(e.target.value)}
               placeholder="0"
-              className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-mono"
+              className="w-full min-h-11 lg:min-h-10 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
           </div>
         </div>
         {proRataPreviewPaise !== 0 && (
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between text-xs">
-            <span className="text-slate-600">
+          <div className="p-2.5 rounded-control bg-sunken border border-line flex justify-between text-caption">
+            <span className="text-fg-2 tabular-nums">
               Pro-rata ({remainingDays}/{totalDays}d remaining)
             </span>
-            <span className="font-mono font-bold text-[#0D2137]">
+            <span className="tabular-nums font-semibold text-fg">
               {proRataPreviewPaise > 0 ? "+" : ""}
               {formatPaise(proRataPreviewPaise)}
             </span>
@@ -206,32 +207,29 @@ export function SeatReassignModal({
 
         {/* Action Preview */}
         {selectedTargetSeat && (
-          <div className="p-3 bg-[#E6F7F5] border border-[#99E2D8] rounded-xl text-xs text-[#00877A] flex items-center justify-between font-semibold">
-            <span>Seat {currentSeat.seatCode}</span>
-            <ArrowRight className="w-4 h-4 text-[#00A896]" />
-            <span>Seat {selectedTargetSeat.seatCode} (Floor {selectedTargetSeat.floor})</span>
+          <div className="p-3 bg-accent-soft border border-accent/25 rounded-control text-caption text-accent flex items-center justify-between font-semibold">
+            <span className="font-mono">Seat {currentSeat.seatCode}</span>
+            <ArrowRight className="w-4 h-4 text-accent" />
+            <span className="font-mono">
+              Seat {selectedTargetSeat.seatCode} (Floor {selectedTargetSeat.floor})
+            </span>
           </div>
         )}
 
         {/* Buttons */}
         <div className="flex gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
-          >
+          <Button variant="secondary" onClick={onClose} className="flex-1">
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             data-testid="confirm-reassign-btn"
             disabled={!targetSeatId}
             onClick={handleReassign}
-            className="flex-1 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            className="flex-1"
           >
             <CheckCircle2 className="w-4 h-4" />
             Confirm Reassignment
-          </button>
+          </Button>
         </div>
       </div>
     </div>

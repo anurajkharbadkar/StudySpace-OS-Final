@@ -47,7 +47,7 @@ function MobileFabSlot() {
   if (!fab || fab.hidden || keyboardOpen) return null;
 
   const fabClasses =
-    "lg:hidden fixed right-4 bottom-[calc(74px+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-[#00A896] hover:bg-[#008f80] active:scale-95 text-white shadow-lg shadow-[#00A896]/30 flex items-center justify-center transition-transform cursor-pointer";
+    "lg:hidden fixed right-4 bottom-[calc(74px+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-accent hover:bg-accent-hover active:scale-[0.98] text-on-accent elevation-1 flex items-center justify-center transition-transform duration-[120ms] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page";
 
   if (fab.href) {
     return (
@@ -78,7 +78,7 @@ function MobileFabSlot() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TopbarActionsProvider>
-      <Suspense fallback={<div className="min-h-dvh bg-[#F8FAFC]" />}>
+      <Suspense fallback={<div className="min-h-dvh bg-page" />}>
         <AppShellInner>{children}</AppShellInner>
       </Suspense>
     </TopbarActionsProvider>
@@ -118,12 +118,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F8FAFC]">
-      {/* Modern Sidebar */}
+    <div className="min-h-dvh flex flex-col bg-page">
+      {/* Sidebar (256px desktop, 72px tablet landscape icon rail, slide-over drawer < lg) */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Main Container offset by sidebar width on large viewports */}
-      <div className="lg:pl-64 flex flex-col flex-1 min-w-0">
+      {/* Main Container offset by rail/sidebar width */}
+      <div className="lg:pl-[72px] xl:pl-64 flex flex-col flex-1 min-w-0">
         {!isDetailSubpage && (
           <TopNavbar
             onMenuClick={() => setSidebarOpen(true)}
@@ -132,10 +132,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         )}
 
         <main
-          className={`flex-1 min-w-0 px-4 pt-3 pb-4 sm:p-6 lg:p-8 lg:pb-8 max-w-[1200px] w-full mx-auto animate-in fade-in duration-200 ${
+          className={`flex-1 min-w-0 px-4 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1200px] w-full mx-auto ${
             isDetailSubpage
               ? "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
-              : "pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-[calc(8rem+env(safe-area-inset-bottom))]"
+              : "pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"
           }`}
         >
           {!authReady ? (
@@ -145,9 +145,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               aria-label="Loading workspace"
               className="space-y-4 animate-pulse"
             >
-              <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
-              <div className="h-24 rounded-2xl bg-slate-200/70" />
-              <div className="h-48 rounded-2xl bg-slate-100/90 border border-slate-200/60" />
+              <div className="h-7 w-48 rounded-control bg-sunken" />
+              <div className="h-24 rounded-container bg-sunken" />
+              <div className="h-48 rounded-container bg-sunken border border-line" />
             </div>
           ) : isPlatformAdmin && !isAllowedPlatformRoute ? (
             <AccessRestrictedCard
@@ -176,30 +176,31 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         onClose={() => setCommandPaletteOpen(false)}
       />
 
-      {/* Enterprise Toast Notification */}
+      {/* Toast Notification */}
       {toast && (
         <div
-          role="alert"
-          className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-md z-[60] flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all duration-200 animate-in slide-in-from-bottom-2 ${
-            toast.type === "error"
-              ? "bg-red-950 text-red-100 border-red-700 shadow-red-950/20"
-              : toast.type === "success"
-              ? "bg-[#0D2137] text-white border-emerald-500 shadow-slate-900/20"
-              : toast.type === "warning"
-              ? "bg-amber-950 text-amber-100 border-amber-600 shadow-amber-950/20"
-              : "bg-[#0D2137] text-slate-100 border-slate-700 shadow-slate-900/20"
-          }`}
+          role={toast.type === "error" ? "alert" : "status"}
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[60] flex items-center gap-3 px-4 py-3 rounded-control bg-navy text-white border border-white/15 elevation-2 text-sm font-medium transition-opacity duration-[200ms]"
         >
           {toast.type === "error" ? (
-            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+            <AlertTriangle
+              className="w-4 h-4 text-bad-dot shrink-0"
+              strokeWidth={1.75}
+            />
           ) : toast.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <CheckCircle2
+              className="w-4 h-4 text-ok-dot shrink-0"
+              strokeWidth={1.75}
+            />
           ) : toast.type === "warning" ? (
-            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+            <AlertTriangle
+              className="w-4 h-4 text-warn-dot shrink-0"
+              strokeWidth={1.75}
+            />
           ) : (
-            <Info className="w-5 h-5 text-cyan-400 shrink-0" />
+            <Info className="w-4 h-4 text-brand shrink-0" strokeWidth={1.75} />
           )}
-          <span className="flex-1">{toast.message}</span>
+          <span className="flex-1 truncate">{toast.message}</span>
           {toast.action && (
             <button
               type="button"
@@ -207,17 +208,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 toast.action?.onClick();
                 clearToast();
               }}
-              className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+              className="px-2 py-1 rounded-tag hover:bg-white/10 text-white text-sm font-semibold underline whitespace-nowrap cursor-pointer"
             >
               {toast.action.label}
             </button>
           )}
           <button
+            type="button"
             onClick={clearToast}
-            className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="w-9 h-9 -my-1.5 -mr-1.5 flex items-center justify-center rounded-tag hover:bg-white/10 text-white/70 hover:text-white transition-colors shrink-0 cursor-pointer"
             aria-label="Dismiss notification"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
       )}

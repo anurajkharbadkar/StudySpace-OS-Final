@@ -16,6 +16,9 @@ import type {
   Seat,
   Shift,
   Student,
+  StudentLead,
+  LeadActivity,
+  LeadTask,
   Tenant,
   User,
   AttendanceRecord,
@@ -243,6 +246,24 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
   const normalized: StudySpaceDatabase = {
     tenants,
     leads: Array.isArray(input.leads) ? input.leads : [],
+    studentLeads: Array.isArray(input.studentLeads)
+      ? (input.studentLeads as StudentLead[]).map((l) => ({
+          ...l,
+          tenantId: l.tenantId || defaultTenantId,
+        }))
+      : [],
+    leadActivities: Array.isArray(input.leadActivities)
+      ? (input.leadActivities as LeadActivity[]).map((a) => ({
+          ...a,
+          tenantId: a.tenantId || defaultTenantId,
+        }))
+      : [],
+    leadTasks: Array.isArray(input.leadTasks)
+      ? (input.leadTasks as LeadTask[]).map((t) => ({
+          ...t,
+          tenantId: t.tenantId || defaultTenantId,
+        }))
+      : [],
     branches: Array.isArray(input.branches) ? input.branches : [],
     consentRecords: Array.isArray(input.consentRecords) ? input.consentRecords : [],
     users,
@@ -329,6 +350,9 @@ export function createInitialDatabase(): StudySpaceDatabase {
   const raw: StudySpaceDatabase = {
     tenants: JSON.parse(JSON.stringify(testSeed.INITIAL_TENANTS)),
     leads: [],
+    studentLeads: [],
+    leadActivities: [],
+    leadTasks: [],
     users: JSON.parse(JSON.stringify(testSeed.INITIAL_USERS)),
     seats: JSON.parse(JSON.stringify(testSeed.INITIAL_SEATS)),
     students: JSON.parse(JSON.stringify(testSeed.INITIAL_STUDENTS)),
@@ -382,6 +406,9 @@ export function createCleanProductionDatabase(): StudySpaceDatabase {
   const raw: StudySpaceDatabase = {
     tenants: [],
     leads: [],
+    studentLeads: [],
+    leadActivities: [],
+    leadTasks: [],
     branches: [],
     consentRecords: [],
     users: [platformAdmin],
@@ -694,6 +721,12 @@ export function scopeDatabaseToTenant(
     reminderLogs: (db.reminderLogs || []).filter(matches),
     dailySummaries: (db.dailySummaries || []).filter(matches),
     focusEvents: (db.focusEvents || []).filter(matches),
+    studentLeads: (db.studentLeads || []).filter(matches),
+    leadActivities: (db.leadActivities || []).filter(matches),
+    leadTasks: (db.leadTasks || []).filter(matches),
+    waitlist: (db.waitlist || []).filter(matches),
+    lockers: (db.lockers || []).filter(matches),
+    roomLayouts: (db.roomLayouts || []).filter(matches),
     idempotencyRecords: (db.idempotencyRecords || []).filter(
       (rec) => rec.tenantId === effectiveTenantId
     ),

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Seat } from "@/types";
+import { Button } from "@/components/ui/Button";
 import { Wrench, CheckCircle2, X, AlertTriangle } from "lucide-react";
 
 interface SeatMaintenanceModalProps {
@@ -28,26 +29,28 @@ export function SeatMaintenanceModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay">
+      <div className="bg-surface rounded-container max-w-md w-full p-5 sm:p-6 elevation-2 border border-line space-y-5">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-3 border-b border-line">
           <div className="flex items-center gap-2.5">
-            <div className={`p-2 rounded-xl ${isCurrentlyBlocked ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"}`}>
+            <div className={`p-2 rounded-control ${isCurrentlyBlocked ? "bg-ok-tint text-ok" : "bg-warn-tint text-warn"}`}>
               {isCurrentlyBlocked ? <CheckCircle2 className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#0D2137]">
+              <h3 className="text-sheet-title font-semibold text-fg">
                 {isCurrentlyBlocked ? "Unblock Desk from Maintenance" : "Hold Desk for Maintenance"}
               </h3>
-              <p className="text-xs text-[#64748B]">Seat {seat.seatCode} | Floor {seat.floor}</p>
+              <p className="text-caption text-fg-3">
+                Seat <span className="font-mono">{seat.seatCode}</span> | Floor {seat.floor}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+            className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-control hover:bg-sunken text-fg-3 hover:text-fg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -55,28 +58,28 @@ export function SeatMaintenanceModal({
 
         {isCurrentlyBlocked ? (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-              <span className="text-slate-500 font-medium">Current recorded reason:</span>
-              <p className="font-semibold text-slate-800 bg-white p-2.5 rounded-lg border border-slate-200">
+            <div className="p-3.5 rounded-control bg-sunken border border-line text-caption space-y-2">
+              <span className="text-fg-3 font-medium">Current recorded reason:</span>
+              <p className="font-medium text-fg bg-surface p-2.5 rounded-tag border border-line">
                 {seat.blockedReason || "Maintenance & repair in progress."}
               </p>
             </div>
-            <p className="text-xs text-slate-600">
-              Unblocking this desk will immediately restore it to <strong className="text-emerald-700">AVAILABLE</strong> status, making it open for new student admissions and seat reassignments.
+            <p className="text-caption text-fg-2">
+              Unblocking this desk will immediately restore it to <strong className="text-ok">Available</strong> status, making it open for new student admissions and seat reassignments.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <div className="p-3 rounded-control bg-warn-tint border border-line text-warn text-caption flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-warn mt-0.5" />
               <span>
                 Blocking a desk prevents all new admissions and locks the desk across all shifts until unblocked.
               </span>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[#0D2137] uppercase tracking-wider">
-                Reason for Maintenance Block <span className="text-red-500">*</span>
+              <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
+                Reason for Maintenance Block <span className="text-bad">*</span>
               </label>
               <input
                 type="text"
@@ -84,7 +87,7 @@ export function SeatMaintenanceModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g. AC duct condensation drip, socket repair, chair replacement"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-xs font-medium"
+                className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25 text-base lg:text-sm"
               />
             </div>
           </div>
@@ -92,22 +95,14 @@ export function SeatMaintenanceModal({
 
         {/* Buttons */}
         <div className="flex gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
-          >
+          <Button variant="secondary" onClick={onClose} className="flex-1">
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             data-testid="confirm-maintenance-btn"
+            variant={isCurrentlyBlocked ? "primary" : "danger"}
             onClick={handleConfirm}
-            className={`flex-1 py-2.5 rounded-xl text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer ${
-              isCurrentlyBlocked
-                ? "bg-[#00A896] hover:bg-[#008f80]"
-                : "bg-red-600 hover:bg-red-700"
-            }`}
+            className="flex-1"
           >
             {isCurrentlyBlocked ? (
               <>
@@ -120,7 +115,7 @@ export function SeatMaintenanceModal({
                 Confirm Block
               </>
             )}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

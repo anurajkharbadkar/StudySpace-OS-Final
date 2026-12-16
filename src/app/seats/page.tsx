@@ -34,6 +34,7 @@ import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
 import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
 import { LockersAndWaitlistPanel } from "@/components/seats/LockersAndWaitlistPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -1402,8 +1403,8 @@ export default function SeatMapPage() {
       {/* Unified Seat Matrix Header: Desktop (Title + Underline Tabs + Customize) | Mobile (TopNavbar has Title; Underline Tabs + Icon Customize here) */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-5 min-w-0 flex-1">
-          <h1 className="hidden lg:block text-xl font-bold tracking-tight text-[#0D2137] dark:text-slate-100 shrink-0">
-            {isEditing ? "Editing Layout" : "Seat Matrix"}
+          <h1 className="hidden lg:block text-xl font-semibold tracking-tight text-fg shrink-0">
+            {isEditing ? "Editing layout" : "Seat Matrix"}
           </h1>
 
           {!isEditing && (
@@ -1423,32 +1424,34 @@ export default function SeatMapPage() {
 
         {activeTab === "map" && !isEditing && (
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 if (!vacantShiftId) setVacantShiftId(selectedShiftId || shifts[0]?.id || "");
                 setShowVacantFinder(true);
               }}
               aria-label="Find vacant slots"
               title="Find vacant slots"
-              className="min-h-[34px] min-w-[34px] lg:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer shrink-0"
+              className="px-2 lg:px-3"
             >
-              <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-[#00A896]" />
+              <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
               <span className="hidden lg:inline">Vacant Slots</span>
-            </button>
+            </Button>
 
             {(hasUserPermission("SEAT_LAYOUT_EDIT") ||
               hasUserPermission("SETTINGS_MODIFY")) && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={handleStartEdit}
                 aria-label="Customize layout"
                 title="Customize layout"
-                className="min-h-[34px] min-w-[34px] lg:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 lg:px-3 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 text-[#0D2137] dark:text-slate-100 text-xs font-semibold cursor-pointer shrink-0"
+                className="px-2 lg:px-3"
               >
-                <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-[#00A896]" />
+                <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
                 <span className="hidden lg:inline">Customize</span>
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -1476,7 +1479,7 @@ export default function SeatMapPage() {
 
           <span
             aria-hidden="true"
-            className="w-px h-6 bg-[#CBD5E1] dark:bg-slate-700 shrink-0 mx-0.5"
+            className="w-px h-6 bg-line-strong shrink-0 mx-0.5"
           />
 
           <SelectDropdown
@@ -1486,11 +1489,15 @@ export default function SeatMapPage() {
             aria-label="Select shift"
             containerClassName="shrink-0"
           >
-            {shifts.map((sh) => (
-              <option key={sh.id} value={sh.id}>
-                {sh.name} ({sh.startTime} – {sh.endTime})
-              </option>
-            ))}
+            {shifts.length === 0 ? (
+              <option value="">All Shifts</option>
+            ) : (
+              shifts.map((sh) => (
+                <option key={sh.id} value={sh.id}>
+                  {sh.name} ({sh.startTime} – {sh.endTime})
+                </option>
+              ))
+            )}
           </SelectDropdown>
 
           {activeTab === "map" && !isEditing && (
@@ -1589,65 +1596,70 @@ export default function SeatMapPage() {
 
       {/* Floor Layout Studio Toolbar (Customize Mode Only — matches 2-bar design consistency) */}
       {isEditing && (
-        <div className="space-y-2 text-xs">
+        <div className="space-y-2 text-caption">
           {/* Bar 1: Zone/Floor Actions (scrollable left) + Pinned Cancel/Save (no scroll, icon-only on mobile) */}
           <div className="flex items-center justify-between gap-2 pb-0.5">
             <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={isSavingLayout}
                 onClick={() => setIsAddZoneOpen(true)}
-                className="min-h-[34px] px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="shrink-0 whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 text-[#00A896]" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Add Zone</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 disabled={isSavingLayout}
                 onClick={() => void handleAddFloor()}
-                className="min-h-[34px] px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-[#F8FAFC] text-[#0D2137] dark:text-slate-100 font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="shrink-0 whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 text-[#00A896]" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Add Floor</span>
-              </button>
+              </Button>
               {availableFloors.length > 1 && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={isSavingLayout}
                   onClick={() => void handleDeleteFloor()}
-                  className="min-h-[34px] px-2.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                  className="bg-bad-tint text-bad border border-line hover:brightness-95 shrink-0 whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Floor {selectedFloor}</span>
-                </button>
+                </Button>
               )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 aria-label="Cancel"
                 title="Cancel"
                 onClick={handleCancelEdit}
-                className="min-h-[34px] min-w-[34px] sm:min-w-0 inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC] font-semibold cursor-pointer whitespace-nowrap"
+                className="px-2 sm:px-2.5 whitespace-nowrap"
               >
                 <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden sm:inline">Cancel</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
                 aria-label="Save Layout"
                 title="Save Layout"
                 disabled={isSavingLayout}
                 onClick={() => void handleSaveLayout()}
-                className="min-h-[34px] min-w-[34px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 rounded-lg bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold cursor-pointer whitespace-nowrap"
+                className="px-2 sm:px-3 whitespace-nowrap"
               >
                 <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden sm:inline">
-                  {isSavingLayout ? "Saving..." : "Save Layout"}
+                  {isSavingLayout ? "Saving..." : "Save"}
                 </span>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -1676,12 +1688,12 @@ export default function SeatMapPage() {
                   }}
                   onDragEnd={() => setDraggingPaletteType(null)}
                   onClick={() => setActiveBrush(tool.id)}
-                  className={`min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors ${
+                  className={`min-h-[36px] lg:min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors border ${
                     isPaletteDraggable ? "active:cursor-grabbing" : ""
                   } ${
                     active
-                      ? "bg-[#0D2137] text-white dark:bg-slate-100 dark:text-slate-900"
-                      : "bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300 hover:bg-[#E2E8F0]"
+                      ? "bg-chip-active text-chip-active-fg border-transparent"
+                      : "bg-sunken text-fg-2 border-line hover:text-fg"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -1693,10 +1705,10 @@ export default function SeatMapPage() {
             <button
               type="button"
               onClick={() => setShowQuickGen((prev) => !prev)}
-              className={`min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors ${
+              className={`min-h-[36px] lg:min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors border ${
                 showQuickGen
-                  ? "bg-[#00A896] text-white"
-                  : "bg-[#F1F5F9] dark:bg-slate-800 text-[#0D2137] dark:text-slate-200 hover:bg-[#E2E8F0]"
+                  ? "bg-accent text-on-accent border-accent"
+                  : "bg-sunken text-fg border-line hover:bg-surface"
               }`}
             >
               <Wand2 className="w-3.5 h-3.5 shrink-0" />
@@ -1718,10 +1730,10 @@ export default function SeatMapPage() {
             e.preventDefault();
             void handleQuickGenerate();
           }}
-          className="space-y-4 text-xs"
+          className="space-y-4 text-secondary"
         >
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Target Zone on Canvas
             </label>
             <SelectDropdown
@@ -1739,35 +1751,37 @@ export default function SeatMapPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              <label className="block font-semibold text-fg mb-1.5">
                 Rows (A–Z)
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={26}
                 value={genRows}
                 onChange={(e) => setGenRows(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              <label className="block font-semibold text-fg mb-1.5">
                 Seats per Row
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={30}
                 value={genCols}
                 onChange={(e) => setGenCols(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Aisle After Column(s)
             </label>
             <input
@@ -1775,12 +1789,12 @@ export default function SeatMapPage() {
               placeholder="e.g. 4 (or leave blank for no aisle)"
               value={genAisleAfter}
               onChange={(e) => setGenAisleAfter(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Default Seat Type
             </label>
             <SelectDropdown
@@ -1794,20 +1808,12 @@ export default function SeatMapPage() {
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowQuickGen(false)}
-              className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] text-[#475569] font-semibold cursor-pointer"
-            >
+            <Button variant="secondary" onClick={() => setShowQuickGen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSavingLayout}
-              className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" disabled={isSavingLayout}>
               Generate into Canvas
-            </button>
+            </Button>
           </div>
         </form>
       </Drawer>
@@ -1819,9 +1825,9 @@ export default function SeatMapPage() {
         title={`Create Zone — Floor ${selectedFloor}`}
         subtitle="Define a custom study zone on the floor canvas and add seats under it."
       >
-        <form onSubmit={(e) => void handleAddRoom(e)} className="space-y-4 text-xs">
+        <form onSubmit={(e) => void handleAddRoom(e)} className="space-y-4 text-secondary">
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Zone Name
             </label>
             <input
@@ -1829,7 +1835,7 @@ export default function SeatMapPage() {
               placeholder="e.g. Silent Wing, Window Pods, Cabin Area"
               value={newZoneName}
               onChange={(e) => setNewZoneName(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-sm text-[#0D2137] focus:outline-hidden focus:border-[#00A896]"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
               required
               autoFocus
             />
@@ -1837,48 +1843,42 @@ export default function SeatMapPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              <label className="block font-semibold text-fg mb-1.5">
                 Initial Rows
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={2}
                 max={20}
                 value={newZoneRows}
                 onChange={(e) => setNewZoneRows(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+              <label className="block font-semibold text-fg mb-1.5">
                 Initial Cols
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={2}
                 max={24}
                 value={newZoneCols}
                 onChange={(e) => setNewZoneCols(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white font-mono text-sm tabular-nums"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
               />
             </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setIsAddZoneOpen(false)}
-              className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] text-[#475569] font-semibold cursor-pointer"
-            >
+            <Button variant="secondary" onClick={() => setIsAddZoneOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSavingLayout}
-              className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" disabled={isSavingLayout}>
               {isSavingLayout ? "Creating..." : "Create Zone"}
-            </button>
+            </Button>
           </div>
         </form>
       </Drawer>
@@ -1973,33 +1973,33 @@ export default function SeatMapPage() {
         title={`Edit Seat ${editingSeatMeta?.seatCode ?? ""}`}
         subtitle="Seat code is auto-derived from row & column. Update zone or seating type below."
       >
-        <form onSubmit={handleApplySeatMeta} className="space-y-4 text-xs">
+        <form onSubmit={handleApplySeatMeta} className="space-y-4 text-secondary">
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Seat Code (Auto-derived)
             </label>
-            <div className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 font-mono text-sm text-[#475569] dark:text-slate-300 flex items-center justify-between">
+            <div className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line bg-sunken font-mono text-sm text-fg flex items-center justify-between">
               <span>{metaSeatCode}</span>
-              <span className="text-[11px] font-sans text-[#64748B]">
+              <span className="text-overline font-sans text-fg-3">
                 Row &amp; Column
               </span>
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Zone (Inherited from Canvas Section)
             </label>
-            <div className="w-full min-h-[44px] px-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 text-xs font-medium text-[#475569] dark:text-slate-300 flex items-center justify-between">
+            <div className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line bg-sunken text-caption font-medium text-fg-2 flex items-center justify-between">
               <span>{formatZoneLabel(metaZone)}</span>
-              <span className="text-[11px] text-[#64748B]">
+              <span className="text-overline text-fg-3">
                 Edit on Zone header
               </span>
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1.5">
+            <label className="block font-semibold text-fg mb-1.5">
               Seat Type
             </label>
             <SelectDropdown
@@ -2013,19 +2013,10 @@ export default function SeatMapPage() {
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setEditingSeatMeta(null)}
-              className="min-h-[44px] px-4 rounded-xl border border-[#E2E8F0] text-[#475569] font-semibold cursor-pointer"
-            >
+            <Button variant="secondary" onClick={() => setEditingSeatMeta(null)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-            >
-              Apply Changes
-            </button>
+            </Button>
+            <Button type="submit">Apply Changes</Button>
           </div>
         </form>
       </Drawer>
@@ -2037,10 +2028,10 @@ export default function SeatMapPage() {
         title="Vacant-Slot Finder"
         subtitle="Check free seats across any date range & shift"
       >
-        <form onSubmit={(e) => void handleFindVacantSlots(e)} className="space-y-3 text-xs">
+        <form onSubmit={(e) => void handleFindVacantSlots(e)} className="space-y-3 text-secondary">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Shift</label>
+              <label className="block font-semibold text-fg mb-1">Shift</label>
               <SelectDropdown
                 fullWidth
                 value={vacantShiftId || selectedShiftId}
@@ -2054,7 +2045,7 @@ export default function SeatMapPage() {
               </SelectDropdown>
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Floor</label>
+              <label className="block font-semibold text-fg mb-1">Floor</label>
               <SelectDropdown
                 fullWidth
                 value={vacantFloor}
@@ -2071,60 +2062,56 @@ export default function SeatMapPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">From Date</label>
+              <label className="block font-semibold text-fg mb-1">From Date</label>
               <input
                 type="date"
                 value={vacantStartDate}
                 onChange={(e) => setVacantStartDate(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">To Date</label>
+              <label className="block font-semibold text-fg mb-1">To Date</label>
               <input
                 type="date"
                 value={vacantEndDate}
                 onChange={(e) => setVacantEndDate(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
               />
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={vacantLoading}
-            className="w-full min-h-[44px] rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-          >
+          <Button type="submit" disabled={vacantLoading} size="lg" className="w-full">
             {vacantLoading ? "Checking availability..." : "Search Vacant Desks"}
-          </button>
+          </Button>
 
           {vacantError && (
-            <p className="text-red-600 font-semibold">{vacantError}</p>
+            <p className="text-bad font-semibold">{vacantError}</p>
           )}
 
           {vacantResults && (
-            <div className="pt-2 space-y-2 border-t border-slate-200">
-              <p className="font-semibold text-slate-700">
+            <div className="pt-2 space-y-2 border-t border-line">
+              <p className="font-semibold text-fg">
                 {vacantResults.length} free {vacantResults.length === 1 ? "seat" : "seats"} available
               </p>
-              <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+              <div className="max-h-60 overflow-y-auto divide-y divide-line border border-line rounded-control">
                 {vacantResults.slice(0, 40).map((s) => (
-                  <div key={s.id} className="px-3 py-2 flex items-center justify-between gap-2 bg-white">
+                  <div key={s.id} className="px-3 py-2 flex items-center justify-between gap-2 bg-surface">
                     <div>
-                      <span className="font-mono font-bold text-[#0D2137]">{s.seatCode}</span>
-                      <span className="ml-2 text-slate-500">
-                        Floor {s.floor} · {formatZoneLabel(s.zone)}
+                      <span className="font-mono font-semibold text-fg">{s.seatCode}</span>
+                      <span className="ml-2 text-fg-3">
+                        Floor {s.floor}, {formatZoneLabel(s.zone)}
                       </span>
                     </div>
                     <a
                       href={`/admissions/new?mode=quick&preselectSeat=${encodeURIComponent(s.id)}&preselectShift=${encodeURIComponent(vacantShiftId || selectedShiftId)}`}
-                      className="text-[#00877A] font-semibold hover:underline shrink-0"
+                      className={buttonClasses({ variant: "link", size: "sm", className: "shrink-0" })}
                     >
                       Admit
                     </a>
                   </div>
                 ))}
                 {vacantResults.length === 0 && (
-                  <p className="p-4 text-center text-slate-500">
+                  <p className="p-4 text-center text-fg-3">
                     No free seats match that date range and shift.
                   </p>
                 )}
@@ -2138,55 +2125,61 @@ export default function SeatMapPage() {
       {activeTab === "map" && (
         <div
           data-testid="seat-legend-bar"
-          className="fixed inset-x-0 lg:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-[#E2E8F0] dark:border-slate-800 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
+          className="fixed inset-x-0 lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-surface/95 backdrop-blur-xs border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-xs text-[#475569] dark:text-slate-300 min-w-0">
+          <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-caption text-fg-2 min-w-0">
             {isEditing ? (
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-surface inline-block" />
                   DEDICATED
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line-strong bg-surface inline-block" />
                   FLEXIBLE
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-slate-300 bg-white inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line bg-sunken inline-block" />
                   Empty / Aisle
                 </span>
               </>
             ) : (
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#22C55E] bg-white inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-surface inline-block" />
                   Vacant
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#16A34A] bg-[#16A34A] inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-accent bg-accent inline-block" />
                   Selected
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#E2E8F0] bg-[#E2E8F0] inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-info/30 bg-info-tint inline-block" />
                   Occupied
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#F59E0B] bg-[#FEF3C7] inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-warn/30 bg-warn-tint inline-block" />
                   Expiring
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-[#CBD5E1] bg-[#F1F5F9] inline-block" />
+                  <span
+                    className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-neutral-tint inline-block"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(-45deg, transparent, transparent 2px, var(--border) 2px, var(--border) 3px)",
+                    }}
+                  />
                   Blocked
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-[3px] border border-dashed border-[#22C55E] bg-white inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line-strong bg-surface inline-block" />
                   FLEXIBLE
                 </span>
               </>
             )}
           </div>
 
-          <div className="shrink-0 font-mono tabular-nums text-xs font-semibold text-[#0D2137] dark:text-slate-100 whitespace-nowrap pl-2 border-l border-[#E2E8F0] sm:border-l-0 sm:pl-0">
+          <div className="shrink-0 tabular-nums text-caption font-semibold text-fg whitespace-nowrap pl-2 border-l border-line sm:border-l-0 sm:pl-0">
             {isEditing
               ? `${floorSeats.length} desks`
               : `${scopedCounts.vacant} / ${scopedCounts.total} Vacant`}

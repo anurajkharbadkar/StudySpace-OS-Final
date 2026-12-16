@@ -3,6 +3,7 @@
 import React from "react";
 import { Calendar, Clock, Check } from "lucide-react";
 import { MembershipPlan, Shift } from "@/types";
+import { Badge } from "@/components/ui/Badge";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 interface Step2PlanShiftProps {
@@ -36,20 +37,20 @@ export function Step2PlanShift({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in" data-testid="admissions-step-2">
-      <div className="border-b border-slate-100 pb-3">
-        <h2 className="text-base font-bold text-[#0D2137] flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-[#00A896]" />
-          Membership Plan & Operating Shift
+    <div className="space-y-6" data-testid="admissions-step-2">
+      <div className="border-b border-line pb-3">
+        <h2 className="text-base font-semibold text-fg flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-accent" />
+          Membership Plan &amp; Operating Shift
         </h2>
-        <p className="text-xs text-[#64748B] mt-0.5">
+        <p className="text-caption text-fg-3 mt-0.5">
           Step 2: Choose subscription duration and operational shift slot.
         </p>
       </div>
 
       {/* Plan Selection */}
       <div className="space-y-3">
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+        <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
           Choose Duration Pass
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -66,32 +67,28 @@ export function Step2PlanShift({
                     onSelectShift(p.shiftId);
                   }
                 }}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer relative ${
+                className={`p-3.5 rounded-control border text-left transition-colors cursor-pointer relative ${
                   isSelected
-                    ? "border-[#00A896] bg-[#E6F7F5] shadow-xs ring-2 ring-[#00A896]/20"
-                    : "border-slate-200 hover:border-slate-300 bg-white"
+                    ? "border-accent bg-accent-soft ring-2 ring-accent/20"
+                    : "border-line hover:border-line-strong bg-surface"
                 }`}
               >
                 {isSelected && (
-                  <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-[#00A896] text-white flex items-center justify-center">
+                  <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center">
                     <Check className="w-3 h-3" />
                   </span>
                 )}
                 <div className="flex items-center gap-1.5 flex-wrap pr-6">
-                  <span className="font-bold text-sm text-[#0D2137]">{p.name}</span>
+                  <span className="font-semibold text-sm text-fg">{p.name}</span>
                   {p.savePercent && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
-                      SAVE {p.savePercent}%
-                    </span>
+                    <Badge variant="active">SAVE {p.savePercent}%</Badge>
                   )}
                   {p.popular && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">
-                      POPULAR
-                    </span>
+                    <Badge variant="expiring">POPULAR</Badge>
                   )}
                 </div>
-                <p className="text-xs text-[#64748B] mt-1">{p.durationDays} Days validity</p>
-                <p className="text-base font-bold text-[#00A896] mt-2 num-tabular">
+                <p className="text-caption text-fg-3 mt-1">{p.durationDays} Days validity</p>
+                <p className="text-base font-semibold text-accent mt-2 tabular-nums">
                   {p.basePricePaise !== undefined ? formatPaise(p.basePricePaise) : formatPaise(rupeesToPaise(p.basePrice))}
                 </p>
               </button>
@@ -102,7 +99,7 @@ export function Step2PlanShift({
 
       {/* Shift Selection */}
       <div className="space-y-3">
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+        <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
           Operational Shift Slot
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -114,21 +111,21 @@ export function Step2PlanShift({
                 type="button"
                 data-testid={`shift-card-${sh.id}`}
                 onClick={() => onSelectShift(sh.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                className={`p-3.5 rounded-control border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   isSelected
-                    ? "border-[#00A896] bg-[#E6F7F5] ring-2 ring-[#00A896]/20"
-                    : "border-slate-200 hover:border-slate-300 bg-white"
+                    ? "border-accent bg-accent-soft ring-2 ring-accent/20"
+                    : "border-line hover:border-line-strong bg-surface"
                 }`}
               >
                 <div>
-                  <p className="font-bold text-xs text-[#0D2137]">{sh.name}</p>
-                  <p className="text-xs text-[#64748B] mt-0.5 flex items-center gap-1 font-mono">
-                    <Clock className="w-3.5 h-3.5 text-[#00A896]" />
+                  <p className="font-semibold text-caption text-fg">{sh.name}</p>
+                  <p className="text-caption text-fg-3 mt-0.5 flex items-center gap-1 tabular-nums">
+                    <Clock className="w-3.5 h-3.5 text-accent" />
                     {sh.startTime} – {sh.endTime}
                   </p>
                 </div>
                 {isSelected && (
-                  <span className="w-5 h-5 rounded-full bg-[#00A896] text-white flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center">
                     <Check className="w-3 h-3" />
                   </span>
                 )}
@@ -139,9 +136,9 @@ export function Step2PlanShift({
       </div>
 
       {/* Start Date and Calculated Expiry */}
-      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 rounded-control bg-sunken border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+          <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider mb-1">
             Membership Effective Start Date
           </label>
           <input
@@ -149,19 +146,19 @@ export function Step2PlanShift({
             data-testid="input-start-date"
             value={startDate}
             onChange={(e) => onChangeStartDate(e.target.value)}
-            className="px-3.5 py-2 bg-white rounded-xl border border-slate-300 text-xs font-medium outline-none focus:border-[#00A896]"
+            className="min-h-11 lg:min-h-10 px-3.5 py-2 bg-surface rounded-control border border-line-strong text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent"
           />
         </div>
 
-        <div className="text-right sm:border-l sm:border-slate-200 sm:pl-6">
-          <span className="text-[11px] text-[#64748B] block font-medium">Computed Expiration Date:</span>
+        <div className="text-right sm:border-l sm:border-line sm:pl-6">
+          <span className="text-overline text-fg-3 block font-medium">Computed Expiration Date:</span>
           <span
             data-testid="computed-end-date"
-            className="text-sm font-bold text-[#0D2137] font-mono block mt-0.5"
+            className="text-sm font-semibold text-fg tabular-nums block mt-0.5"
           >
             {computeEndDate()}
           </span>
-          <span className="text-[10px] text-emerald-700 font-semibold">
+          <span className="text-overline text-ok font-semibold">
             ({selectedPlan.durationDays} active consecutive days)
           </span>
         </div>

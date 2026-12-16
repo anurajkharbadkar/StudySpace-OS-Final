@@ -25,6 +25,10 @@ import {
 } from "@/lib/domain/dpdp";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { recordDepositLedgerEntry } from "@/lib/domain/deposit-ledger";
+import { getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import { isSeatHeldForShift } from "@/lib/domain/seat-holds";
+import { completeLeadConversion } from "@/lib/domain/student-leads";
+import { contextHasPermission } from "@/lib/auth";
 import type {
   Student,
   ActiveMembership,
@@ -109,6 +113,8 @@ export async function POST(request: Request) {
         guardianConsentGiven,
         allowSharedFamilyPhone,
         privacyNoticeVersion,
+        leadId: rawLeadId,
+        acquisitionSource: rawAcquisitionSource,
       } = body;
 
       // 1. Mandatory field assertions
@@ -147,6 +153,15 @@ export async function POST(request: Request) {
             error: `Invalid payment method. Must be one of: ${validMethods.join(", ")}`,
           },
           { status: 400 }
+        );
+      }
+
+      const leadId =
+        typeof rawLeadId === "string" && rawLeadId.trim() ? rawLeadId.trim() : undefined;
+      if (leadId && !contextHasPermission(context, "LEAD_CONVERT")) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: LEAD_CONVERT permission required to convert a lead." },
+          { status: 403 }
         );
       }
 
@@ -286,6 +301,23 @@ export async function POST(request: Request) {
             error:
               collisionResult.conflictReason ||
               `Seat ${seat.seatCode} is already reserved for shift ${shift.name} during ${startDate} to ${endDate}.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      const extMeta = getTenantExtensionMeta(db, context.tenantId);
+      const blockingHold = isSeatHeldForShift(
+        extMeta.seatHolds || [],
+        seat.id,
+        shift.id,
+        targetPhoneNorm
+      );
+      if (blockingHold) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Seat ${seat.seatCode} (${shift.name}) is temporarily held until ${blockingHold.expiresAt}.`,
           },
           { status: 409 }
         );
@@ -514,6 +546,17 @@ export async function POST(request: Request) {
       db.memberships = [membership, ...db.memberships];
       db.payments = [payment, ...db.payments];
       db.seats = db.seats.map((s) => (s.id === seat.id ? updatedSeat : s));
+      if (typeof rawAcquisitionSource === "string" && rawAcquisitionSource.trim()) {
+        student.acquisitionSource = rawAcquisitionSource.trim();
+      }
+      const leadConv = completeLeadConversion({
+        db,
+        tenantId: context.tenantId,
+        student,
+        leadId,
+        actorUserId: context.userId,
+        actorName: context.userName,
+      });
       if (depositPaise > 0) {
         recordDepositLedgerEntry(db, {
           tenantId: context.tenantId,
@@ -534,6 +577,8 @@ export async function POST(request: Request) {
         membership,
         payment,
         seat: updatedSeat,
+        ...(leadConv.convertedLead ? { convertedLead: leadConv.convertedLead } : {}),
+        ...(leadConv.referralCredited ? { referralCredited: true } : {}),
       };
 
       if (idempotencyKey) {

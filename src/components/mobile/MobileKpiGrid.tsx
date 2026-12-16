@@ -11,10 +11,10 @@ export interface MobileKpiItem {
 
 export function MobileKpiGrid({ items }: { items: MobileKpiItem[] }) {
   const toneStyles: Record<NonNullable<MobileKpiItem["tone"]>, string> = {
-    default: "border-[#E2E8F0] text-[#0D2137]",
-    success: "border-[#A7F3D0] text-[#059669]",
-    warning: "border-[#FDE68A] text-[#D97706]",
-    danger: "border-[#FECACA] text-[#DC2626]",
+    default: "border-line text-fg",
+    success: "border-line text-ok",
+    warning: "border-line text-warn",
+    danger: "border-line text-bad",
   };
 
   return (
@@ -25,14 +25,14 @@ export function MobileKpiGrid({ items }: { items: MobileKpiItem[] }) {
           <div
             key={item.label}
             onClick={item.onClick}
-            className={`bg-white rounded-xl px-3 py-2.5 border ${cls} min-w-0 ${
+            className={`bg-surface rounded-control px-3 py-2.5 border ${cls} min-w-0 ${
               item.onClick ? "cursor-pointer active:scale-[0.99] transition-transform" : ""
             }`}
           >
-            <div className="text-[11px] font-semibold text-[#64748B] uppercase tracking-wider truncate">
+            <div className="text-overline font-semibold text-fg-3 uppercase tracking-wider truncate">
               {item.label}
             </div>
-            <div className="text-lg font-bold tracking-tight num-tabular mt-0.5 truncate">
+            <div className="text-lg font-semibold tracking-tight tabular-nums mt-0.5 truncate">
               {item.value}
             </div>
           </div>

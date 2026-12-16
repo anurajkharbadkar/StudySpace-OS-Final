@@ -13,6 +13,7 @@ import {
 import type { PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 const PLAN_LABELS: Record<PlanInterestCode, string> = {
   DEMO: "Free 14-Day Trial / Live Guided Demo",
@@ -101,18 +102,18 @@ function RequestDemoContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0D2137] flex flex-col">
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#E2E8F0]">
+    <div className="min-h-screen bg-page text-fg flex flex-col">
+      <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-line">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2.5 min-h-[44px]">
-            <div className="w-9 h-9 rounded-xl bg-[#0D2137] text-white flex items-center justify-center font-bold text-sm tracking-tight">
+          <Link href="/" className="flex items-center gap-2.5 min-h-11">
+            <div className="w-9 h-9 rounded-control bg-navy text-white flex items-center justify-center font-semibold text-sm tracking-tight">
               SS
             </div>
             <div className="leading-tight">
-              <div className="text-sm font-bold text-[#0D2137] tracking-tight">
+              <div className="text-sm font-semibold text-fg tracking-tight">
                 StudySpace OS
               </div>
-              <div className="text-[11px] font-medium text-[#64748B]">
+              <div className="text-overline font-medium text-fg-2">
                 Guided Demo Request
               </div>
             </div>
@@ -121,13 +122,13 @@ function RequestDemoContent() {
           <div className="flex items-center gap-2">
             <Link
               href="/start-trial"
-              className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs sm:text-sm font-semibold transition-colors"
+              className={buttonClasses({ variant: "secondary", size: "md", className: "hidden sm:inline-flex" })}
             >
               Start Free Trial
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#0D2137] transition-colors"
+              className={buttonClasses({ variant: "ghost", size: "md" })}
             >
               Sign In
             </Link>
@@ -137,18 +138,18 @@ function RequestDemoContent() {
 
       <main className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {submittedLeadId ? (
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8 text-center space-y-5">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+          <div className="bg-surface rounded-container border border-line elevation-1 p-6 sm:p-8 text-center space-y-5">
+            <div className="w-14 h-14 rounded-container bg-ok-tint border border-ok/30 text-ok flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200 font-mono tabular-nums">
+              <span className="inline-flex items-center px-3 h-6 rounded-pill bg-ok-tint text-ok text-overline font-semibold font-mono tabular-nums">
                 Reference ID: {submittedLeadId}
               </span>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0D2137]">
+              <h1 className="text-page-title font-semibold tracking-tight text-fg">
                 Demo Request Confirmed
               </h1>
-              <p className="text-sm text-[#64748B]">
+              <p className="text-sm text-fg-2">
                 Our onboarding specialist will message you on WhatsApp shortly to
                 confirm your 15-minute live walkthrough.
               </p>
@@ -157,14 +158,14 @@ function RequestDemoContent() {
             <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 href="/start-trial"
-                className="min-h-[44px] px-5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
+                className={buttonClasses({ variant: "primary", size: "lg" })}
               >
                 <span>Or Launch Instant 14-Day Trial</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/"
-                className="min-h-[44px] px-5 rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0D2137] text-sm font-semibold transition-colors inline-flex items-center justify-center"
+                className={buttonClasses({ variant: "secondary", size: "lg" })}
               >
                 Back to Website
               </Link>
@@ -173,25 +174,25 @@ function RequestDemoContent() {
         ) : (
           <div className="space-y-6">
             <div className="text-center space-y-2">
-              <div className="w-11 h-11 rounded-xl bg-[#E6F7F5] text-[#00A896] flex items-center justify-center mx-auto">
+              <div className="w-11 h-11 rounded-control bg-accent-soft text-brand flex items-center justify-center mx-auto">
                 <CalendarClock className="w-5 h-5" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0D2137]">
+              <h1 className="text-page-title sm:text-2xl font-semibold tracking-tight text-fg">
                 Request a Guided Demo
               </h1>
-              <p className="text-sm text-[#64748B]">
+              <p className="text-sm text-fg-2">
                 15-minute live walkthrough with free Excel or paper register migration.
               </p>
             </div>
 
             <form
               onSubmit={handleSubmit}
-              className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-4"
+              className="bg-surface rounded-container border border-line elevation-1 p-5 sm:p-7 space-y-4"
             >
               {error && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-center gap-2 text-xs text-red-700"
+                  className="p-3 rounded-container bg-bad-tint border border-bad/30 flex items-center gap-2 text-secondary text-bad"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
@@ -202,7 +203,7 @@ function RequestDemoContent() {
                 <div>
                   <label
                     htmlFor="demo-name"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     Your Name
                   </label>
@@ -213,13 +214,13 @@ function RequestDemoContent() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Rajesh Deshmukh"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="demo-phone"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     WhatsApp / Mobile
                   </label>
@@ -231,7 +232,7 @@ function RequestDemoContent() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="9876543210"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm font-mono tabular-nums text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm tabular-nums text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                   />
                 </div>
               </div>
@@ -240,7 +241,7 @@ function RequestDemoContent() {
                 <div>
                   <label
                     htmlFor="demo-library"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     Library / Abhyasika Name
                   </label>
@@ -251,13 +252,13 @@ function RequestDemoContent() {
                     value={libraryName}
                     onChange={(e) => setLibraryName(e.target.value)}
                     placeholder="e.g. Sankalp Study Hall"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="demo-city"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     City
                   </label>
@@ -268,7 +269,7 @@ function RequestDemoContent() {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g. Pune / Delhi / Jaipur"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                   />
                 </div>
               </div>
@@ -277,7 +278,7 @@ function RequestDemoContent() {
                 <div>
                   <label
                     htmlFor="demo-seats"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     Total Seat Capacity
                   </label>
@@ -286,7 +287,7 @@ function RequestDemoContent() {
                     fullWidth
                     value={seatCount}
                     onChange={(e) => setSeatCount(e.target.value)}
-                    className="min-h-[44px] text-base sm:text-sm"
+                    className="min-h-11 lg:min-h-10 text-base sm:text-sm"
                   >
                     <option value="1-50">1 to 50 seats</option>
                     <option value="51-150">51 to 150 seats</option>
@@ -297,7 +298,7 @@ function RequestDemoContent() {
                 <div>
                   <label
                     htmlFor="demo-plan"
-                    className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                    className="block text-secondary font-semibold text-fg mb-1.5"
                   >
                     Plan / Service Interest
                   </label>
@@ -306,7 +307,7 @@ function RequestDemoContent() {
                     fullWidth
                     value={planInterest}
                     onChange={(e) => setPlanInterest(e.target.value as PlanInterestCode)}
-                    className="min-h-[44px] text-base sm:text-sm"
+                    className="min-h-11 lg:min-h-10 text-base sm:text-sm"
                   >
                     {Object.entries(PLAN_LABELS).map(([key, label]) => (
                       <option key={key} value={key}>
@@ -320,7 +321,7 @@ function RequestDemoContent() {
               <div>
                 <label
                   htmlFor="demo-notes"
-                  className="block text-xs font-semibold text-[#0D2137] mb-1.5"
+                  className="block text-secondary font-semibold text-fg mb-1.5"
                 >
                   Additional Service Needs (Optional)
                 </label>
@@ -330,24 +331,26 @@ function RequestDemoContent() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Excel data import, biometric hardware, multi-branch"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm text-[#0D2137] focus:outline-none focus:ring-2 focus:ring-[#00A896]/25 focus:border-[#00A896]"
+                  className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                 />
               </div>
 
               <div className="pt-2 space-y-3">
-                <button
+                <Button
                   type="submit"
-                  disabled={isSubmitting}
-                  className="w-full min-h-[44px] px-6 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  variant="primary"
+                  size="lg"
+                  loading={isSubmitting}
+                  className="w-full justify-center"
                 >
                   <span>{isSubmitting ? "Submitting..." : "Request Guided Demo"}</span>
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </Button>
 
                 <div className="text-center">
                   <Link
                     href="/start-trial"
-                    className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors"
+                    className={buttonClasses({ variant: "link", size: "md" })}
                   >
                     Want to start right away? Launch 14-Day Free Trial
                   </Link>
@@ -355,8 +358,8 @@ function RequestDemoContent() {
               </div>
             </form>
 
-            <div className="flex items-center justify-center gap-2 text-xs text-[#64748B]">
-              <ShieldCheck className="w-4 h-4 text-[#00A896]" />
+            <div className="flex items-center justify-center gap-2 text-secondary text-fg-2">
+              <ShieldCheck className="w-4 h-4 text-brand" />
               <span>No credit card required | Your contact stays private</span>
             </div>
           </div>
@@ -370,7 +373,7 @@ export default function RequestDemoPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-sm text-[#64748B]">
+        <div className="min-h-screen bg-page flex items-center justify-center text-sm text-fg-2">
           Loading demo request form...
         </div>
       }

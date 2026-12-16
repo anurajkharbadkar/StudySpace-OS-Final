@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import type { PlanInterestCode } from "./LeadCaptureModal";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 interface PricingAndFaqSectionProps {
   onSelectPlan: (plan: PlanInterestCode) => void;
@@ -162,18 +163,18 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
       {/* Pricing Section */}
       <section
         id="pricing"
-        className="py-14 sm:py-20 bg-[#F8FAFC] dark:bg-[#0F172A] border-b border-[#E2E8F0] dark:border-slate-800"
+        className="py-14 sm:py-20 bg-page border-b border-line"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2 max-w-2xl">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#00A896]">
+              <span className="text-overline font-semibold uppercase tracking-wider text-accent">
                 Transparent INR Pricing
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D2137] dark:text-white">
+              <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
                 Start at ₹499/month. Scale services as your branches grow.
               </h2>
-              <p className="text-sm sm:text-base text-[#475569] dark:text-slate-300">
+              <p className="text-sm sm:text-base text-fg-2">
                 All plans include a 14-day free trial, zero UPI commission, and GST-compliant
                 invoicing (+18% GST).
               </p>
@@ -183,16 +184,16 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
             <div
               role="group"
               aria-label="Billing cycle"
-              className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 self-start"
+              className="inline-flex items-center p-1 rounded-control bg-surface border border-line self-start"
             >
               <button
                 type="button"
                 aria-pressed={!annualBilling}
                 onClick={() => setAnnualBilling(false)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`min-h-10 px-3.5 py-1.5 rounded-tag text-secondary font-semibold transition-colors cursor-pointer ${
                   !annualBilling
-                    ? "bg-[#00A896] text-white"
-                    : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white"
+                    ? "bg-accent text-on-accent"
+                    : "text-fg-2 hover:text-fg"
                 }`}
               >
                 Monthly
@@ -201,18 +202,18 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 type="button"
                 aria-pressed={annualBilling}
                 onClick={() => setAnnualBilling(true)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-10 px-3.5 py-1.5 rounded-tag text-secondary font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   annualBilling
-                    ? "bg-[#00A896] text-white"
-                    : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white"
+                    ? "bg-accent text-on-accent"
+                    : "text-fg-2 hover:text-fg"
                 }`}
               >
                 <span>Annual</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                  className={`px-1.5 py-0.5 rounded-tag text-overline font-semibold ${
                     annualBilling
                       ? "bg-white/20 text-white"
-                      : "bg-[#E6F7F5] text-[#007A6E]"
+                      : "bg-accent-soft text-accent"
                   }`}
                 >
                   Save 20%
@@ -231,94 +232,94 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
               return (
                 <div
                   key={tier.id}
-                  className={`rounded-2xl p-6 flex flex-col justify-between gap-6 border transition-shadow ${
+                  className={`rounded-container p-6 flex flex-col justify-between gap-6 border transition-shadow bg-surface ${
                     tier.popular
-                      ? "bg-white dark:bg-slate-900 border-[#00A896] ring-2 ring-[#00A896]/20 shadow-lg"
-                      : "bg-white dark:bg-slate-900 border-[#E2E8F0] dark:border-slate-800 shadow-2xs"
+                      ? "border-accent ring-2 ring-accent/20 elevation-2"
+                      : "border-line elevation-1"
                   }`}
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-extrabold text-[#0D2137] dark:text-white">
+                      <h3 className="text-section font-semibold text-fg">
                         {tier.name}
                       </h3>
                       {tier.popular && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#E6F7F5] dark:bg-[#00A896]/20 text-[#007A6E] dark:text-[#2DD4BF] text-[11px] font-bold">
+                        <span className="px-2.5 h-5.5 inline-flex items-center rounded-pill bg-accent-soft text-accent text-overline font-semibold">
                           Most Popular
                         </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed min-h-[34px]">
+                    <p className="text-secondary text-fg-2 leading-relaxed min-h-8.5">
                       {tier.tagline}
                     </p>
 
                     <div>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="font-mono tabular-nums text-3xl font-extrabold text-[#0D2137] dark:text-white">
+                        <span className="tabular-nums text-3xl font-semibold text-fg">
                           {displayPrice}
                         </span>
                         {tier.monthlyInr !== null && (
-                          <span className="text-xs text-[#64748B] dark:text-slate-400">
+                          <span className="text-secondary text-fg-2">
                             / month
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-mono tabular-nums font-semibold text-[#00A896] mt-1">
+                      <p className="text-secondary tabular-nums font-semibold text-accent mt-1">
                         {tier.capacity}
                       </p>
                     </div>
 
-                    <ul className="space-y-2.5 pt-2 border-t border-[#F1F5F9] dark:border-slate-800">
+                    <ul className="space-y-2.5 pt-2 border-t border-line">
                       {tier.features.map((feat) => (
                         <li
                           key={feat}
-                          className="flex items-start gap-2 text-xs text-[#334155] dark:text-slate-300 leading-relaxed"
+                          className="flex items-start gap-2 text-secondary text-fg-2 leading-relaxed"
                         >
-                          <Check className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                          <Check className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
+                    variant={tier.popular ? "primary" : "secondary"}
+                    size="lg"
                     onClick={() => onSelectPlan(tier.id)}
-                    className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                      tier.popular
-                        ? "bg-[#00A896] hover:bg-[#008f80] text-white"
-                        : "bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#00A896] hover:border-[#00A896] hover:text-white text-[#0D2137] dark:text-white border border-[#E2E8F0] dark:border-slate-700"
-                    }`}
+                    className="w-full justify-center"
                   >
                     <span>{tier.ctaLabel}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 </div>
               );
             })}
           </div>
 
           {/* Additional Tiers for Service Increases */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-6 sm:p-8 space-y-5">
+          <div className="bg-surface rounded-container border border-line p-6 sm:p-8 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#00A896]">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1.5 text-overline font-semibold uppercase tracking-wider text-accent">
+                  <Sparkles className="w-3.5 h-3.5 text-brand" />
                   Optional Service Expansion Tiers
                 </span>
-                <h3 className="text-lg font-extrabold text-[#0D2137] dark:text-white mt-0.5">
+                <h3 className="text-section font-semibold text-fg mt-0.5">
                   Add automation, hardware sync, or white-glove onboarding anytime
                 </h3>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="lg"
                 onClick={() => onSelectPlan("ENTERPRISE_CUSTOM")}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 hover:border-[#00A896] text-xs font-semibold text-[#0D2137] dark:text-white inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                className="self-start sm:self-auto"
               >
                 <span>Bundle Add-Ons</span>
                 <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -327,18 +328,18 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 return (
                   <div
                     key={addon.title}
-                    className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-950 border border-[#E2E8F0] dark:border-slate-800 space-y-2"
+                    className="p-4 rounded-control bg-page border border-line space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Icon className="w-4 h-4 text-[#00A896]" />
-                      <span className="font-mono tabular-nums text-xs font-bold text-[#0D2137] dark:text-white">
+                      <Icon className="w-4 h-4 text-brand" />
+                      <span className="tabular-nums text-secondary font-semibold text-fg">
                         {addon.price}
                       </span>
                     </div>
-                    <h4 className="text-xs font-bold text-[#0D2137] dark:text-white">
+                    <h4 className="text-secondary font-semibold text-fg">
                       {addon.title}
                     </h4>
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">
+                    <p className="text-secondary text-fg-2 leading-relaxed">
                       {addon.description}
                     </p>
                   </div>
@@ -352,19 +353,19 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
       {/* FAQ Section */}
       <section
         id="faq"
-        className="py-14 sm:py-18 bg-white dark:bg-[#0B1120] border-b border-[#E2E8F0] dark:border-slate-800"
+        className="py-14 sm:py-18 bg-surface border-b border-line"
       >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="text-center space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#00A896]">
+            <span className="text-overline font-semibold uppercase tracking-wider text-accent">
               Common Questions
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D2137] dark:text-white">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
               Everything owners ask before switching
             </h2>
           </div>
 
-          <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="divide-y divide-line border border-line rounded-container bg-surface overflow-hidden">
             {FAQS.map((item, idx) => {
               const isOpen = openFaqIdx === idx;
               return (
@@ -373,19 +374,19 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                    className="w-full min-h-[56px] px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                    className="w-full min-h-14 px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-sunken transition-colors cursor-pointer"
                   >
-                    <span className="text-sm font-bold text-[#0D2137] dark:text-white">
+                    <span className="text-sm font-semibold text-fg">
                       {item.q}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#64748B] shrink-0 transition-transform ${
+                      className={`w-4 h-4 text-fg-2 shrink-0 transition-transform ${
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-4 text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
+                    <div className="px-5 pb-4 text-secondary sm:text-sm text-fg-2 leading-relaxed">
                       {item.a}
                     </div>
                   )}
@@ -397,29 +398,35 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
       </section>
 
       {/* Final Conversion CTA Band */}
-      <section className="py-14 sm:py-16 bg-[#F8FAFC] dark:bg-[#0F172A]">
+      <section className="py-14 sm:py-16 bg-page">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl bg-[#0D2137] text-white p-8 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xl">
+          <div className="rounded-container bg-navy text-white p-8 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 elevation-2">
             <div className="space-y-2 max-w-xl">
-              <h2 className="text-2xl sm:text-3xl font-extrabold">
+              <h2 className="text-2xl sm:text-3xl font-semibold">
                 Ready to retire the paper register tonight?
               </h2>
-              <p className="text-sm text-slate-300">
+              <p className="text-sm text-white/75">
                 14-day free trial | No credit card required | Setup in 15 minutes
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="lg"
                 onClick={() => onSelectPlan("DEMO")}
-                className="min-h-[48px] px-6 py-3 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="min-h-12 px-6"
               >
                 <span>Request Free Setup</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </Button>
               <Link
                 href="/login"
-                className="min-h-[48px] px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold inline-flex items-center justify-center transition-colors"
+                className={buttonClasses({
+                  variant: "ghost",
+                  size: "lg",
+                  className: "min-h-12 px-6 bg-white/10 hover:bg-white/20 text-white hover:text-white",
+                })}
               >
                 Sign In to Portal
               </Link>
@@ -429,24 +436,24 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
       </section>
 
       {/* Footer */}
-      <footer className="bg-white dark:bg-[#0B1120] border-t border-[#E2E8F0] dark:border-slate-800 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B] dark:text-slate-400">
+      <footer className="bg-surface border-t border-line py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-secondary text-fg-2">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#00A896]" />
-            <span className="font-bold text-[#0D2137] dark:text-white">StudySpace OS</span>
+            <BookOpen className="w-4 h-4 text-brand" />
+            <span className="font-semibold text-fg">StudySpace OS</span>
             <span>| Built for Indian Reading Rooms &amp; Study Libraries</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <a href="#platform" className="hover:text-[#0D2137] dark:hover:text-white">
+            <a href="#platform" className="hover:text-fg">
               Platform
             </a>
-            <a href="#pricing" className="hover:text-[#0D2137] dark:hover:text-white">
+            <a href="#pricing" className="hover:text-fg">
               Pricing
             </a>
-            <a href="#security" className="hover:text-[#0D2137] dark:hover:text-white">
+            <a href="#security" className="hover:text-fg">
               Security
             </a>
-            <Link href="/login" className="hover:text-[#0D2137] dark:hover:text-white font-semibold">
+            <Link href="/login" className="hover:text-fg font-semibold text-fg">
               Staff Login
             </Link>
           </div>

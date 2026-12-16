@@ -10,6 +10,7 @@ import {
 import { allocateStudentCodeInDb } from "@/lib/domain/receipt-sequence";
 import { normalizeIndianPhone } from "@/lib/student-auth";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
+import { completeLeadConversion } from "@/lib/domain/student-leads";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type { ActiveMembership, Student } from "@/types";
 
@@ -195,6 +196,12 @@ export async function POST(
     db.students = [student, ...db.students];
     db.memberships = [pendingMem, ...(db.memberships || [])];
     db.consentRecords = [consent, ...(db.consentRecords || [])];
+    completeLeadConversion({
+      db,
+      tenantId: branch.tenantId,
+      student,
+      actorName: "Self-Registration (/join)",
+    });
     await saveDatabase(db);
 
     return NextResponse.json(

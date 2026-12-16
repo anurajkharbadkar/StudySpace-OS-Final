@@ -176,27 +176,28 @@ export function SeatGrid({
         clock === "12" ? 0 : clock === "3" ? 90 : clock === "6" ? 180 : 270;
       return (
         <div
-          className="w-8 h-8 rounded-[5px] flex items-center justify-center select-none hover:bg-slate-100/80 transition-colors"
+          className="w-11 h-11 rounded-control flex items-center justify-center select-none hover:bg-sunken transition-colors"
           title={`Door (${clock} o'clock) | Click to rotate, drag to move`}
         >
           <svg
             viewBox="0 0 32 32"
             style={{ transform: `rotate(${deg}deg)` }}
-            className="w-7 h-7 overflow-visible transition-transform duration-200"
+            className="w-8 h-8 overflow-visible transition-transform duration-200 text-fg-3"
             aria-label={`Door at ${clock} o'clock`}
           >
             {/* Subtle low-curvature architectural door arc */}
             <path
               d="M 3 8 Q 16 11.5 29 8"
               fill="none"
-              stroke="#64748B"
+              stroke="currentColor"
               strokeWidth="2.4"
               strokeLinecap="round"
             />
             <path
               d="M 6 12 Q 16 14.5 26 12"
               fill="none"
-              stroke="#CBD5E1"
+              stroke="currentColor"
+              strokeOpacity="0.45"
               strokeWidth="1.3"
               strokeDasharray="2.5 2.5"
               strokeLinecap="round"
@@ -205,7 +206,7 @@ export function SeatGrid({
               x="16"
               y="24"
               textAnchor="middle"
-              fill="#64748B"
+              fill="currentColor"
               fontSize="6.5"
               fontWeight="700"
               letterSpacing="0.8"
@@ -219,21 +220,21 @@ export function SeatGrid({
 
     return (
       <div
-        className="w-8 h-8 rounded-[5px] border border-dashed border-[#CBD5E1] bg-slate-50 flex items-center justify-center text-[#475569] select-none"
+        className="w-11 h-11 rounded-control border border-dashed border-line-strong bg-sunken flex items-center justify-center text-fg-2 select-none"
         title={label || "Desk"}
       >
-        <Monitor className="w-3.5 h-3.5 text-blue-700" />
+        <Monitor className="w-4 h-4 text-info" />
       </div>
     );
   };
 
   if (!isEditing && filteredSeatIds.size === 0 && activeSeats.length > 0) {
     return (
-      <div className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-6 text-center space-y-1.5">
-        <p className="font-semibold text-[#0D2137] dark:text-slate-100 text-sm">
+      <div className="w-full bg-surface rounded-container border border-line p-6 text-center space-y-1.5">
+        <p className="font-semibold text-fg text-sm">
           No seats match &apos;{statusFilter}&apos;
         </p>
-        <p className="text-xs text-[#64748B] dark:text-slate-400">
+        <p className="text-caption text-fg-3">
           Try adjusting your filters or selecting another floor.
         </p>
       </div>
@@ -246,13 +247,13 @@ export function SeatGrid({
       fitTriggerKey={`${floor}-${floorRooms.length}-${roomFilter}-${isEditing ? "edit" : "view"}`}
     >
       {zoneCounts.size === 0 && (
-        <p className="text-center text-[11px] font-medium text-[#94A3B8] mb-3">
+        <p className="text-center text-overline font-medium text-fg-3 mb-3">
           {floor === 1 ? "Silent Study Hall" : "Reading Room"}
         </p>
       )}
       <div
         data-testid="seat-grid"
-        className="flex flex-col items-start gap-7 [--seat-w:32px]"
+        className="flex flex-col items-start gap-7 [--seat-w:44px]"
       >
         {floorRooms.map((room) => {
           const isActiveRoom = !activeRoomId || activeRoomId === room.id;
@@ -298,18 +299,18 @@ export function SeatGrid({
             >
               {/* Section Divider Header (Clean Centered Label + Hairline Rule in View Mode) */}
               {!isEditing ? (
-                <div className="w-full pb-2 border-b border-[#E2E8F0] dark:border-slate-800 text-center flex items-center justify-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#475569] dark:text-slate-300">
+                <div className="w-full pb-2 border-b border-line text-center flex items-center justify-center gap-2">
+                  <span className="text-overline font-semibold uppercase tracking-wider text-fg-2">
                     {room.name}
                   </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 text-[#475569] dark:text-slate-300">
+                  <span className="text-overline font-medium px-2 py-0.5 rounded-full bg-sunken text-fg-2">
                     {formatZoneLabel(roomZone)}
                   </span>
                 </div>
               ) : (
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${
-                    isActiveRoom ? "border-[#00A896]/50" : "border-[#E2E8F0]"
+                    isActiveRoom ? "border-accent/50" : "border-line"
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -321,10 +322,10 @@ export function SeatGrid({
                         onChange={(e) => onRenameRoom(room.id, e.target.value)}
                         onClick={(e) => e.stopPropagation()}
                         placeholder="Section / Hall name"
-                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-bold text-[#0D2137] focus:outline-hidden focus:border-[#00A896] w-36 sm:w-48 max-w-full"
+                        className="h-9 px-2.5 rounded-control border border-line-strong bg-surface text-caption font-semibold text-fg focus:outline-hidden focus:border-accent w-36 sm:w-48 max-w-full"
                       />
                     ) : (
-                      <span className="text-xs font-bold text-[#0D2137] whitespace-nowrap">
+                      <span className="text-caption font-semibold text-fg whitespace-nowrap">
                         {room.name}
                       </span>
                     )}
@@ -339,10 +340,10 @@ export function SeatGrid({
                           onChangeRoomZone(room.id, e.target.value)
                         }
                         placeholder="Zone (e.g. Silent Wing)"
-                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[11px] font-semibold text-[#0D2137] focus:outline-hidden focus:border-[#00A896] w-32 sm:w-40 max-w-full"
+                        className="h-9 px-2.5 rounded-control border border-line-strong bg-sunken text-caption font-medium text-fg focus:outline-hidden focus:border-accent w-32 sm:w-40 max-w-full"
                       />
                     ) : (
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">
+                      <span className="text-overline font-medium px-2 py-0.5 rounded-full bg-sunken text-fg-2">
                         {formatZoneLabel(roomZone)}
                       </span>
                     )}
@@ -350,30 +351,30 @@ export function SeatGrid({
 
                 {isEditing && isActiveRoom && (
                   <div
-                    className="flex flex-wrap items-center gap-2 text-[11px]"
+                    className="flex flex-wrap items-center gap-2 text-overline"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {onAddRow && onRemoveRow && (
-                      <div className="inline-flex items-center gap-1 bg-slate-50 border border-[#E2E8F0] rounded-lg px-1.5 py-0.5">
-                        <span className="text-slate-500 font-semibold px-1">
+                      <div className="inline-flex items-center gap-1 bg-sunken border border-line rounded-control px-1.5 py-0.5">
+                        <span className="text-fg-3 font-semibold px-1">
                           Rows
                         </span>
                         <button
                           type="button"
                           aria-label={`Remove row from ${room.name}`}
                           onClick={() => onRemoveRow(room.id)}
-                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-slate-700 cursor-pointer"
+                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-fg-2 cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="font-mono tabular-nums font-bold text-[#0D2137] min-w-[18px] text-center">
+                        <span className="tabular-nums font-semibold text-fg min-w-[18px] text-center">
                           {displayRows}
                         </span>
                         <button
                           type="button"
                           aria-label={`Add row to ${room.name}`}
                           onClick={() => onAddRow(room.id)}
-                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-[#00A896] cursor-pointer"
+                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-accent cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -381,26 +382,26 @@ export function SeatGrid({
                     )}
 
                     {onAddCol && onRemoveCol && (
-                      <div className="inline-flex items-center gap-1 bg-slate-50 border border-[#E2E8F0] rounded-lg px-1.5 py-0.5">
-                        <span className="text-slate-500 font-semibold px-1">
+                      <div className="inline-flex items-center gap-1 bg-sunken border border-line rounded-control px-1.5 py-0.5">
+                        <span className="text-fg-3 font-semibold px-1">
                           Cols
                         </span>
                         <button
                           type="button"
                           aria-label={`Remove column from ${room.name}`}
                           onClick={() => onRemoveCol(room.id)}
-                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-slate-700 cursor-pointer"
+                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-fg-2 cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="font-mono tabular-nums font-bold text-[#0D2137] min-w-[18px] text-center">
+                        <span className="tabular-nums font-semibold text-fg min-w-[18px] text-center">
                           {displayCols}
                         </span>
                         <button
                           type="button"
                           aria-label={`Add column to ${room.name}`}
                           onClick={() => onAddCol(room.id)}
-                          className="w-7 h-7 rounded flex items-center justify-center hover:bg-white text-[#00A896] cursor-pointer"
+                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-accent cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -412,7 +413,7 @@ export function SeatGrid({
                         type="button"
                         aria-label={`Delete room ${room.name}`}
                         onClick={() => onDeleteRoom(room.id)}
-                        className="w-8 h-8 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center cursor-pointer"
+                        className="w-9 h-9 rounded-control border border-line bg-bad-tint text-bad hover:brightness-95 flex items-center justify-center cursor-pointer"
                         title="Delete room"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -424,13 +425,13 @@ export function SeatGrid({
               )}
 
               {/* Heatmap Grid with Google Sheets Hover (+) Row/Col Indicators & Auto-Expand Edge Drop Zones */}
-              <div className="inline-flex flex-col gap-1.5">
+              <div className="inline-flex flex-col gap-2">
                 {/* Google Sheets Column Hover (+) Bar (Customize Mode) */}
                 {isEditing && isActiveRoom && (
                   <div className="flex items-center gap-2 sm:gap-3">
                     <div className="w-5 shrink-0" />
                     <div
-                      className="grid gap-1.5"
+                      className="grid gap-2"
                       style={{
                         gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
                       }}
@@ -471,7 +472,7 @@ export function SeatGrid({
                               onClick={() => onInsertCol(room.id, c)}
                               title={`Insert column before Col ${c + 1}`}
                               aria-label={`Insert column at ${c + 1}`}
-                              className="w-4 h-4 rounded-full bg-[#00A896] text-white flex items-center justify-center opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow-xs"
+                              className="w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </button>
@@ -485,7 +486,7 @@ export function SeatGrid({
                         onClick={() => onAddCol(room.id)}
                         title="Add column at end"
                         aria-label="Add column"
-                        className="w-5 h-5 rounded-full border border-dashed border-[#00A896] text-[#00A896] hover:bg-[#E6F7F5] flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+                        className="w-6 h-6 rounded-full border border-dashed border-accent text-accent hover:bg-accent-soft flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -541,7 +542,7 @@ export function SeatGrid({
                             }
                             setDragSource(null);
                           }}
-                          className="group/row w-5 h-8 flex items-center justify-center shrink-0"
+                          className="group/row w-5 h-11 flex items-center justify-center shrink-0"
                         >
                           {onInsertRow && (
                             <button
@@ -549,19 +550,19 @@ export function SeatGrid({
                               onClick={() => onInsertRow(room.id, r)}
                               title={`Insert row before Row ${r + 1}`}
                               aria-label={`Insert row at ${r + 1}`}
-                              className="w-4 h-4 rounded-full bg-[#00A896] text-white flex items-center justify-center opacity-0 group-hover/row:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow-xs"
+                              className="w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-0 group-hover/row:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </button>
                           )}
                         </div>
                       ) : (
-                        <div className="w-4 text-left text-xs font-medium text-[#64748B] select-none shrink-0">
+                        <div className="w-4 text-left text-caption font-medium text-fg-3 select-none shrink-0">
                           {rowLabel}
                         </div>
                       )}
                       <div
-                        className="grid gap-1.5"
+                        className="grid gap-2"
                         style={{
                           gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
                         }}
@@ -644,12 +645,12 @@ export function SeatGrid({
                                 key={`${r}-${c}`}
                                 {...dropHandlers}
                                 aria-hidden={!canEditThisRoom}
-                                className={`w-8 h-8 rounded-[5px] flex items-center justify-center transition-colors ${
+                                className={`w-11 h-11 rounded-control flex items-center justify-center transition-colors ${
                                   canEditThisRoom
                                     ? `border border-dashed cursor-pointer ${
                                         isDropTarget
-                                          ? "border-[#00A896] bg-[#E6F7F5]"
-                                          : "border-slate-200 hover:border-[#00A896] hover:bg-teal-50/40"
+                                          ? "border-accent bg-accent-soft"
+                                          : "border-line hover:border-accent hover:bg-accent-soft/60"
                                       }`
                                     : ""
                                 }`}
@@ -694,7 +695,7 @@ export function SeatGrid({
                                     : ""
                                 } ${
                                   isDropTarget
-                                    ? "ring-2 ring-[#00A896] rounded-[5px]"
+                                    ? "ring-2 ring-accent rounded-control"
                                     : ""
                                 }`}
                               >
@@ -711,7 +712,7 @@ export function SeatGrid({
                               <div
                                 key={`${r}-${c}`}
                                 {...dropHandlers}
-                                className="w-8 h-8"
+                                className="w-11 h-11"
                               />
                             );
                           }
@@ -721,7 +722,7 @@ export function SeatGrid({
                               <div
                                 key={seat.id}
                                 aria-hidden="true"
-                                className="w-8 h-8 rounded-[4px]"
+                                className="w-11 h-11 rounded-control"
                               />
                             );
                           }
@@ -782,20 +783,20 @@ export function SeatGrid({
                                     : `${seat.seatCode} (${seat.type}) | Drag to move or click to edit`
                                 }
                                 aria-label={`Seat ${seat.seatCode}, ${seat.type}`}
-                                className={`w-8 h-8 rounded-[5px] border flex items-center justify-center font-mono text-xs font-medium tabular-nums select-none transition-all ${
+                                className={`w-11 h-11 rounded-control border flex items-center justify-center font-mono text-caption font-semibold tabular-nums select-none transition-colors ${
                                   isFlexible ? "border-dashed" : "border-solid"
                                 } ${
                                   canEditThisRoom && isTypeBrush
-                                    ? "cursor-pointer hover:ring-2 hover:ring-[#00A896]"
+                                    ? "cursor-pointer hover:ring-2 hover:ring-accent"
                                     : canEditThisRoom && activeBrush === "MOVE"
-                                    ? "cursor-pointer hover:ring-2 hover:ring-[#00A896]/60"
+                                    ? "cursor-pointer hover:ring-2 hover:ring-accent/60"
                                     : canEditThisRoom
                                     ? "cursor-pointer"
                                     : ""
                                 } ${
                                   isDropTarget
-                                    ? "border-[#00A896] bg-[#E6F7F5] text-[#0D2137] ring-2 ring-[#00A896]"
-                                    : "bg-white border-[#22C55E] text-[#16A34A] hover:bg-[#F0FDF4]"
+                                    ? "border-accent bg-accent-soft text-fg ring-2 ring-accent"
+                                    : "bg-surface border-line-strong text-fg hover:border-accent hover:bg-accent-soft"
                                 }`}
                               >
                                 {formatCompactSeatNumber(seat.seatCode)}
@@ -824,7 +825,7 @@ export function SeatGrid({
                       onClick={() => onAddRow(room.id)}
                       title="Add row at bottom"
                       aria-label="Add row"
-                      className="w-5 h-5 rounded-full border border-dashed border-[#00A896] text-[#00A896] hover:bg-[#E6F7F5] flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+                      className="w-6 h-6 rounded-full border border-dashed border-accent text-accent hover:bg-accent-soft flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
                     >
                       <Plus className="w-3 h-3" />
                     </button>

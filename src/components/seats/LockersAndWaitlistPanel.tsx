@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Lock, Clock, Plus, KeyRound, MessageCircle, CheckCircle2, XCircle } from "lucide-react";
 import type { Locker, Seat, Shift, Student, WaitlistEntry } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { SortControl } from "@/components/ui/SortControl";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { useModuleSort } from "@/hooks/useModuleSort";
@@ -248,16 +249,16 @@ export function LockersAndWaitlistPanel({
   });
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex items-center gap-2 text-xs font-semibold">
+    <div className="bg-surface rounded-container border border-line p-4 sm:p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
+        <div className="flex items-center gap-2 text-caption font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab("lockers")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer ${
+            className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control cursor-pointer transition-colors ${
               activeTab === "lockers"
-                ? "bg-[#00A896] text-white"
-                : "text-slate-600 hover:bg-slate-100"
+                ? "bg-chip-active text-chip-active-fg"
+                : "text-fg-2 hover:bg-sunken hover:text-fg"
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
@@ -266,10 +267,10 @@ export function LockersAndWaitlistPanel({
           <button
             type="button"
             onClick={() => setActiveTab("waitlist")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg cursor-pointer ${
+            className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control cursor-pointer transition-colors ${
               activeTab === "waitlist"
-                ? "bg-[#00A896] text-white"
-                : "text-slate-600 hover:bg-slate-100"
+                ? "bg-chip-active text-chip-active-fg"
+                : "text-fg-2 hover:bg-sunken hover:text-fg"
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -279,20 +280,20 @@ export function LockersAndWaitlistPanel({
           </button>
         </div>
 
-        <div className="text-xs font-mono tabular-nums text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+        <div className="text-caption tabular-nums text-fg-2 bg-sunken px-3 py-1.5 rounded-control border border-line">
           Floating Pool ({shift.name}):{" "}
-          <strong className="text-[#0D2137]">
+          <strong className="text-fg">
             {floating.availableFloatingSlots} / {floating.totalFlexibleSeats} free
           </strong>
         </div>
       </div>
 
       {activeTab === "lockers" ? (
-        <div className="space-y-4 text-xs">
+        <div className="space-y-4 text-caption">
           {canManageLockers && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-600">Assign to:</span>
+                <span className="font-semibold text-fg-2">Assign to:</span>
                 <SelectDropdown
                   variant="compact"
                   aria-label="Assign locker to student"
@@ -306,14 +307,14 @@ export function LockersAndWaitlistPanel({
                   ))}
                 </SelectDropdown>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => void handleGenerateLockers()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[#0D2137] font-semibold cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-[#00A896]" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Add 6 Lockers</span>
-              </button>
+              </Button>
             </div>
           )}
 
@@ -332,7 +333,7 @@ export function LockersAndWaitlistPanel({
           </div>
 
           {floorLockers.length === 0 ? (
-            <p className="text-slate-500 py-4">
+            <p className="text-fg-3 py-4">
               No lockers configured on Floor {floor} yet.
             </p>
           ) : (
@@ -340,10 +341,10 @@ export function LockersAndWaitlistPanel({
               {floorLockers.map((lk) => (
                 <div
                   key={lk.id}
-                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
+                  className="p-3 rounded-control border border-line bg-sunken space-y-2"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-[#0D2137]">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono font-semibold text-fg">
                       {lk.lockerCode}
                     </span>
                     <Badge
@@ -358,36 +359,37 @@ export function LockersAndWaitlistPanel({
                       {lk.status}
                     </Badge>
                   </div>
-                  <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                  <div className="text-overline text-fg-3 flex items-center gap-1">
                     <KeyRound className="w-3 h-3" />
                     <span>{lk.keyStatus}</span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-600">
+                  <div className="text-overline tabular-nums text-fg-2">
                     {formatPaise(lk.rentPaise)}/mo
                   </div>
                   {lk.assignedStudentName && (
-                    <div className="text-[11px] font-semibold text-slate-700 truncate">
+                    <div className="text-overline font-semibold text-fg truncate">
                       {lk.assignedStudentName}
                     </div>
                   )}
                   {canManageLockers && (
                     <div className="pt-1">
                       {lk.status === "AVAILABLE" ? (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
                           onClick={() => void handleLockerAction(lk.id, "ASSIGN")}
-                          className="w-full py-1 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white text-[11px] font-semibold cursor-pointer"
+                          className="w-full"
                         >
                           Assign
-                        </button>
+                        </Button>
                       ) : lk.status === "ASSIGNED" ? (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => void handleLockerAction(lk.id, "RELEASE")}
-                          className="w-full py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                          className="w-full"
                         >
                           Release Key
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
                   )}
@@ -397,40 +399,38 @@ export function LockersAndWaitlistPanel({
           )}
         </div>
       ) : (
-        <div className="space-y-4 text-xs">
+        <div className="space-y-4 text-caption">
           {canManageLockers && (
             <form
               onSubmit={handleAddWaitlist}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200"
+              className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-sunken p-3 rounded-control border border-line"
             >
             <input
               type="text"
               value={wlName}
               onChange={(e) => setWlName(e.target.value)}
               placeholder="Student name"
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white"
+              className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
             <input
               type="tel"
+              inputMode="tel"
               value={wlPhone}
               onChange={(e) => setWlPhone(e.target.value)}
               placeholder="10-digit mobile"
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono"
+              className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
             />
             <input
               type="text"
               value={wlNotes}
               onChange={(e) => setWlNotes(e.target.value)}
               placeholder="Preference notes (optional)"
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white"
+              className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer"
-            >
+            <Button type="submit" size="md">
               <Plus className="w-3.5 h-3.5" />
               <span>Add to Waitlist</span>
-            </button>
+            </Button>
           </form>
           )}
 
@@ -448,28 +448,28 @@ export function LockersAndWaitlistPanel({
           </div>
 
           {sortedWaitlist.length === 0 ? (
-            <p className="text-slate-500 py-4">No students on the waitlist.</p>
+            <p className="text-fg-3 py-4">No students on the waitlist.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-secondary">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-400 text-[11px] uppercase">
+                  <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase">
                     <th className="py-2 px-3">Student</th>
                     <th className="py-2 px-3">Mobile</th>
                     <th className="py-2 px-3">Status</th>
                     <th className="py-2 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {sortedWaitlist.map((w) => (
-                    <tr key={w.id}>
-                      <td className="py-2.5 px-3 font-semibold text-[#0D2137]">
+                    <tr key={w.id} className="h-[52px] hover:bg-sunken transition-colors">
+                      <td className="py-2 px-3 font-medium text-fg">
                         {w.studentName}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-slate-600">
+                      <td className="py-2 px-3 tabular-nums text-fg-2">
                         {w.phone}
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2 px-3">
                         <Badge
                           variant={
                             w.status === "CONVERTED"
@@ -482,31 +482,33 @@ export function LockersAndWaitlistPanel({
                           {w.status}
                         </Badge>
                       </td>
-                      <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
-                        <button
-                          type="button"
+                      <td className="py-2 px-3 text-right space-x-1.5 whitespace-nowrap">
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => void handleWaitlistStatus(w.id, "OFFERED", w)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+                          className="text-ok"
                         >
                           <MessageCircle className="w-3 h-3" />
                           <span>Offer</span>
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => void handleWaitlistStatus(w.id, "CONVERTED")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer"
                         >
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Convert</span>
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => void handleWaitlistStatus(w.id, "CANCELLED")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 text-red-700 text-[11px] font-semibold cursor-pointer"
+                          className="text-bad hover:bg-bad-tint"
                         >
                           <XCircle className="w-3 h-3" />
                           <span>Cancel</span>
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}

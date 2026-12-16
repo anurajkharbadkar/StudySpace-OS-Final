@@ -43,7 +43,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E2E8F0] px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around"
     >
       {!authReady
         ? [0, 1].map((slot) => (
@@ -52,8 +52,8 @@ export function MobileBottomNav({
               aria-hidden="true"
               className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-1 px-1 py-1"
             >
-              <span className="w-5 h-5 rounded bg-slate-200 animate-pulse" />
-              <span className="w-10 h-2.5 rounded bg-slate-100 animate-pulse" />
+              <span className="w-5 h-5 rounded-tag bg-sunken animate-pulse" />
+              <span className="w-10 h-2.5 rounded-tag bg-sunken animate-pulse" />
             </div>
           ))
         : tabs.map((tab) => {
@@ -65,13 +65,19 @@ export function MobileBottomNav({
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                className={`relative min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-control text-caption font-medium transition-colors duration-[120ms] ${
                   isActive
-                    ? "text-[#00A896] bg-[#E6F7F5]"
-                    : "text-[#64748B] hover:text-[#0D2137]"
+                    ? "text-accent font-semibold"
+                    : "text-fg-3 hover:text-fg"
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-4 h-0.5 bg-accent rounded-full"
+                  />
+                )}
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
                 <span className="truncate max-w-full">{tab.label}</span>
               </Link>
             );
@@ -81,9 +87,9 @@ export function MobileBottomNav({
         type="button"
         onClick={onMoreClick}
         aria-label="More navigation options"
-        className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-xs font-semibold text-[#64748B] hover:text-[#0D2137] transition-colors cursor-pointer"
+        className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-control text-caption font-medium text-fg-3 hover:text-fg transition-colors duration-[120ms] cursor-pointer"
       >
-        <Menu className="w-5 h-5" />
+        <Menu className="w-5 h-5 shrink-0" strokeWidth={1.75} />
         <span className="truncate max-w-full">{t.nav.more}</span>
       </button>
     </nav>

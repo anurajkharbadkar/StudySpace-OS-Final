@@ -37,6 +37,7 @@ export interface DropdownProps<T extends string = string> {
   menuPlacement?: "bottom" | "top";
   menuWidthClassName?: string;
   triggerVariant?: "tab" | "field" | "ghost" | "dark";
+  size?: "sm" | "md";
   surface?: "light" | "dark";
   fullWidth?: boolean;
   disabled?: boolean;
@@ -63,6 +64,7 @@ export function Dropdown<T extends string = string>({
   menuPlacement = "bottom",
   menuWidthClassName = "min-w-full sm:w-56",
   triggerVariant = triggerRole === "tab" ? "tab" : "field",
+  size = "md",
   surface = triggerVariant === "dark" ? "dark" : "light",
   open: controlledOpen,
   onOpenChange,
@@ -118,25 +120,32 @@ export function Dropdown<T extends string = string>({
   const selected = options.find((opt) => opt.value === value) ?? options[0];
   const displayLabel = triggerLabel ?? selected?.label ?? "";
 
+  const isSmall = size === "sm";
+  const iconSizeClass = isSmall ? "w-3.5 h-3.5" : "w-4 h-4";
+
   const triggerClasses =
     triggerVariant === "tab"
-      ? `min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/40 ${
+      ? `min-h-8 px-3 py-1 rounded-control text-secondary font-semibold inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active
-            ? "bg-[#00A896] text-white shadow-2xs"
-            : "text-[#64748B] dark:text-slate-400 hover:text-[#0D2137] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+            ? "bg-accent text-on-accent"
+            : "text-fg-3 hover:text-fg hover:bg-sunken"
         }`
       : triggerVariant === "dark"
-      ? `min-h-[34px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#081625] text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/40 ${
-          active ? "border-[#00A896]" : ""
+      ? `min-h-8 px-2.5 py-1 rounded-control border border-white/15 bg-navy text-secondary font-semibold text-white hover:bg-white/10 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          active ? "border-accent" : ""
         }`
       : triggerVariant === "ghost"
-      ? `min-h-[30px] px-1.5 py-0.5 rounded-md text-xs font-semibold border-b border-dashed inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/25 ${
+      ? `min-h-8 px-2 py-1 rounded-tag text-secondary font-semibold border-b border-dashed inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           surface === "dark"
             ? "text-white bg-transparent border-white/25 hover:bg-white/10"
-            : "sm:text-sm font-bold text-[#0D2137] dark:text-white bg-transparent border-slate-300 dark:border-slate-700 hover:bg-slate-100/70 dark:hover:bg-slate-800/70"
-        } ${active ? "border-[#00A896]" : ""}`
-      : `min-h-[34px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#0D2137] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#00A896]/30 ${
-          active ? "border-[#00A896]" : ""
+            : "text-secondary font-semibold text-fg bg-transparent border-line-strong hover:bg-sunken/70"
+        } ${active ? "border-accent" : ""}`
+      : isSmall
+      ? `min-h-[32px] px-2.5 py-1 rounded-control border border-line bg-surface text-secondary font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+          active ? "border-accent" : ""
+        }`
+      : `min-h-[40px] lg:min-h-[36px] px-3.5 py-1.5 rounded-control border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+          active ? "border-accent" : ""
         }`;
 
   const menuPositionClasses =
@@ -151,8 +160,8 @@ export function Dropdown<T extends string = string>({
 
   const surfaceMenuClasses =
     surface === "dark"
-      ? "border-white/15 bg-[#0D2137] text-slate-100 shadow-2xl"
-      : "border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg";
+      ? "border-white/15 bg-navy text-white elevation-2"
+      : "border-line bg-surface text-fg elevation-1";
 
   const hasHiddenDisplay = /\bhidden\b/.test(wrapperClassName);
   const resolvedWrapperClasses =
@@ -228,24 +237,27 @@ export function Dropdown<T extends string = string>({
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {TriggerIcon && (
             <TriggerIcon
-              className={`w-3.5 h-3.5 shrink-0 ${
+              className={`${iconSizeClass} shrink-0 ${
                 triggerVariant === "tab" && active
-                  ? "text-white"
-                  : "text-[#00A896]"
+                  ? "text-on-accent"
+                  : surface === "dark"
+                  ? "text-brand"
+                  : "text-accent"
               }`}
             />
           )}
           <span className="truncate">{displayLabel}</span>
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+          strokeWidth={1.75}
+          className={`${iconSizeClass} shrink-0 transition-transform duration-[120ms] ${
             open ? "rotate-180" : ""
           } ${
             triggerVariant === "tab" && active
-              ? "text-white"
+              ? "text-on-accent"
               : surface === "dark"
-              ? "text-slate-300"
-              : "text-[#64748B] dark:text-slate-400"
+              ? "text-white/75"
+              : "text-fg-3"
           }`}
         />
       </button>
@@ -257,7 +269,7 @@ export function Dropdown<T extends string = string>({
           role="menu"
           aria-label={menuAriaLabel || ariaLabel || displayLabel}
           onKeyDown={handleMenuKeyDown}
-          className={`absolute ${menuVerticalClasses} ${menuPositionClasses} rounded-xl border ${surfaceMenuClasses} p-1 z-50 space-y-0.5 max-h-60 overflow-y-auto`}
+          className={`absolute ${menuVerticalClasses} ${menuPositionClasses} rounded-control border ${surfaceMenuClasses} p-1.5 z-40 space-y-0.5 max-h-60 overflow-y-auto`}
         >
           {options.map((opt) => {
             const OptIcon = opt.icon;
@@ -273,36 +285,39 @@ export function Dropdown<T extends string = string>({
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`w-full min-h-[36px] px-2.5 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`w-full min-h-9 lg:min-h-8 px-2.5 py-1 rounded-tag text-left flex items-center justify-between gap-2 transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 ${
                   surface === "dark"
                     ? isSelected
-                      ? "bg-[#00A896]/20 text-[#2DD4BF]"
-                      : "text-slate-200 hover:bg-white/10"
+                      ? "bg-white/15 text-brand"
+                      : "text-white/90 hover:bg-white/10"
                     : isSelected
-                    ? "bg-[#E6F7F5] dark:bg-[#00A896]/15 text-[#007A6E] dark:text-[#2DD4BF]"
-                    : "text-[#0D2137] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-accent-soft text-accent"
+                    : "text-fg hover:bg-sunken"
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
+                <span className="flex items-center gap-2 min-w-0">
                   {OptIcon && (
                     <OptIcon
-                      className={`w-4 h-4 shrink-0 ${
+                      className={`w-3.5 h-3.5 shrink-0 ${
                         isSelected
-                          ? "text-[#00A896]"
+                          ? surface === "dark"
+                            ? "text-brand"
+                            : "text-accent"
                           : surface === "dark"
-                          ? "text-slate-300"
-                          : "text-[#64748B] dark:text-slate-400"
+                          ? "text-white/70"
+                          : "text-fg-3"
                       }`}
                     />
                   )}
-                  <span className="text-xs font-semibold truncate">
+                  <span className="text-secondary font-medium truncate">
                     {opt.label}
                   </span>
                 </span>
                 {isSelected && (
                   <Check
-                    className={`w-4 h-4 shrink-0 ${
-                      surface === "dark" ? "text-[#2DD4BF]" : "text-[#00A896]"
+                    strokeWidth={1.75}
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      surface === "dark" ? "text-brand" : "text-accent"
                     }`}
                   />
                 )}
@@ -420,11 +435,6 @@ export function SelectDropdown({
       ? "ghost"
       : "field";
 
-  const compactClass =
-    variant === "compact"
-      ? "min-h-[34px] border-[#E2E8F0] dark:border-slate-700"
-      : "";
-
   const handleSelectChange = (nextValue: string) => {
     if (value === undefined) {
       setUncontrolledValue(nextValue);
@@ -446,18 +456,19 @@ export function SelectDropdown({
       value={currentValue}
       onChange={handleSelectChange}
       triggerVariant={triggerVariant}
+      size={variant === "compact" ? "sm" : "md"}
       surface={surface ?? (variant === "dark" ? "dark" : "light")}
       menuPlacement={menuPlacement}
       menuAlign={menuAlign}
       menuWidthClassName={
-        menuWidthClassName ?? (fullWidth ? "w-full min-w-[200px]" : "min-w-full sm:w-56")
+        menuWidthClassName ?? (fullWidth ? "w-full min-w-[200px]" : "min-w-full sm:w-52")
       }
       fullWidth={fullWidth}
       disabled={disabled}
       ariaLabel={ariaLabel}
       ariaLabelledBy={ariaLabelledBy}
       wrapperClassName={`min-w-0 ${containerClassName}`}
-      className={`${compactClass} ${className}`.trim()}
+      className={className}
       style={style}
     />
   );

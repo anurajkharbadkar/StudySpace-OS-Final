@@ -16,6 +16,7 @@ import {
   GitBranch,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Section } from "@/components/ui/Section";
 import { SelectDropdown } from "@/components/ui/Dropdown";
@@ -352,53 +353,46 @@ export function StaffManagementCard({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-          <Users className="w-4 h-4 text-[#00A896]" />
+        <div className="flex items-center gap-2 text-fg">
+          <Users className="w-4 h-4 text-accent" />
           <div>
-            <h2 className="font-bold text-sm">Staff Directory &amp; Access Control</h2>
-            <p className="text-xs text-[#64748B] dark:text-slate-400">
+            <h2 className="font-semibold text-sm">Staff Directory &amp; Access Control</h2>
+            <p className="text-caption text-fg-3">
               Invite team members, assign branch locks, and toggle custom permissions.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadStaff()}
-          className="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0D2137] cursor-pointer"
-        >
+        <Button variant="secondary" size="sm" onClick={() => void loadStaff()}>
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Refresh</span>
-        </button>
+        </Button>
       </div>
 
       {/* One-time credential banner */}
       {issuedCred && (
         <div
           role="status"
-          className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+          className="p-4 rounded-control bg-ok-tint border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-caption"
         >
           <div className="space-y-1 min-w-0">
-            <p className="font-bold text-emerald-900 dark:text-emerald-300">
+            <p className="font-semibold text-ok">
               One-Time Credentials Ready for {issuedCred.name}
             </p>
-            <p className="font-mono text-emerald-800 dark:text-emerald-200 break-all">
-              Email: {issuedCred.email} | Temp Password: <strong>{issuedCred.password}</strong>
+            <p className="text-fg break-all">
+              Email: {issuedCred.email} | Temp Password:{" "}
+              <strong className="font-mono">{issuedCred.password}</strong>
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => void copyCredentials()}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
+            <Button size="sm" onClick={() => void copyCredentials()}>
               {copiedCred ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedCred ? "Copied" : "Copy"}</span>
-            </button>
+            </Button>
             <button
               type="button"
               onClick={() => setIssuedCred(null)}
               aria-label="Dismiss credentials banner"
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+              className="min-h-9 min-w-9 flex items-center justify-center rounded-control text-ok hover:bg-surface/40 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -409,21 +403,21 @@ export function StaffManagementCard({
       {/* Invite Form */}
       <form
         onSubmit={handleInvite}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#E2E8F0] dark:border-slate-800"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-caption bg-surface p-4 rounded-container border border-line"
       >
         <input
           type="text"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder="Staff full name"
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+          className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
         />
         <input
           type="text"
           value={emailOrPhone}
           onChange={(e) => setEmailOrPhone(e.target.value)}
           placeholder="Email or 10-digit mobile"
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+          className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
         />
         <SelectDropdown
           fullWidth
@@ -464,14 +458,10 @@ export function StaffManagementCard({
           <option value="LOCKED">Locked to Branch</option>
           <option value="MULTI_BRANCH">Can Switch Branches</option>
         </SelectDropdown>
-        <button
-          type="submit"
-          disabled={isInviting}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold cursor-pointer"
-        >
+        <Button type="submit" disabled={isInviting}>
           <UserPlus className="w-3.5 h-3.5" />
           <span>{isInviting ? "Inviting..." : "Invite Staff"}</span>
-        </button>
+        </Button>
       </form>
 
       {/* Filter Strip */}
@@ -511,34 +501,34 @@ export function StaffManagementCard({
       {error ? (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 text-xs text-amber-800"
+          className="p-3 rounded-control bg-warn-tint border border-line flex items-center gap-2 text-caption text-warn"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       ) : loading ? (
         <div className="space-y-2 animate-pulse">
-          <div className="h-12 bg-slate-100 dark:bg-slate-800 rounded-xl" />
-          <div className="h-12 bg-slate-100 dark:bg-slate-800 rounded-xl" />
+          <div className="h-12 bg-sunken rounded-control" />
+          <div className="h-12 bg-sunken rounded-control" />
         </div>
       ) : filteredStaff.length === 0 ? (
-        <div className="py-8 text-center text-xs text-slate-400">
+        <div className="py-8 text-center text-caption text-fg-3">
           No staff accounts matching your search criteria.
         </div>
       ) : (
         <Section variant="bleed">
           {/* Mobile & Tablet 2-Row Staff Cards */}
-          <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
+          <div className="lg:hidden divide-y divide-line px-4">
             {filteredStaff.map((member) => {
               const overrideCount = Object.keys(member.permissionOverrides ?? {}).length;
               return (
                 <div key={member.id} className="py-3.5 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-bold text-sm text-[#0D2137] dark:text-white truncate">
+                      <p className="font-semibold text-sm text-fg truncate">
                         {member.fullName}
                       </p>
-                      <p className="text-xs text-slate-500 font-mono truncate mt-0.5">
+                      <p className="text-caption text-fg-3 truncate mt-0.5">
                         {member.email}
                       </p>
                     </div>
@@ -548,23 +538,20 @@ export function StaffManagementCard({
                       </Badge>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+                    <span className="text-fg-2 font-medium">
                       {CANONICAL_ROLE_META[member.canonicalRole]?.shortLabel || member.role} |{" "}
                       {getBranchLabel(member.defaultBranchId, member.branchAccessMode)}
                       {overrideCount > 0 ? ` | ${overrideCount} custom` : ""}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openManageModal(member)}
-                        className="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#00A896] text-xs font-semibold text-[#0D2137] dark:text-white inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A896]" />
+                      <Button variant="secondary" size="sm" onClick={() => openManageModal(member)}>
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
                         <span>Access</span>
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() =>
                           void handlePatchStaff(
                             member.id,
@@ -572,10 +559,10 @@ export function StaffManagementCard({
                             "Active sessions revoked."
                           )
                         }
-                        className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-amber-200 text-amber-700 hover:bg-amber-50 text-xs font-semibold cursor-pointer"
+                        className="text-warn"
                       >
                         Revoke
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -583,19 +570,19 @@ export function StaffManagementCard({
             })}
           </div>
 
-          {/* Desktop Spacious Table */}
+          {/* Desktop Open-Canvas Table */}
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
-                  <th className="py-3 px-4">Staff Member</th>
-                  <th className="py-3 px-4">Role &amp; Overrides</th>
-                  <th className="py-3 px-4">Branch Scope</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Access Controls</th>
+            <table className="w-full text-left text-caption">
+              <thead className="sticky top-0 z-10 bg-page">
+                <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+                  <th className="py-2 px-4">Staff Member</th>
+                  <th className="py-2 px-4">Role &amp; Overrides</th>
+                  <th className="py-2 px-4">Branch Scope</th>
+                  <th className="py-2 px-4">Status</th>
+                  <th className="py-2 px-4 text-right">Access Controls</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {filteredStaff.map((member) => {
                   const overrideCount = Object.keys(
                     member.permissionOverrides ?? {}
@@ -603,55 +590,52 @@ export function StaffManagementCard({
                   return (
                     <tr
                       key={member.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      className="h-[52px] hover:bg-sunken transition-colors"
                     >
-                      <td className="py-3.5 px-4">
-                        <p className="font-bold text-[#0D2137] dark:text-white">
+                      <td className="py-2 px-4">
+                        <p className="font-semibold text-fg">
                           {member.fullName}
                         </p>
-                        <p className="text-[11px] text-slate-500 font-mono">
+                        <p className="text-overline text-fg-3">
                           {member.email}
                         </p>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-[#0D2137] dark:text-slate-200">
+                      <td className="py-2 px-4">
+                        <span className="font-medium text-fg">
                           {CANONICAL_ROLE_META[member.canonicalRole]?.label || member.role}
                         </span>
                         {overrideCount > 0 && (
-                          <span className="ml-2 px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-semibold">
+                          <span className="ml-2 px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent text-overline font-semibold">
                             +{overrideCount} custom
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">
+                      <td className="py-2 px-4 text-fg-2">
                         <span className="inline-flex items-center gap-1.5">
                           {member.branchAccessMode === "MULTI_BRANCH" ? (
-                            <GitBranch className="w-3.5 h-3.5 text-[#00A896]" />
+                            <GitBranch className="w-3.5 h-3.5 text-accent" />
                           ) : (
-                            <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            <Lock className="w-3.5 h-3.5 text-fg-3" />
                           )}
                           <span>
                             {getBranchLabel(member.defaultBranchId, member.branchAccessMode)}
                           </span>
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-4">
                         <Badge variant={member.status === "ACTIVE" ? "active" : "neutral"}>
                           {member.status}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-2 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openManageModal(member)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00A896] text-[#0D2137] dark:text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <SlidersHorizontal className="w-3 h-3 text-[#00A896]" />
+                          <Button variant="secondary" size="sm" onClick={() => openManageModal(member)}>
+                            <SlidersHorizontal className="w-3 h-3 text-accent" />
                             <span>Manage Access</span>
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() =>
                               void handlePatchStaff(
                                 member.id,
@@ -659,24 +643,24 @@ export function StaffManagementCard({
                                 "Active sessions revoked."
                               )
                             }
-                            className="px-2.5 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 font-semibold cursor-pointer"
+                            className="text-warn"
                           >
                             Revoke
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() =>
                               void handlePatchStaff(member.id, {
                                 status: member.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
                               })
                             }
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <ShieldOff className="w-3 h-3" />
                             <span>
                               {member.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
                             </span>
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -695,21 +679,21 @@ export function StaffManagementCard({
           aria-modal="true"
           aria-labelledby="manage-access-title"
           onClick={() => setEditingStaff(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0D2137]/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-overlay"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 shadow-2xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-surface rounded-container border border-line elevation-2 overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <h3
                   id="manage-access-title"
-                  className="text-base font-bold text-[#0D2137] dark:text-white truncate"
+                  className="text-sheet-title font-semibold text-fg truncate"
                 >
                   Manage Access: {editingStaff.fullName}
                 </h3>
-                <p className="text-xs text-slate-500 font-mono truncate">
+                <p className="text-caption text-fg-3 truncate">
                   {editingStaff.email}
                 </p>
               </div>
@@ -717,17 +701,17 @@ export function StaffManagementCard({
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setEditingStaff(null)}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-control text-fg-3 hover:bg-sunken hover:text-fg cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto flex-1 space-y-5 text-xs">
+            <div className="p-5 overflow-y-auto flex-1 space-y-5 text-caption">
               {/* Role & Branch Scope Controls */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Baseline Role
                   </label>
                   <SelectDropdown
@@ -748,7 +732,7 @@ export function StaffManagementCard({
                   </SelectDropdown>
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Assigned Branch
                   </label>
                   <SelectDropdown
@@ -766,7 +750,7 @@ export function StaffManagementCard({
                   </SelectDropdown>
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Branch Access Policy
                   </label>
                   <SelectDropdown
@@ -792,20 +776,16 @@ export function StaffManagementCard({
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-bold text-sm text-[#0D2137] dark:text-white">
+                    <h4 className="font-semibold text-sm text-fg">
                       Custom Permission Toggles
                     </h4>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-caption text-fg-3">
                       Grant or restrict specific capabilities on top of the baseline role.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditOverrides({})}
-                    className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
-                  >
+                  <Button variant="secondary" size="sm" onClick={() => setEditOverrides({})}>
                     Reset to Role Defaults
-                  </button>
+                  </Button>
                 </div>
 
                 {permissionCategories.map((category) => {
@@ -815,12 +795,12 @@ export function StaffManagementCard({
                   return (
                     <div
                       key={category}
-                      className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 overflow-hidden"
+                      className="rounded-control border border-line overflow-hidden"
                     >
-                      <div className="px-3.5 py-2 bg-[#F8FAFC] dark:bg-slate-950 border-b border-[#E2E8F0] dark:border-slate-800 font-bold text-[11px] uppercase tracking-wider text-slate-500">
+                      <div className="px-3.5 py-2 bg-sunken border-b border-line font-semibold text-overline uppercase tracking-wider text-fg-3">
                         {category}
                       </div>
-                      <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+                      <div className="divide-y divide-line">
                         {defs.map((def) => {
                           const canonical = toCanonicalRoleSafe(editRole);
                           const effective = resolveEffectivePermissions(
@@ -831,20 +811,20 @@ export function StaffManagementCard({
                           return (
                             <label
                               key={def.action}
-                              className="px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                              className="px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-sunken transition-colors"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-[#0D2137] dark:text-slate-100">
+                                  <span className="font-semibold text-fg">
                                     {def.label}
                                   </span>
                                   {isCustom && (
-                                    <span className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 text-[11px] font-semibold">
+                                    <span className="px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent text-overline font-semibold">
                                       Custom
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-overline text-fg-3">
                                   {def.description}
                                 </p>
                               </div>
@@ -852,7 +832,7 @@ export function StaffManagementCard({
                                 type="checkbox"
                                 checked={effective}
                                 onChange={() => toggleCustomPermission(def.action)}
-                                className="w-5 h-5 accent-[#00A896] rounded shrink-0 cursor-pointer"
+                                className="w-5 h-5 accent-accent rounded-tag shrink-0 cursor-pointer"
                               />
                             </label>
                           );
@@ -864,17 +844,17 @@ export function StaffManagementCard({
               </div>
 
               {/* Password Reset Quick Action */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-3.5 rounded-control bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-[#0D2137] dark:text-white">
+                  <p className="font-semibold text-fg">
                     Password &amp; Session Security
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-overline text-fg-3">
                     Generates a fresh one-time password and signs out existing devices.
                   </p>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
                   onClick={() =>
                     void handlePatchStaff(
                       editingStaff.id,
@@ -882,30 +862,20 @@ export function StaffManagementCard({
                       `Password reset and sessions rotated for ${editingStaff.fullName}.`
                     )
                   }
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <KeyRound className="w-3.5 h-3.5 text-[#00A896]" />
+                  <KeyRound className="w-3.5 h-3.5 text-accent" />
                   <span>Reset Temp Password</span>
-                </button>
+                </Button>
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-950 flex items-center justify-end gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setEditingStaff(null)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-              >
+            <div className="px-5 py-3.5 border-t border-line bg-sunken flex items-center justify-end gap-2.5 shrink-0">
+              <Button variant="secondary" onClick={() => setEditingStaff(null)}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isSavingEdit}
-                onClick={() => void handleSavePermissions()}
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
-              >
+              </Button>
+              <Button disabled={isSavingEdit} onClick={() => void handleSavePermissions()}>
                 {isSavingEdit ? "Saving..." : "Save Access Policy"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

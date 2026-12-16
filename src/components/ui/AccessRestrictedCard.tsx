@@ -3,13 +3,14 @@
 import React from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft } from "lucide-react";
+import { buttonClasses } from "./Button";
 import { Section } from "./Section";
 
 export function AccessRestrictedCard({
-  title = "Access Restricted",
-  description = "Your role does not currently have permission to view this module. Ask a Library Owner or Manager to enable access in Settings.",
+  title = "Access restricted",
+  description = "You don’t have access to this screen. Ask the owner to change your role.",
   backHref = "/dashboard",
-  backLabel = "Back to Dashboard",
+  backLabel = "Back to Home",
 }: {
   title?: string;
   description?: string;
@@ -19,20 +20,20 @@ export function AccessRestrictedCard({
   return (
     <div className="max-w-xl mx-auto mt-10">
       <Section variant="card" className="text-center space-y-4">
-        <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+        <AlertCircle
+          aria-hidden="true"
+          strokeWidth={1.75}
+          className="w-6 h-6 text-warn mx-auto"
+        />
         <div className="space-y-1">
-          <h1 className="text-lg font-bold text-[#0D2137] dark:text-white">
-            {title}
-          </h1>
-          <p className="text-xs text-[#64748B] dark:text-slate-400">
-            {description}
-          </p>
+          <h1 className="text-base font-semibold text-fg">{title}</h1>
+          <p className="text-secondary text-fg-3">{description}</p>
         </div>
         <Link
           href={backHref}
-          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold transition-colors"
+          className={buttonClasses({ variant: "primary", size: "md" })}
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
           <span>{backLabel}</span>
         </Link>
       </Section>

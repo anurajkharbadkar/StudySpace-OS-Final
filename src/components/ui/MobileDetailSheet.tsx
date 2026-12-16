@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X, ChevronRight } from "lucide-react";
+import { buttonClasses } from "./Button";
 import { useSheetDragToDismiss } from "./useSheetDragToDismiss";
 
 export interface DetailField {
@@ -47,8 +48,13 @@ export function MobileDetailSheet({
   children,
 }: MobileDetailSheetProps) {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [confirmingAction, setConfirmingAction] = useState<DetailSheetAction | null>(null);
-  const { sheetRef, backdropRef, handleProps } = useSheetDragToDismiss(isOpen, onClose);
+  const [confirmingAction, setConfirmingAction] =
+    useState<DetailSheetAction | null>(null);
+  const { sheetRef, backdropRef, handleProps } = useSheetDragToDismiss(
+    isOpen,
+    onClose
+  );
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -56,24 +62,62 @@ export function MobileDetailSheet({
       setConfirmingAction(null);
       return;
     }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const focusTimer = requestAnimationFrame(() => {
+      const panel = sheetRef.current;
+      if (!panel) return;
+      const firstFocusable = panel.querySelector<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      (firstFocusable || panel).focus();
+    });
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && sheetRef.current) {
+        const focusables = Array.from(
+          sheetRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      cancelAnimationFrame(focusTimer);
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      previousFocusRef.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, sheetRef]);
 
   if (!isOpen) return null;
 
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0D2137]/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center lg:items-stretch justify-center lg:justify-end bg-navy/50 backdrop-blur-xs p-0 sm:p-4 lg:p-0"
       onClick={onClose}
     >
       <div
@@ -81,28 +125,29 @@ export function MobileDetailSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md bg-white dark:bg-slate-900 text-[#0D2137] dark:text-slate-100 rounded-t-3xl sm:rounded-2xl border border-[#E2E8F0] dark:border-slate-700 shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden"
+        className="w-full sm:max-w-[480px] lg:max-w-[480px] bg-surface text-fg rounded-t-sheet sm:rounded-container lg:rounded-none border border-line lg:border-y-0 lg:border-r-0 elevation-2 max-h-[88dvh] lg:h-dvh lg:max-h-dvh flex flex-col overflow-hidden focus:outline-none"
       >
-        {/* Mobile drag-to-dismiss grab zone (pill + header) */}
+        {/* Drag handle + Header */}
         <div
           {...handleProps}
-          className="px-5 pt-2.5 pb-3 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default shrink-0"
+          className="px-4 sm:px-6 pt-2.5 pb-3 lg:pt-5 lg:pb-4 border-b border-line touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default shrink-0"
         >
-          <div aria-hidden="true" className="pb-2.5 flex justify-center sm:hidden">
-            <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-700" />
+          <div
+            aria-hidden="true"
+            className="pb-2.5 flex justify-center sm:hidden"
+          >
+            <span className="w-9 h-1 rounded-full bg-fg-3/40" />
           </div>
 
-          {/* Header */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-lg font-bold leading-snug text-[#0D2137] dark:text-slate-100">
+              <h3 className="text-sheet-title font-semibold text-fg">
                 {title}
               </h3>
               {subtitle && (
-                <p className="text-[13px] text-[#5E7279] dark:text-slate-400 mt-0.5">
-                  {subtitle}
-                </p>
+                <p className="text-secondary text-fg-3 mt-0.5">{subtitle}</p>
               )}
             </div>
             <button
@@ -110,145 +155,209 @@ export function MobileDetailSheet({
               onClick={onClose}
               onPointerDown={(e) => e.stopPropagation()}
               aria-label="Close"
-              className="hidden sm:flex min-w-[44px] min-h-[44px] -mt-1 -mr-2 items-center justify-center rounded-xl text-[#64748B] hover:text-[#0D2137] hover:bg-[#F1F5F9] dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              className="hidden sm:flex w-10 h-10 -mt-1 -mr-2 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={1.75} />
             </button>
           </div>
         </div>
 
-        {/* Scrollable Sheet Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-
-        {confirmingAction ? (
-          <div className="space-y-4 py-1">
-            <div className="p-4 rounded-2xl bg-[#FEF2F2] dark:bg-rose-950/30 border border-[#FECACA] dark:border-rose-800/60 space-y-1">
-              <p className="font-bold text-sm text-[#991B1B] dark:text-rose-200">
-                {confirmingAction.confirmTitle || `${confirmingAction.label}?`}
-              </p>
-              <p className="text-xs text-[#7F1D1D] dark:text-rose-300">
-                {confirmingAction.confirmDescription ||
-                  "Please confirm before completing this action."}
-              </p>
+        {/* Scrollable Sheet / Drawer Body */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {confirmingAction ? (
+            <div className="space-y-4 py-1">
+              <div className="p-4 rounded-container bg-bad-tint border border-bad/25 space-y-1">
+                <p className="font-semibold text-sm text-bad">
+                  {confirmingAction.confirmTitle || `${confirmingAction.label}?`}
+                </p>
+                <p className="text-secondary text-fg-2">
+                  {confirmingAction.confirmDescription ||
+                    "Please confirm before completing this action."}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingAction(null)}
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "lg",
+                    className: "w-full",
+                  })}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fn = confirmingAction.onClick;
+                    setConfirmingAction(null);
+                    setShowMoreMenu(false);
+                    fn();
+                  }}
+                  className={buttonClasses({
+                    variant: "danger",
+                    size: "lg",
+                    className: "w-full",
+                  })}
+                >
+                  {confirmingAction.confirmLabel || confirmingAction.label}
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmingAction(null)}
-                className="min-h-[44px] px-4 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0D2137] dark:bg-slate-800 dark:text-slate-100 text-sm font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const fn = confirmingAction.onClick;
-                  setConfirmingAction(null);
-                  setShowMoreMenu(false);
-                  fn();
-                }}
-                className="min-h-[44px] px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-sm font-bold cursor-pointer"
-              >
-                {confirmingAction.confirmLabel || confirmingAction.label}
-              </button>
-            </div>
-          </div>
-        ) : showMoreMenu ? (
-          <div className="space-y-2">
-            <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 overflow-hidden">
-              {secondaryActions.map((act) => {
-                const Icon = act.icon;
-                return (
-                  <button
-                    key={act.id}
-                    type="button"
-                    onClick={() => {
-                      if (act.danger) {
-                        setConfirmingAction(act);
-                      } else {
-                        setShowMoreMenu(false);
-                        act.onClick();
-                      }
-                    }}
-                    className={`w-full min-h-[48px] px-4 flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors cursor-pointer ${
-                      act.danger
-                        ? "text-[#B91C1C] hover:bg-[#FEF2F2] dark:text-rose-300 dark:hover:bg-rose-950/30"
-                        : "text-[#0D2137] hover:bg-[#F8FAFC] dark:text-slate-100 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      {Icon && <Icon className="w-4 h-4 shrink-0 opacity-80" />}
-                      <span>{act.label}</span>
-                    </span>
-                    <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowMoreMenu(false)}
-              className="w-full min-h-[44px] rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0D2137] dark:bg-slate-800 dark:text-slate-100 text-sm font-semibold cursor-pointer"
-            >
-              Back
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* Key-value details grid */}
-            {fields.length > 0 && (
-              <dl className="grid grid-cols-2 gap-2.5">
-                {fields.map((field) => (
-                  <div
-                    key={field.label}
-                    className="bg-[#F5F8F8] dark:bg-slate-800/70 rounded-xl px-3 py-2.5 min-w-0"
-                  >
-                    <dt className="text-[11.5px] font-medium text-[#5E7279] dark:text-slate-400">
-                      {field.label}
-                    </dt>
-                    <dd
-                      className={`mt-0.5 text-sm font-semibold text-[#0D2137] dark:text-slate-100 break-words ${
-                        field.mono ? "font-mono tabular-nums" : "tabular-nums"
+          ) : showMoreMenu ? (
+            <div className="space-y-3">
+              <div className="divide-y divide-line rounded-container border border-line overflow-hidden">
+                {secondaryActions.map((act) => {
+                  const Icon = act.icon;
+                  return (
+                    <button
+                      key={act.id}
+                      type="button"
+                      onClick={() => {
+                        if (act.danger) {
+                          setConfirmingAction(act);
+                        } else {
+                          setShowMoreMenu(false);
+                          act.onClick();
+                        }
+                      }}
+                      className={`w-full min-h-11 px-4 flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                        act.danger
+                          ? "text-bad hover:bg-bad-tint"
+                          : "text-fg hover:bg-sunken"
                       }`}
                     >
-                      {field.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            {children}
-
-            {(primaryAction || secondaryActions.length > 0) && (
-              <div className="space-y-2 pt-1">
-                {primaryAction && (
-                  <button
-                    type="button"
-                    onClick={primaryAction.onClick}
-                    className={`w-full min-h-[46px] px-4 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
-                      primaryAction.tone === "soft"
-                        ? "bg-[#E6F7F5] text-[#00796B] hover:bg-[#D1F2ED] dark:bg-teal-950/60 dark:text-teal-200"
-                        : "bg-[#00A896] text-white hover:bg-[#008F80]"
-                    }`}
-                  >
-                    {primaryAction.label}
-                  </button>
-                )}
-
-                {secondaryActions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowMoreMenu(true)}
-                    className="w-full min-h-[44px] px-4 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0D2137] dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 text-sm font-semibold transition-colors cursor-pointer"
-                  >
-                    More actions
-                  </button>
-                )}
+                      <span className="flex items-center gap-3">
+                        {Icon && (
+                          <Icon
+                            className="w-4 h-4 shrink-0 opacity-80"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{act.label}</span>
+                      </span>
+                      <ChevronRight
+                        className="w-4 h-4 opacity-50 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => setShowMoreMenu(false)}
+                className={buttonClasses({
+                  variant: "secondary",
+                  size: "lg",
+                  className: "w-full",
+                })}
+              >
+                Back
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {fields.length > 0 && (
+                <dl className="grid grid-cols-2 gap-2.5">
+                  {fields.map((field) => (
+                    <div
+                      key={field.label}
+                      className="bg-sunken rounded-control px-3 py-2.5 min-w-0"
+                    >
+                      <dt className="text-caption text-fg-3">{field.label}</dt>
+                      <dd
+                        className={`mt-0.5 text-sm font-semibold text-fg break-words tabular-nums ${
+                          field.mono ? "font-mono" : ""
+                        }`}
+                      >
+                        {field.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {children}
+
+              {(primaryAction || secondaryActions.length > 0) && (
+                <div className="space-y-2 pt-2">
+                  {primaryAction && (
+                    <button
+                      type="button"
+                      onClick={primaryAction.onClick}
+                      className={buttonClasses({
+                        variant:
+                          primaryAction.tone === "soft"
+                            ? "secondary"
+                            : "primary",
+                        size: "lg",
+                        className: "w-full",
+                      })}
+                    >
+                      {primaryAction.label}
+                    </button>
+                  )}
+
+                  {secondaryActions.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowMoreMenu(true)}
+                        className={buttonClasses({
+                          variant: "secondary",
+                          size: "lg",
+                          className: "lg:hidden w-full",
+                        })}
+                      >
+                        More actions
+                      </button>
+                      <div className="hidden lg:block pt-2">
+                        <div className="divide-y divide-line rounded-container border border-line overflow-hidden">
+                          {secondaryActions.map((act) => {
+                            const Icon = act.icon;
+                            return (
+                              <button
+                                key={act.id}
+                                type="button"
+                                onClick={() => {
+                                  if (act.danger) {
+                                    setConfirmingAction(act);
+                                  } else {
+                                    act.onClick();
+                                  }
+                                }}
+                                className={`w-full min-h-10 px-4 flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                                  act.danger
+                                    ? "text-bad hover:bg-bad-tint"
+                                    : "text-fg hover:bg-sunken"
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  {Icon && (
+                                    <Icon
+                                      className="w-4 h-4 shrink-0 opacity-80"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span>{act.label}</span>
+                                </span>
+                                <ChevronRight
+                                  className="w-4 h-4 opacity-50 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

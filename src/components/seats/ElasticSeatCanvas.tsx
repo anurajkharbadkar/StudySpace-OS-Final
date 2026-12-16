@@ -297,9 +297,9 @@ export function ElasticSeatCanvas({
   const zoomPercent = Math.round(scale * 100);
 
   return (
-    <div className="relative -mx-4 sm:-mx-6 lg:-mx-8 bg-white dark:bg-slate-950 border-t border-[#E2E8F0] dark:border-slate-800">
+    <div className="relative -mx-4 sm:-mx-6 lg:-mx-8 bg-page border-t border-line">
       {headerLeft && (
-        <div className="px-4 sm:px-8 pt-3 text-xs text-[#64748B]">{headerLeft}</div>
+        <div className="px-4 sm:px-8 pt-3 text-caption text-fg-3">{headerLeft}</div>
       )}
       {/* Open Unboxed Pan/Zoom Canvas */}
       <div
@@ -314,7 +314,7 @@ export function ElasticSeatCanvas({
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
         onDoubleClick={fitToViewport}
-        className={`relative w-full overflow-hidden bg-white dark:bg-slate-950 select-none ${
+        className={`relative w-full overflow-hidden bg-page select-none ${
           disabledPan
             ? "min-h-[400px] touch-pan-y"
             : "h-[calc(100dvh-348px)] sm:h-[calc(100dvh-300px)] lg:h-[calc(100dvh-248px)] touch-none cursor-grab active:cursor-grabbing"
@@ -335,13 +335,13 @@ export function ElasticSeatCanvas({
         </div>
 
         {/* Minimal Floating Vertical Zoom Controls */}
-        <div className="fixed right-3 sm:right-6 bottom-[calc(114px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-xl border border-[#E2E8F0] bg-white/95 shadow-xs overflow-hidden divide-y divide-[#F1F5F9]">
+        <div className="fixed right-3 sm:right-6 bottom-[calc(114px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-control border border-line bg-surface/95 elevation-1 overflow-hidden divide-y divide-line">
           <button
             type="button"
             aria-label="Zoom in"
             onClick={() => handleStepZoom(0.25)}
             title="Zoom in"
-            className="w-10 h-10 flex items-center justify-center text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+            className="w-11 h-11 flex items-center justify-center text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -350,17 +350,17 @@ export function ElasticSeatCanvas({
             aria-label="Reset zoom"
             onClick={resetToOneHundred}
             title="Reset to 100%"
-            className="w-10 h-8 flex items-center justify-center font-mono tabular-nums text-[11px] font-semibold text-[#475569] hover:text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+            className="w-11 h-8 flex items-center justify-center tabular-nums text-overline font-semibold text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
             <span>{zoomPercent}%</span>
-            {zoomPercent !== 100 && <RotateCcw className="w-2.5 h-2.5 ml-0.5 text-[#00A896] hidden" />}
+            {zoomPercent !== 100 && <RotateCcw className="w-2.5 h-2.5 ml-0.5 text-accent hidden" />}
           </button>
           <button
             type="button"
             aria-label="Zoom out"
             onClick={() => handleStepZoom(-0.25)}
             title="Zoom out"
-            className="w-10 h-10 flex items-center justify-center text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+            className="w-11 h-11 flex items-center justify-center text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
             <ZoomOut className="w-4 h-4" />
           </button>

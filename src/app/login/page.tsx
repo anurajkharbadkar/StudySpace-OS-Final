@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Lock, Mail, AlertTriangle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -55,15 +56,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+    <div className="min-h-screen bg-page flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-surface rounded-container border border-line p-6 sm:p-8 space-y-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#00A896] text-white flex items-center justify-center">
+          <div className="w-10 h-10 rounded-control bg-brand text-white flex items-center justify-center">
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-[#0D2137]">StudySpace OS</h1>
-            <p className="text-xs text-[#64748B]">
+            <h1 className="text-page-title font-semibold text-fg">StudySpace OS</h1>
+            <p className="text-secondary text-fg-2">
               Library Staff &amp; Owner Sign In
             </p>
           </div>
@@ -72,23 +73,23 @@ export default function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-center gap-2 text-xs text-red-700"
+            className="p-3 rounded-container bg-bad-tint border border-bad/30 flex items-center gap-2 text-secondary text-bad"
           >
-            <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+            <AlertTriangle className="w-4 h-4 shrink-0 text-bad" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
           <div>
             <label
               htmlFor="login-email"
-              className="block font-semibold text-slate-700 mb-1"
+              className="block font-semibold text-fg mb-1"
             >
               Email or Mobile Number
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="login-email"
                 type="text"
@@ -96,7 +97,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="owner@apexlibrary.in or 9876543210"
-                className="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-11 lg:min-h-10 pl-9 pr-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
           </div>
@@ -104,12 +105,12 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="login-password"
-              className="block font-semibold text-slate-700 mb-1"
+              className="block font-semibold text-fg mb-1"
             >
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="login-password"
                 type={showPassword ? "text" : "password"}
@@ -117,29 +118,31 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full min-h-[44px] pl-9 pr-12 py-2.5 rounded-xl border border-slate-300 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-11 lg:min-h-10 pl-9 pr-12 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-slate-500 hover:text-[#0D2137] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] cursor-pointer"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 text-fg-2 hover:text-fg"
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4" />
                 ) : (
                   <Eye className="w-4 h-4" />
                 )}
-              </button>
+              </Button>
             </div>
           </div>
 
           <div>
             <label
               htmlFor="login-tenant-code"
-              className="block font-semibold text-slate-700 mb-1"
+              className="block font-semibold text-fg mb-1"
             >
-              Library Code <span className="font-normal text-slate-400">(optional)</span>
+              Library Code <span className="font-normal text-fg-3">(optional)</span>
             </label>
             <input
               id="login-tenant-code"
@@ -147,36 +150,38 @@ export default function LoginPage() {
               value={tenantCode}
               onChange={(e) => setTenantCode(e.target.value)}
               placeholder="e.g. APX or ZNT"
-              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-300 font-mono uppercase text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+              className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg font-mono uppercase text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={isSubmitting}
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold transition-colors cursor-pointer"
+            variant="primary"
+            size="lg"
+            loading={isSubmitting}
+            className="w-full justify-center"
           >
             <span>{isSubmitting ? "Signing in..." : "Sign In"}</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
+          </Button>
         </form>
 
-        <div className="pt-3 border-t border-slate-100 flex flex-col items-center gap-2 text-center">
+        <div className="pt-3 border-t border-line flex flex-col items-center gap-2 text-center">
           <Link
             href="/start-trial"
-            className="min-h-[44px] w-full rounded-xl border border-[#CBD5E1] hover:border-[#00A896] text-xs font-semibold text-[#0D2137] hover:text-[#00A896] transition-colors inline-flex items-center justify-center"
+            className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full justify-center" })}
           >
             New library? Start 14-day free trial
           </Link>
           <Link
             href="/request-demo"
-            className="inline-flex items-center justify-center min-h-[36px] text-xs font-semibold text-[#00A896] hover:text-[#008f80] transition-colors"
+            className={buttonClasses({ variant: "link", size: "md" })}
           >
             Request Guided Demo
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center justify-center min-h-[36px] text-xs font-medium text-[#64748B] hover:text-[#0D2137] transition-colors"
+            className="inline-flex items-center justify-center min-h-9 text-secondary font-medium text-fg-2 hover:text-fg transition-colors"
           >
             Back to StudySpace OS website
           </Link>

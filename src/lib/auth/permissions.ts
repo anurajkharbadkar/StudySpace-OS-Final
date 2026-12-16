@@ -21,7 +21,17 @@ export type PermissionAction =
   | "PLAN_CATALOGUE_MANAGE"
   | "SETTINGS_MODIFY"
   | "AUDIT_VIEW"
-  | "TENANT_MANAGE";
+  | "TENANT_MANAGE"
+  | "LEAD_VIEW"
+  | "LEAD_VIEW_ALL"
+  | "LEAD_CREATE"
+  | "LEAD_EDIT"
+  | "LEAD_ASSIGN"
+  | "LEAD_CONVERT"
+  | "LEAD_DELETE"
+  | "LEAD_EXPORT"
+  | "LEAD_REPORTS"
+  | "LEAD_SETUP";
 
 export interface PermissionDefinition {
   action: PermissionAction;
@@ -168,6 +178,70 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     category: "Privacy & Governance",
     sensitive: true,
   },
+  {
+    action: "LEAD_VIEW",
+    label: "View Enquiries & Own Leads",
+    description: "Open /leads, view assigned and unassigned enquiries, and track due follow-ups.",
+    category: "Operations",
+  },
+  {
+    action: "LEAD_CREATE",
+    label: "Add & Capture Student Leads",
+    description: "Quick-add walk-ins, phone enquiries, and share branch enquiry QR links.",
+    category: "Operations",
+  },
+  {
+    action: "LEAD_EDIT",
+    label: "Update Leads, Log Calls & Visits",
+    description: "Move stages, schedule follow-ups, log calls/WhatsApp, hold seats, and mark lost.",
+    category: "Operations",
+  },
+  {
+    action: "LEAD_ASSIGN",
+    label: "Assign & Reassign Leads",
+    description: "Transfer lead ownership across desk operators and managers.",
+    category: "Operations",
+  },
+  {
+    action: "LEAD_CONVERT",
+    label: "Convert Leads to Admissions",
+    description: "Start a prefilled admission from a lead and close the enquiry as Won.",
+    category: "Operations",
+  },
+  {
+    action: "LEAD_VIEW_ALL",
+    label: "View All Leads & Unmasked Phones",
+    description: "Inspect every branch lead across staff and reveal unowned contact numbers.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "LEAD_DELETE",
+    label: "Archive & Delete Leads",
+    description: "Archive or erase student leads and manage lead data retention.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "LEAD_EXPORT",
+    label: "Export Lead Lists",
+    description: "Download CSV datasets of branch enquiries and follow-up outcomes.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "LEAD_REPORTS",
+    label: "View Lead Conversion & Funnel Reports",
+    description: "Inspect lead volume by source, response speed, conversion rate, and lost reasons.",
+    category: "Finance & Ledger",
+  },
+  {
+    action: "LEAD_SETUP",
+    label: "Configure Leads Pipeline & Playbooks",
+    description: "Customize stages, sources, templates, presets, and follow-up playbook toggles.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
 ];
 
 export const ALL_PERMISSION_ACTIONS: PermissionAction[] = PERMISSION_CATALOG.map(
@@ -199,6 +273,14 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     "REPORTS_FINANCIAL_VIEW",
     "STAFF_VIEW",
     "AUDIT_VIEW",
+    "LEAD_VIEW",
+    "LEAD_VIEW_ALL",
+    "LEAD_CREATE",
+    "LEAD_EDIT",
+    "LEAD_ASSIGN",
+    "LEAD_CONVERT",
+    "LEAD_EXPORT",
+    "LEAD_REPORTS",
   ]),
   FRONT_DESK_OPERATOR: new Set<PermissionAction>([
     "SEAT_ALLOCATE",
@@ -208,6 +290,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     "PAYMENT_COLLECT",
     "DAILY_CLOSING_BLIND",
     "EXPENSE_CREATE",
+    "LEAD_VIEW",
+    "LEAD_CREATE",
+    "LEAD_EDIT",
+    "LEAD_CONVERT",
   ]),
 };
 

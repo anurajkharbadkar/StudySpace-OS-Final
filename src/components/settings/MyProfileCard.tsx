@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { User, KeyRound, LogOut, Save, ShieldCheck, Building2 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Section } from "@/components/ui/Section";
+import { Button } from "@/components/ui/Button";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 
 export function MyProfileCard() {
@@ -139,42 +140,42 @@ export function MyProfileCard() {
         <div className="flex items-center gap-4">
           <div
             aria-hidden="true"
-            className="w-14 h-14 rounded-full bg-[#E6F7F5] dark:bg-teal-950/60 text-[#007A6E] dark:text-teal-200 font-bold text-lg flex items-center justify-center shrink-0"
+            className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0"
           >
             {initials}
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-[#0D2137] dark:text-white truncate">
+            <h2 className="text-base font-semibold text-fg truncate">
               {displayName}
             </h2>
             {email && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-caption text-fg-3 truncate">
                 {email}
               </p>
             )}
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-medium">
-                <ShieldCheck className="w-3 h-3 text-[#00A896]" />
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-overline text-fg-2">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sunken font-medium">
+                <ShieldCheck className="w-3 h-3 text-accent" />
                 {roleLabel}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-medium">
-                <Building2 className="w-3 h-3 text-slate-500" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sunken font-medium">
+                <Building2 className="w-3 h-3 text-fg-3" />
                 {branchLabel}
               </span>
             </div>
           </div>
         </div>
 
-        <form onSubmit={handleSaveProfile} className="space-y-3 pt-2 border-t border-[#F1F5F9] dark:border-slate-800 text-xs">
-          <div className="flex items-center gap-2 text-[#0D2137] dark:text-white font-semibold">
-            <User className="w-4 h-4 text-[#00A896]" />
+        <form onSubmit={handleSaveProfile} className="space-y-3 pt-2 border-t border-line text-caption">
+          <div className="flex items-center gap-2 text-fg font-semibold">
+            <User className="w-4 h-4 text-accent" />
             <span>Profile Details</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
                 htmlFor="profile-full-name"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className="block font-semibold text-fg-2 mb-1"
               >
                 Display Name
               </label>
@@ -184,13 +185,13 @@ export function MyProfileCard() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Your name"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
             <div>
               <label
                 htmlFor="profile-email"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className="block font-semibold text-fg-2 mb-1"
               >
                 Staff Email
               </label>
@@ -199,35 +200,31 @@ export function MyProfileCard() {
                 type="email"
                 value={email || "Signed-in session"}
                 readOnly
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-500 text-base sm:text-xs"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-sunken text-fg-3 text-base lg:text-sm"
               />
             </div>
           </div>
           <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={isSavingProfile}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold cursor-pointer"
-            >
+            <Button type="submit" disabled={isSavingProfile}>
               <Save className="w-4 h-4" />
               <span>{isSavingProfile ? "Saving..." : "Save Profile"}</span>
-            </button>
+            </Button>
           </div>
         </form>
       </Section>
 
       {/* Password Change */}
       <Section variant="card">
-        <form onSubmit={handleChangePassword} className="space-y-3 text-xs">
-          <div className="flex items-center gap-2 text-[#0D2137] dark:text-white font-semibold">
-            <KeyRound className="w-4 h-4 text-[#00A896]" />
+        <form onSubmit={handleChangePassword} className="space-y-3 text-caption">
+          <div className="flex items-center gap-2 text-fg font-semibold">
+            <KeyRound className="w-4 h-4 text-accent" />
             <span>Change Password</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
                 htmlFor="profile-current-pw"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className="block font-semibold text-fg-2 mb-1"
               >
                 Current Password
               </label>
@@ -238,13 +235,13 @@ export function MyProfileCard() {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Current password"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
             <div>
               <label
                 htmlFor="profile-new-pw"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className="block font-semibold text-fg-2 mb-1"
               >
                 New Password
               </label>
@@ -255,13 +252,13 @@ export function MyProfileCard() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min 8 characters"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
             <div>
               <label
                 htmlFor="profile-confirm-pw"
-                className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className="block font-semibold text-fg-2 mb-1"
               >
                 Confirm New Password
               </label>
@@ -272,27 +269,23 @@ export function MyProfileCard() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat password"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
               />
             </div>
           </div>
           <div className="flex items-center justify-between gap-3 pt-1">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               onClick={() => void logout()}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold cursor-pointer"
+              className="text-bad border border-line bg-bad-tint hover:brightness-95"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>
-            </button>
-            <button
-              type="submit"
-              disabled={isChangingPassword}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#00A896] text-[#0D2137] dark:text-white font-semibold cursor-pointer"
-            >
-              <KeyRound className="w-4 h-4 text-[#00A896]" />
+            </Button>
+            <Button type="submit" variant="secondary" disabled={isChangingPassword}>
+              <KeyRound className="w-4 h-4 text-accent" />
               <span>{isChangingPassword ? "Updating..." : "Update Password"}</span>
-            </button>
+            </Button>
           </div>
         </form>
       </Section>

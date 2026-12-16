@@ -116,7 +116,7 @@ export function CustomizeTilesDrawer({
       mobileMode="sheet"
     >
       <div className="space-y-4">
-        <div className="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-xl overflow-hidden bg-white">
+        <div className="divide-y divide-line border border-line rounded-control overflow-hidden bg-surface">
           {availableTileIds.map((id) => {
             const meta = TILE_LABELS[id];
             const selected = draft.includes(id);
@@ -125,18 +125,18 @@ export function CustomizeTilesDrawer({
                 key={id}
                 type="button"
                 onClick={() => toggleTile(id)}
-                className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] cursor-pointer"
+                className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0D2137]">{meta.title}</p>
-                  <p className="text-xs text-[#64748B]">{meta.subtitle}</p>
+                  <p className="text-sm font-semibold text-fg">{meta.title}</p>
+                  <p className="text-caption text-fg-3">{meta.subtitle}</p>
                 </div>
                 <span
                   aria-hidden="true"
-                  className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border ${
+                  className={`w-6 h-6 rounded-tag flex items-center justify-center shrink-0 border ${
                     selected
-                      ? "bg-[#00A896] border-[#00A896] text-white"
-                      : "border-[#CBD5E1] bg-white text-transparent"
+                      ? "bg-accent border-accent text-on-accent"
+                      : "border-line-strong bg-surface text-transparent"
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -146,7 +146,7 @@ export function CustomizeTilesDrawer({
           })}
         </div>
 
-        <div className="flex items-center justify-between text-xs text-[#64748B]">
+        <div className="flex items-center justify-between text-caption text-fg-3">
           <span className="tabular-nums">{draft.length} of 4 selected (min 3)</span>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={onClose}>
@@ -192,27 +192,27 @@ export function FocusAllDrawer({
     >
       <div className="space-y-5">
         {items.length === 0 ? (
-          <p className="text-sm text-[#64748B] py-6 text-center">
+          <p className="text-sm text-fg-3 py-6 text-center">
             All caught up. No active focus items right now.
           </p>
         ) : (
-          <div className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
+          <div className="divide-y divide-line border-y border-line">
             {items.map((item) => (
               <div key={item.rule} className="py-3.5 space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span
-                      className={`text-[11px] font-bold uppercase tracking-wider ${
+                      className={`text-overline font-semibold uppercase tracking-wider ${
                         item.priority === "high"
-                          ? "text-[#B91C1C]"
+                          ? "text-bad"
                           : item.priority === "medium"
-                            ? "text-[#B45309]"
-                            : "text-[#475569]"
+                            ? "text-warn"
+                            : "text-fg-2"
                       }`}
                     >
                       {item.priority}
                     </span>
-                    <p className="text-sm font-semibold text-[#0D2137] mt-0.5">
+                    <p className="text-sm font-semibold text-fg mt-0.5">
                       {item.message}
                     </p>
                   </div>
@@ -229,25 +229,25 @@ export function FocusAllDrawer({
                 </div>
 
                 {item.dismissible && (
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#64748B]">
+                  <div className="flex flex-wrap items-center gap-3 text-caption text-fg-3">
                     <button
                       type="button"
                       onClick={() => onSnoozeOrDismiss(item.rule, "snooze1", item.count)}
-                      className="min-h-[36px] hover:text-[#0D2137] underline cursor-pointer"
+                      className="min-h-9 hover:text-fg underline cursor-pointer"
                     >
                       Snooze 1 day
                     </button>
                     <button
                       type="button"
                       onClick={() => onSnoozeOrDismiss(item.rule, "snooze7", item.count)}
-                      className="min-h-[36px] hover:text-[#0D2137] underline cursor-pointer"
+                      className="min-h-9 hover:text-fg underline cursor-pointer"
                     >
                       Snooze 7 days
                     </button>
                     <button
                       type="button"
                       onClick={() => onSnoozeOrDismiss(item.rule, "dismiss", item.count)}
-                      className="min-h-[36px] hover:text-[#B91C1C] underline cursor-pointer"
+                      className="min-h-9 hover:text-bad underline cursor-pointer"
                     >
                       Dismiss
                     </button>
@@ -260,26 +260,22 @@ export function FocusAllDrawer({
 
         {snoozedOrDismissedRules.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+            <h3 className="text-overline font-semibold uppercase tracking-wider text-fg-3">
               Snoozed or dismissed
             </h3>
-            <div className="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-xl">
+            <div className="divide-y divide-line border border-line rounded-control">
               {snoozedOrDismissedRules.map((ruleId) => (
                 <div
                   key={ruleId}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-caption"
                 >
-                  <span className="font-medium text-[#0D2137] capitalize">
+                  <span className="font-medium text-fg capitalize">
                     {ruleId.replace(/_/g, " ")}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onRestoreRule(ruleId)}
-                    className="min-h-[36px] inline-flex items-center gap-1 font-semibold text-[#00877A] hover:underline cursor-pointer"
-                  >
+                  <Button variant="link" size="sm" onClick={() => onRestoreRule(ruleId)}>
                     <RotateCcw className="w-3.5 h-3.5" />
                     Restore
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -360,16 +356,16 @@ export function CollectDueSheet({
       mobileMode="sheet"
     >
       {studentsWithDues.length === 0 ? (
-        <p className="text-sm text-[#64748B] py-6 text-center">
+        <p className="text-sm text-fg-3 py-6 text-center">
           No pending dues to collect.
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+            <span className="text-overline font-semibold uppercase tracking-wider text-fg-3">
               Student owing dues
             </span>
-            <div className="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-xl max-h-48 overflow-y-auto">
+            <div className="divide-y divide-line border border-line rounded-control max-h-48 overflow-y-auto">
               {studentsWithDues.map((s) => {
                 const duePaise =
                   s.activeMembership?.balanceDuePaise ??
@@ -380,19 +376,19 @@ export function CollectDueSheet({
                     key={s.id}
                     type="button"
                     onClick={() => handleSelectStudent(s)}
-                    className={`w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer ${
-                      active ? "bg-[#E6F7F5]/60" : "bg-white hover:bg-[#F8FAFC]"
+                    className={`w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                      active ? "bg-accent-soft" : "bg-surface hover:bg-sunken"
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#0D2137] truncate">
+                      <p className="text-sm font-semibold text-fg truncate">
                         {s.fullName}
                       </p>
-                      <p className="text-xs text-[#64748B]">
-                        {s.activeMembership?.seatCode || "FLEX"} | {s.activeMembership?.planName}
+                      <p className="text-caption text-fg-3">
+                        <span className="font-mono">{s.activeMembership?.seatCode || "FLEX"}</span> | {s.activeMembership?.planName}
                       </p>
                     </div>
-                    <span className="font-mono tabular-nums text-xs font-bold text-[#B91C1C] shrink-0">
+                    <span className="tabular-nums text-caption font-semibold text-bad shrink-0">
                       {formatPaise(duePaise)}
                     </span>
                   </button>
@@ -404,7 +400,7 @@ export function CollectDueSheet({
           {selectedStudent && (
             <>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1">
+                <label className="block text-overline font-semibold uppercase tracking-wider text-fg-3 mb-1">
                   Amount to collect (₹)
                 </label>
                 <input
@@ -415,12 +411,12 @@ export function CollectDueSheet({
                   required
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] bg-white text-base sm:text-sm font-mono tabular-nums text-[#0D2137]"
+                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-base lg:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
                 />
               </div>
 
               <div>
-                <span className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
+                <span className="block text-overline font-semibold uppercase tracking-wider text-fg-3 mb-1.5">
                   Payment mode
                 </span>
                 <div className="grid grid-cols-3 gap-2">
@@ -429,10 +425,10 @@ export function CollectDueSheet({
                       key={m}
                       type="button"
                       onClick={() => setMethod(m)}
-                      className={`min-h-[44px] rounded-xl border text-xs font-bold cursor-pointer ${
+                      className={`min-h-11 rounded-control border text-caption font-semibold transition-colors cursor-pointer ${
                         method === m
-                          ? "bg-[#00A896] border-[#00A896] text-white"
-                          : "bg-white border-[#CBD5E1] text-[#0D2137]"
+                          ? "bg-chip-active border-transparent text-chip-active-fg"
+                          : "bg-surface border-line-strong text-fg hover:bg-sunken"
                       }`}
                     >
                       {m}
@@ -446,7 +442,7 @@ export function CollectDueSheet({
                   type="submit"
                   size="lg"
                   disabled={submitting}
-                  className="flex-1 font-bold"
+                  className="flex-1"
                 >
                   {submitting ? "Recording..." : "Collect & Generate Receipt"}
                 </Button>
@@ -488,22 +484,22 @@ export function OverstayCheckOutSheet({
     >
       <div className="space-y-4">
         {sessions.length === 0 ? (
-          <p className="text-sm text-[#64748B] py-6 text-center">
+          <p className="text-sm text-fg-3 py-6 text-center">
             No active sessions pending check-out.
           </p>
         ) : (
-          <div className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
+          <div className="divide-y divide-line border-y border-line">
             {sessions.map((sess) => (
               <div
                 key={sess.studentId}
                 className="py-3 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0D2137] truncate">
+                  <p className="text-sm font-semibold text-fg truncate">
                     {sess.studentName}
                   </p>
-                  <p className="text-xs text-[#64748B] font-mono tabular-nums">
-                    Seat {sess.seatCode} | {sess.shiftName} | In {sess.checkInTime}
+                  <p className="text-caption text-fg-3 tabular-nums">
+                    Seat <span className="font-mono">{sess.seatCode}</span> | {sess.shiftName} | In {sess.checkInTime}
                   </p>
                 </div>
                 <Button
@@ -528,7 +524,7 @@ export function OverstayCheckOutSheet({
         )}
         <Link
           href="/attendance"
-          className="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0D2137] hover:bg-[#F8FAFC]"
+          className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full" })}
         >
           Open Attendance Terminal
         </Link>
@@ -548,6 +544,7 @@ export function QuickActionsSheet({
 }) {
   const iconFor = (id: DashboardQuickAction["id"]) => {
     if (id === "add_student") return UserPlus;
+    if (id === "add_lead") return UserPlus;
     if (id === "record_payment") return CreditCard;
     return CheckCircle2;
   };
@@ -560,7 +557,7 @@ export function QuickActionsSheet({
       subtitle="Start a common desk flow in one tap."
       mobileMode="sheet"
     >
-      <div className="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-xl overflow-hidden bg-white">
+      <div className="divide-y divide-line border border-line rounded-control overflow-hidden bg-surface">
         {actions.map((act) => {
           const Icon = iconFor(act.id);
           return (
@@ -568,13 +565,13 @@ export function QuickActionsSheet({
               key={act.id}
               href={act.href}
               onClick={onClose}
-              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F8FAFC]"
+              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
             >
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#E6F7F5] text-[#00877A] flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-control bg-accent-soft text-accent flex items-center justify-center shrink-0">
                   <Icon className="w-4 h-4" />
                 </span>
-                <span className="text-sm font-semibold text-[#0D2137]">
+                <span className="text-sm font-semibold text-fg">
                   {act.label}
                 </span>
               </div>

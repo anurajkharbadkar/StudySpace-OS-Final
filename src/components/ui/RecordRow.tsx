@@ -19,11 +19,11 @@ export interface RecordRowAction {
 export interface RecordRowProps {
   /** Primary headline (student name, description, etc.). */
   title: string;
-  /** Optional initials avatar. Omit (or pass noAvatar) for text-led lists such as expenses. */
+  /** Optional initials avatar. Omit for text-led lists (passes, payments, expenses, attendance). */
   avatarText?: string;
   /** Allow title to wrap to two lines instead of single-line ellipsis truncation. */
   twoLineTitle?: boolean;
-  /** Uppercase semantic status shown at start of line 2 (matches desktop Badge). */
+  /** Semantic status shown at start of line 2 (6px dot + word in caption, no pill/border). */
   status?: RecordRowStatus | null;
   /** Additional short context segments shown alongside status on line 2. */
   context?: Array<string | null | undefined | false>;
@@ -37,7 +37,7 @@ export interface RecordRowProps {
   keyTone?: "default" | "ok" | "warn" | "bad";
   /** Optional small note below keyMetric when no action button is shown. */
   subNote?: string;
-  /** Optional single primary action button under the metric (44px accessible tap area). */
+  /** Optional single action button/link under the metric (44px accessible hit area). */
   primaryAction?: RecordRowAction | null;
   /** Opens row detail sheet when the row is tapped. */
   onPress?: () => void;
@@ -45,24 +45,7 @@ export interface RecordRowProps {
   pressAriaLabel?: string;
   /** Show inset hairline top divider between sibling rows. */
   showDivider?: boolean;
-  /** Optional monospace code prefix chip inside context or after title. */
   dataTestId?: string;
-}
-
-const AVATAR_TONES = [
-  "bg-[#E0F4F1] text-[#0F5249] dark:bg-teal-950/60 dark:text-teal-200",
-  "bg-[#EFF6FF] text-[#1E40AF] dark:bg-blue-950/60 dark:text-blue-200",
-  "bg-[#FEF3C7] text-[#92400E] dark:bg-amber-950/60 dark:text-amber-200",
-  "bg-[#F3E8FF] text-[#6B21A8] dark:bg-purple-950/60 dark:text-purple-200",
-  "bg-[#ECFDF5] text-[#065F46] dark:bg-emerald-950/60 dark:text-emerald-200",
-] as const;
-
-function getAvatarTone(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) % AVATAR_TONES.length;
-  }
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
 }
 
 function deriveInitials(name: string): string {
@@ -74,49 +57,49 @@ function deriveInitials(name: string): string {
 
 const STATUS_DOT_STYLES: Record<RecordRowTone, { text: string; dot: string }> = {
   ok: {
-    text: "text-[#047857] dark:text-emerald-400",
-    dot: "bg-[#10B981] dark:bg-emerald-400",
+    text: "text-ok",
+    dot: "bg-ok-dot",
   },
   warn: {
-    text: "text-[#B45309] dark:text-amber-400",
-    dot: "bg-[#F59E0B] dark:bg-amber-400",
+    text: "text-warn",
+    dot: "bg-warn-dot",
   },
   bad: {
-    text: "text-[#B91C1C] dark:text-rose-400",
-    dot: "bg-[#EF4444] dark:bg-rose-400",
+    text: "text-bad",
+    dot: "bg-bad-dot",
   },
   neutral: {
-    text: "text-[#475569] dark:text-slate-400",
-    dot: "bg-[#94A3B8] dark:bg-slate-400",
+    text: "text-fg-2",
+    dot: "bg-neutral-dot",
   },
+  // Payment/semantic fallbacks kept non-violet per Design Directive
   teal: {
-    text: "text-[#00796B] dark:text-teal-400",
-    dot: "bg-[#00A896] dark:text-teal-400",
+    text: "text-fg-2",
+    dot: "bg-neutral-dot",
   },
   violet: {
-    text: "text-[#6D28D9] dark:text-violet-400",
-    dot: "bg-[#8B5CF6] dark:text-violet-400",
+    text: "text-fg-2",
+    dot: "bg-neutral-dot",
   },
 };
 
 const KEY_TONE_STYLES: Record<NonNullable<RecordRowProps["keyTone"]>, string> = {
-  default: "text-[#0D2137] dark:text-slate-100",
-  ok: "text-[#13633F] dark:text-emerald-300",
-  warn: "text-[#92400E] dark:text-amber-300",
-  bad: "text-[#B91C1C] dark:text-rose-300",
+  default: "text-fg",
+  ok: "text-ok",
+  warn: "text-warn",
+  bad: "text-bad",
 };
 
 const ACTION_TONE_STYLES: Record<
   NonNullable<RecordRowAction["tone"]>,
   string
 > = {
-  primary:
-    "bg-[#00A896] text-white hover:bg-[#008F80] dark:bg-[#00A896] dark:text-white",
-  soft:
-    "bg-[#E6F7F5] text-[#00796B] hover:bg-[#D1F2ED] dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-900/60",
+  // List rows never contain filled accent buttons; primary/soft resolve cleanly to quiet link/secondary
+  primary: "text-accent hover:text-accent-hover hover:underline",
+  soft: "text-accent hover:text-accent-hover hover:underline",
   outline:
-    "bg-white text-[#0D2137] border border-[#CBD5E1] hover:bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700",
-  link: "text-[#008F80] hover:text-[#00796B] hover:underline dark:text-[#2DD4BF]",
+    "bg-surface text-fg border border-line-strong hover:bg-sunken px-2.5 py-1 rounded-control",
+  link: "text-accent hover:text-accent-hover hover:underline",
 };
 
 export function RecordRow({
@@ -137,7 +120,8 @@ export function RecordRow({
   dataTestId,
 }: RecordRowProps) {
   const hasAvatar = avatarText !== undefined;
-  const initials = avatarText && avatarText.trim() ? avatarText : deriveInitials(title);
+  const initials =
+    avatarText && avatarText.trim() ? avatarText : deriveInitials(title);
   const cleanContext = context.filter(
     (item): item is string => typeof item === "string" && item.trim().length > 0
   );
@@ -158,21 +142,21 @@ export function RecordRow({
       aria-label={onPress ? pressAriaLabel || title : undefined}
       onClick={onPress}
       onKeyDown={handleKeyDown}
-      className={`relative grid items-center gap-3 min-h-[72px] px-4 py-2.5 bg-white dark:bg-slate-900 transition-colors ${
+      className={`relative grid items-center gap-3 min-h-16 px-4 py-3 bg-surface transition-colors duration-[120ms] ease-out ${
         hasAvatar
           ? "grid-cols-[40px_minmax(0,1fr)_auto]"
           : "grid-cols-[minmax(0,1fr)_auto]"
       } ${
         onPress
-          ? "cursor-pointer hover:bg-[#F8FAFC] active:bg-[#F1F5F9] dark:hover:bg-slate-800/60 dark:active:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00A896]"
+          ? "cursor-pointer hover:bg-sunken active:bg-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           : ""
       }`}
     >
       {showDivider && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute top-0 right-0 h-px bg-[#E2E8F0] dark:bg-slate-800 ${
-            hasAvatar ? "left-[68px]" : "left-4"
+          className={`pointer-events-none absolute top-0 right-0 h-px bg-line ${
+            hasAvatar ? "left-17" : "left-4"
           }`}
         />
       )}
@@ -180,9 +164,7 @@ export function RecordRow({
       {hasAvatar && (
         <div
           aria-hidden="true"
-          className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-[13px] shrink-0 ${getAvatarTone(
-            title
-          )}`}
+          className="w-10 h-10 rounded-full bg-sunken text-fg-2 flex items-center justify-center font-semibold text-secondary shrink-0"
         >
           {initials}
         </div>
@@ -190,7 +172,7 @@ export function RecordRow({
 
       <div className="min-w-0 flex flex-col gap-0.5">
         <p
-          className={`font-semibold text-[15px] leading-[1.35] text-[#0D2137] dark:text-slate-100 ${
+          className={`font-semibold text-row text-fg ${
             twoLineTitle ? "line-clamp-2" : "truncate"
           }`}
         >
@@ -198,14 +180,20 @@ export function RecordRow({
         </p>
 
         {(status || cleanContext.length > 0) && (
-          <div className="flex flex-nowrap items-center gap-x-1.5 text-[12px] leading-[1.35] text-[#5E7279] dark:text-slate-400 min-w-0 overflow-hidden">
+          <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-fg-3 min-w-0 overflow-hidden">
             {status && (
               <span
-                className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 text-caption font-medium whitespace-nowrap shrink-0 ${
                   STATUS_DOT_STYLES[status.tone].text
                 }`}
               >
-                {status.label}
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    STATUS_DOT_STYLES[status.tone].dot
+                  }`}
+                />
+                <span>{status.label}</span>
               </span>
             )}
             {cleanContext.map((segment, index) => {
@@ -221,7 +209,7 @@ export function RecordRow({
                   {(status || index > 0) && (
                     <span
                       aria-hidden="true"
-                      className="w-px h-3 bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
+                      className="inline-block w-[3px] h-[3px] rounded-full bg-line-strong shrink-0"
                     />
                   )}
                   <span className={keepWhole ? "whitespace-nowrap" : "truncate"}>
@@ -234,18 +222,18 @@ export function RecordRow({
         )}
       </div>
 
-      <div className="flex flex-col items-end justify-center gap-1.5 shrink-0">
+      <div className="flex flex-col items-end justify-center gap-1 shrink-0">
         <div
-          className={`font-semibold text-[14px] leading-tight tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
+          className={`font-semibold text-row tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
         >
           {keyPrefix && (
-            <span className="font-normal text-xs text-[#5E7279] dark:text-slate-400 mr-1">
+            <span className="font-normal text-caption text-fg-3 mr-1">
               {keyPrefix}
             </span>
           )}
           <span>{keyMetric}</span>
           {keyUnit && (
-            <span className="font-normal text-xs text-[#5E7279] dark:text-slate-400 ml-1">
+            <span className="font-normal text-caption text-fg-3 ml-1">
               {keyUnit}
             </span>
           )}
@@ -259,16 +247,14 @@ export function RecordRow({
               e.stopPropagation();
               primaryAction.onClick();
             }}
-            className={`relative transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] ${
-              primaryAction.tone === "link"
-                ? `text-[12.5px] font-semibold leading-tight py-0.5 rounded after:content-[""] after:absolute after:-inset-y-2.5 after:-inset-x-2`
-                : `min-h-[30px] px-3 rounded-lg text-[13px] font-bold after:content-[""] after:absolute after:-inset-y-[7px] after:-inset-x-1`
-            } ${ACTION_TONE_STYLES[primaryAction.tone || "primary"]}`}
+            className={`relative text-secondary font-semibold leading-tight py-0.5 rounded-tag transition-colors cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-2.5 after:-inset-x-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              ACTION_TONE_STYLES[primaryAction.tone || "link"]
+            }`}
           >
             {primaryAction.label}
           </button>
         ) : subNote ? (
-          <span className="text-xs font-semibold text-[#B91C1C] dark:text-rose-300 tabular-nums whitespace-nowrap">
+          <span className="text-caption font-medium text-bad tabular-nums whitespace-nowrap">
             {subNote}
           </span>
         ) : null}

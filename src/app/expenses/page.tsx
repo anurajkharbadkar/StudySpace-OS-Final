@@ -17,8 +17,9 @@ import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { MetricCard } from "@/components/ui/MetricCard";
 import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { Badge } from "@/components/ui/Badge";
+import { EntityCell, TableActionPill } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
@@ -163,22 +164,9 @@ export default function ExpensesPage() {
     }
   };
 
-  const getCategoryBadge = (cat: ExpenseCategory) => {
-    switch (cat) {
-      case "ELECTRICITY":
-        return <Badge variant="expiring">Electricity</Badge>;
-      case "INTERNET":
-        return <Badge variant="upi">Internet</Badge>;
-      case "RENT":
-        return <Badge variant="blocked">Rent</Badge>;
-      case "REFRESHMENTS":
-        return <Badge variant="active">Refreshments</Badge>;
-      case "STAFF":
-        return <Badge variant="available">Staff</Badge>;
-      default:
-        return <Badge variant="neutral">{cat}</Badge>;
-    }
-  };
+  const getCategoryBadge = (cat: ExpenseCategory) => (
+    <Badge variant="neutral">{formatExpenseCategoryLabel(cat)}</Badge>
+  );
 
   const canAccessExpenses =
     hasUserPermission("EXPENSE_CREATE") ||
@@ -205,8 +193,10 @@ export default function ExpensesPage() {
         aria-busy="true"
         className="space-y-4 animate-pulse"
       >
-        <div className="h-7 w-48 rounded-lg bg-slate-200/80" />
-        <div className="h-24 rounded-2xl bg-slate-200/70" />
+        <div className="h-7 w-48 rounded-tag bg-sunken" />
+        <div className="h-24 rounded-container bg-sunken" />
+        <div className="h-14 rounded-control bg-sunken" />
+        <div className="h-14 rounded-control bg-sunken" />
       </div>
     );
   }
@@ -281,9 +271,10 @@ export default function ExpensesPage() {
         filterAriaLabel="Filter expense category"
         filterValue={categoryFilter}
         onFilterChange={(next) =>
-          setCategoryFilter((prev) => (prev === next ? "ALL" : next))
+          setCategoryFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
         }
         chips={[
+          { value: "ALL", label: "All", count: expenses.length },
           {
             value: "ELECTRICITY",
             label: "Electricity",
@@ -330,23 +321,50 @@ export default function ExpensesPage() {
 
       {/* Expenses List & Table */}
       <Section variant="list">
-        {/* Mobile & Tablet 2-Line Expense Rows */}
+        {/* Mobile & Tablet 2-Line Text-Led Rows */}
         <div className="lg:hidden">
           {filteredExpenses.length === 0 ? (
-            <div className="py-10 text-center text-slate-400 text-xs">
-              No operating expenses recorded matching the query.
+            <div className="py-12 px-4 text-center text-fg-3 space-y-3">
+              {searchQuery || categoryFilter !== "ALL" ? (
+                <>
+                  <p className="text-sm font-medium text-fg">
+                    No expenses match the selected filter.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setCategoryFilter("ALL");
+                    }}
+                    className={buttonClasses({ variant: "link", size: "md" })}
+                  >
+                    Clear filters
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-base font-semibold text-fg">No expenses yet.</p>
+                  <p className="text-secondary text-fg-3">
+                    Record facility bills or petty cash entries here.
+                  </p>
+                  {canRecordExpense && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddModal(true)}
+                      className={buttonClasses({ variant: "primary", size: "md" })}
+                    >
+                      <Plus className="w-4 h-4" strokeWidth={1.75} />
+                      <span>Record Expense</span>
+                    </button>
+                  )}
+                </>
+              )}
             </div>
           ) : (
             (() => {
               const todayIst = formDate || getTodayIstDateString();
               let prevGroup = "";
               return filteredExpenses.map((exp, idx) => {
-                const catTone: RecordRowTone =
-                  exp.category === "ELECTRICITY" || exp.category === "MAINTENANCE"
-                    ? "warn"
-                    : exp.category === "OTHER"
-                    ? "neutral"
-                    : "ok";
                 const groupLabel =
                   sortKey === "default"
                     ? formatDayGroupLabel(exp.date, todayIst)
@@ -356,7 +374,7 @@ export default function ExpensesPage() {
                 return (
                   <React.Fragment key={exp.id}>
                     {isNewGroup && (
-                      <div className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-slate-800/70 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5E7279] dark:text-slate-400 border-y border-[#E2E8F0] dark:border-slate-800 first:border-t-0">
+                      <div className="sticky top-0 z-10 bg-page px-4 py-1.5 text-overline font-semibold uppercase tracking-[0.06em] text-fg-3 border-y border-line first:border-t-0">
                         {groupLabel}
                       </div>
                     )}
@@ -365,7 +383,7 @@ export default function ExpensesPage() {
                       twoLineTitle
                       title={exp.description}
                       status={{
-                        tone: catTone,
+                        tone: "neutral",
                         label: formatExpenseCategoryLabel(exp.category),
                       }}
                       context={[formatShortDate(exp.date), exp.recordedBy]}
@@ -379,25 +397,27 @@ export default function ExpensesPage() {
           )}
         </div>
 
-        {/* Expenses Table (Desktop) */}
-        <div className="hidden lg:block overflow-x-auto rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900">
+        {/* Expenses Table (Desktop — open page background) */}
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-[#F8FAFC] dark:bg-slate-950/60 border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] text-[11px] font-semibold uppercase tracking-[0.06em]">
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Description</th>
-                <th className="py-3 px-4">Reference / Bill #</th>
-                <th className="py-3 px-4">Recorded By</th>
-                <th className="py-3 px-4 text-right">Amount</th>
-                <th className="py-3 px-4 text-right">Action</th>
+              <tr className="h-10 bg-page sticky top-0 z-20 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
+                <th className="py-2 px-4">Date</th>
+                <th className="py-2 px-4">Category</th>
+                <th className="py-2 px-4">Description</th>
+                <th className="py-2 px-4">Reference / Bill #</th>
+                <th className="py-2 px-4">Recorded By</th>
+                <th className="py-2 px-4 text-right">Amount</th>
+                <th className="py-2 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+            <tbody>
               {filteredExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    No operating expenses recorded matching the query.
+                  <td colSpan={7} className="py-10 text-center text-fg-3 text-secondary">
+                    {searchQuery || categoryFilter !== "ALL"
+                      ? "No expenses match the selected filter."
+                      : "No operating expenses recorded yet."}
                   </td>
                 </tr>
               ) : (
@@ -405,22 +425,31 @@ export default function ExpensesPage() {
                   <tr
                     key={exp.id}
                     onClick={() => setSelectedExpense(exp)}
-                    className="h-[60px] hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
+                    className="h-[52px] border-b border-line hover:bg-sunken transition-colors duration-[120ms] cursor-pointer group"
                   >
-                    <td className="py-2.5 px-4 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">{formatShortDate(exp.date)}</td>
-                    <td className="py-2.5 px-4">{getCategoryBadge(exp.category)}</td>
-                    <td className="py-2.5 px-4 font-semibold text-[13px] text-[#0D2137] dark:text-slate-100">{exp.description}</td>
-                    <td className="py-2.5 px-4 font-mono tabular-nums text-slate-500 text-xs">
-                      {exp.reference || "-"}
+                    <td className="py-2 px-4 tabular-nums text-secondary text-fg-2">
+                      {formatShortDate(exp.date)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 text-xs">{exp.recordedBy}</td>
-                    <td className="py-2.5 px-4 text-right tabular-nums font-bold text-sm text-[#0D2137] dark:text-slate-100">
+                    <td className="py-2 px-4">{getCategoryBadge(exp.category)}</td>
+                    <td className="py-2 px-4">
+                      <EntityCell title={exp.description} />
+                    </td>
+                    <td className="py-2 px-4 font-mono text-caption text-fg-3">
+                      {exp.reference || "—"}
+                    </td>
+                    <td className="py-2 px-4 text-fg-2 text-secondary">{exp.recordedBy}</td>
+                    <td className="py-2 px-4 text-right tabular-nums font-semibold text-sm text-fg">
                       {formatWholeRupees(exp.amountPaise ?? rupeesToPaise(exp.amount))}
                     </td>
-                    <td className="py-2.5 px-4 text-right">
-                      <span className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#E6F7F5] text-[#00796B] group-hover:bg-[#D1F2ED] transition-colors">
-                        Details
-                      </span>
+                    <td className="py-2 px-4 text-right">
+                      <TableActionPill
+                        label="Details"
+                        showChevron
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedExpense(exp);
+                        }}
+                      />
                     </td>
                   </tr>
                 ))
@@ -432,26 +461,35 @@ export default function ExpensesPage() {
 
       {/* Record Expense Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2137]/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between text-[#0D2137]">
+        <div
+          onClick={() => setShowAddModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 backdrop-blur-xs p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Record Operating Expense"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-surface text-fg border border-line rounded-container max-w-[480px] w-full max-h-[88dvh] overflow-y-auto p-5 space-y-4 elevation-2"
+          >
+            <div className="flex items-center justify-between text-fg">
               <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-[#00A896]" />
-                <h3 className="font-bold text-base">Record Operating Expense</h3>
+                <Wallet className="w-5 h-5 text-accent" strokeWidth={1.75} />
+                <h3 className="font-semibold text-base">Record Operating Expense</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
                 aria-label="Close"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateExpense} className="space-y-3">
+            <form onSubmit={handleCreateExpense} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-secondary font-medium text-fg mb-1.5">
                   Category
                 </label>
                 <SelectDropdown
@@ -459,37 +497,38 @@ export default function ExpensesPage() {
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as ExpenseCategory)}
                 >
-                  <option value="ELECTRICITY">Electricity & Power</option>
+                  <option value="ELECTRICITY">Electricity &amp; Power</option>
                   <option value="INTERNET">Broadband Internet</option>
                   <option value="RENT">Facility Rent</option>
-                  <option value="REFRESHMENTS">Water & Refreshments</option>
-                  <option value="MAINTENANCE">Maintenance & Repairs</option>
-                  <option value="STAFF">Staff Salaries & Honorarium</option>
+                  <option value="REFRESHMENTS">Water &amp; Refreshments</option>
+                  <option value="MAINTENANCE">Maintenance &amp; Repairs</option>
+                  <option value="STAFF">Staff Salaries &amp; Honorarium</option>
                   <option value="OTHER">Other Operating Petty Cash</option>
                 </SelectDropdown>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-secondary font-medium text-fg mb-1.5">
                   Amount (₹)
                 </label>
                 <div className="relative">
-                  <IndianRupee className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <IndianRupee className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
                   <input
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     min="1"
                     placeholder="e.g. 2500"
                     value={formAmount}
                     onChange={(e) => setFormAmount(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 pl-9 pr-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg tabular-nums focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-secondary font-medium text-fg mb-1.5">
                   Description
                 </label>
                 <input
@@ -497,49 +536,49 @@ export default function ExpensesPage() {
                   placeholder="e.g. Oct 2026 AC Servicing & Filter Replacement"
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                   required
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Invoice / Receipt #
+                  <label className="block text-secondary font-medium text-fg mb-1.5">
+                    Invoice / Receipt # (optional)
                   </label>
                   <input
                     type="text"
                     placeholder="e.g. INV-90412"
                     value={formReference}
                     onChange={(e) => setFormReference(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg font-mono focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-secondary font-medium text-fg mb-1.5">
                     Date
                   </label>
                   <input
                     type="date"
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
                     required
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3">
+              <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                  className={buttonClasses({ variant: "secondary", size: "md" })}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#00A896] hover:bg-[#008f80] text-white"
+                  className={buttonClasses({ variant: "primary", size: "md" })}
                 >
                   Save Expense
                 </button>

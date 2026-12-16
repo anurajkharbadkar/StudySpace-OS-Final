@@ -20,6 +20,7 @@ import {
   ArrowLeft,
   LogOut,
   FileText,
+  Sparkles,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useTheme, type ThemePreference } from "@/context/ThemeContext";
@@ -35,6 +36,7 @@ import { StaffManagementCard } from "@/components/settings/StaffManagementCard";
 import { RolePermissionsMatrixCard } from "@/components/settings/RolePermissionsMatrixCard";
 import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard";
 import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
+import { LeadsSetupCard } from "@/components/settings/LeadsSetupCard";
 import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
@@ -45,6 +47,7 @@ type SettingsSectionId =
   | "library"
   | "branches"
   | "plans"
+  | "leads"
   | "staff"
   | "roles"
   | "security";
@@ -155,6 +158,7 @@ export default function SettingsPage() {
     const sec = new URLSearchParams(window.location.search).get("section");
     if (
       sec === "plans" ||
+      sec === "leads" ||
       sec === "library" ||
       sec === "branches" ||
       sec === "staff" ||
@@ -169,6 +173,8 @@ export default function SettingsPage() {
 
   const canModifySettings =
     authReady && !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
+  const canSetupLeads =
+    authReady && !isPlatformAdmin && hasUserPermission("LEAD_SETUP");
   const canViewTeam =
     authReady &&
     !isPlatformAdmin &&
@@ -342,6 +348,13 @@ export default function SettingsPage() {
         icon: Clock,
         visible: canModifySettings,
       },
+      {
+        id: "leads",
+        label: "Leads Setup",
+        subtitle: "Pipeline stages, presets, playbooks & templates",
+        icon: Sparkles,
+        visible: canSetupLeads,
+      },
     ] satisfies SettingsMenuItem[]
   ).filter((item) => item.visible);
 
@@ -377,6 +390,7 @@ export default function SettingsPage() {
     library: "Library Details",
     branches: "Branches",
     plans: "Shifts & Plans",
+    leads: "Leads Setup",
     staff: "Staff Directory",
     roles: "Roles & Permissions",
     security: "Security & PIN",
@@ -394,33 +408,33 @@ export default function SettingsPage() {
         aria-selected={isActive}
         onClick={() => openSection(item.id)}
         className={`w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-          showDivider ? "border-t border-[#F1F5F9] dark:border-slate-800" : ""
+          showDivider ? "border-t border-line" : ""
         } ${
           isActive
-            ? "lg:bg-[#E6F7F5]/60 dark:lg:bg-[#00A896]/15"
-            : "hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50"
+            ? "lg:bg-accent-soft"
+            : "hover:bg-sunken"
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+            className={`w-9 h-9 rounded-control flex items-center justify-center shrink-0 ${
               isActive
-                ? "bg-[#00A896] text-white"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                ? "bg-accent text-on-accent"
+                : "bg-sunken text-fg-2"
             }`}
           >
             <Icon className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#0D2137] dark:text-white truncate">
+            <p className="text-sm font-semibold text-fg truncate">
               {item.label}
             </p>
-            <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+            <p className="text-caption text-fg-3 truncate">
               {item.subtitle}
             </p>
           </div>
         </div>
-        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+        <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
       </button>
     );
   };
@@ -432,8 +446,8 @@ export default function SettingsPage() {
         aria-busy="true"
         className="space-y-6 max-w-6xl animate-pulse"
       >
-        <div className="h-7 w-40 rounded-lg bg-slate-200/80" />
-        <div className="h-64 rounded-2xl bg-slate-100 border border-slate-200/60" />
+        <div className="h-7 w-40 rounded-control bg-sunken" />
+        <div className="h-64 rounded-container bg-sunken border border-line" />
       </div>
     );
   }
@@ -447,7 +461,7 @@ export default function SettingsPage() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-6 items-start">
-        {/* Left Pane: WhatsApp-style Library Banner + User Profile + Stacked Menu */}
+        {/* Left Pane: Stacked Library Identity + User Profile + Menu */}
         <div
           role="tablist"
           aria-label="Settings menu"
@@ -456,15 +470,15 @@ export default function SettingsPage() {
           {/* Hero: Library Banner Placeholder + Current User Profile Row */}
           <Section variant="bleed">
             {/* Library Banner Placeholder (No upload) */}
-            <div className="relative h-24 bg-gradient-to-br from-[#0D2137] via-[#133554] to-[#007A6E] px-4 pt-4 flex items-start justify-between">
+            <div className="relative h-24 bg-navy px-4 pt-4 flex items-start justify-between">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/15 text-[11px] font-mono font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-tag bg-white/15 text-overline font-mono font-semibold text-white">
                   {isPlatformAdmin ? "HQ" : tenantMeta?.receiptPrefix || receiptPrefix}
                 </span>
-                <p className="mt-1.5 text-sm font-bold text-white truncate">
+                <p className="mt-1.5 text-sm font-semibold text-white truncate">
                   {isPlatformAdmin ? "StudySpace Platform HQ" : tenantMeta?.name || libraryName}
                 </p>
-                <p className="text-[11px] text-teal-100/90 truncate">
+                <p className="text-overline text-white/75 truncate">
                   {isPlatformAdmin
                     ? "SaaS Operations"
                     : activeBranch
@@ -472,7 +486,7 @@ export default function SettingsPage() {
                     : "All Branches"}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white/80 shrink-0">
+              <div className="w-9 h-9 rounded-control bg-white/10 border border-white/15 flex items-center justify-center text-white/80 shrink-0">
                 <Building2 className="w-4 h-4" />
               </div>
             </div>
@@ -485,27 +499,27 @@ export default function SettingsPage() {
               onClick={() => openSection("profile")}
               className={`w-full min-h-[68px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                 activeSection === "profile"
-                  ? "lg:bg-[#E6F7F5]/60 dark:lg:bg-[#00A896]/15"
-                  : "hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50"
+                  ? "lg:bg-accent-soft"
+                  : "hover:bg-sunken"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   aria-hidden="true"
-                  className="w-11 h-11 rounded-full bg-[#E6F7F5] dark:bg-teal-950/60 text-[#007A6E] dark:text-teal-200 font-bold text-sm flex items-center justify-center shrink-0"
+                  className="w-11 h-11 rounded-full bg-sunken text-fg-2 font-semibold text-sm flex items-center justify-center shrink-0"
                 >
                   {userInitials}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#0D2137] dark:text-white truncate">
+                  <p className="text-sm font-semibold text-fg truncate">
                     {userName}
                   </p>
-                  <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+                  <p className="text-caption text-fg-3 truncate">
                     {roleLabel}
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
             </button>
           </Section>
 
@@ -532,38 +546,38 @@ export default function SettingsPage() {
           <Section variant="bleed">
             <Link
               href="/privacy"
-              className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50 transition-colors"
+              className="w-full min-h-[54px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-control bg-sunken text-fg-2 flex items-center justify-center shrink-0">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0D2137] dark:text-white">
+                  <p className="text-sm font-semibold text-fg">
                     Privacy Policy
                   </p>
-                  <p className="text-xs text-[#64748B] dark:text-slate-400">
+                  <p className="text-caption text-fg-3">
                     Data handling &amp; security practices
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
             </Link>
 
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full min-h-[54px] px-4 py-3 border-t border-[#F1F5F9] dark:border-slate-800 flex items-center justify-between gap-3 text-left hover:bg-red-50/70 dark:hover:bg-red-950/20 transition-colors cursor-pointer"
+              className="w-full min-h-[54px] px-4 py-3 border-t border-line flex items-center justify-between gap-3 text-left hover:bg-bad-tint/60 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-control bg-bad-tint text-bad flex items-center justify-center shrink-0">
                   <LogOut className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-red-600 dark:text-red-400">
+                  <p className="text-sm font-semibold text-bad">
                     Sign Out
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-caption text-fg-3">
                     End current session on this device
                   </p>
                 </div>
@@ -579,16 +593,16 @@ export default function SettingsPage() {
           }`}
         >
           {/* Mobile Back Bar */}
-          <div className="lg:hidden flex items-center gap-2 pb-2 border-b border-[#E2E8F0] dark:border-slate-800">
+          <div className="lg:hidden flex items-center gap-2 pb-2 border-b border-line">
             <button
               type="button"
               onClick={() => setMobileDetailOpen(false)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-2 -ml-2 rounded-xl text-sm font-semibold text-[#00A896] cursor-pointer"
+              className="min-h-11 inline-flex items-center gap-1.5 px-2 -ml-2 rounded-control text-sm font-semibold text-accent cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Settings</span>
             </button>
-            <span className="text-sm font-bold text-[#0D2137] dark:text-white truncate">
+            <span className="text-sm font-semibold text-fg truncate">
               {sectionTitles[activeSection]}
             </span>
           </div>
@@ -597,21 +611,21 @@ export default function SettingsPage() {
 
           {activeSection === "preferences" && (
             <Section variant="card" className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#F1F5F9] dark:border-slate-800">
-                <Languages className="w-4 h-4 text-[#00A896]" />
-                <h2 className="text-sm font-bold text-[#0D2137] dark:text-white">
+              <div className="flex items-center gap-2 pb-2 border-b border-line">
+                <Languages className="w-4 h-4 text-accent" />
+                <h2 className="text-sm font-semibold text-fg">
                   Appearance &amp; Language
                 </h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <label className="block text-caption font-semibold text-fg-2">
                     Interface Language
                   </label>
                   <div
                     role="group"
                     aria-label="Language selector"
-                    className="inline-flex items-center rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-950 p-1 text-xs font-semibold"
+                    className="inline-flex items-center rounded-control border border-line bg-surface p-1 text-caption font-semibold"
                   >
                     {(
                       [
@@ -626,10 +640,10 @@ export default function SettingsPage() {
                         onClick={() => setLocale(lang.code)}
                         aria-pressed={locale === lang.code}
                         aria-label={`Switch language to ${lang.label}`}
-                        className={`min-h-[38px] px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-10 lg:min-h-9 px-3 py-1.5 rounded-tag transition-colors cursor-pointer ${
                           locale === lang.code
-                            ? "bg-[#00A896] text-white"
-                            : "text-[#64748B] hover:text-[#0D2137] dark:hover:text-white"
+                            ? "bg-chip-active text-chip-active-fg"
+                            : "text-fg-2 hover:text-fg"
                         }`}
                       >
                         {lang.label}
@@ -639,13 +653,13 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <label className="block text-caption font-semibold text-fg-2">
                     Theme
                   </label>
                   <div
                     role="group"
                     aria-label="Theme selector"
-                    className="inline-flex items-center rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-950 p-1 text-xs font-semibold"
+                    className="inline-flex items-center rounded-control border border-line bg-surface p-1 text-caption font-semibold"
                   >
                     {(
                       [
@@ -667,10 +681,10 @@ export default function SettingsPage() {
                           onClick={() => setTheme(opt.value)}
                           aria-pressed={active}
                           aria-label={`Switch to ${opt.label} theme`}
-                          className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                          className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-tag transition-colors cursor-pointer ${
                             active
-                              ? "bg-[#00A896] text-white"
-                              : "text-[#64748B] hover:text-[#0D2137] dark:hover:text-white"
+                              ? "bg-chip-active text-chip-active-fg"
+                              : "text-fg-2 hover:text-fg"
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -686,10 +700,10 @@ export default function SettingsPage() {
 
           {activeSection === "library" && (
             <Section variant="card" className="space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9] dark:border-slate-800">
-                <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-                  <Building2 className="w-4 h-4 text-[#00A896]" />
-                  <h2 className="font-bold text-sm">Library Identity &amp; Multi-Tenant Scope</h2>
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+                <div className="flex items-center gap-2 text-fg">
+                  <Building2 className="w-4 h-4 text-accent" />
+                  <h2 className="font-semibold text-sm">Library Identity &amp; Multi-Tenant Scope</h2>
                 </div>
                 {canModifySettings && (
                   <Button
@@ -702,53 +716,54 @@ export default function SettingsPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-caption">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Library Name
                   </label>
                   <input
                     type="text"
                     value={libraryName}
                     onChange={(e) => setLibraryName(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Receipt Number Prefix
                   </label>
                   <input
                     type="text"
                     value={receiptPrefix}
                     onChange={(e) => setReceiptPrefix(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Physical Address
                   </label>
                   <input
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Helpdesk Phone
                   </label>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Expired Pass Renewal Start
                   </label>
                   <SelectDropdown
@@ -763,7 +778,7 @@ export default function SettingsPage() {
                   </SelectDropdown>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Seat Rule During Pause
                   </label>
                   <SelectDropdown
@@ -778,32 +793,32 @@ export default function SettingsPage() {
                   </SelectDropdown>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Operational Timezone
                   </label>
                   <input
                     type="text"
                     value={timezone}
                     readOnly
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 font-mono tabular-nums text-base sm:text-xs"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-sunken text-fg-3 tabular-nums text-base lg:text-sm"
                   />
                 </div>
               </div>
 
               {/* Dashboard Focus Rules & Thresholds */}
-              <div className="pt-4 border-t border-[#E2E8F0] dark:border-slate-800 space-y-4">
+              <div className="pt-4 border-t border-line space-y-4">
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D2137] dark:text-slate-200">
+                  <h3 className="text-overline font-semibold uppercase tracking-wider text-fg-2">
                     Dashboard Focus Rules &amp; Thresholds
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-caption text-fg-3 mt-0.5">
                     Control time-of-day cutoff, reminder windows, and which focus recommendations appear on Home.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-caption">
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block font-semibold text-fg-2 mb-1">
                       Daily Closing Cutoff (IST)
                     </label>
                     <input
@@ -811,11 +826,11 @@ export default function SettingsPage() {
                       value={dailyClosingCutoffTime}
                       disabled={!canModifySettings}
                       onChange={(e) => setDailyClosingCutoffTime(e.target.value)}
-                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs"
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block font-semibold text-fg-2 mb-1">
                       Expiring Window (days)
                     </label>
                     <input
@@ -831,11 +846,11 @@ export default function SettingsPage() {
                           expiringWindowDays: Math.max(1, Number(e.target.value) || 7),
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs"
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block font-semibold text-fg-2 mb-1">
                       Low Occupancy Alert (%)
                     </label>
                     <input
@@ -854,12 +869,12 @@ export default function SettingsPage() {
                           ),
                         }))
                       }
-                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums text-base sm:text-xs"
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-caption">
                   {(
                     [
                       ["collect_dues", "Collect overdue & pending fees"],
@@ -870,15 +885,18 @@ export default function SettingsPage() {
                       ["ended_not_renewed", "Ended without renewal (30d)"],
                       ["quiet_students", "Quiet students (no visits)"],
                       ["low_occupancy_shift", "Low shift occupancy alert"],
+                      ["lead_followups_due", "Lead follow-ups due today"],
+                      ["leads_new_uncontacted", "New enquiries waiting callback"],
+                      ["leads_going_cold", "Open leads going cold"],
                     ] as Array<[FocusRuleId, string]>
                   ).map(([ruleId, label]) => {
                     const enabled = focusRulesConfig.enabledRules?.[ruleId] !== false;
                     return (
                       <label
                         key={ruleId}
-                        className="min-h-[44px] px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-2 cursor-pointer hover:bg-[#F8FAFC] dark:hover:bg-slate-900"
+                        className="min-h-11 px-3 py-2 rounded-control border border-line flex items-center justify-between gap-2 cursor-pointer hover:bg-sunken transition-colors"
                       >
-                        <span className="font-medium text-[#0D2137] dark:text-slate-200">
+                        <span className="font-medium text-fg">
                           {label}
                         </span>
                         <input
@@ -894,7 +912,7 @@ export default function SettingsPage() {
                               },
                             }))
                           }
-                          className="w-4 h-4 accent-[#00A896] cursor-pointer"
+                          className="w-4 h-4 accent-accent cursor-pointer"
                         />
                       </label>
                     );
@@ -902,8 +920,8 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Branch Holidays Calendar (SET-05) */}
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
-                  <div className="font-semibold text-[#0D2137] dark:text-white">
+                <div className="pt-4 border-t border-line space-y-2.5 text-caption">
+                  <div className="font-semibold text-fg">
                     Library Holidays Calendar
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -912,7 +930,7 @@ export default function SettingsPage() {
                       value={holidayDate}
                       disabled={!canModifySettings}
                       onChange={(e) => setHolidayDate(e.target.value)}
-                      className="min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                      className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                     />
                     <input
                       type="text"
@@ -920,7 +938,7 @@ export default function SettingsPage() {
                       value={holidayName}
                       disabled={!canModifySettings}
                       onChange={(e) => setHolidayName(e.target.value)}
-                      className="flex-1 min-w-[160px] min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs"
+                      className="flex-1 min-w-[160px] min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                     />
                     <Button
                       type="button"
@@ -946,9 +964,9 @@ export default function SettingsPage() {
                       {(focusRulesConfig.holidays ?? []).map((h) => (
                         <span
                           key={h.date}
-                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-mono"
+                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-tag bg-sunken text-fg-2 tabular-nums"
                         >
-                          <span>{h.date} - {h.name}</span>
+                          <span>{h.date} — {h.name}</span>
                           {canModifySettings && (
                             <button
                               type="button"
@@ -959,7 +977,7 @@ export default function SettingsPage() {
                                   holidays: (prev.holidays ?? []).filter((x) => x.date !== h.date),
                                 }))
                               }
-                              className="text-red-600 font-bold cursor-pointer"
+                              className="text-bad font-bold cursor-pointer"
                             >
                               ×
                             </button>
@@ -998,10 +1016,10 @@ export default function SettingsPage() {
           {activeSection === "plans" && (
             <div className="space-y-6">
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 text-[#0D2137] dark:text-white">
+                <div className="flex items-center justify-between gap-2 text-fg">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-[#00A896]" />
-                    <h2 className="font-bold text-sm">Shift Schedules &amp; Slot Definitions</h2>
+                    <Clock className="w-4 h-4 text-accent" />
+                    <h2 className="font-semibold text-sm">Shift Schedules &amp; Slot Definitions</h2>
                   </div>
                   {canModifySettings && (
                     <Button
@@ -1026,10 +1044,10 @@ export default function SettingsPage() {
                 {shiftFormOpen && canModifySettings && (
                   <form
                     onSubmit={handleSaveShift}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs items-end"
+                    className="bg-surface rounded-container border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-caption items-end"
                   >
                     <div className="sm:col-span-2">
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Shift Name
                       </label>
                       <input
@@ -1038,11 +1056,11 @@ export default function SettingsPage() {
                         placeholder="e.g. Early Morning"
                         value={shiftName}
                         onChange={(e) => setShiftName(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Code
                       </label>
                       <input
@@ -1051,11 +1069,11 @@ export default function SettingsPage() {
                         placeholder="MRN"
                         value={shiftCode}
                         onChange={(e) => setShiftCode(e.target.value.toUpperCase())}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Start
                       </label>
                       <input
@@ -1063,11 +1081,11 @@ export default function SettingsPage() {
                         required
                         value={shiftStartTime}
                         onChange={(e) => setShiftStartTime(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         End
                       </label>
                       <input
@@ -1075,16 +1093,16 @@ export default function SettingsPage() {
                         required
                         value={shiftEndTime}
                         onChange={(e) => setShiftEndTime(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-fg-2 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={shiftCrossesMidnight}
                           onChange={(e) => setShiftCrossesMidnight(e.target.checked)}
-                          className="accent-[#00A896]"
+                          className="accent-accent"
                         />
                         <span>Overnight</span>
                       </label>
@@ -1096,15 +1114,15 @@ export default function SettingsPage() {
                 )}
 
                 <Section variant="bleed">
-                  <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
+                  <div className="lg:hidden divide-y divide-line px-4">
                     {shifts.map((sh) => (
                       <div key={sh.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="font-semibold text-sm text-[#0D2137] dark:text-white truncate">
+                          <div className="font-semibold text-sm text-fg truncate">
                             {sh.name}{" "}
-                            <span className="font-mono text-xs text-slate-500">({sh.code})</span>
+                            <span className="font-mono text-caption text-fg-3">({sh.code})</span>
                           </div>
-                          <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-0.5">
+                          <div className="text-caption tabular-nums text-fg-2 mt-0.5">
                             {sh.startTime} - {sh.endTime}
                             {sh.crossesMidnight ? " | Overnight" : ""}
                           </div>
@@ -1115,36 +1133,36 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="hidden lg:block overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="bg-[#F8FAFC] dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] uppercase tracking-wider">
-                          <th className="py-3 px-4">Shift Name</th>
-                          <th className="py-3 px-4">Code</th>
-                          <th className="py-3 px-4">Operating Window</th>
-                          <th className="py-3 px-4">Midnight Crossing</th>
-                          <th className="py-3 px-4">Status</th>
+                    <table className="w-full text-left text-caption">
+                      <thead className="sticky top-0 z-10 bg-page">
+                        <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+                          <th className="py-2 px-4">Shift Name</th>
+                          <th className="py-2 px-4">Code</th>
+                          <th className="py-2 px-4">Operating Window</th>
+                          <th className="py-2 px-4">Midnight Crossing</th>
+                          <th className="py-2 px-4">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody className="divide-y divide-line">
                         {shifts.map((sh) => (
-                          <tr key={sh.id}>
-                            <td className="py-3 px-4 font-semibold text-[#0D2137] dark:text-white">
+                          <tr key={sh.id} className="h-[52px] hover:bg-sunken transition-colors">
+                            <td className="py-2 px-4 font-semibold text-fg">
                               {sh.name}
                             </td>
-                            <td className="py-3 px-4 font-mono text-slate-500">{sh.code}</td>
-                            <td className="py-3 px-4 font-mono text-slate-700 dark:text-slate-300">
+                            <td className="py-2 px-4 font-mono text-fg-3">{sh.code}</td>
+                            <td className="py-2 px-4 tabular-nums text-fg-2">
                               {sh.startTime} – {sh.endTime}
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-2 px-4">
                               {sh.crossesMidnight ? (
-                                <span className="text-amber-600 font-semibold text-[11px]">
+                                <span className="text-warn font-semibold text-overline tabular-nums">
                                   Yes (22:00 – 06:00)
                                 </span>
                               ) : (
-                                <span className="text-slate-400 text-[11px]">No</span>
+                                <span className="text-fg-3 text-overline">No</span>
                               )}
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-2 px-4">
                               <Badge variant="active">Active</Badge>
                             </td>
                           </tr>
@@ -1156,18 +1174,18 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-                  <Receipt className="w-4 h-4 text-[#00A896]" />
-                  <h2 className="font-bold text-sm">Membership Plans &amp; Pricing</h2>
+                <div className="flex items-center gap-2 text-fg">
+                  <Receipt className="w-4 h-4 text-accent" />
+                  <h2 className="font-semibold text-sm">Membership Plans &amp; Pricing</h2>
                 </div>
 
                 {canManagePlans && (
                   <form
                     onSubmit={handleAddPlan}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs items-end"
+                    className="bg-surface rounded-container border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-caption items-end"
                   >
                     <div className="sm:col-span-2">
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Plan Name
                       </label>
                       <input
@@ -1176,49 +1194,52 @@ export default function SettingsPage() {
                         placeholder="e.g. Monthly Morning"
                         value={newPlanName}
                         onChange={(e) => setNewPlanName(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Days
                       </label>
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={1}
                         required
                         value={newPlanDays}
                         onChange={(e) => setNewPlanDays(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Price (₹)
                       </label>
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         required
                         value={newPlanPrice}
                         onChange={(e) => setNewPlanPrice(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Max Pause (d)
                       </label>
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         value={newPlanMaxPause}
                         onChange={(e) => setNewPlanMaxPause(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Shift Scope
                       </label>
                       <SelectDropdown
@@ -1231,7 +1252,7 @@ export default function SettingsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Seat Type
                       </label>
                       <SelectDropdown
@@ -1244,7 +1265,7 @@ export default function SettingsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Billing Mode
                       </label>
                       <SelectDropdown
@@ -1257,7 +1278,7 @@ export default function SettingsPage() {
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block font-semibold text-fg-2 mb-1">
                         Rounding (BR-11)
                       </label>
                       <SelectDropdown
@@ -1276,7 +1297,7 @@ export default function SettingsPage() {
                     </div>
                     {branches.length > 1 && (
                       <div>
-                        <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        <label className="block font-semibold text-fg-2 mb-1">
                           Branch Scope
                         </label>
                         <SelectDropdown
@@ -1290,12 +1311,12 @@ export default function SettingsPage() {
                       </div>
                     )}
                     {newPlanBillingMode === "CALENDAR_MONTH" && (
-                      <label className="flex items-center gap-2 min-h-[44px] px-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <label className="flex items-center gap-2 min-h-11 px-2 text-fg-2 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={newPlanProRata}
                           onChange={(e) => setNewPlanProRata(e.target.checked)}
-                          className="accent-[#00A896]"
+                          className="accent-accent"
                         />
                         <span>Pro-rata 1st month</span>
                       </label>
@@ -1313,19 +1334,19 @@ export default function SettingsPage() {
                 )}
 
                 <Section variant="bleed">
-                  <div className="lg:hidden divide-y divide-[#F1F5F9] dark:divide-slate-800 px-4">
+                  <div className="lg:hidden divide-y divide-line px-4">
                     {plans.map((pl) => (
                       <div key={pl.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="font-semibold text-sm text-[#0D2137] dark:text-white truncate">
+                          <div className="font-semibold text-sm text-fg truncate">
                             {pl.name}
                           </div>
-                          <div className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
+                          <div className="text-caption tabular-nums text-fg-3 mt-0.5">
                             {pl.durationDays} Days
                           </div>
                         </div>
                         <div className="text-right shrink-0 space-y-1">
-                          <div className="font-bold font-mono tabular-nums text-sm text-[#0D2137] dark:text-white">
+                          <div className="font-semibold tabular-nums text-sm text-fg">
                             {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
                           </div>
                           {pl.popular && <Badge variant="available">Popular</Badge>}
@@ -1335,32 +1356,32 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="hidden lg:block overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="bg-[#F8FAFC] dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 text-[11px] uppercase tracking-wider">
-                          <th className="py-3 px-4">Plan Name</th>
-                          <th className="py-3 px-4">Duration (Days)</th>
-                          <th className="py-3 px-4">Base Fee</th>
-                          <th className="py-3 px-4">Popular Tag</th>
+                    <table className="w-full text-left text-caption">
+                      <thead className="sticky top-0 z-10 bg-page">
+                        <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
+                          <th className="py-2 px-4">Plan Name</th>
+                          <th className="py-2 px-4">Duration (Days)</th>
+                          <th className="py-2 px-4">Base Fee</th>
+                          <th className="py-2 px-4">Popular Tag</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody className="divide-y divide-line">
                         {plans.map((pl) => (
-                          <tr key={pl.id}>
-                            <td className="py-3 px-4 font-semibold text-[#0D2137] dark:text-white">
+                          <tr key={pl.id} className="h-[52px] hover:bg-sunken transition-colors">
+                            <td className="py-2 px-4 font-semibold text-fg">
                               {pl.name}
                             </td>
-                            <td className="py-3 px-4 text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                            <td className="py-2 px-4 text-fg-2 tabular-nums">
                               {pl.durationDays} Days
                             </td>
-                            <td className="py-3 px-4 font-bold font-mono tabular-nums text-[#0D2137] dark:text-white">
+                            <td className="py-2 px-4 font-semibold tabular-nums text-fg">
                               {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-2 px-4">
                               {pl.popular ? (
                                 <Badge variant="available">Popular</Badge>
                               ) : (
-                                <span className="text-slate-400">-</span>
+                                <span className="text-fg-3">-</span>
                               )}
                             </td>
                           </tr>
@@ -1371,6 +1392,10 @@ export default function SettingsPage() {
                 </Section>
               </div>
             </div>
+          )}
+
+          {activeSection === "leads" && (
+            <LeadsSetupCard canConfigure={canSetupLeads} showToast={showToast} />
           )}
         </div>
       </div>

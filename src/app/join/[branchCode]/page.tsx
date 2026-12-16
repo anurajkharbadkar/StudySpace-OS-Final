@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { BookOpen, CheckCircle2, MapPin, Clock } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import type { MembershipPlan, Shift } from "@/types";
 
@@ -120,21 +121,21 @@ export default function PublicBranchJoinPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] p-4 max-w-xl mx-auto">
-        <div className="h-40 rounded-2xl bg-slate-200 animate-pulse" />
+      <div className="min-h-screen bg-page p-4 max-w-xl mx-auto">
+        <div className="h-40 rounded-container bg-sunken animate-pulse" />
       </div>
     );
   }
 
   if (loadError || !info) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] p-4 flex items-center justify-center">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 max-w-md w-full text-center space-y-3">
-          <p className="text-sm font-bold text-[#0D2137]">Branch Not Found</p>
-          <p className="text-xs text-slate-600">{loadError}</p>
+      <div className="min-h-screen bg-page p-4 flex items-center justify-center">
+        <div className="bg-surface rounded-container border border-line p-6 max-w-md w-full text-center space-y-3">
+          <p className="text-section font-semibold text-fg">Branch Not Found</p>
+          <p className="text-secondary text-fg-2">{loadError}</p>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center px-4 rounded-xl bg-[#00A896] text-white text-xs font-semibold"
+            className={buttonClasses({ variant: "primary", size: "lg" })}
           >
             Back Home
           </Link>
@@ -144,115 +145,116 @@ export default function PublicBranchJoinPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] py-6 px-4">
+    <div className="min-h-screen bg-page py-6 px-4">
       <div className="max-w-xl mx-auto space-y-5">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-2">
+        <div className="bg-surface rounded-container border border-line p-5 space-y-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#00A896] text-white flex items-center justify-center">
+            <div className="w-9 h-9 rounded-control bg-brand text-white flex items-center justify-center">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-[#0D2137]">{info.libraryName}</h1>
-              <p className="text-xs font-medium text-[#008F80]">{info.branch.name}</p>
+              <h1 className="text-section font-semibold text-fg">{info.libraryName}</h1>
+              <p className="text-secondary font-medium text-accent">{info.branch.name}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3 text-xs text-slate-600 pt-1">
+          <div className="flex flex-wrap gap-3 text-secondary text-fg-2 pt-1">
             {info.branch.address && (
               <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                <MapPin className="w-3.5 h-3.5 text-fg-3" />
                 {info.branch.address}
               </span>
             )}
             {info.branch.openingHours && (
-              <span className="inline-flex items-center gap-1 font-mono">
-                <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-fg-3" />
                 {info.branch.openingHours}
               </span>
             )}
           </div>
-          <p className="text-xs font-mono text-emerald-700 font-semibold">
+          <p className="text-secondary tabular-nums text-ok font-semibold">
             {info.branch.availableSeats} of {info.branch.totalSeats} seats currently open
           </p>
         </div>
 
         {submittedCode ? (
-          <div className="bg-white rounded-2xl border border-emerald-200 p-6 text-center space-y-3">
-            <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-            <h2 className="text-base font-bold text-[#0D2137]">Registration Submitted</h2>
-            <p className="text-xs text-slate-600">
+          <div className="bg-surface rounded-container border border-ok/30 p-6 text-center space-y-3">
+            <CheckCircle2 className="w-10 h-10 text-ok mx-auto" />
+            <h2 className="text-section font-semibold text-fg">Registration Submitted</h2>
+            <p className="text-secondary text-fg-2">
               Your provisional Student Code is{" "}
-              <strong className="font-mono text-[#0D2137]">{submittedCode}</strong>. Please visit the
+              <strong className="font-mono text-fg">{submittedCode}</strong>. Please visit the
               reception desk to select your seat and complete fee payment.
             </p>
             <Link
               href="/student/login"
-              className="inline-flex min-h-[44px] items-center px-5 rounded-xl bg-[#00A896] text-white text-xs font-semibold"
+              className={buttonClasses({ variant: "primary", size: "lg" })}
             >
               Open Student Portal
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 text-xs">
-            <h2 className="text-sm font-bold text-[#0D2137]">Self-Registration Form</h2>
+          <form onSubmit={handleSubmit} className="bg-surface rounded-container border border-line p-5 space-y-4 text-secondary">
+            <h2 className="text-section font-semibold text-fg">Self-Registration Form</h2>
 
             {submitError && (
-              <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700">
+              <div role="alert" className="p-3 rounded-container bg-bad-tint border border-bad/30 text-bad">
                 {submitError}
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Full Name *</label>
+                <label className="block font-semibold text-fg mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mobile (10 digits) *</label>
+                <label className="block font-semibold text-fg mb-1">Mobile (10 digits) *</label>
                 <input
                   type="tel"
                   inputMode="numeric"
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Email</label>
+                <label className="block font-semibold text-fg mb-1">Email</label>
                 <input
                   type="email"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Exam / Goal</label>
+                <label className="block font-semibold text-fg mb-1">Exam / Goal</label>
                 <input
                   type="text"
                   placeholder="UPSC / CA / NEET"
                   value={examTarget}
                   onChange={(e) => setExamTarget(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Date of Birth</label>
+                <label className="block font-semibold text-fg mb-1">Date of Birth</label>
                 <input
                   type="date"
                   value={dateOfBirth}
                   onChange={(e) => setDateOfBirth(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Preferred Plan</label>
+                <label className="block font-semibold text-fg mb-1">Preferred Plan</label>
                 <SelectDropdown
                   className="w-full"
                   value={planId}
@@ -264,7 +266,7 @@ export default function PublicBranchJoinPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-semibold text-slate-700 mb-1">Preferred Shift</label>
+                <label className="block font-semibold text-fg mb-1">Preferred Shift</label>
                 <SelectDropdown
                   className="w-full"
                   value={shiftId}
@@ -278,8 +280,8 @@ export default function PublicBranchJoinPage() {
             </div>
 
             {isMinor && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
-                <p className="font-bold text-amber-900">Guardian Consent Required (Under 18)</p>
+              <div className="p-3.5 rounded-container bg-warn-tint border border-warn/30 space-y-2.5">
+                <p className="font-semibold text-warn">Guardian Consent Required (Under 18)</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
                     type="text"
@@ -287,7 +289,7 @@ export default function PublicBranchJoinPage() {
                     placeholder="Guardian Full Name"
                     value={guardianName}
                     onChange={(e) => setGuardianName(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-amber-300 bg-white text-base sm:text-xs"
+                    className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-warn/40 bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
                   />
                   <input
                     type="tel"
@@ -296,15 +298,15 @@ export default function PublicBranchJoinPage() {
                     placeholder="Guardian Mobile"
                     value={guardianPhone}
                     onChange={(e) => setGuardianPhone(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-amber-300 bg-white font-mono text-base sm:text-xs"
+                    className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-warn/40 bg-surface text-fg tabular-nums text-base lg:text-sm outline-none focus:border-accent"
                   />
                 </div>
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex items-center gap-2 cursor-pointer text-warn">
                   <input
                     type="checkbox"
                     checked={guardianConsent}
                     onChange={(e) => setGuardianConsent(e.target.checked)}
-                    className="w-4 h-4 accent-[#00A896]"
+                    className="w-4 h-4 accent-accent"
                   />
                   <span>Guardian consents to admission and DPDP privacy terms</span>
                 </label>
@@ -316,24 +318,26 @@ export default function PublicBranchJoinPage() {
                 type="checkbox"
                 checked={privacyAccepted}
                 onChange={(e) => setPrivacyAccepted(e.target.checked)}
-                className="w-4 h-4 mt-0.5 accent-[#00A896]"
+                className="w-4 h-4 mt-0.5 accent-accent"
               />
-              <span className="text-slate-700">
+              <span className="text-fg-2">
                 I accept the library rules and{" "}
-                <Link href="/privacy" className="text-[#008F80] underline">
+                <Link href="/privacy" className="text-accent underline">
                   DPDP Privacy Notice
                 </Link>
                 .
               </span>
             </label>
 
-            <button
+            <Button
               type="submit"
-              disabled={submitting}
-              className="w-full min-h-[44px] rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-50 text-white font-semibold cursor-pointer"
+              variant="primary"
+              size="lg"
+              loading={submitting}
+              className="w-full justify-center"
             >
               {submitting ? "Submitting..." : "Submit Self-Registration"}
-            </button>
+            </Button>
           </form>
         )}
       </div>

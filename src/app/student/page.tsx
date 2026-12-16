@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import type { AttendanceRecord, PaymentTransaction } from "@/types";
 
@@ -198,26 +199,27 @@ export default function StudentPortalPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] p-4 max-w-2xl mx-auto space-y-4">
-        <div className="h-32 rounded-2xl bg-slate-200 animate-pulse" />
-        <div className="h-48 rounded-2xl bg-slate-200 animate-pulse" />
+      <div className="min-h-screen bg-page p-4 max-w-2xl mx-auto space-y-4">
+        <div className="h-32 rounded-container bg-sunken animate-pulse" />
+        <div className="h-48 rounded-container bg-sunken animate-pulse" />
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] p-4 flex items-center justify-center">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 max-w-md w-full space-y-3 text-center">
-          <p className="text-sm font-bold text-[#0D2137]">Unable to load Student Portal</p>
-          <p className="text-xs text-slate-600">{error || "Please sign in again."}</p>
-          <button
+      <div className="min-h-screen bg-page p-4 flex items-center justify-center">
+        <div className="bg-surface rounded-container border border-line p-6 max-w-md w-full space-y-3 text-center">
+          <p className="text-section font-semibold text-fg">Unable to load Student Portal</p>
+          <p className="text-secondary text-fg-2">{error || "Please sign in again."}</p>
+          <Button
             type="button"
+            variant="primary"
+            size="lg"
             onClick={() => router.replace("/student/login")}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] text-white text-xs font-semibold cursor-pointer"
           >
             Go to Student Login
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -227,91 +229,92 @@ export default function StudentPortalPage() {
   const duePaise = mem?.balanceDuePaise ?? rupeesToPaise(mem?.balanceDue || 0);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-12">
-      <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-20">
+    <div className="min-h-screen bg-page pb-12">
+      <header className="bg-surface border-b border-line sticky top-0 z-20">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-sm font-bold text-[#0D2137] truncate">{data.library.name}</h1>
-            <p className="text-[11px] text-[#64748B] truncate">{data.library.branchName}</p>
+            <h1 className="text-section font-semibold text-fg truncate">{data.library.name}</h1>
+            <p className="text-overline text-fg-2 truncate">{data.library.branchName}</p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="md"
             onClick={() => void handleLogout()}
-            className="min-h-[44px] px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Sign Out</span>
-          </button>
+          </Button>
         </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
         {error && (
-          <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+          <div role="alert" className="p-3 rounded-container bg-bad-tint border border-bad/30 text-secondary text-bad font-medium">
             {error}
           </div>
         )}
         {statusMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium flex items-center gap-2">
+          <div className="p-3 rounded-container bg-ok-tint border border-ok/30 text-secondary text-ok font-medium flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusMsg}</span>
           </div>
         )}
 
         {/* Digital ID Card */}
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 flex flex-col sm:flex-row items-center justify-between gap-5">
+        <section className="bg-surface rounded-container border border-line p-5 flex flex-col sm:flex-row items-center justify-between gap-5">
           <div className="space-y-2 text-center sm:text-left">
             <div className="flex items-center justify-center sm:justify-start gap-2">
-              <span className="font-mono text-xs font-bold text-[#008F80] bg-[#E6F7F5] px-2.5 py-0.5 rounded-full">
+              <span className="font-mono text-overline font-semibold text-accent bg-accent-soft px-2.5 h-5.5 inline-flex items-center rounded-pill">
                 {data.student.studentCode}
               </span>
-              <Badge variant={data.student.status === "ACTIVE" ? "active" : "expiring"}>
+              <Badge variant={data.student.status === "ACTIVE" ? "active" : "expiring"} appearance="pill">
                 {data.student.status}
               </Badge>
             </div>
-            <h2 className="text-lg font-bold text-[#0D2137]">{data.student.fullName}</h2>
-            <p className="text-xs text-[#64748B] font-mono">Phone: {data.student.maskedPhone}</p>
+            <h2 className="text-page-title font-semibold text-fg">{data.student.fullName}</h2>
+            <p className="text-secondary text-fg-2 tabular-nums">Phone: {data.student.maskedPhone}</p>
             {mem ? (
-              <div className="text-xs text-slate-700 space-y-0.5 pt-1">
+              <div className="text-secondary text-fg-2 space-y-0.5 pt-1">
                 <div>
-                  Seat <strong className="font-mono">{mem.seatCode}</strong> ({mem.shiftName})
+                  Seat <strong className="font-mono text-fg">{mem.seatCode}</strong> ({mem.shiftName})
                 </div>
-                <div className="font-mono text-[11px] text-slate-500">
+                <div className="tabular-nums text-overline text-fg-3">
                   {mem.planName} ({mem.startDate} to {mem.endDate})
                 </div>
                 {duePaise > 0 && (
-                  <div className="text-red-700 font-semibold font-mono">
+                  <div className="text-bad font-semibold tabular-nums">
                     Balance Due: {formatPaise(duePaise)}
                   </div>
                 )}
               </div>
             ) : (
-              <p className="text-xs text-amber-700 font-medium">No active seat pass</p>
+              <p className="text-secondary text-warn font-medium">No active seat pass</p>
             )}
           </div>
 
-          <div className="p-3 rounded-xl border border-slate-200 bg-white shrink-0 flex flex-col items-center gap-1.5">
+          <div className="p-3 rounded-container border border-line bg-white shrink-0 flex flex-col items-center gap-1.5">
             {data.dailyQrSvg ? (
               <div
-                className="w-[136px] h-[136px] flex items-center justify-center"
+                className="w-34 h-34 flex items-center justify-center"
                 dangerouslySetInnerHTML={{ __html: data.dailyQrSvg }}
               />
             ) : (
-              <QrCode className="w-24 h-24 text-[#0D2137]" />
+              <QrCode className="w-24 h-24 text-navy" />
             )}
-            <span className="text-[11px] font-mono text-slate-500">Daily Gate Pass</span>
+            <span className="text-overline font-medium text-fg-3">Daily Gate Pass</span>
           </div>
         </section>
 
         {/* Self QR Check-In / Check-Out */}
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+        <section className="bg-surface rounded-container border border-line p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#0D2137] flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-[#00A896]" />
+            <h3 className="text-section font-semibold text-fg flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-brand" />
               <span>Desk / Gate QR Attendance</span>
             </h3>
             {data.activeSession && (
-              <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+              <span className="text-overline tabular-nums text-ok bg-ok-tint px-2.5 h-5.5 inline-flex items-center rounded-pill">
                 Checked in at {data.activeSession.checkInTime}
               </span>
             )}
@@ -322,41 +325,43 @@ export default function StudentPortalPage() {
               placeholder="Optional branch QR code (leave blank to tap)"
               value={qrInput}
               onChange={(e) => setQrInput(e.target.value)}
-              className="flex-1 min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              className="flex-1 min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base sm:text-sm outline-none focus:border-accent"
             />
-            <button
+            <Button
               type="submit"
-              disabled={busy}
-              className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer shrink-0"
+              variant="primary"
+              size="lg"
+              loading={busy}
+              className="shrink-0"
             >
               {data.activeSession ? "Check Out Now" : "Check In Now"}
-            </button>
+            </Button>
           </form>
         </section>
 
         {/* Receipts & Payments */}
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-[#00A896]" />
-            <h3 className="text-sm font-bold text-[#0D2137]">Payment Receipts</h3>
+        <section className="bg-surface rounded-container border border-line overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-line flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-brand" />
+            <h3 className="text-section font-semibold text-fg">Payment Receipts</h3>
           </div>
           {data.payments.length === 0 ? (
-            <p className="p-5 text-xs text-slate-500">No payments recorded yet.</p>
+            <p className="p-5 text-secondary text-fg-3">No payments recorded yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line">
               {data.payments.map((p) => (
-                <div key={p.id} className="px-5 py-3 flex items-center justify-between gap-3 text-xs">
+                <div key={p.id} className="px-5 py-3 flex items-center justify-between gap-3 text-secondary">
                   <div className="min-w-0">
-                    <div className="font-mono font-bold text-[#0D2137]">{p.receiptNo}</div>
-                    <div className="text-slate-500 truncate">
+                    <div className="font-mono font-semibold text-fg">{p.receiptNo}</div>
+                    <div className="text-fg-2 truncate">
                       {p.planName} ({p.method})
                     </div>
                   </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="font-bold text-[#0D2137]">
+                  <div className="text-right tabular-nums shrink-0">
+                    <div className="font-semibold text-fg">
                       {formatPaise(p.amountPaise ?? rupeesToPaise(p.amount))}
                     </div>
-                    <div className="text-[11px] text-slate-500">{p.date.slice(0, 10)}</div>
+                    <div className="text-overline text-fg-3">{p.date.slice(0, 10)}</div>
                   </div>
                 </div>
               ))}
@@ -365,22 +370,22 @@ export default function StudentPortalPage() {
         </section>
 
         {/* Recent Attendance */}
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#00A896]" />
-            <h3 className="text-sm font-bold text-[#0D2137]">Recent Attendance</h3>
+        <section className="bg-surface rounded-container border border-line overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-line flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-brand" />
+            <h3 className="text-section font-semibold text-fg">Recent Attendance</h3>
           </div>
           {data.attendance.length === 0 ? (
-            <p className="p-5 text-xs text-slate-500">No attendance logs yet.</p>
+            <p className="p-5 text-secondary text-fg-3">No attendance logs yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line">
               {data.attendance.slice(0, 10).map((a) => (
-                <div key={a.id} className="px-5 py-2.5 flex items-center justify-between text-xs">
+                <div key={a.id} className="px-5 py-2.5 flex items-center justify-between text-secondary">
                   <div>
-                    <span className="font-semibold text-[#0D2137]">{a.type}</span>
-                    <span className="text-slate-500 ml-2 font-mono">{a.seatCode}</span>
+                    <span className="font-semibold text-fg">{a.type}</span>
+                    <span className="text-fg-2 ml-2 font-mono">{a.seatCode}</span>
                   </div>
-                  <span className="font-mono text-slate-600 tabular-nums">
+                  <span className="text-fg-2 tabular-nums">
                     {a.date} {a.timestamp}
                   </span>
                 </div>
@@ -391,98 +396,103 @@ export default function StudentPortalPage() {
 
         {/* Request Pass Pause */}
         {mem && (
-          <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-            <h3 className="text-sm font-bold text-[#0D2137] flex items-center gap-2">
-              <PauseCircle className="w-4 h-4 text-amber-600" />
+          <section className="bg-surface rounded-container border border-line p-5 space-y-3">
+            <h3 className="text-section font-semibold text-fg flex items-center gap-2">
+              <PauseCircle className="w-4 h-4 text-warn" />
               <span>Request Pass Pause</span>
             </h3>
-            <form onSubmit={handlePauseRequest} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs items-end">
+            <form onSubmit={handlePauseRequest} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-secondary items-end">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">From</label>
+                <label className="block font-semibold text-fg-2 mb-1">From</label>
                 <input
                   type="date"
                   required
                   value={pauseFrom}
                   onChange={(e) => setPauseFrom(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base sm:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">To</label>
+                <label className="block font-semibold text-fg-2 mb-1">To</label>
                 <input
                   type="date"
                   required
                   value={pauseTo}
                   onChange={(e) => setPauseTo(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base sm:text-sm outline-none focus:border-accent"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Reason</label>
+                <label className="block font-semibold text-fg-2 mb-1">Reason</label>
                 <input
                   type="text"
                   placeholder="Exam / travel"
                   value={pauseReason}
                   onChange={(e) => setPauseReason(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm outline-none focus:border-accent"
                 />
               </div>
-              <button
+              <Button
                 type="submit"
+                variant="secondary"
+                size="lg"
                 disabled={busy}
-                className="min-h-[44px] px-4 rounded-xl border border-[#00A896] text-[#008F80] font-semibold hover:bg-[#E6F7F5] cursor-pointer"
+                className="border-accent text-accent hover:bg-accent-soft"
               >
                 Submit Request
-              </button>
+              </Button>
             </form>
           </section>
         )}
 
         {/* Focus Study Timer (STU-08) */}
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 text-xs">
+        <section className="bg-surface rounded-container border border-line p-5 space-y-3 text-secondary">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#0D2137]">Focus Study Timer</h3>
-            <span className="font-mono text-base font-bold text-[#008F80] tabular-nums">
+            <h3 className="text-section font-semibold text-fg">Focus Study Timer</h3>
+            <span className="text-base font-semibold text-accent tabular-nums">
               {String(Math.floor(timerSec / 60)).padStart(2, "0")}:
               {String(timerSec % 60).padStart(2, "0")}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="lg"
               onClick={() => setTimerRunning((r) => !r)}
-              className="min-h-[44px] px-4 rounded-xl bg-[#00A896] text-white font-semibold cursor-pointer"
+              className={timerRunning ? "" : "border-accent text-accent bg-accent-soft"}
             >
               {timerRunning ? "Pause" : "Start 25m Focus"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="lg"
               onClick={() => {
                 setTimerRunning(false);
                 setTimerSec(25 * 60);
               }}
-              className="min-h-[44px] px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold cursor-pointer"
             >
               Reset
-            </button>
+            </Button>
           </div>
         </section>
 
         {/* DPDP & WhatsApp Preferences */}
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 text-xs">
-          <h3 className="text-sm font-bold text-[#0D2137] flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#00A896]" />
+        <section className="bg-surface rounded-container border border-line p-5 space-y-3 text-secondary">
+          <h3 className="text-section font-semibold text-fg flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-brand" />
             <span>Communication &amp; DPDP Consent</span>
           </h3>
-          <label className="min-h-[44px] flex items-center justify-between gap-3 cursor-pointer">
-            <span className="text-slate-700 font-medium">
+          <label className="min-h-11 flex items-center justify-between gap-3 cursor-pointer">
+            <span className="text-fg font-medium">
               WhatsApp renewal &amp; fee reminders
             </span>
             <input
               type="checkbox"
               checked={!data.preferences.whatsappServiceOptOut}
               onChange={(e) => void handleToggleConsent("WHATSAPP_SERVICE", e.target.checked)}
-              className="w-4 h-4 accent-[#00A896]"
+              className="w-4 h-4 accent-accent"
             />
           </label>
         </section>

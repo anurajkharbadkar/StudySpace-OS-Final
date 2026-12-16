@@ -26,7 +26,7 @@ export default function StartTrialPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-sm text-[#64748B]">
+        <div className="min-h-screen bg-page flex items-center justify-center text-sm text-fg-2">
           Loading workspace setup...
         </div>
       }

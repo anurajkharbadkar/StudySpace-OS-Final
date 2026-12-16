@@ -17,6 +17,7 @@ import type {
   Seat,
   Shift,
   Student,
+  StudentLead,
   StudySpaceDatabase,
   Tenant,
   User,
@@ -33,6 +34,12 @@ import {
 } from "./overstay";
 import { deriveSeatStatusForShift } from "./seat-occupancy";
 import { computeDuesAgeing, type StandardAgeingBucket } from "./dues-ageing";
+import {
+  canAccessLeadRecord,
+  isLeadCold,
+  isLeadDueTodayOrOverdue,
+  resolveTenantLeadsConfig,
+} from "./student-leads";
 import { computeMembershipMetrics } from "./membership-metrics";
 import { diffCalendarDays, extractIsoDatePart } from "./formatters";
 
@@ -138,7 +145,7 @@ export interface DashboardActivityItem {
 }
 
 export interface DashboardQuickAction {
-  id: "add_student" | "record_payment" | "check_in";
+  id: "add_student" | "add_lead" | "record_payment" | "check_in";
   label: string;
   href: string;
 }
@@ -178,6 +185,8 @@ export const HIGH_PRIORITY_RULES: ReadonlySet<FocusRuleId> = new Set([
   "overstay",
   "daily_closing_pending",
   "setup_incomplete",
+  "lead_followups_due",
+  "leads_new_uncontacted",
 ]);
 
 export const ALL_DASHBOARD_TILE_IDS: readonly DashboardTileId[] = [
@@ -545,6 +554,23 @@ export function computeDashboardPayload(params: {
   const scopedExpenses: Expense[] = (db.expenses ?? []).filter((e) =>
     matchBranchId(e as Expense & { branchId?: string }, effectiveBranchId, defaultBranchId)
   );
+  const canViewLeads = contextHasPermission(sec, "LEAD_VIEW");
+  const canViewAllLeads = contextHasPermission(sec, "LEAD_VIEW_ALL");
+  const leadsCfg = resolveTenantLeadsConfig(tenant);
+  const scopedStudentLeads: StudentLead[] = canViewLeads
+    ? (db.studentLeads ?? []).filter(
+        (l) =>
+          !l.isArchived &&
+          canAccessLeadRecord({
+            lead: l,
+            userId: sec.userId,
+            canViewAll: canViewAllLeads,
+            branchId: effectiveBranchId,
+            branchAccessMode: sec.branchAccessMode,
+            defaultBranchId,
+          })
+      )
+    : [];
 
   // Config & rules thresholds
   const focusConfig: FocusRulesConfig = {
@@ -934,6 +960,77 @@ export function computeDashboardPayload(params: {
           link: "/seats",
           dismissible: true,
           oldestTimestampMs: now.getTime(),
+        });
+      }
+    }
+  }
+
+  // Rule 10: lead_followups_due (High, gated by LEAD_VIEW)
+  if (canViewLeads && isRuleEnabled(focusConfig, "lead_followups_due")) {
+    const dueLeads = scopedStudentLeads.filter((l) => isLeadDueTodayOrOverdue(l, now.getTime()));
+    if (dueLeads.length > 0) {
+      rawFocus.push({
+        rule: "lead_followups_due",
+        priority: "high",
+        count: dueLeads.length,
+        title: "Lead follow-ups due",
+        message: `${dueLeads.length} ${dueLeads.length === 1 ? "enquiry needs" : "enquiries need"} callback today`,
+        actionLabel: "Open leads",
+        actionKind: "navigate",
+        link: "/leads?filter=due_now",
+        dismissible: false,
+        oldestTimestampMs: Math.min(
+          ...dueLeads.map((l) => Date.parse(l.nextActionAt || l.createdAt) || now.getTime())
+        ),
+      });
+    }
+  }
+
+  // Rule 11: leads_new_uncontacted (High, gated by LEAD_VIEW)
+  if (canViewLeads && isRuleEnabled(focusConfig, "leads_new_uncontacted")) {
+    const newWaiting = scopedStudentLeads.filter(
+      (l) => l.outcome === "OPEN" && l.stage === "new" && !l.lastContactedAt
+    );
+    if (newWaiting.length > 0) {
+      rawFocus.push({
+        rule: "leads_new_uncontacted",
+        priority: "high",
+        count: newWaiting.length,
+        title: "New leads waiting",
+        message: `${newWaiting.length} new ${newWaiting.length === 1 ? "enquiry has" : "enquiries have"} not been contacted`,
+        actionLabel: "Call now",
+        actionKind: "navigate",
+        link: "/leads?stage=new",
+        dismissible: false,
+        oldestTimestampMs: Math.min(
+          ...newWaiting.map((l) => Date.parse(l.createdAt) || now.getTime())
+        ),
+      });
+    }
+  }
+
+  // Rule 12: leads_going_cold (Medium, dismissible, gated by LEAD_VIEW)
+  if (canViewLeads && isRuleEnabled(focusConfig, "leads_going_cold")) {
+    const coldLeads = scopedStudentLeads.filter((l) =>
+      isLeadCold(l, leadsCfg, now.getTime())
+    );
+    if (coldLeads.length > 0) {
+      if (isRuleSuppressed("leads_going_cold", "medium", prefs, todayIso)) {
+        snoozedOrDismissedRules.push("leads_going_cold");
+      } else {
+        rawFocus.push({
+          rule: "leads_going_cold",
+          priority: "medium",
+          count: coldLeads.length,
+          title: "Leads going cold",
+          message: `${coldLeads.length} open without activity in ${leadsCfg.playbooks.staleAfterDays}d`,
+          actionLabel: "Review cold",
+          actionKind: "navigate",
+          link: "/leads?filter=cold",
+          dismissible: true,
+          oldestTimestampMs: Math.min(
+            ...coldLeads.map((l) => Date.parse(l.lastContactedAt || l.createdAt) || now.getTime())
+          ),
         });
       }
     }
@@ -1333,6 +1430,9 @@ export function computeDashboardPayload(params: {
   const quickActions: DashboardQuickAction[] = [];
   if (contextHasPermission(sec, "ADMISSION_CREATE")) {
     quickActions.push({ id: "add_student", label: "Add student", href: "/admissions/new" });
+  }
+  if (contextHasPermission(sec, "LEAD_CREATE")) {
+    quickActions.push({ id: "add_lead", label: "Add lead", href: "/leads?quickAdd=1" });
   }
   if (contextHasPermission(sec, "PAYMENT_COLLECT")) {
     quickActions.push({ id: "record_payment", label: "Record payment", href: "/payments" });

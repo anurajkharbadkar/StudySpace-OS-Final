@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button } from "@/components/ui/Button";
 import { paiseToRupees, formatPaise } from "@/lib/money";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import type {
@@ -54,10 +55,10 @@ export function CollectDuesModal({
             setBusy(false);
           }
         }}
-        className="space-y-4 text-xs"
+        className="space-y-4 text-secondary"
       >
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Amount (₹)
           </label>
           <input
@@ -68,11 +69,11 @@ export function CollectDuesModal({
             required
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Payment Method
           </label>
           <SelectDropdown
@@ -87,7 +88,7 @@ export function CollectDuesModal({
         </div>
         {method !== "CASH" && (
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Reference / UTR (optional)
             </label>
             <input
@@ -95,25 +96,17 @@ export function CollectDuesModal({
               value={refId}
               onChange={(e) => setRefId(e.target.value)}
               placeholder="UTR or transaction ref"
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
           </div>
         )}
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer disabled:opacity-60"
-          >
+          </Button>
+          <Button type="submit" variant="primary" size="md" disabled={busy}>
             {busy ? "Recording..." : "Record Payment"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>
@@ -198,10 +191,10 @@ export function RenewPlanModal({
             setBusy(false);
           }
         }}
-        className="space-y-4 text-xs"
+        className="space-y-4 text-secondary"
       >
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">Plan</label>
+          <label className="block font-medium text-fg mb-1.5">Plan</label>
           <SelectDropdown
             value={planId}
             onChange={(e) => {
@@ -231,7 +224,7 @@ export function RenewPlanModal({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Shift
             </label>
             <SelectDropdown value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
@@ -243,7 +236,7 @@ export function RenewPlanModal({
             </SelectDropdown>
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Seat
             </label>
             <SelectDropdown value={seatId} onChange={(e) => setSeatId(e.target.value)}>
@@ -257,7 +250,7 @@ export function RenewPlanModal({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Amount Collected (₹)
             </label>
             <input
@@ -267,11 +260,11 @@ export function RenewPlanModal({
               required
               value={paidAmount}
               onChange={(e) => setPaidAmount(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Payment Method
             </label>
             <SelectDropdown
@@ -287,32 +280,29 @@ export function RenewPlanModal({
         </div>
         {method !== "CASH" && (
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Reference / UTR (optional)
             </label>
             <input
               type="text"
               value={refId}
               onChange={(e) => setRefId(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 font-mono text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
             />
           </div>
         )}
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={busy || !planId || !shiftId || !seatId}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer disabled:opacity-60"
           >
             {busy ? "Processing..." : "Confirm Renewal"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>
@@ -366,10 +356,10 @@ export function TransferSeatModal({
             setBusy(false);
           }
         }}
-        className="space-y-4 text-xs"
+        className="space-y-4 text-secondary"
       >
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Target Available Seat
           </label>
           <SelectDropdown value={newSeatId} onChange={(e) => setNewSeatId(e.target.value)}>
@@ -378,27 +368,24 @@ export function TransferSeatModal({
             ) : (
               availableSeats.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.seatCode} · Floor {s.floor} · {s.type}
+                  {s.seatCode} (Floor {s.floor}, {s.type})
                 </option>
               ))
             )}
           </SelectDropdown>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={busy || !newSeatId}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer disabled:opacity-60"
           >
             {busy ? "Transferring..." : "Transfer Seat"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>
@@ -498,20 +485,20 @@ export function EditStudentModal({
         className="space-y-3 text-xs"
       >
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Photo (PNG/JPEG/WebP, max 1.5 MB)
           </label>
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
             onChange={handlePhotoChange}
-            className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold"
+            className="block w-full text-caption text-fg-2 file:mr-3 file:py-2 file:px-3 file:rounded-control file:border-0 file:bg-sunken file:text-fg file:font-semibold"
           />
-          {uploadErr && <p className="text-red-600 mt-1">{uploadErr}</p>}
+          {uploadErr && <p className="text-bad mt-1 text-caption">{uploadErr}</p>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Full Name
             </label>
             <input
@@ -519,11 +506,11 @@ export function EditStudentModal({
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Phone
             </label>
             <input
@@ -532,13 +519,13 @@ export function EditStudentModal({
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
             />
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Email
             </label>
             <input
@@ -546,59 +533,59 @@ export function EditStudentModal({
               inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Emergency Contact
             </label>
             <input
               type="text"
               value={emergencyContact}
               onChange={(e) => setEmergencyContact(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               ID Proof Type
             </label>
             <input
               type="text"
               value={kycDocType}
               onChange={(e) => setKycDocType(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Exam Target
             </label>
             <input
               type="text"
               value={examTarget}
               onChange={(e) => setExamTarget(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Date of Birth
             </label>
             <input
               type="date"
               value={dateOfBirth}
               onChange={(e) => setDateOfBirth(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-medium text-fg mb-1.5">
               Gender
             </label>
             <SelectDropdown value={gender} onChange={(e) => setGender(e.target.value)}>
@@ -610,42 +597,34 @@ export function EditStudentModal({
           </div>
         </div>
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Address
           </label>
           <input
             type="text"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
           />
         </div>
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Staff Operational Notes
           </label>
           <textarea
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full p-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+            className="w-full p-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
           />
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer disabled:opacity-60"
-          >
+          </Button>
+          <Button type="submit" variant="primary" size="md" disabled={busy}>
             {busy ? "Saving..." : "Save Changes"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>
@@ -685,10 +664,10 @@ export function AssignLockerModal({
             setBusy(false);
           }
         }}
-        className="space-y-4 text-xs"
+        className="space-y-4 text-secondary"
       >
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">
+          <label className="block font-medium text-fg mb-1.5">
             Available Locker
           </label>
           <SelectDropdown value={lockerId} onChange={(e) => setLockerId(e.target.value)}>
@@ -697,28 +676,25 @@ export function AssignLockerModal({
             ) : (
               availableLockers.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.lockerCode} · Floor {l.floor} · Deposit{" "}
-                  {formatPaise(l.depositPaise)}
+                  {l.lockerCode} (Floor {l.floor}, Deposit{" "}
+                  {formatPaise(l.depositPaise)})
                 </option>
               ))
             )}
           </SelectDropdown>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold text-slate-700 cursor-pointer"
-          >
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={busy || !lockerId}
-            className="min-h-[44px] px-4 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-semibold cursor-pointer disabled:opacity-60"
           >
             {busy ? "Assigning..." : "Assign Locker"}
-          </button>
+          </Button>
         </div>
       </form>
     </Drawer>

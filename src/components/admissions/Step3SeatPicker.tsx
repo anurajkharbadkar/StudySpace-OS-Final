@@ -3,6 +3,7 @@
 import React from "react";
 import { Grid3X3, Check, Zap, Lamp, Archive, Armchair, AlertTriangle } from "lucide-react";
 import { Seat, Shift } from "@/types";
+import { Badge } from "@/components/ui/Badge";
 import { getSeatZoneAndAmenities } from "@/components/seats/SeatCard";
 
 interface Step3SeatPickerProps {
@@ -36,27 +37,27 @@ export function Step3SeatPicker({
     : null;
 
   return (
-    <div className="space-y-5 animate-in fade-in" data-testid="admissions-step-3">
+    <div className="space-y-5" data-testid="admissions-step-3">
       {/* Header & Floor Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
         <div>
-          <h2 className="text-base font-bold text-[#0D2137] flex items-center gap-2">
-            <Grid3X3 className="w-5 h-5 text-[#00A896]" />
+          <h2 className="text-base font-semibold text-fg flex items-center gap-2">
+            <Grid3X3 className="w-5 h-5 text-accent" />
             Select Dedicated Desk ({shift.name})
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-caption text-fg-3 mt-0.5">
             Step 3: Choose an open, conflict-free station. Occupied and maintenance desks are locked.
           </p>
         </div>
 
         {/* Floor Switcher */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl self-start sm:self-auto">
+        <div className="flex items-center gap-1 p-1 bg-sunken border border-line rounded-control self-start sm:self-auto">
           <button
             type="button"
             data-testid="seat-picker-floor-1"
             onClick={() => onSelectFloor(1)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              floor === 1 ? "bg-white text-[#0D2137] shadow-xs" : "text-[#64748B] hover:text-[#0D2137]"
+            className={`min-h-9 px-3 py-1.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
+              floor === 1 ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
             }`}
           >
             Floor 1
@@ -65,8 +66,8 @@ export function Step3SeatPicker({
             type="button"
             data-testid="seat-picker-floor-2"
             onClick={() => onSelectFloor(2)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              floor === 2 ? "bg-white text-[#0D2137] shadow-xs" : "text-[#64748B] hover:text-[#0D2137]"
+            className={`min-h-9 px-3 py-1.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
+              floor === 2 ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
             }`}
           >
             Floor 2
@@ -75,36 +76,36 @@ export function Step3SeatPicker({
       </div>
 
       {/* Legend Bar */}
-      <div className="flex items-center justify-between flex-wrap gap-3 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+      <div className="flex items-center justify-between flex-wrap gap-3 text-caption bg-sunken p-3 rounded-control border border-line">
         <div className="flex items-center gap-4 flex-wrap">
-          <span className="flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+          <span className="flex items-center gap-1.5 font-medium text-fg-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-ok-dot" />
             Vacant ({availableCount})
           </span>
-          <span className="flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6]" />
+          <span className="flex items-center gap-1.5 font-medium text-fg-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-info-dot" />
             Occupied ({occupiedCount})
           </span>
-          <span className="flex items-center gap-1.5 font-medium text-slate-700">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#94A3B8]" />
+          <span className="flex items-center gap-1.5 font-medium text-fg-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-neutral-dot" />
             Maintenance ({maintenanceCount})
           </span>
         </div>
 
-        <span className="text-[11px] text-[#64748B]">
+        <span className="text-overline text-fg-3">
           Showing Floor {floor} (40 stations)
         </span>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-1.5">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+        <div className="p-3 rounded-control bg-bad-tint border border-line text-bad text-caption font-medium flex items-center gap-1.5">
+          <AlertTriangle className="w-4 h-4 text-warn shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Interactive Desk Grid */}
-      <div className="p-4 rounded-xl border border-slate-200 bg-white">
+      <div className="p-4 rounded-control border border-line bg-surface">
         <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
           {floorSeats.map((seat) => {
             const isAvailable = seat.status === "AVAILABLE";
@@ -130,28 +131,28 @@ export function Step3SeatPicker({
                     ? `Seat ${seat.seatCode} | Occupied by ${seat.currentStudentName || "Student"}`
                     : `Seat ${seat.seatCode} | Available`
                 }
-                className={`p-2 rounded-xl border text-center transition-all flex flex-col items-center justify-between min-h-[64px] ${
+                className={`p-2 rounded-control border text-center transition-colors flex flex-col items-center justify-between min-h-[60px] ${
                   isSelected
-                    ? "bg-[#00A896] border-[#00A896] text-white ring-2 ring-[#00A896]/30 font-bold shadow-xs cursor-pointer"
+                    ? "bg-accent border-accent text-on-accent ring-2 ring-accent/30 font-semibold cursor-pointer"
                     : isSelectable
-                    ? "bg-white border-emerald-300 hover:border-[#00A896] hover:bg-emerald-50/30 text-slate-800 cursor-pointer shadow-2xs"
-                    : "bg-slate-100 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed"
+                    ? "bg-surface border-line-strong hover:border-accent hover:bg-accent-soft text-fg cursor-pointer"
+                    : "bg-neutral-tint border-line text-fg-3 opacity-60 cursor-not-allowed"
                 }`}
               >
-                <span className="text-xs font-mono font-bold block">
+                <span className="text-caption font-mono font-semibold tabular-nums block">
                   {seat.seatCode.replace("S-", "")}
                 </span>
 
                 <span
-                  className={`text-[9px] font-semibold uppercase block ${
+                  className={`text-overline font-semibold uppercase block ${
                     isSelected
-                      ? "text-white"
+                      ? "text-on-accent"
                       : isSelectable
-                      ? "text-emerald-700"
-                      : "text-slate-400"
+                      ? "text-ok"
+                      : "text-fg-3"
                   }`}
                 >
-                  {isSelected ? "SELECTED" : isFlexible ? "FLEX" : isAvailable ? "VACANT" : isBlocked ? "HOLD" : "BUSY"}
+                  {isSelected ? "SEL" : isFlexible ? "FLEX" : isAvailable ? "FREE" : isBlocked ? "HOLD" : "BUSY"}
                 </span>
               </button>
             );
@@ -161,32 +162,30 @@ export function Step3SeatPicker({
 
       {/* Selected Desk Preview Details */}
       {selectedSeat && selectedAmenities && (
-        <div className="p-4 bg-[#E6F7F5] border border-[#99E2D8] rounded-xl text-xs space-y-2.5">
+        <div className="p-4 bg-accent-soft border border-accent/25 rounded-control text-caption space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-[#0D2137] text-sm flex items-center gap-1.5">
-              <Check className="w-4 h-4 text-[#00A896]" />
-              Locked Station: Seat {selectedSeat.seatCode} (Floor {selectedSeat.floor})
+            <span className="font-semibold text-fg text-sm flex items-center gap-1.5">
+              <Check className="w-4 h-4 text-accent" />
+              Locked Station: Seat <span className="font-mono">{selectedSeat.seatCode}</span> (Floor {selectedSeat.floor})
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#00A896] text-white font-bold text-[10px]">
-              {selectedAmenities.zoneName}
-            </span>
+            <Badge variant="active">{selectedAmenities.zoneName}</Badge>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#99E2D8]/50 text-slate-700">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-accent/20 text-fg-2">
             <span className="flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5 text-amber-600" />
+              <Zap className="w-3.5 h-3.5 text-warn" />
               Power Socket: {selectedAmenities.hasPowerSocket ? "Yes" : "No"}
             </span>
             <span className="flex items-center gap-1">
-              <Lamp className="w-3.5 h-3.5 text-blue-600" />
+              <Lamp className="w-3.5 h-3.5 text-info" />
               Desk Lamp: {selectedAmenities.hasDeskLamp ? "Yes" : "No"}
             </span>
             <span className="flex items-center gap-1">
-              <Armchair className="w-3.5 h-3.5 text-emerald-600" />
+              <Armchair className="w-3.5 h-3.5 text-ok" />
               Ergonomic Chair: Yes
             </span>
             <span className="flex items-center gap-1">
-              <Archive className="w-3.5 h-3.5 text-purple-600" />
+              <Archive className="w-3.5 h-3.5 text-accent" />
               Locker: {selectedAmenities.hasLockerAttached ? "Attached" : "Optional"}
             </span>
           </div>

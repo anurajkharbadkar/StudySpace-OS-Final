@@ -55,7 +55,7 @@ const COMPARISON_ROWS = [
 
 export function CapabilitiesAndComparison() {
   return (
-    <section className="py-14 sm:py-18 bg-white dark:bg-[#0B1120] border-b border-[#E2E8F0] dark:border-slate-800">
+    <section className="py-14 sm:py-18 bg-surface border-b border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
         {/* 4-Metric Trust Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -64,18 +64,18 @@ export function CapabilitiesAndComparison() {
             return (
               <div
                 key={item.label}
-                className="p-5 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-2"
+                className="p-5 rounded-container bg-page border border-line space-y-2"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono tabular-nums text-2xl font-extrabold text-[#00A896]">
+                  <span className="tabular-nums text-2xl font-semibold text-accent">
                     {item.stat}
                   </span>
-                  <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0D2137] dark:text-slate-200 flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-control bg-surface border border-line text-fg flex items-center justify-center">
                     <Icon className="w-4 h-4" />
                   </div>
                 </div>
-                <h2 className="text-sm font-bold text-[#0D2137] dark:text-white">{item.label}</h2>
-                <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">
+                <h2 className="text-section font-semibold text-fg">{item.label}</h2>
+                <p className="text-secondary text-fg-2 leading-relaxed">
                   {item.detail}
                 </p>
               </div>
@@ -86,14 +86,14 @@ export function CapabilitiesAndComparison() {
         {/* Before vs After Reality Check */}
         <div className="space-y-6">
           <div className="max-w-2xl space-y-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#00A896]">
-              <ShieldAlert className="w-4 h-4" />
+            <span className="inline-flex items-center gap-1.5 text-overline font-semibold uppercase tracking-wider text-accent">
+              <ShieldAlert className="w-4 h-4 text-brand" />
               Why Libraries Switch
             </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0D2137] dark:text-white">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
               Outgrow paper registers and basic checklist apps
             </h2>
-            <p className="text-sm sm:text-base text-[#475569] dark:text-slate-300">
+            <p className="text-sm sm:text-base text-fg-2">
               Built for high-density reading rooms where every seat shift, partial fee,
               and handover rupee has to reconcile cleanly.
             </p>
@@ -103,16 +103,16 @@ export function CapabilitiesAndComparison() {
             {COMPARISON_ROWS.map((row) => (
               <div
                 key={row.topic}
-                className="p-5 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 space-y-3"
+                className="p-5 rounded-container bg-page border border-line space-y-3"
               >
-                <h3 className="text-sm font-bold text-[#0D2137] dark:text-white">{row.topic}</h3>
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-start gap-2 text-slate-600 dark:text-slate-400">
-                    <X className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <h3 className="text-section font-semibold text-fg">{row.topic}</h3>
+                <div className="space-y-2 text-secondary">
+                  <div className="flex items-start gap-2 text-fg-2">
+                    <X className="w-4 h-4 text-bad shrink-0 mt-0.5" />
                     <span>{row.legacy}</span>
                   </div>
-                  <div className="flex items-start gap-2 text-[#0D2137] dark:text-slate-200 font-medium">
-                    <Check className="w-4 h-4 text-[#00A896] shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 text-fg font-medium">
+                    <Check className="w-4 h-4 text-ok shrink-0 mt-0.5" />
                     <span>{row.studyspace}</span>
                   </div>
                 </div>

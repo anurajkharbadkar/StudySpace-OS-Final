@@ -122,23 +122,24 @@ export default function TopNavbar({
   );
 
   return (
-    <header className="h-14 bg-white border-b border-[#E2E8F0] px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+    <header className="h-14 bg-surface border-b border-line px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
       {/* Left section: mobile hamburger + module/library title + branch selector */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <button
+          type="button"
           onClick={onMenuClick}
-          className="lg:hidden min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0D2137] transition-colors shrink-0 cursor-pointer"
+          className="lg:hidden w-10 h-10 flex items-center justify-center rounded-control text-fg-2 hover:bg-sunken hover:text-fg transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label="Toggle navigation menu"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-5 h-5" strokeWidth={1.75} />
         </button>
 
-        {/* Mobile (< lg): Module Title in Topbar (no icon) | Desktop (lg+): Global Library Name */}
-        <h1 className="lg:hidden max-w-[220px] truncate text-base font-bold tracking-tight text-[#0D2137] dark:text-slate-100">
+        {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
+        <h1 className="lg:hidden max-w-[220px] truncate text-base font-semibold tracking-tight text-fg">
           {isLibraryLoading &&
           (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) ? (
             <span
-              className="inline-block h-4 w-36 rounded bg-slate-200 animate-pulse align-middle"
+              className="inline-block h-4 w-36 rounded-tag bg-sunken animate-pulse align-middle"
               aria-label="Loading library"
             />
           ) : (
@@ -146,41 +147,41 @@ export default function TopNavbar({
           )}
         </h1>
         <div className="hidden lg:flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#E6F7F5] border border-[#99E2D8] flex items-center justify-center text-[#00A896] shrink-0">
-            <Building2 className="w-4 h-4" />
+          <div className="w-7 h-7 rounded-tag bg-accent-soft border border-line flex items-center justify-center text-accent shrink-0">
+            <Building2 className="w-4 h-4" strokeWidth={1.75} />
           </div>
           {isLibraryLoading ? (
             <span
-              className="inline-block h-4 w-40 rounded bg-slate-200 animate-pulse"
+              className="inline-block h-4 w-40 rounded-tag bg-sunken animate-pulse"
               aria-label="Loading library"
             />
           ) : (
-            <span className="truncate text-sm font-bold text-[#0D2137] dark:text-slate-100">
+            <span className="truncate text-sm font-semibold text-fg">
               {libraryTitle}
             </span>
           )}
         </div>
 
-        {/* Multi-Branch Switcher (Tenant operators only, not Platform Admin) */}
+        {/* Multi-Branch Switcher */}
         {authReady && !isPlatformAdmin && activeBranches.length > 0 && (
-          <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-[#E2E8F0] min-w-0">
+          <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-line min-w-0">
             {isBranchLocked ? (
               <span
                 title="Branch locked by staff assignment"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F1F5F9] text-[11px] font-semibold text-[#0D2137] whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-tag bg-sunken text-caption font-medium text-fg whitespace-nowrap"
               >
-                <Lock className="w-3 h-3 text-[#64748B]" />
+                <Lock className="w-3.5 h-3.5 text-fg-3" strokeWidth={1.75} />
                 <span>{lockedBranch ? lockedBranch.code : "Locked Branch"}</span>
               </span>
             ) : (
-              <div className="flex items-center gap-1 text-xs text-[#64748B]">
-                <MapPin className="w-3.5 h-3.5 text-[#00A896] shrink-0" />
+              <div className="flex items-center gap-1 text-caption text-fg-3">
+                <MapPin className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} />
                 <SelectDropdown
                   variant="ghost"
                   value={currentBranchId}
                   onChange={handleBranchChange}
                   aria-label="Select active branch"
-                  className="max-w-[175px] truncate text-xs font-semibold"
+                  className="max-w-[175px] truncate text-caption font-semibold"
                 >
                   <option value="ALL">All Branches ({activeBranches.length})</option>
                   {activeBranches.map((b) => (
@@ -197,21 +198,19 @@ export default function TopNavbar({
 
       {/* Right: Spotlight Command Palette Trigger + Mobile Overflow Menu */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {onOpenCommandPalette && (
+        {authReady && onOpenCommandPalette && (
           <>
             <OfflineSyncChip />
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="hidden md:flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/60 border border-slate-200/80 text-slate-500 hover:text-slate-800 text-xs transition-all cursor-pointer shadow-2xs group whitespace-nowrap shrink-0"
+              className="hidden md:flex items-center gap-2.5 min-h-9 px-3.5 py-1 rounded-control bg-sunken hover:bg-sunken/80 border border-line text-fg-2 hover:text-fg text-caption transition-colors duration-[120ms] cursor-pointer group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <span className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00A896] animate-pulse" />
-                <span className="font-medium text-slate-600 group-hover:text-slate-900">
-                  Quick Jump or Action...
-                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-brand" />
+                <span className="font-medium">Quick Jump or Action...</span>
               </span>
-              <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-400 group-hover:text-slate-600 shadow-2xs">
+              <kbd className="px-1.5 py-0.5 rounded-tag bg-surface border border-line font-mono text-overline text-fg-3 group-hover:text-fg">
                 ⌘K
               </kbd>
             </button>
@@ -221,9 +220,9 @@ export default function TopNavbar({
                 type="button"
                 onClick={onOpenCommandPalette}
                 aria-label="Open quick search"
-                className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#0D2137] transition-colors cursor-pointer shrink-0"
+                className="md:hidden w-10 h-10 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer shrink-0"
               >
-                <Search className="w-4 h-4" />
+                <Search className="w-4 h-4" strokeWidth={1.75} />
               </button>
             )}
           </>
@@ -236,15 +235,15 @@ export default function TopNavbar({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="More actions"
               aria-expanded={menuOpen}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:text-[#0D2137] hover:bg-[#F8FAFC] transition-colors cursor-pointer shrink-0"
+              className="w-10 h-10 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer shrink-0"
             >
-              <MoreHorizontal className="w-4 h-4" />
+              <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
             </button>
 
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1.5 w-48 rounded-xl border border-[#E2E8F0] bg-white shadow-xl py-1 z-50"
+                className="absolute right-0 mt-1.5 w-52 rounded-control border border-line bg-surface elevation-1 p-2 z-40 space-y-0.5"
               >
                 {mobileMenuItems.map((item) => {
                   const Icon = item.icon;
@@ -257,9 +256,11 @@ export default function TopNavbar({
                         setMenuOpen(false);
                         item.onClick();
                       }}
-                      className="w-full min-h-[42px] px-3.5 py-2 text-left text-xs font-semibold text-[#0D2137] hover:bg-[#F8FAFC] flex items-center gap-2.5 cursor-pointer"
+                      className="w-full min-h-11 px-3 py-2 rounded-tag text-left text-sm font-medium text-fg hover:bg-sunken flex items-center gap-2.5 cursor-pointer"
                     >
-                      {Icon && <Icon className="w-4 h-4 text-[#00A896] shrink-0" />}
+                      {Icon && (
+                        <Icon className="w-4 h-4 text-accent shrink-0" />
+                      )}
                       <span className="truncate">{item.label}</span>
                     </button>
                   );

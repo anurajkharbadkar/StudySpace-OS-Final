@@ -28,6 +28,7 @@ import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import {
@@ -79,14 +80,14 @@ const STATUS_STYLE: Record<
   string,
   { label: string; cls: string }
 > = {
-  ACTIVE: { label: "Active", cls: "text-[#13633F]" },
-  EXPIRING: { label: "Expiring", cls: "text-[#7A4A00]" },
-  GRACE: { label: "Grace", cls: "text-[#7A4A00]" },
-  EXPIRED: { label: "Overdue", cls: "text-[#9B1C1C]" },
-  OVERDUE: { label: "Overdue", cls: "text-[#9B1C1C]" },
-  FROZEN: { label: "Paused", cls: "text-[#4A5E65]" },
-  INACTIVE: { label: "Archived", cls: "text-[#4A5E65]" },
-  EXITED: { label: "Exited", cls: "text-[#4A5E65]" },
+  ACTIVE: { label: "Active", cls: "text-ok" },
+  EXPIRING: { label: "Expiring", cls: "text-warn" },
+  GRACE: { label: "Grace", cls: "text-warn" },
+  EXPIRED: { label: "Overdue", cls: "text-bad" },
+  OVERDUE: { label: "Overdue", cls: "text-bad" },
+  FROZEN: { label: "Paused", cls: "text-fg-2" },
+  INACTIVE: { label: "Archived", cls: "text-fg-2" },
+  EXITED: { label: "Exited", cls: "text-fg-2" },
 };
 
 function computeDaysLeft(endDate?: string): number | null {
@@ -111,9 +112,9 @@ function KvRow({
   value: React.ReactNode;
 }) {
   return (
-    <div className="flex justify-between items-center gap-3 min-h-[48px] py-2 border-b border-[#E2E8F0]">
-      <span className="text-[13px] text-[#5E7279] shrink-0">{label}</span>
-      <span className="text-[13.5px] font-medium text-[#0D2137] text-right min-w-0 break-words">
+    <div className="flex justify-between items-center gap-3 min-h-[48px] py-2 border-b border-line">
+      <span className="text-secondary text-fg-2 shrink-0">{label}</span>
+      <span className="text-secondary font-medium text-fg text-right min-w-0 break-words">
         {value}
       </span>
     </div>
@@ -681,27 +682,27 @@ export default function StudentDetailPage() {
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
-        <div className="h-44 rounded-2xl bg-white border border-[#E2E8F0] p-5 animate-pulse" />
-        <div className="h-10 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
-        <div className="h-64 rounded-2xl bg-white border border-[#E2E8F0] animate-pulse" />
+        <div className="h-44 rounded-container bg-surface border border-line p-5 animate-pulse" />
+        <div className="h-10 rounded-control bg-surface border border-line animate-pulse" />
+        <div className="h-64 rounded-container bg-surface border border-line animate-pulse" />
       </div>
     );
   }
 
   if (notFound || !student || !detail) {
     return (
-      <div className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+      <div className="max-w-lg mx-auto my-12 bg-surface rounded-container border border-line p-8 text-center space-y-4">
+        <div className="w-12 h-12 rounded-container bg-sunken text-fg-3 flex items-center justify-center mx-auto">
           <UserX className="w-6 h-6" />
         </div>
-        <h1 className="text-lg font-bold text-[#0D2137]">Student not found</h1>
-        <p className="text-xs text-[#64748B]">
+        <h1 className="text-sheet-title font-semibold text-fg">Student not found</h1>
+        <p className="text-caption text-fg-3">
           {fetchError ||
             "This student record does not exist or belongs to a different library."}
         </p>
         <Link
           href="/students"
-          className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#00A896] text-white text-xs font-semibold"
+          className={buttonClasses({ variant: "primary", size: "lg" })}
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Student Registry
@@ -774,7 +775,7 @@ export default function StudentDetailPage() {
       {isOffline && (
         <div
           role="status"
-          className="px-3.5 py-2.5 rounded-xl bg-[#FFF0CC] border border-amber-200 flex items-center justify-between gap-2 text-xs text-[#7A4A00]"
+          className="px-3.5 py-2.5 rounded-control bg-warn-tint border border-line flex items-center justify-between gap-2 text-caption text-warn"
         >
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 shrink-0" />
@@ -796,7 +797,7 @@ export default function StudentDetailPage() {
       )}
 
       {isArchived && (
-        <div className="px-4 py-3 rounded-xl bg-slate-100 border border-slate-300 flex items-center justify-between gap-3 text-xs text-slate-700">
+        <div className="px-4 py-3 rounded-control bg-sunken border border-line flex items-center justify-between gap-3 text-caption text-fg-2">
           <span className="font-semibold">
             This student record is archived ({student.status}).
           </span>
@@ -804,7 +805,7 @@ export default function StudentDetailPage() {
             <button
               type="button"
               onClick={() => void handleArchiveToggle(true)}
-              className="font-semibold text-[#00A896] hover:underline cursor-pointer"
+              className="font-semibold text-accent hover:underline cursor-pointer"
             >
               Restore
             </button>
@@ -813,16 +814,16 @@ export default function StudentDetailPage() {
       )}
 
       {/* Independent Detail Page Header (Back button left, Student title, More menu right) */}
-      <header className="-mx-4 -mt-4 sm:-mx-6 sm:-mt-6 lg:-mx-8 lg:-mt-8 h-14 bg-white border-b border-[#E2E8F0] px-2 sm:px-5 flex items-center justify-between gap-2 sticky top-0 z-30">
+      <header className="-mx-4 -mt-4 sm:-mx-6 sm:-mt-6 lg:-mx-8 lg:-mt-8 h-14 bg-surface border-b border-line px-2 sm:px-5 flex items-center justify-between gap-2 sticky top-0 z-30">
         <div className="flex items-center gap-1 min-w-0">
           <Link
             href="/students"
             aria-label="Back to Student Registry"
-            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[#5E7279] hover:bg-[#F5F8F8] hover:text-[#0D2137] transition-colors shrink-0"
+            className="min-w-11 min-h-11 rounded-control flex items-center justify-center text-fg-2 hover:bg-sunken hover:text-fg transition-colors shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
-          <span className="text-[17px] font-semibold text-[#0D2137] truncate">
+          <span className="text-sheet-title font-semibold text-fg truncate">
             Student
           </span>
         </div>
@@ -830,18 +831,18 @@ export default function StudentDetailPage() {
           type="button"
           aria-label="More actions"
           onClick={() => setShowActionsSheet(true)}
-          className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[#5E7279] hover:bg-[#F5F8F8] hover:text-[#0D2137] transition-colors shrink-0 cursor-pointer"
+          className="min-w-11 min-h-11 rounded-control flex items-center justify-center text-fg-2 hover:bg-sunken hover:text-fg transition-colors shrink-0 cursor-pointer"
         >
           <MoreVertical className="w-5 h-5" />
         </button>
       </header>
 
-      {/* Prototype-aligned Two-Column Desktop / Single-Scroll Mobile */}
-      <div className="grid grid-cols-1 lg:grid-cols-[356px_minmax(0,1fr)] gap-0 lg:gap-6 items-start">
-        {/* Left Summary Header (Flat white surface on mobile -mx-4, crisp 1px card on sm+) */}
+      {/* Two-Column Desktop / Single-Scroll Mobile */}
+      <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-0 lg:gap-6 items-start">
+        {/* Left Summary Header */}
         <section
           aria-label="Student summary"
-          className="-mx-4 sm:mx-0 bg-white lg:border lg:rounded-2xl border-[#E2E8F0] px-4 pt-3 pb-4 sm:p-5 space-y-3.5"
+          className="-mx-4 sm:mx-0 bg-surface lg:border lg:rounded-container border-line px-4 pt-3 pb-4 sm:p-5 space-y-3.5"
         >
           {/* Who Row */}
           <div className="flex items-start gap-3.5">
@@ -850,21 +851,35 @@ export default function StudentDetailPage() {
                 <img
                   src={student.avatarUrl}
                   alt={student.fullName}
-                  className="w-[56px] h-[56px] rounded-full object-cover border border-[#E2E8F0] shrink-0"
+                  className="w-14 h-14 rounded-full object-cover border border-line shrink-0"
                 />
               ) : (
-                <div className="w-[56px] h-[56px] rounded-full bg-[#E0F4F1] text-[#00796B] font-bold text-lg flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0">
                   {student.fullName.slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <h1 className="text-[19px] font-bold text-[#0D2137] leading-snug tracking-tight break-words line-clamp-2">
+                <h1 className="text-sheet-title font-semibold text-fg leading-snug tracking-tight break-words line-clamp-2">
                   {student.fullName}
                 </h1>
-                <p className="text-[12.5px] font-mono text-[#5E7279] tabular-nums">
+                <p className="text-caption font-mono text-fg-3 tabular-nums">
                   {student.studentCode}
                 </p>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#5E7279] mt-0.5">
+                {student.acquisitionSource && (
+                  <p className="text-overline text-accent font-medium mt-0.5">
+                    {student.leadId ? (
+                      <Link
+                        href={`/leads/${encodeURIComponent(student.leadId)}`}
+                        className="hover:underline"
+                      >
+                        Joined from {student.acquisitionSource}
+                      </Link>
+                    ) : (
+                      <span>Joined from {student.acquisitionSource}</span>
+                    )}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-secondary text-fg-2 mt-0.5">
                   <span
                     className={`inline-flex items-center font-semibold ${statusMeta.cls}`}
                   >
@@ -872,18 +887,18 @@ export default function StudentDetailPage() {
                   </span>
                   {activeMembership ? (
                     <>
-                      <span className="w-px h-3 bg-[#CBD5E1]" aria-hidden="true" />
-                      <span className="font-mono text-[#0D2137] font-medium">
+                      <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
+                      <span className="font-mono text-fg font-medium">
                         {activeMembership.seatCode}
                       </span>
-                      <span className="w-px h-3 bg-[#CBD5E1]" aria-hidden="true" />
+                      <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
                       <span>{activeMembership.shiftName}</span>
-                      <span className="w-px h-3 bg-[#CBD5E1]" aria-hidden="true" />
+                      <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
                       <span>{activeMembership.planName}</span>
                     </>
                   ) : (
                     <>
-                      <span className="w-px h-3 bg-[#CBD5E1]" aria-hidden="true" />
+                      <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
                       <span>No active plan</span>
                     </>
                   )}
@@ -892,32 +907,32 @@ export default function StudentDetailPage() {
             </div>
           </div>
 
-          {/* 2-Column Facts Grid (Hairline border-y & center divider) */}
-          <div className="grid grid-cols-2 border-y border-[#E2E8F0]">
+          {/* 2-Column Facts Grid */}
+          <div className="grid grid-cols-2 border-y border-line">
             <div className="py-2.5 pr-3">
-              <p className="text-[12px] text-[#5E7279]">
+              <p className="text-caption text-fg-3">
                 {isPaused ? "Status" : "Membership"}
               </p>
               <p
-                className={`text-[16px] font-bold tabular-nums leading-tight mt-0.5 ${
+                className={`text-base font-semibold tabular-nums leading-tight mt-0.5 ${
                   daysLeft !== null && daysLeft < 0
-                    ? "text-[#9B1C1C]"
-                    : "text-[#0D2137]"
+                    ? "text-bad"
+                    : "text-fg"
                 }`}
               >
                 {termHeadline}
                 {termSub && (
-                  <span className="text-[12.5px] font-medium text-[#5E7279] ml-1.5">
+                  <span className="text-caption font-medium text-fg-3 ml-1.5">
                     {termSub}
                   </span>
                 )}
               </p>
             </div>
-            <div className="py-2.5 pl-4 border-l border-[#E2E8F0]">
-              <p className="text-[12px] text-[#5E7279]">Dues</p>
+            <div className="py-2.5 pl-4 border-l border-line">
+              <p className="text-caption text-fg-3">Dues</p>
               <p
-                className={`text-[16px] font-bold font-mono tabular-nums leading-tight mt-0.5 ${
-                  duePaise > 0 ? "text-[#9B1C1C]" : "text-[#0D2137]"
+                className={`text-base font-semibold tabular-nums leading-tight mt-0.5 ${
+                  duePaise > 0 ? "text-bad" : "text-fg"
                 }`}
               >
                 {duePaise > 0 ? formatPaise(duePaise) : "None"}
@@ -927,29 +942,29 @@ export default function StudentDetailPage() {
 
           {/* Full-Width State-Driven Primary CTA */}
           {primaryCta && (
-            <button
-              type="button"
+            <Button
+              size="lg"
               disabled={isOffline}
               onClick={primaryCta.onClick}
-              className="w-full min-h-[48px] rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white font-bold text-[15px] transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full"
             >
               {primaryCta.label}
-            </button>
+            </Button>
           )}
 
-          {/* Quick Contact Row (Call & WhatsApp always 1 tap away) */}
+          {/* Quick Contact Row */}
           <div className="grid grid-cols-2 gap-2">
             {detail.isUnmasked ? (
               <a
                 href={`tel:${student.phone}`}
-                className="min-h-[44px] rounded-xl bg-[#F5F8F8] hover:bg-[#EAF0F0] text-[#0D2137] font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-colors"
+                className={buttonClasses({ variant: "secondary", className: "w-full" })}
               >
-                <Phone className="w-4 h-4 text-[#5E7279]" />
+                <Phone className="w-4 h-4 text-fg-3" />
                 <span>Call</span>
               </a>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   if (canUnmask) {
                     void fetchDetail(true);
@@ -958,11 +973,11 @@ export default function StudentDetailPage() {
                     showToast("Personal details are visible to the owner.", "info");
                   }
                 }}
-                className="min-h-[44px] rounded-xl bg-[#F5F8F8] hover:bg-[#EAF0F0] text-[#0D2137] font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full"
               >
-                <Phone className="w-4 h-4 text-[#5E7279]" />
+                <Phone className="w-4 h-4 text-fg-3" />
                 <span>Call</span>
-              </button>
+              </Button>
             )}
 
             {whatsappUrl ? (
@@ -970,14 +985,14 @@ export default function StudentDetailPage() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="min-h-[44px] rounded-xl bg-[#F5F8F8] hover:bg-[#EAF0F0] text-[#0D2137] font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-colors"
+                className={buttonClasses({ variant: "secondary", className: "w-full" })}
               >
-                <MessageCircle className="w-4 h-4 text-[#5E7279]" />
+                <MessageCircle className="w-4 h-4 text-fg-3" />
                 <span>WhatsApp</span>
               </a>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   if (canUnmask) {
                     void fetchDetail(true);
@@ -986,18 +1001,18 @@ export default function StudentDetailPage() {
                     showToast("Personal details are visible to the owner.", "info");
                   }
                 }}
-                className="min-h-[44px] rounded-xl bg-[#F5F8F8] hover:bg-[#EAF0F0] text-[#0D2137] font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full"
               >
-                <MessageCircle className="w-4 h-4 text-[#5E7279]" />
+                <MessageCircle className="w-4 h-4 text-fg-3" />
                 <span>WhatsApp</span>
-              </button>
+              </Button>
             )}
           </div>
         </section>
 
         {/* Right Column: Sticky Underline Tabs + Plain Hairline Rows */}
-        <div className="-mx-4 sm:mx-0 bg-white border-b lg:border lg:rounded-2xl border-[#E2E8F0] min-w-0">
-          <div className="sticky top-14 z-20 bg-white px-2 sm:px-4">
+        <div className="-mx-4 sm:mx-0 bg-surface border-b lg:border lg:rounded-container border-line min-w-0">
+          <div className="sticky top-14 z-20 bg-surface px-2 sm:px-4">
             <SegmentedControl
               variant="underline"
               ariaLabel="Student sections"
@@ -1015,19 +1030,19 @@ export default function StudentDetailPage() {
           <div className="px-4 pb-6 pt-1">
             {activeTab === "overview" && (
               <div>
-                <h2 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-4 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Contact
                 </h2>
                 <KvRow
                   label="Phone"
                   value={
-                    <span className="font-mono tabular-nums">{student.phone}</span>
+                    <span className="tabular-nums">{student.phone}</span>
                   }
                 />
                 <KvRow
                   label="Emergency contact"
                   value={
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {student.emergencyContact || "—"}
                     </span>
                   }
@@ -1041,25 +1056,25 @@ export default function StudentDetailPage() {
                       <button
                         type="button"
                         onClick={() => void fetchDetail(true)}
-                        className="min-h-[40px] px-1 text-[13px] font-semibold text-[#00A896] hover:underline cursor-pointer"
+                        className="min-h-10 px-1 text-secondary font-semibold text-accent hover:underline cursor-pointer"
                       >
                         Reveal personal details
                       </button>
                     ) : (
-                      <p className="text-[12.5px] text-[#5E7279] py-1 text-left">
+                      <p className="text-caption text-fg-3 py-1 text-left">
                         Personal details are visible to the owner only.
                       </p>
                     )}
                   </div>
                 )}
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Library
                 </h2>
                 <KvRow
                   label="Joined"
                   value={
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {formatShortDateLabel(student.joinDate)}
                     </span>
                   }
@@ -1076,7 +1091,7 @@ export default function StudentDetailPage() {
                       type="button"
                       disabled={isOffline}
                       onClick={() => setShowPrivacyDrawer(true)}
-                      className="text-xs font-semibold text-[#00A896] hover:underline disabled:opacity-50 cursor-pointer"
+                      className="text-caption font-semibold text-accent hover:underline disabled:opacity-50 cursor-pointer"
                     >
                       Manage / Export / Erase
                     </button>
@@ -1088,17 +1103,17 @@ export default function StudentDetailPage() {
                     latestConsent ? (
                       <span className="inline-flex items-center gap-2">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-caption font-semibold ${
                             latestConsent.withdrawnAt
-                              ? "bg-[#E8EEEF] text-[#4A5E65]"
-                              : "bg-[#DDF4E8] text-[#13633F]"
+                              ? "bg-neutral-tint text-neutral"
+                              : "bg-ok-tint text-ok"
                           }`}
                         >
                           {latestConsent.withdrawnAt
-                            ? `Withdrawn · ${formatShortDateLabel(
+                            ? `Withdrawn — ${formatShortDateLabel(
                                 latestConsent.withdrawnAt.slice(0, 10)
                               )}`
-                            : `Given · ${formatShortDateLabel(
+                            : `Given — ${formatShortDateLabel(
                                 latestConsent.givenAt.slice(0, 10)
                               )}`}
                         </span>
@@ -1111,7 +1126,7 @@ export default function StudentDetailPage() {
                                 "WITHDRAW"
                               )
                             }
-                            className="text-xs font-semibold text-[#9B1C1C] hover:underline cursor-pointer"
+                            className="text-caption font-semibold text-bad hover:underline cursor-pointer"
                           >
                             Withdraw
                           </button>
@@ -1119,7 +1134,7 @@ export default function StudentDetailPage() {
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-2">
-                        <span className="text-[#5E7279]">Not logged</span>
+                        <span className="text-fg-3">Not logged</span>
                         {canAdmit && !isOffline && (
                           <button
                             type="button"
@@ -1129,7 +1144,7 @@ export default function StudentDetailPage() {
                                 "GRANT"
                               )
                             }
-                            className="text-xs font-semibold text-[#00A896] hover:underline cursor-pointer"
+                            className="text-caption font-semibold text-accent hover:underline cursor-pointer"
                           >
                             Record
                           </button>
@@ -1141,16 +1156,20 @@ export default function StudentDetailPage() {
                 <KvRow
                   label="Locker"
                   value={
-                    detail.locker
-                      ? `${detail.locker.lockerCode} · ${detail.locker.keyStatus}`
-                      : "None"
+                    detail.locker ? (
+                      <span>
+                        <span className="font-mono">{detail.locker.lockerCode}</span> — {detail.locker.keyStatus}
+                      </span>
+                    ) : (
+                      "None"
+                    )
                   }
                 />
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Notes
                 </h2>
-                <div className="py-3 border-b border-[#E2E8F0] text-[13.5px] text-[#0D2137]">
+                <div className="py-3 border-b border-line text-secondary text-fg">
                   {pendingNotesQueue ?? (student.notes || "No notes recorded.")}
                 </div>
               </div>
@@ -1158,16 +1177,19 @@ export default function StudentDetailPage() {
 
             {activeTab === "membership" && (
               <div>
-                <h2 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-4 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Current plan
                 </h2>
                 {activeMembership ? (
                   <>
                     <KvRow
                       label="Plan"
-                      value={`${activeMembership.planName} · ${activeMembership.shiftName}`}
+                      value={`${activeMembership.planName} — ${activeMembership.shiftName}`}
                     />
-                    <KvRow label="Seat" value={activeMembership.seatCode} />
+                    <KvRow
+                      label="Seat"
+                      value={<span className="font-mono">{activeMembership.seatCode}</span>}
+                    />
                     <KvRow
                       label="Started"
                       value={formatShortDateLabel(activeMembership.startDate)}
@@ -1183,18 +1205,18 @@ export default function StudentDetailPage() {
                     <KvRow
                       label="Next renewal"
                       value={
-                        <span className="font-mono tabular-nums">
+                        <span className="tabular-nums">
                           {formatPaise(nextRenewalPaise)}
                         </span>
                       }
                     />
-                    <div className="h-2 rounded-full bg-[#EAF0F0] overflow-hidden mt-3 mb-1.5">
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden mt-3 mb-1.5">
                       <div
-                        className="h-full bg-[#00A896] rounded-full transition-all"
+                        className="h-full bg-brand rounded-full transition-all"
                         style={{ width: `${membershipProgress}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-[12px] text-[#5E7279] font-mono tabular-nums">
+                    <div className="flex justify-between text-caption text-fg-3 tabular-nums">
                       <span>{membershipProgress}% used</span>
                       <span>
                         {isPaused ? "on hold" : termSub || termHeadline}
@@ -1202,37 +1224,37 @@ export default function StudentDetailPage() {
                     </div>
                   </>
                 ) : (
-                  <p className="py-4 text-[13px] text-[#5E7279]">
+                  <p className="py-4 text-secondary text-fg-3">
                     No active membership.
                   </p>
                 )}
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Pause records
                 </h2>
                 {(detail.pauseRecords?.length ?? 0) === 0 ? (
-                  <p className="py-3 text-[13px] text-[#5E7279] border-b border-[#E2E8F0]">
+                  <p className="py-3 text-secondary text-fg-3 border-b border-line">
                     No pause records logged.
                   </p>
                 ) : (
                   detail.pauseRecords!.map((pr) => (
                     <div
                       key={pr.id}
-                      className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-[#E2E8F0]"
+                      className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-line"
                     >
                       <div>
-                        <p className="font-semibold text-[14px] text-[#0D2137]">
+                        <p className="font-semibold text-sm text-fg">
                           Paused {formatShortDateLabel(pr.pauseStartDate)}
                         </p>
-                        <p className="text-[12.5px] text-[#5E7279]">
+                        <p className="text-caption text-fg-3">
                           {pr.reason} | {pr.remainingDaysAtPause}d banked
                         </p>
                       </div>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
+                        className={`px-2.5 py-0.5 rounded-full text-caption font-semibold ${
                           pr.status === "ACTIVE"
-                            ? "bg-[#E8EEEF] text-[#4A5E65]"
-                            : "bg-[#DDF4E8] text-[#13633F]"
+                            ? "bg-neutral-tint text-neutral"
+                            : "bg-ok-tint text-ok"
                         }`}
                       >
                         {pr.status === "ACTIVE" ? "Open" : "Resumed"}
@@ -1241,12 +1263,12 @@ export default function StudentDetailPage() {
                   ))
                 )}
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Seat &amp; shift history
                 </h2>
                 {(detail.seatAssignments?.length ?? 0) === 0 &&
                 (student.pastMemberships?.length ?? 0) === 0 ? (
-                  <p className="py-3 text-[13px] text-[#5E7279] border-b border-[#E2E8F0]">
+                  <p className="py-3 text-secondary text-fg-3 border-b border-line">
                     No past seat or membership cycles recorded.
                   </p>
                 ) : (
@@ -1254,18 +1276,18 @@ export default function StudentDetailPage() {
                     {(detail.seatAssignments ?? []).map((sa) => (
                       <div
                         key={sa.id}
-                        className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-[#E2E8F0]"
+                        className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-line"
                       >
                         <div>
-                          <p className="font-semibold text-[14px] text-[#0D2137]">
-                            Seat {sa.seatCode} · {sa.shiftCode}
+                          <p className="font-semibold text-sm text-fg">
+                            Seat <span className="font-mono">{sa.seatCode}</span> — {sa.shiftCode}
                           </p>
-                          <p className="text-[12.5px] text-[#5E7279]">
+                          <p className="text-caption text-fg-3 tabular-nums">
                             {formatShortDateLabel(sa.startDate)} –{" "}
                             {formatShortDateLabel(sa.endDate)}
                           </p>
                         </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#E8EEEF] text-[#4A5E65] text-[12px] font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-neutral-tint text-neutral text-caption font-semibold">
                           {sa.status}
                         </span>
                       </div>
@@ -1273,17 +1295,17 @@ export default function StudentDetailPage() {
                     {(student.pastMemberships ?? []).map((pm) => (
                       <div
                         key={pm.id}
-                        className="flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-[#E2E8F0]"
+                        className="flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-line"
                       >
                         <div>
-                          <p className="font-semibold text-[14px] text-[#0D2137]">
-                            {pm.planName} · {pm.shiftName}
+                          <p className="font-semibold text-sm text-fg">
+                            {pm.planName} — {pm.shiftName}
                           </p>
-                          <p className="text-[12.5px] text-[#5E7279]">
-                            {pm.period} | {pm.seatCode}
+                          <p className="text-caption text-fg-3">
+                            {pm.period} | <span className="font-mono">{pm.seatCode}</span>
                           </p>
                         </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#E8EEEF] text-[#4A5E65] text-[12px] font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-neutral-tint text-neutral text-caption font-semibold">
                           Done
                         </span>
                       </div>
@@ -1295,39 +1317,39 @@ export default function StudentDetailPage() {
 
             {activeTab === "payments" && (
               <div>
-                <h2 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-4 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Dues
                 </h2>
                 {duePaise > 0 ? (
-                  <div className="flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-[#E2E8F0]">
+                  <div className="flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-line">
                     <div>
-                      <p className="font-semibold text-[14px] text-[#0D2137]">
+                      <p className="font-semibold text-sm text-fg">
                         Pending membership balance
                       </p>
-                      <p className="text-[12.5px] text-[#5E7279]">
+                      <p className="text-caption text-fg-3">
                         {termSub || "Balance outstanding"}
                       </p>
                     </div>
-                    <span className="font-bold font-mono tabular-nums text-[#9B1C1C]">
+                    <span className="font-semibold tabular-nums text-bad">
                       {formatPaise(duePaise)}
                     </span>
                   </div>
                 ) : (
-                  <div className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-[#E2E8F0]">
+                  <div className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-line">
                     <div>
-                      <p className="font-semibold text-[14px] text-[#0D2137]">
+                      <p className="font-semibold text-sm text-fg">
                         Nothing pending
                       </p>
-                      <p className="text-[12.5px] text-[#5E7279]">Fully paid</p>
+                      <p className="text-caption text-fg-3">Fully paid</p>
                     </div>
                   </div>
                 )}
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Receipts
                 </h2>
                 {detail.payments.length === 0 ? (
-                  <p className="py-4 text-[13px] text-[#5E7279]">
+                  <p className="py-4 text-secondary text-fg-3">
                     No payments recorded yet.
                   </p>
                 ) : (
@@ -1339,19 +1361,19 @@ export default function StudentDetailPage() {
                         key={p.id}
                         type="button"
                         onClick={() => setActiveReceipt(p)}
-                        className="w-full text-left flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                        className="w-full text-left flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-line hover:bg-sunken transition-colors cursor-pointer"
                       >
                         <div>
-                          <p className="font-semibold text-[14px] text-[#0D2137]">
+                          <p className="font-semibold font-mono text-sm text-fg">
                             {p.receiptNo}
                           </p>
-                          <p className="text-[12.5px] text-[#5E7279]">
+                          <p className="text-caption text-fg-3 tabular-nums">
                             {p.method} | {formatShortDateLabel(p.date.slice(0, 10))}
                           </p>
                         </div>
                         <span
-                          className={`font-bold font-mono tabular-nums ${
-                            amtPaise < 0 ? "text-[#9B1C1C]" : "text-[#0D2137]"
+                          className={`font-semibold tabular-nums ${
+                            amtPaise < 0 ? "text-bad" : "text-fg"
                           }`}
                         >
                           {formatPaise(amtPaise)}
@@ -1365,77 +1387,77 @@ export default function StudentDetailPage() {
 
             {activeTab === "attendance" && (
               <div>
-                <div className="grid grid-cols-3 border-y border-[#E2E8F0] mt-3">
+                <div className="grid grid-cols-3 border-y border-line mt-3">
                   <div className="py-2.5">
-                    <p className="text-[17px] font-bold font-mono tabular-nums text-[#0D2137]">
+                    <p className="text-base font-semibold tabular-nums text-fg">
                       {attendanceStats.totalCheckIns}
                     </p>
-                    <p className="text-[12px] text-[#5E7279]">Check-ins</p>
+                    <p className="text-caption text-fg-3">Check-ins</p>
                   </div>
-                  <div className="py-2.5 pl-3.5 border-l border-[#E2E8F0]">
-                    <p className="text-[17px] font-bold font-mono tabular-nums text-[#0D2137]">
+                  <div className="py-2.5 pl-3.5 border-l border-line">
+                    <p className="text-base font-semibold tabular-nums text-fg">
                       {attendanceStats.visitDays}
                     </p>
-                    <p className="text-[12px] text-[#5E7279]">Days visited</p>
+                    <p className="text-caption text-fg-3">Days visited</p>
                   </div>
-                  <div className="py-2.5 pl-3.5 border-l border-[#E2E8F0]">
-                    <p className="text-[17px] font-bold text-[#0D2137] truncate">
+                  <div className="py-2.5 pl-3.5 border-l border-line">
+                    <p className="text-base font-semibold text-fg truncate">
                       {attendanceStats.lastCheckIn
                         ? formatShortDateLabel(attendanceStats.lastCheckIn.date)
                         : "Never"}
                     </p>
-                    <p className="text-[12px] text-[#5E7279]">Last visit</p>
+                    <p className="text-caption text-fg-3">Last visit</p>
                   </div>
                 </div>
 
-                <h2 className="mt-5 mb-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-2 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Last 28 days
                 </h2>
                 <div className="grid grid-cols-7 gap-1.5 max-w-xs">
                   {attendanceStats.heatmap.map((level, idx) => (
                     <span
                       key={idx}
-                      className={`aspect-square rounded-[6px] ${
+                      className={`aspect-square rounded-tag ${
                         level === 3
-                          ? "bg-[#00A896]"
+                          ? "bg-accent"
                           : level === 2
-                          ? "bg-[#6CCBBE]"
+                          ? "bg-brand/60"
                           : level === 1
-                          ? "bg-[#BFE8E1]"
-                          : "bg-[#EAF0F0]"
+                          ? "bg-accent-soft"
+                          : "bg-sunken"
                       }`}
                     />
                   ))}
                 </div>
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Recent visits
                 </h2>
                 {detail.attendances.length === 0 ? (
-                  <p className="py-4 text-[13px] text-[#5E7279]">
+                  <p className="py-4 text-secondary text-fg-3">
                     No attendance visits recorded yet.
                   </p>
                 ) : (
                   detail.attendances.slice(0, 20).map((a) => (
                     <div
                       key={a.id}
-                      className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-[#E2E8F0]"
+                      className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-line"
                     >
                       <div>
-                        <p className="font-semibold text-[14px] text-[#0D2137]">
+                        <p className="font-semibold text-sm text-fg">
                           {a.type === "CHECK_IN" ? "Checked In" : "Checked Out"}
                         </p>
-                        <p className="text-[12.5px] text-[#5E7279]">
+                        <p className="text-caption text-fg-3 tabular-nums">
                           {formatShortDateLabel(a.date)} | {a.timestamp} |{" "}
-                          {a.seatCode}
+                          <span className="font-mono">{a.seatCode}</span>
                         </p>
                       </div>
                       <span
-                        className={`text-[12.5px] font-semibold ${
+                        className={`text-caption font-semibold ${
                           a.overstayStatus === "CRITICAL_OVERSTAY" ||
                           a.overstayStatus === "OVERSTAY"
-                            ? "text-[#9B1C1C]"
-                            : "text-[#5E7279]"
+                            ? "text-bad"
+                            : "text-fg-3"
                         }`}
                       >
                         {a.overstayStatus === "CRITICAL_OVERSTAY" ||
@@ -1452,7 +1474,7 @@ export default function StudentDetailPage() {
             {activeTab === "locker" && (
               <div>
                 <div className="flex items-center justify-between mt-4 mb-1">
-                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                  <h2 className="text-overline font-semibold uppercase tracking-wider text-fg-3">
                     Assigned locker
                   </h2>
                   {canLocker && !isOffline && (
@@ -1463,7 +1485,7 @@ export default function StudentDetailPage() {
                           ? void handleReleaseLocker()
                           : setShowLockerModal(true)
                       }
-                      className="text-xs font-semibold text-[#00A896] hover:underline cursor-pointer"
+                      className="text-caption font-semibold text-accent hover:underline cursor-pointer"
                     >
                       {detail.locker ? "Release locker" : "Assign locker"}
                     </button>
@@ -1471,7 +1493,10 @@ export default function StudentDetailPage() {
                 </div>
                 {detail.locker ? (
                   <>
-                    <KvRow label="Code" value={detail.locker.lockerCode} />
+                    <KvRow
+                      label="Code"
+                      value={<span className="font-mono">{detail.locker.lockerCode}</span>}
+                    />
                     <KvRow
                       label="Floor"
                       value={`Floor ${detail.locker.floor}`}
@@ -1486,33 +1511,33 @@ export default function StudentDetailPage() {
                     />
                   </>
                 ) : (
-                  <p className="py-3 text-[13px] text-[#5E7279] border-b border-[#E2E8F0]">
+                  <p className="py-3 text-secondary text-fg-3 border-b border-line">
                     No locker assigned.
                   </p>
                 )}
 
-                <h2 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Waitlist
                 </h2>
                 {detail.waitlist.length === 0 ? (
-                  <p className="py-3 text-[13px] text-[#5E7279]">
+                  <p className="py-3 text-secondary text-fg-3">
                     No waitlist entries.
                   </p>
                 ) : (
                   detail.waitlist.map((w) => (
                     <div
                       key={w.id}
-                      className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-[#E2E8F0]"
+                      className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-line"
                     >
                       <div>
-                        <p className="font-semibold text-[14px] text-[#0D2137]">
+                        <p className="font-semibold text-sm text-fg">
                           {w.studentName}
                         </p>
-                        <p className="text-[12.5px] text-[#5E7279]">
+                        <p className="text-caption text-fg-3 tabular-nums">
                           {w.preferredShiftId} | {w.createdAt.slice(0, 10)}
                         </p>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#FFF0CC] text-[#7A4A00] text-[12px] font-semibold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-warn-tint text-warn text-caption font-semibold">
                         {w.status}
                       </span>
                     </div>
@@ -1525,34 +1550,34 @@ export default function StudentDetailPage() {
               <div>
                 {!canAudit ? (
                   <div className="py-10 px-4 text-center space-y-1.5">
-                    <Lock className="w-5 h-5 text-[#5E7279] mx-auto mb-2" />
-                    <p className="font-bold text-[15px] text-[#0D2137]">
+                    <Lock className="w-5 h-5 text-fg-3 mx-auto mb-2" />
+                    <p className="font-semibold text-row text-fg">
                       Activity is for owners and managers
                     </p>
-                    <p className="text-[13px] text-[#5E7279]">
+                    <p className="text-secondary text-fg-3">
                       Your role cannot view the audit trail.
                     </p>
                   </div>
                 ) : (
                   <>
-                    <h2 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[#5E7279]">
+                    <h2 className="mt-4 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                       Audit trail
                     </h2>
                     {detail.auditLogs.length === 0 ? (
-                      <p className="py-4 text-[13px] text-[#5E7279]">
+                      <p className="py-4 text-secondary text-fg-3">
                         No audit activity recorded for this student.
                       </p>
                     ) : (
                       detail.auditLogs.slice(0, 30).map((log) => (
                         <div
                           key={log.id}
-                          className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-[#E2E8F0]"
+                          className="flex justify-between items-center gap-3 min-h-[56px] py-2 border-b border-line"
                         >
                           <div className="min-w-0">
-                            <p className="font-semibold text-[14px] text-[#0D2137] truncate">
+                            <p className="font-semibold text-sm text-fg truncate">
                               {log.details || log.action}
                             </p>
-                            <p className="text-[12.5px] text-[#5E7279]">
+                            <p className="text-caption text-fg-3 tabular-nums">
                               {log.actorName || log.actorRole} |{" "}
                               {log.timestamp.slice(0, 16).replace("T", " ")}
                             </p>
@@ -1568,14 +1593,14 @@ export default function StudentDetailPage() {
         </div>
       </div>
 
-      {/* More Actions Bottom Sheet / Drawer (matches prototype's 52px row menu + greyed-out Owner-only items) */}
+      {/* More Actions Bottom Sheet / Drawer */}
       <Drawer
         isOpen={showActionsSheet}
         onClose={() => setShowActionsSheet(false)}
         title={student.fullName}
         subtitle="More actions"
       >
-        <div className="divide-y divide-[#E2E8F0] -mt-1">
+        <div className="divide-y divide-line -mt-1">
           {canPunch && !isArchived && (
             <button
               type="button"
@@ -1591,9 +1616,9 @@ export default function StudentDetailPage() {
                   void syncAllViews();
                 });
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
-              <UserCheck className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <UserCheck className="w-5 h-5 text-fg-3 shrink-0" />
               <span>{isCheckedIn ? "Check out" : "Check in"}</span>
             </button>
           )}
@@ -1604,9 +1629,9 @@ export default function StudentDetailPage() {
                 setShowActionsSheet(false);
                 setShowEditModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken cursor-pointer px-1 rounded-tag"
             >
-              <Edit3 className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <Edit3 className="w-5 h-5 text-fg-3 shrink-0" />
               <span>Edit details</span>
             </button>
           )}
@@ -1618,9 +1643,9 @@ export default function StudentDetailPage() {
                 setShowActionsSheet(false);
                 setShowRenewModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
-              <RefreshCw className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <RefreshCw className="w-5 h-5 text-fg-3 shrink-0" />
               <span>Change plan / Renew</span>
             </button>
           )}
@@ -1632,9 +1657,9 @@ export default function StudentDetailPage() {
                 setShowActionsSheet(false);
                 setShowTransferModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
-              <ArrowLeftRight className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <ArrowLeftRight className="w-5 h-5 text-fg-3 shrink-0" />
               <span>Transfer to another seat</span>
             </button>
           )}
@@ -1646,12 +1671,12 @@ export default function StudentDetailPage() {
                 setShowActionsSheet(false);
                 void handlePauseOrResume();
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
               {isPaused ? (
-                <PlayCircle className="w-5 h-5 text-[#5E7279] shrink-0" />
+                <PlayCircle className="w-5 h-5 text-fg-3 shrink-0" />
               ) : (
-                <PauseCircle className="w-5 h-5 text-[#5E7279] shrink-0" />
+                <PauseCircle className="w-5 h-5 text-fg-3 shrink-0" />
               )}
               <span>
                 {isPaused ? "Resume membership" : "Pause membership"}
@@ -1666,9 +1691,9 @@ export default function StudentDetailPage() {
                 setShowActionsSheet(false);
                 setShowCollectModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
-              <CreditCard className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <CreditCard className="w-5 h-5 text-fg-3 shrink-0" />
               <span>Collect dues</span>
             </button>
           )}
@@ -1680,9 +1705,9 @@ export default function StudentDetailPage() {
                 setShowActionsSheet(false);
                 setShowWaiveConfirm(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
-              <Award className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <Award className="w-5 h-5 text-fg-3 shrink-0" />
               <span>Waive dues</span>
             </button>
           )}
@@ -1698,14 +1723,14 @@ export default function StudentDetailPage() {
                   setShowLockerModal(true);
                 }
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
             >
-              <KeyRound className="w-5 h-5 text-[#5E7279] shrink-0" />
+              <KeyRound className="w-5 h-5 text-fg-3 shrink-0" />
               <span>{detail.locker ? "Release locker" : "Assign locker"}</span>
             </button>
           )}
 
-          {/* Owner / Manager gated items: shown disabled with reason so nobody wonders where they went */}
+          {/* Owner / Manager gated items */}
           <button
             type="button"
             disabled={!canRefund || isOffline || isArchived}
@@ -1713,13 +1738,13 @@ export default function StudentDetailPage() {
               setShowActionsSheet(false);
               setShowOwnerPinModal(true);
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer px-1 rounded-tag"
           >
-            <ShieldAlert className="w-5 h-5 text-[#5E7279] shrink-0" />
+            <ShieldAlert className="w-5 h-5 text-fg-3 shrink-0" />
             <span>
               Issue refund
               {!canRefund && (
-                <span className="block text-[12px] text-[#5E7279] font-normal">
+                <span className="block text-caption text-fg-3 font-normal">
                   Owner or manager only
                 </span>
               )}
@@ -1737,9 +1762,9 @@ export default function StudentDetailPage() {
                 setShowBlockDrawer(true);
               }
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer px-1 rounded-tag"
           >
-            <Lock className="w-5 h-5 text-[#5E7279] shrink-0" />
+            <Lock className="w-5 h-5 text-fg-3 shrink-0" />
             <span>{isBlockedStudent ? "Unblock member access" : "Block member"}</span>
           </button>
 
@@ -1750,9 +1775,9 @@ export default function StudentDetailPage() {
               setShowActionsSheet(false);
               setShowPrivacyDrawer(true);
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#0D2137] disabled:opacity-50 cursor-pointer"
+            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
           >
-            <ShieldAlert className="w-5 h-5 text-[#5E7279] shrink-0" />
+            <ShieldAlert className="w-5 h-5 text-fg-3 shrink-0" />
             <span>DPDP privacy &amp; data rights</span>
           </button>
 
@@ -1763,13 +1788,13 @@ export default function StudentDetailPage() {
               setShowActionsSheet(false);
               setShowArchiveConfirm(true);
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-[15px] font-medium text-[#9B1C1C] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-bad hover:bg-bad-tint disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer px-1 rounded-tag"
           >
-            <Trash2 className="w-5 h-5 text-[#9B1C1C] shrink-0" />
+            <Trash2 className="w-5 h-5 text-bad shrink-0" />
             <span>
               Archive student
               {!isOwner && (
-                <span className="block text-[12px] text-[#5E7279] font-normal">
+                <span className="block text-caption text-fg-3 font-normal">
                   Owner only
                 </span>
               )}
@@ -1946,33 +1971,35 @@ export default function StudentDetailPage() {
         title="Waive Pending Dues"
         subtitle={`Amount: ${formatPaise(duePaise)}`}
       >
-        <div className="space-y-4 text-xs">
+        <div className="space-y-4 text-secondary">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-semibold text-fg mb-1">
               Waiver Reason
             </label>
             <input
               type="text"
               value={waiveReason}
               onChange={(e) => setWaiveReason(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
             />
           </div>
           <div className="flex justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={() => setShowWaiveConfirm(false)}
-              className="min-h-[44px] px-4 rounded-xl border border-slate-200 font-semibold cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={() => void handleWaiveDues()}
-              className="min-h-[44px] px-4 rounded-xl bg-amber-600 text-white font-semibold cursor-pointer"
             >
               Confirm Waiver
-            </button>
+            </Button>
           </div>
         </div>
       </Drawer>
@@ -1984,20 +2011,20 @@ export default function StudentDetailPage() {
         subtitle="They will be removed from active lists. Payment history stays."
       >
         <div className="grid grid-cols-2 gap-2.5 pt-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="lg"
             onClick={() => setShowArchiveConfirm(false)}
-            className="min-h-[48px] rounded-xl bg-[#F5F8F8] font-bold text-sm text-[#0D2137] cursor-pointer"
           >
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="danger"
+            size="lg"
             onClick={() => void handleArchiveToggle(false)}
-            className="min-h-[48px] rounded-xl bg-[#9B1C1C] text-white font-bold text-sm cursor-pointer"
           >
             Archive
-          </button>
+          </Button>
         </div>
       </Drawer>
 
@@ -2007,9 +2034,9 @@ export default function StudentDetailPage() {
         title={`Block ${student.fullName}?`}
         subtitle="Member will be denied attendance scan & check-in until unblocked."
       >
-        <div className="space-y-4 text-xs">
+        <div className="space-y-4 text-caption">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label className="block font-semibold text-fg-2 mb-1">
               Recorded Reason (required)
             </label>
             <input
@@ -2017,25 +2044,20 @@ export default function StudentDetailPage() {
               value={blockReason}
               onChange={(e) => setBlockReason(e.target.value)}
               placeholder="e.g. Library policy violation / damage dispute"
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowBlockDrawer(false)}
-              className="min-h-[44px] rounded-xl border border-slate-200 font-semibold cursor-pointer"
-            >
+            <Button variant="secondary" onClick={() => setShowBlockDrawer(false)}>
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="danger"
               disabled={privacyBusy || !blockReason.trim()}
               onClick={() => void handleToggleBlockMember()}
-              className="min-h-[44px] rounded-xl bg-[#9B1C1C] text-white font-semibold disabled:opacity-50 cursor-pointer"
             >
               {privacyBusy ? "Blocking..." : "Block Member"}
-            </button>
+            </Button>
           </div>
         </div>
       </Drawer>
@@ -2046,41 +2068,41 @@ export default function StudentDetailPage() {
         title="DPDP Data Rights"
         subtitle={`${student.fullName} (${student.studentCode})`}
       >
-        <div className="space-y-4 text-xs">
-          <p className="text-slate-600 leading-relaxed">
+        <div className="space-y-4 text-caption">
+          <p className="text-fg-2 leading-relaxed">
             Export personal profile, receipts, attendance, and consent history under DPDP Rules, or anonymize PII while retaining financial audit receipts.
           </p>
           {canUnmask && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={privacyBusy}
               onClick={() => void handleExportDpdpJson()}
-              className="w-full min-h-[44px] rounded-xl border border-[#00A896] text-[#00877A] bg-[#E6F7F5] font-semibold cursor-pointer"
+              className="w-full text-accent border-accent/30 bg-accent-soft"
             >
               Download DPDP JSON Export
-            </button>
+            </Button>
           )}
           {(isOwner || currentRole === "LIBRARY_MANAGER") && (
-            <div className="pt-3 border-t border-slate-200 space-y-3">
+            <div className="pt-3 border-t border-line space-y-3">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label className="block font-semibold text-fg-2 mb-1">
                   Erasure Reason
                 </label>
                 <input
                   type="text"
                   value={erasureReason}
                   onChange={(e) => setErasureReason(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 text-base sm:text-xs"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                 />
               </div>
-              <button
-                type="button"
+              <Button
+                variant="danger"
                 disabled={privacyBusy}
                 onClick={() => void handleEraseDpdpPii()}
-                className="w-full min-h-[44px] rounded-xl bg-[#9B1C1C] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                className="w-full"
               >
                 {privacyBusy ? "Processing..." : "Erase Personal Data (Keep Receipts)"}
-              </button>
+              </Button>
             </div>
           )}
         </div>

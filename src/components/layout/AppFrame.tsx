@@ -15,8 +15,11 @@ function AppFrameInner({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/student/") ||
     pathname === "/join" ||
     pathname.startsWith("/join/") ||
+    pathname === "/enquire" ||
+    pathname.startsWith("/enquire/") ||
     pathname === "/b" ||
-    pathname.startsWith("/b/");
+    pathname.startsWith("/b/") ||
+    pathname === "/dev/kit";
 
   if (isStandalone) {
     return <>{children}</>;
@@ -31,7 +34,7 @@ function AppFrameInner({ children }: { children: React.ReactNode }) {
 
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[#F8FAFC]" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-page" />}>
       <AppFrameInner>{children}</AppFrameInner>
     </Suspense>
   );

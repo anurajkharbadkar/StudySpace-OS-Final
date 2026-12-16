@@ -74,7 +74,12 @@ export type FocusRuleId =
   | 'seats_free_waitlist'
   | 'ended_not_renewed'
   | 'quiet_students'
-  | 'low_occupancy_shift';
+  | 'low_occupancy_shift'
+  | 'lead_followups_due'
+  | 'leads_new_uncontacted'
+  | 'leads_going_cold'
+  | 'lead_visits_today'
+  | 'seat_holds_expiring';
 export type FocusPriority = 'high' | 'medium' | 'low';
 
 export interface UserDashboardPrefs {
@@ -145,6 +150,7 @@ export interface Tenant {
   pauseSeatPolicy?: 'HOLD_SEAT' | 'RELEASE_SEAT';
   dailyClosingCutoffTime?: string;
   focusRulesConfig?: FocusRulesConfig;
+  leadsConfig?: LeadsConfig;
   trialEndsAt?: string;
   createdAt: string;
 }
@@ -254,6 +260,7 @@ export interface WaitlistEntry {
   preferredZone?: SeatZone;
   status: WaitlistStatus;
   notes?: string;
+  leadId?: string;
   createdAt: string;
   offeredAt?: string;
 }
@@ -370,6 +377,8 @@ export interface Student {
   guardianPhone?: string;
   isMinor?: boolean;
   notes?: string;
+  leadId?: string;
+  acquisitionSource?: string;
 }
 
 export interface PaymentTransaction {
@@ -469,6 +478,8 @@ export interface AdmissionFormData {
   paymentMethod: PaymentMethod;
   paymentRef?: string;
   notes?: string;
+  leadId?: string;
+  acquisitionSource?: string;
 }
 
 export interface ActiveSession {
@@ -535,7 +546,14 @@ export type AuditAction =
   | 'PAUSE_REQUEST'
   | 'BACKDATED_ENTRY'
   | 'DASHBOARD_PREFS_UPDATE'
-  | 'DEPOSIT_LEDGER';
+  | 'DEPOSIT_LEDGER'
+  | 'LEAD_CREATE'
+  | 'LEAD_UPDATE'
+  | 'LEAD_STAGE_CHANGE'
+  | 'LEAD_CONVERT'
+  | 'LEAD_DELETE'
+  | 'VIEW_LEAD_PII'
+  | 'LEAD_CONFIG_UPDATE';
 
 export interface DepositLedgerEntry {
   id: string;
@@ -558,7 +576,7 @@ export interface AuditLog {
   actorName: string;
   actorRole: UserRole;
   action: AuditAction;
-  entityType: 'STUDENT' | 'MEMBERSHIP' | 'SEAT' | 'PAYMENT' | 'EXPENSE' | 'TENANT' | 'DAILY_CLOSING' | 'ATTENDANCE';
+  entityType: 'STUDENT' | 'MEMBERSHIP' | 'SEAT' | 'PAYMENT' | 'EXPENSE' | 'TENANT' | 'DAILY_CLOSING' | 'ATTENDANCE' | 'LEAD';
   entityId: string;
   timestamp: string; // ISO
   details: string;
@@ -655,9 +673,174 @@ export interface LeadRequest {
   createdAt: string;
 }
 
+export type LeadOutcome = 'OPEN' | 'WON' | 'LOST';
+export type LeadPriority = 'HOT' | 'WARM' | 'COLD';
+export type LeadActivityType =
+  | 'CREATED'
+  | 'CALL'
+  | 'WHATSAPP'
+  | 'VISIT'
+  | 'STAGE_CHANGE'
+  | 'NOTE'
+  | 'TASK_DONE'
+  | 'SEAT_HOLD'
+  | 'WAITLIST'
+  | 'CONVERTED'
+  | 'LOST'
+  | 'REOPENED'
+  | 'MERGED'
+  | 'ASSIGNED'
+  | 'PII_UNMASKED';
+export type LeadTaskKind = 'CALL' | 'WHATSAPP' | 'VISIT' | 'TRIAL' | 'FOLLOW_UP';
+export type LeadTaskStatus = 'OPEN' | 'DONE' | 'CANCELLED';
+
+export interface LeadStageConfig {
+  id: string;
+  label: string;
+  colorTone: 'neutral' | 'accent' | 'ok' | 'warn' | 'bad';
+  order: number;
+  enabled: boolean;
+  isTerminal?: 'WON' | 'LOST' | null;
+}
+
+export interface LeadCustomFieldDef {
+  id: string;
+  label: string;
+  type: 'text' | 'select' | 'date';
+  options?: string[];
+  required?: boolean;
+  showInQuickAdd?: boolean;
+  enabled: boolean;
+}
+
+export interface LeadMessageTemplate {
+  id: string;
+  key: string;
+  name: string;
+  purpose: string;
+  bodies: {
+    en: string;
+    hi: string;
+    mr: string;
+  };
+}
+
+export interface LeadPlaybookToggles {
+  autoAssignMode: 'CREATOR' | 'SPECIFIC_STAFF' | 'ROUND_ROBIN';
+  autoAssignStaffId?: string;
+  roundRobinCursor?: number;
+  autoCreateFirstTask: boolean;
+  firstTaskDelayPreset: '1H' | '2H' | 'EVENING' | 'NEXT_MORNING';
+  staleAlertEnabled: boolean;
+  staleAfterDays: number;
+  visitReminderEnabled: boolean;
+  seatHoldExpiryAlertEnabled: boolean;
+  referralAutoRewardEnabled: boolean;
+  referralRewardPaise: number;
+}
+
+export interface LeadsConfig {
+  preset: 'SIMPLE_DESK' | 'EXAM_SEASON' | 'MULTI_BRANCH' | 'CUSTOM';
+  stages: LeadStageConfig[];
+  sources: string[];
+  categories: string[];
+  lostReasons: string[];
+  customFields: LeadCustomFieldDef[];
+  templates: LeadMessageTemplate[];
+  playbooks: LeadPlaybookToggles;
+  retentionMonths: number;
+}
+
+export interface StudentLead {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  leadCode: string;
+  fullName: string;
+  phone: string; // normalized 10-digit for dedup & messaging
+  rawPhone?: string;
+  altPhone?: string;
+  email?: string;
+  stage: string;
+  outcome: LeadOutcome;
+  lostReason?: string;
+  source: string;
+  sourceCampaign?: string;
+  referrerStudentId?: string;
+  priority: LeadPriority;
+  score: number;
+  preferredShiftId?: string;
+  preferredShiftName?: string;
+  preferredSeatType?: string;
+  preferredZone?: string;
+  preferredPlanId?: string;
+  examGoal?: string;
+  expectedJoinDate?: string; // YYYY-MM-DD
+  budgetPaise?: number;
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  nextActionType?: LeadTaskKind | 'ADMISSION';
+  nextActionAt?: string; // ISO
+  lastContactedAt?: string; // ISO
+  visitScheduledAt?: string; // ISO
+  visitedAt?: string; // ISO
+  seatHoldId?: string;
+  waitlistEntryId?: string;
+  convertedStudentId?: string;
+  convertedAt?: string;
+  notes?: string;
+  customFields?: Record<string, string>;
+  whatsappOptIn?: boolean;
+  consentGivenAt?: string;
+  privacyNoticeVersion?: string;
+  isMinorSuspected?: boolean;
+  guardianPhone?: string;
+  isArchived?: boolean;
+  archivedAt?: string;
+  createdByUserId?: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeadActivity {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  leadId: string;
+  type: LeadActivityType;
+  outcome?: string;
+  summary: string;
+  metadata?: Record<string, unknown>;
+  actorUserId?: string;
+  actorName?: string;
+  createdAt: string;
+}
+
+export interface LeadTask {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  leadId: string;
+  title: string;
+  kind: LeadTaskKind;
+  dueAt: string; // ISO
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  status: LeadTaskStatus;
+  completedAt?: string;
+  completedBy?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StudySpaceDatabase {
   tenants?: Tenant[];
   leads?: LeadRequest[];
+  studentLeads?: StudentLead[];
+  leadActivities?: LeadActivity[];
+  leadTasks?: LeadTask[];
   branches?: Branch[];
   users?: User[];
   consentRecords?: ConsentRecord[];

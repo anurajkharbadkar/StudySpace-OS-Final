@@ -5,6 +5,7 @@ import { CreditCard, AlertCircle, CheckCircle, QrCode } from "lucide-react";
 import { MembershipPlan, PaymentMethod } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { generateUpiQrSvg } from "@/lib/domain/upi-qr";
+import { Button } from "@/components/ui/Button";
 
 interface Step4CommercialsProps {
   plan: MembershipPlan;
@@ -62,43 +63,43 @@ export function Step4Commercials({
 
   return (
     <div className="space-y-6 animate-in fade-in" data-testid="admissions-step-4">
-      <div className="border-b border-slate-100 pb-3">
-        <h2 className="text-base font-bold text-[#0D2137] flex items-center gap-2">
-          <CreditCard className="w-5 h-5 text-[#00A896]" />
-          Financial Commercials & Payment Recording
+      <div className="border-b border-line pb-3">
+        <h2 className="text-section font-semibold text-fg flex items-center gap-2">
+          <CreditCard className="w-5 h-5 text-brand" />
+          Financial Commercials &amp; Payment Recording
         </h2>
-        <p className="text-xs text-[#64748B] mt-0.5">
+        <p className="text-secondary text-fg-2 mt-0.5">
           Step 4: Auto-calculate plan subscription fees, security deposits, and record tenant receipt.
         </p>
       </div>
 
       {/* Fee Calculation Breakdown Card */}
-      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-        <div className="flex justify-between items-center text-slate-700">
+      <div className="p-4 rounded-container bg-sunken border border-line space-y-2.5 text-secondary">
+        <div className="flex justify-between items-center text-fg-2">
           <span>Membership Subscription Fee ({plan.name}):</span>
-          <span className="font-bold text-slate-900 num-tabular font-mono">
+          <span className="font-semibold text-fg tabular-nums">
             {formatPaise(plan.basePricePaise ?? rupeesToPaise(plan.basePrice))}
           </span>
         </div>
 
-        <div className="flex justify-between items-center text-slate-700">
+        <div className="flex justify-between items-center text-fg-2">
           <span>Refundable Security Deposit (Locker/Card):</span>
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">₹</span>
+            <span className="text-fg-3">₹</span>
             <input
               type="number"
               inputMode="numeric"
               data-testid="input-deposit"
               value={deposit}
               onChange={(e) => onChangeDeposit(Math.max(0, Number(e.target.value)))}
-              className="w-24 px-2 py-1 bg-white rounded-lg border border-slate-300 text-right font-mono font-bold text-slate-800"
+              className="w-28 px-2.5 min-h-11 lg:min-h-9 bg-surface rounded-control border border-line-strong text-right tabular-nums text-base lg:text-sm font-semibold text-fg outline-none focus:border-accent"
             />
           </div>
         </div>
 
-        <div className="flex justify-between items-center border-t border-slate-200 pt-2.5 text-sm font-bold text-[#0D2137]">
+        <div className="flex justify-between items-center border-t border-line pt-2.5 text-sm font-semibold text-fg">
           <span>Total Payable at Intake:</span>
-          <span data-testid="total-charge" className="num-tabular font-mono">
+          <span data-testid="total-charge" className="tabular-nums">
             {formatPaise(rupeesToPaise(totalCharge))}
           </span>
         </div>
@@ -106,32 +107,33 @@ export function Step4Commercials({
 
       {/* Amount Collected Input */}
       <div className="space-y-2">
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-          Funds Collected Now (₹) <span className="text-red-500">*</span>
+        <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
+          Funds Collected Now (₹) <span className="text-bad">*</span>
         </label>
         <div className="relative">
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-bold text-[#00A896]">
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold text-accent">
             ₹
           </span>
           <input
             type="number"
+            inputMode="numeric"
             data-testid="input-paid-amount"
             value={paidAmount}
             onChange={(e) => onChangePaidAmount(Math.max(0, Number(e.target.value)))}
-            className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#00A896] outline-none text-base font-mono font-bold text-[#00A896]"
+            className="w-full pl-9 pr-3.5 min-h-11 lg:min-h-10 rounded-control border border-line-strong bg-surface focus:border-accent outline-none text-base font-semibold text-accent tabular-nums"
           />
         </div>
 
         {balanceDue > 0 ? (
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="p-3 rounded-container bg-warn-tint border border-warn/30 text-warn text-secondary flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-warn shrink-0" />
             <span>
-              Outstanding balance of <strong className="font-mono">{formatPaise(rupeesToPaise(balanceDue))}</strong> will be tracked in student dues and flagged on their profile.
+              Outstanding balance of <strong className="tabular-nums">{formatPaise(rupeesToPaise(balanceDue))}</strong> will be tracked in student dues and flagged on their profile.
             </span>
           </div>
         ) : (
-          <p className="text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
-            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+          <p className="text-secondary text-ok font-semibold flex items-center gap-1.5">
+            <CheckCircle className="w-4 h-4 text-ok shrink-0" />
             <span>100% full payment collected. No outstanding balance due.</span>
           </p>
         )}
@@ -139,22 +141,25 @@ export function Step4Commercials({
 
       {/* Payment Method Selector */}
       <div className="space-y-2">
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+        <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
           Payment Method
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {(["UPI", "CASH", "CARD", "BANK_TRANSFER"] as const).map((method) => {
             const isSelected = paymentMethod === method;
             return (
-              <button
+              <Button
                 key={method}
                 type="button"
+                variant="secondary"
+                size="md"
                 data-testid={`payment-method-${method}`}
                 onClick={() => onChangePaymentMethod(method)}
-                className={`py-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                aria-pressed={isSelected}
+                className={`w-full justify-center ${
                   isSelected
-                    ? "border-[#00A896] bg-[#00A896] text-white shadow-xs"
-                    : "border-slate-200 text-slate-700 hover:bg-slate-50 bg-white"
+                    ? "border-accent bg-accent-soft text-accent hover:bg-accent-soft"
+                    : "text-fg-2"
                 }`}
               >
                 {method === "BANK_TRANSFER"
@@ -164,7 +169,7 @@ export function Step4Commercials({
                   : method === "CASH"
                   ? "Cash"
                   : "UPI"}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -174,25 +179,25 @@ export function Step4Commercials({
       {paymentMethod !== "CASH" && (
         <div className="space-y-3">
           {paymentMethod === "UPI" && upiQrSvg && (
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+            <div className="p-3.5 rounded-container bg-sunken border border-line flex flex-col sm:flex-row items-center gap-3">
               <div
-                className="w-28 h-28 bg-white p-1.5 rounded-lg border border-slate-200 shrink-0 [&>svg]:w-full [&>svg]:h-full"
+                className="w-28 h-28 bg-white p-1.5 rounded-control border border-line shrink-0 [&>svg]:w-full [&>svg]:h-full"
                 dangerouslySetInnerHTML={{ __html: upiQrSvg }}
               />
-              <div className="text-xs space-y-1 text-center sm:text-left">
-                <p className="font-bold text-[#0D2137] flex items-center justify-center sm:justify-start gap-1.5">
-                  <QrCode className="w-4 h-4 text-[#00A896]" />
+              <div className="text-secondary space-y-1 text-center sm:text-left">
+                <p className="font-semibold text-fg flex items-center justify-center sm:justify-start gap-1.5 tabular-nums">
+                  <QrCode className="w-4 h-4 text-brand" />
                   <span>Scan Library UPI QR ({formatPaise(rupeesToPaise(paidAmount))})</span>
                 </p>
-                <p className="text-slate-600">
+                <p className="text-fg-2">
                   Show this QR to the student, then enter the UTR reference below once confirmed.
                 </p>
               </div>
             </div>
           )}
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-700">
-              UPI UTR / Bank Reference Number <span className="text-slate-400 font-normal">(Optional)</span>
+            <label className="block text-secondary font-semibold text-fg">
+              UPI UTR / Bank Reference Number <span className="text-fg-3 font-normal">(Optional)</span>
             </label>
             <input
               type="text"
@@ -200,7 +205,7 @@ export function Step4Commercials({
               value={paymentRef}
               onChange={(e) => onChangePaymentRef(e.target.value)}
               placeholder="e.g. UPI/998182749102 or IMPS-492019"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs focus:border-[#00A896] outline-none"
+              className="w-full px-3.5 min-h-11 lg:min-h-10 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:border-accent outline-none"
             />
           </div>
         </div>

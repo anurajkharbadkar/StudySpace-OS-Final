@@ -16,7 +16,15 @@ import type {
   FocusRuleId,
   FocusRulesConfig,
   IdempotencyRecord,
+  LeadActivity,
+  LeadActivityType,
+  LeadOutcome,
+  LeadPriority,
   LeadRequest,
+  LeadTask,
+  LeadTaskKind,
+  LeadTaskStatus,
+  LeadsConfig,
   Locker,
   LockerKeyStatus,
   LockerStatus,
@@ -35,6 +43,7 @@ import type {
   SequenceCounters,
   Shift,
   Student,
+  StudentLead,
   StudentStatus,
   StudySpaceDatabase,
   Tenant,
@@ -108,7 +117,10 @@ type TableName =
   | "activeSessions"
   | "counters"
   | "dailySummaries"
-  | "focusEvents";
+  | "focusEvents"
+  | "studentLeads"
+  | "leadActivities"
+  | "leadTasks";
 
 type TableSnapshot = Record<TableName, Map<string, string>>;
 
@@ -139,12 +151,16 @@ function createEmptySnapshot(): TableSnapshot {
     counters: new Map(),
     dailySummaries: new Map(),
     focusEvents: new Map(),
+    studentLeads: new Map(),
+    leadActivities: new Map(),
+    leadTasks: new Map(),
   };
 }
 
 let baselineSnapshot: TableSnapshot = createEmptySnapshot();
 let hasLoadedBaseline = false;
 let confirmedEmptyDb = false;
+let hasPostgresLeadTables = false;
 let prismaOverrideForTest: ReturnType<typeof getPrismaClient> | null = null;
 
 export function resetPrismaRepoBaselineForTest(): void {
@@ -693,6 +709,94 @@ function buildActiveSessionPayload(as: ActiveSession, fallbackTenantId: string) 
   };
 }
 
+function buildStudentLeadPayload(l: StudentLead) {
+  return {
+    id: l.id,
+    tenantId: l.tenantId,
+    branchId: l.branchId ?? null,
+    leadCode: l.leadCode,
+    fullName: l.fullName,
+    phone: l.phone,
+    rawPhone: l.rawPhone || l.phone,
+    altPhone: l.altPhone ?? null,
+    email: l.email ?? null,
+    stage: l.stage || "new",
+    outcome: l.outcome || "OPEN",
+    lostReason: l.lostReason ?? null,
+    source: l.source || "walk_in",
+    sourceCampaign: l.sourceCampaign ?? null,
+    referrerStudentId: l.referrerStudentId ?? null,
+    priority: l.priority || "WARM",
+    score: l.score ?? 50,
+    preferredShiftId: l.preferredShiftId ?? null,
+    preferredShiftName: l.preferredShiftName ?? null,
+    preferredSeatType: l.preferredSeatType ?? null,
+    preferredZone: l.preferredZone ?? null,
+    preferredPlanId: l.preferredPlanId ?? null,
+    examGoal: l.examGoal ?? null,
+    expectedJoinDate: l.expectedJoinDate ?? null,
+    budgetPaise: l.budgetPaise ?? null,
+    assignedStaffId: l.assignedStaffId ?? null,
+    assignedStaffName: l.assignedStaffName ?? null,
+    nextActionType: l.nextActionType ?? null,
+    nextActionAt: l.nextActionAt ?? null,
+    lastContactedAt: l.lastContactedAt ?? null,
+    visitScheduledAt: l.visitScheduledAt ?? null,
+    visitedAt: l.visitedAt ?? null,
+    seatHoldId: l.seatHoldId ?? null,
+    waitlistEntryId: l.waitlistEntryId ?? null,
+    convertedStudentId: l.convertedStudentId ?? null,
+    convertedAt: l.convertedAt ?? null,
+    notes: l.notes || "",
+    customFieldsJson: JSON.stringify(l.customFields ?? {}),
+    whatsappOptIn: l.whatsappOptIn !== false,
+    consentGivenAt: l.consentGivenAt ?? null,
+    privacyNoticeVersion: l.privacyNoticeVersion ?? null,
+    isMinorSuspected: Boolean(l.isMinorSuspected),
+    guardianPhone: l.guardianPhone ?? null,
+    isArchived: Boolean(l.isArchived),
+    archivedAt: l.archivedAt ?? null,
+    createdByUserId: l.createdByUserId ?? null,
+    createdByName: l.createdByName || "",
+    createdAt: toDateOrNow(l.createdAt),
+  };
+}
+
+function buildLeadActivityPayload(a: LeadActivity) {
+  return {
+    id: a.id,
+    tenantId: a.tenantId,
+    branchId: a.branchId ?? null,
+    leadId: a.leadId,
+    type: a.type,
+    outcome: a.outcome ?? null,
+    summary: a.summary,
+    metadataJson: JSON.stringify(a.metadata ?? {}),
+    actorUserId: a.actorUserId ?? null,
+    actorName: a.actorName || "",
+    createdAt: toDateOrNow(a.createdAt),
+  };
+}
+
+function buildLeadTaskPayload(lt: LeadTask) {
+  return {
+    id: lt.id,
+    tenantId: lt.tenantId,
+    branchId: lt.branchId ?? null,
+    leadId: lt.leadId,
+    title: lt.title,
+    kind: lt.kind || "CALL",
+    dueAt: lt.dueAt,
+    assignedStaffId: lt.assignedStaffId ?? null,
+    assignedStaffName: lt.assignedStaffName ?? null,
+    status: lt.status || "OPEN",
+    completedAt: lt.completedAt ?? null,
+    completedBy: lt.completedBy ?? null,
+    notes: lt.notes || "",
+    createdAt: toDateOrNow(lt.createdAt),
+  };
+}
+
 function canonicalString(obj: unknown): string {
   return JSON.stringify(obj);
 }
@@ -758,6 +862,87 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       eventType: string;
       countAtTime: number;
       createdAt: Date | string;
+    }> = [],
+    studentLeadRows: Array<{
+      id: string;
+      tenantId: string;
+      branchId: string | null;
+      leadCode: string;
+      fullName: string;
+      phone: string;
+      rawPhone: string;
+      altPhone: string | null;
+      email: string | null;
+      stage: string;
+      outcome: string;
+      lostReason: string | null;
+      source: string;
+      sourceCampaign: string | null;
+      referrerStudentId: string | null;
+      priority: string;
+      score: number;
+      preferredShiftId: string | null;
+      preferredShiftName: string | null;
+      preferredSeatType: string | null;
+      preferredZone: string | null;
+      preferredPlanId: string | null;
+      examGoal: string | null;
+      expectedJoinDate: string | null;
+      budgetPaise: number | null;
+      assignedStaffId: string | null;
+      assignedStaffName: string | null;
+      nextActionType: string | null;
+      nextActionAt: string | null;
+      lastContactedAt: string | null;
+      visitScheduledAt: string | null;
+      visitedAt: string | null;
+      seatHoldId: string | null;
+      waitlistEntryId: string | null;
+      convertedStudentId: string | null;
+      convertedAt: string | null;
+      notes: string;
+      customFieldsJson: string;
+      whatsappOptIn: boolean;
+      consentGivenAt: string | null;
+      privacyNoticeVersion: string | null;
+      isMinorSuspected: boolean;
+      guardianPhone: string | null;
+      isArchived: boolean;
+      archivedAt: string | null;
+      createdByUserId: string | null;
+      createdByName: string;
+      createdAt: Date | string;
+      updatedAt: Date | string;
+    }> = [],
+    leadActivityRows: Array<{
+      id: string;
+      tenantId: string;
+      branchId: string | null;
+      leadId: string;
+      type: string;
+      outcome: string | null;
+      summary: string;
+      metadataJson: string;
+      actorUserId: string | null;
+      actorName: string;
+      createdAt: Date | string;
+    }> = [],
+    leadTaskRows: Array<{
+      id: string;
+      tenantId: string;
+      branchId: string | null;
+      leadId: string;
+      title: string;
+      kind: string;
+      dueAt: string;
+      assignedStaffId: string | null;
+      assignedStaffName: string | null;
+      status: string;
+      completedAt: string | null;
+      completedBy: string | null;
+      notes: string;
+      createdAt: Date | string;
+      updatedAt: Date | string;
     }> = [];
 
   if (canUseSingleSnapshotQuery) {
@@ -826,6 +1011,29 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     } catch {
       dailySummaryRows = [];
       focusEventRows = [];
+    }
+    try {
+      const optLeads = await prisma.$queryRaw<
+        Array<{
+          studentLeads: typeof studentLeadRows;
+          leadActivities: typeof leadActivityRows;
+          leadTasks: typeof leadTaskRows;
+        }>
+      >`
+        SELECT
+          COALESCE((SELECT json_agg(sl ORDER BY sl."createdAt" DESC) FROM "StudentLead" sl), '[]'::json) AS "studentLeads",
+          COALESCE((SELECT json_agg(la ORDER BY la."createdAt" DESC) FROM "LeadActivity" la), '[]'::json) AS "leadActivities",
+          COALESCE((SELECT json_agg(lt ORDER BY lt."dueAt" ASC) FROM "LeadTask" lt), '[]'::json) AS "leadTasks"
+      `;
+      studentLeadRows = optLeads[0]?.studentLeads ?? [];
+      leadActivityRows = optLeads[0]?.leadActivities ?? [];
+      leadTaskRows = optLeads[0]?.leadTasks ?? [];
+      hasPostgresLeadTables = true;
+    } catch {
+      studentLeadRows = [];
+      leadActivityRows = [];
+      leadTaskRows = [];
+      hasPostgresLeadTables = false;
     }
   } else {
     [
@@ -952,7 +1160,12 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const cleanFocusRules = rawFocusRules
       ? (Object.fromEntries(
           Object.entries(rawFocusRules).filter(
-            ([k]) => k !== "_renewalStartPolicy" && k !== "_pauseSeatPolicy" && k !== "_planMeta"
+            ([k]) =>
+              k !== "_renewalStartPolicy" &&
+              k !== "_pauseSeatPolicy" &&
+              k !== "_planMeta" &&
+              k !== "_leadsConfig" &&
+              k !== "_leadsData"
           )
         ) as FocusRulesConfig)
       : undefined;
@@ -993,7 +1206,36 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     return b;
   });
 
-  // Hydrate tenant-level renewal/pause policy from default branch if persisted there
+  // Hydrate tenant-level renewal/pause policy & leadsConfig from default branch if persisted there
+  const fallbackLeadDataByTenant = new Map<
+    string,
+    {
+      studentLeads?: StudentLead[];
+      leadActivities?: LeadActivity[];
+      leadTasks?: LeadTask[];
+    }
+  >();
+  for (const row of branchRows) {
+    const rawRules = safeParseJson<Record<string, unknown>>(
+      (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
+    );
+    if (rawRules?._leadsConfig && typeof rawRules._leadsConfig === "object") {
+      const tObj = tenants.find((t) => t.id === row.tenantId);
+      if (tObj && !tObj.leadsConfig) {
+        tObj.leadsConfig = rawRules._leadsConfig as LeadsConfig;
+      }
+    }
+    if (!hasPostgresLeadTables && rawRules?._leadsData && typeof rawRules._leadsData === "object") {
+      fallbackLeadDataByTenant.set(
+        row.tenantId,
+        rawRules._leadsData as {
+          studentLeads?: StudentLead[];
+          leadActivities?: LeadActivity[];
+          leadTasks?: LeadTask[];
+        }
+      );
+    }
+  }
   for (const tenant of tenants) {
     const defBranch =
       branches.find((b) => b.tenantId === tenant.id && b.isDefault) ??
@@ -1611,6 +1853,125 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     return evt;
   });
 
+  const studentLeads: StudentLead[] = hasPostgresLeadTables
+    ? studentLeadRows.map((row) => {
+        const l: StudentLead = {
+          id: row.id,
+          tenantId: row.tenantId,
+          ...(row.branchId ? { branchId: row.branchId } : {}),
+          leadCode: row.leadCode,
+          fullName: row.fullName,
+          phone: row.phone,
+          ...(row.rawPhone ? { rawPhone: row.rawPhone } : {}),
+          ...(row.altPhone ? { altPhone: row.altPhone } : {}),
+          ...(row.email ? { email: row.email } : {}),
+          stage: row.stage || "new",
+          outcome: (row.outcome as LeadOutcome) || "OPEN",
+          ...(row.lostReason ? { lostReason: row.lostReason } : {}),
+          source: row.source || "walk_in",
+          ...(row.sourceCampaign ? { sourceCampaign: row.sourceCampaign } : {}),
+          ...(row.referrerStudentId ? { referrerStudentId: row.referrerStudentId } : {}),
+          priority: (row.priority as LeadPriority) || "WARM",
+          score: row.score ?? 50,
+          ...(row.preferredShiftId ? { preferredShiftId: row.preferredShiftId } : {}),
+          ...(row.preferredShiftName ? { preferredShiftName: row.preferredShiftName } : {}),
+          ...(row.preferredSeatType ? { preferredSeatType: row.preferredSeatType } : {}),
+          ...(row.preferredZone ? { preferredZone: row.preferredZone } : {}),
+          ...(row.preferredPlanId ? { preferredPlanId: row.preferredPlanId } : {}),
+          ...(row.examGoal ? { examGoal: row.examGoal } : {}),
+          ...(row.expectedJoinDate ? { expectedJoinDate: row.expectedJoinDate } : {}),
+          ...(typeof row.budgetPaise === "number" ? { budgetPaise: row.budgetPaise } : {}),
+          ...(row.assignedStaffId ? { assignedStaffId: row.assignedStaffId } : {}),
+          ...(row.assignedStaffName ? { assignedStaffName: row.assignedStaffName } : {}),
+          ...(row.nextActionType ? { nextActionType: row.nextActionType as StudentLead["nextActionType"] } : {}),
+          ...(row.nextActionAt ? { nextActionAt: row.nextActionAt } : {}),
+          ...(row.lastContactedAt ? { lastContactedAt: row.lastContactedAt } : {}),
+          ...(row.visitScheduledAt ? { visitScheduledAt: row.visitScheduledAt } : {}),
+          ...(row.visitedAt ? { visitedAt: row.visitedAt } : {}),
+          ...(row.seatHoldId ? { seatHoldId: row.seatHoldId } : {}),
+          ...(row.waitlistEntryId ? { waitlistEntryId: row.waitlistEntryId } : {}),
+          ...(row.convertedStudentId ? { convertedStudentId: row.convertedStudentId } : {}),
+          ...(row.convertedAt ? { convertedAt: row.convertedAt } : {}),
+          ...(row.notes ? { notes: row.notes } : {}),
+          ...(safeParseJson<Record<string, string>>(row.customFieldsJson)
+            ? { customFields: safeParseJson<Record<string, string>>(row.customFieldsJson) }
+            : {}),
+          whatsappOptIn: row.whatsappOptIn !== false,
+          ...(row.consentGivenAt ? { consentGivenAt: row.consentGivenAt } : {}),
+          ...(row.privacyNoticeVersion ? { privacyNoticeVersion: row.privacyNoticeVersion } : {}),
+          isMinorSuspected: Boolean(row.isMinorSuspected),
+          ...(row.guardianPhone ? { guardianPhone: row.guardianPhone } : {}),
+          isArchived: Boolean(row.isArchived),
+          ...(row.archivedAt ? { archivedAt: row.archivedAt } : {}),
+          ...(row.createdByUserId ? { createdByUserId: row.createdByUserId } : {}),
+          ...(row.createdByName ? { createdByName: row.createdByName } : {}),
+          createdAt: toIsoString(row.createdAt),
+          updatedAt: toIsoString(row.updatedAt),
+        };
+        nextSnapshot.studentLeads.set(l.id, canonicalString(buildStudentLeadPayload(l)));
+        return l;
+      })
+    : Array.from(fallbackLeadDataByTenant.values()).flatMap((d) => d.studentLeads ?? []);
+
+  const leadActivities: LeadActivity[] = hasPostgresLeadTables
+    ? leadActivityRows.map((row) => {
+        const a: LeadActivity = {
+          id: row.id,
+          tenantId: row.tenantId,
+          ...(row.branchId ? { branchId: row.branchId } : {}),
+          leadId: row.leadId,
+          type: (row.type as LeadActivityType) || "NOTE",
+          ...(row.outcome ? { outcome: row.outcome } : {}),
+          summary: row.summary,
+          ...(safeParseJsonRecord(row.metadataJson)
+            ? { metadata: safeParseJsonRecord(row.metadataJson) }
+            : {}),
+          ...(row.actorUserId ? { actorUserId: row.actorUserId } : {}),
+          ...(row.actorName ? { actorName: row.actorName } : {}),
+          createdAt: toIsoString(row.createdAt),
+        };
+        nextSnapshot.leadActivities.set(a.id, canonicalString(buildLeadActivityPayload(a)));
+        return a;
+      })
+    : Array.from(fallbackLeadDataByTenant.values()).flatMap((d) => d.leadActivities ?? []);
+
+  const leadTasks: LeadTask[] = hasPostgresLeadTables
+    ? leadTaskRows.map((row) => {
+        const lt: LeadTask = {
+          id: row.id,
+          tenantId: row.tenantId,
+          ...(row.branchId ? { branchId: row.branchId } : {}),
+          leadId: row.leadId,
+          title: row.title,
+          kind: (row.kind as LeadTaskKind) || "CALL",
+          dueAt: row.dueAt,
+          ...(row.assignedStaffId ? { assignedStaffId: row.assignedStaffId } : {}),
+          ...(row.assignedStaffName ? { assignedStaffName: row.assignedStaffName } : {}),
+          status: (row.status as LeadTaskStatus) || "OPEN",
+          ...(row.completedAt ? { completedAt: row.completedAt } : {}),
+          ...(row.completedBy ? { completedBy: row.completedBy } : {}),
+          ...(row.notes ? { notes: row.notes } : {}),
+          createdAt: toIsoString(row.createdAt),
+          updatedAt: toIsoString(row.updatedAt),
+        };
+        nextSnapshot.leadTasks.set(lt.id, canonicalString(buildLeadTaskPayload(lt)));
+        return lt;
+      })
+    : Array.from(fallbackLeadDataByTenant.values()).flatMap((d) => d.leadTasks ?? []);
+
+  // Derive student.leadId and student.acquisitionSource from converted StudentLeads cleanly
+  const leadByStudentId = new Map<string, StudentLead>();
+  for (const sl of studentLeads) {
+    if (sl.convertedStudentId) leadByStudentId.set(sl.convertedStudentId, sl);
+  }
+  for (const stu of students) {
+    const matchedLead = leadByStudentId.get(stu.id);
+    if (matchedLead) {
+      stu.leadId = matchedLead.id;
+      stu.acquisitionSource = matchedLead.source;
+    }
+  }
+
   baselineSnapshot = nextSnapshot;
   hasLoadedBaseline = true;
   confirmedEmptyDb = false;
@@ -1618,6 +1979,9 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
   return {
     tenants,
     leads,
+    studentLeads,
+    leadActivities,
+    leadTasks,
     branches,
     users,
     consentRecords,
@@ -1740,15 +2104,31 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     }
   }
 
+  const leadsConfigByTenant = new Map<string, LeadsConfig>();
+  for (const t of tenants) {
+    if (t.leadsConfig) leadsConfigByTenant.set(t.id, t.leadsConfig);
+  }
+
   const branchPayloads = (data.branches ?? [])
     .filter((b) => validTenantIds.has(b.tenantId))
     .map((b) => {
       const payload = buildBranchPayload(b);
       if (b.isDefault) {
         const planMeta = planMetaByTenant.get(b.tenantId);
-        if (planMeta) {
-          const existing = safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {};
-          payload.focusRulesConfigJson = JSON.stringify({ ...existing, _planMeta: planMeta });
+        const leadsCfg = leadsConfigByTenant.get(b.tenantId);
+        const existing = safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {};
+        const extra: Record<string, unknown> = {};
+        if (planMeta) extra._planMeta = planMeta;
+        if (leadsCfg) extra._leadsConfig = leadsCfg;
+        if (!hasPostgresLeadTables) {
+          extra._leadsData = {
+            studentLeads: (data.studentLeads ?? []).filter((l) => l.tenantId === b.tenantId),
+            leadActivities: (data.leadActivities ?? []).filter((a) => a.tenantId === b.tenantId),
+            leadTasks: (data.leadTasks ?? []).filter((lt) => lt.tenantId === b.tenantId),
+          };
+        }
+        if (Object.keys(extra).length > 0) {
+          payload.focusRulesConfigJson = JSON.stringify({ ...existing, ...extra });
         }
       }
       return payload;
@@ -1931,6 +2311,19 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
       createdAt: toDateOrNow(fe.createdAt),
     }));
 
+  const studentLeadPayloads = (data.studentLeads ?? [])
+    .filter((l) => validTenantIds.has(l.tenantId))
+    .map(buildStudentLeadPayload);
+  const validStudentLeadIds = new Set(studentLeadPayloads.map((l) => l.id));
+
+  const leadActivityPayloads = (data.leadActivities ?? [])
+    .filter((a) => validTenantIds.has(a.tenantId) && validStudentLeadIds.has(a.leadId))
+    .map(buildLeadActivityPayload);
+
+  const leadTaskPayloads = (data.leadTasks ?? [])
+    .filter((lt) => validTenantIds.has(lt.tenantId) && validStudentLeadIds.has(lt.leadId))
+    .map(buildLeadTaskPayload);
+
   const nextSnapshot = createEmptySnapshot();
 
   const dTenants = diffTable(tenantPayloads, baselineSnapshot.tenants);
@@ -1958,6 +2351,9 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   const dActiveSessions = diffTable(activeSessionPayloads, baselineSnapshot.activeSessions);
   const dDailySummaries = diffTable(dailySummaryPayloads, baselineSnapshot.dailySummaries);
   const dFocusEvents = diffTable(focusEventPayloads, baselineSnapshot.focusEvents);
+  const dStudentLeads = diffTable(studentLeadPayloads, baselineSnapshot.studentLeads);
+  const dLeadActivities = diffTable(leadActivityPayloads, baselineSnapshot.leadActivities);
+  const dLeadTasks = diffTable(leadTaskPayloads, baselineSnapshot.leadTasks);
 
   nextSnapshot.tenants = dTenants.nextMap;
   nextSnapshot.users = dUsers.nextMap;
@@ -1984,6 +2380,9 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   nextSnapshot.activeSessions = dActiveSessions.nextMap;
   nextSnapshot.dailySummaries = dDailySummaries.nextMap;
   nextSnapshot.focusEvents = dFocusEvents.nextMap;
+  nextSnapshot.studentLeads = dStudentLeads.nextMap;
+  nextSnapshot.leadActivities = dLeadActivities.nextMap;
+  nextSnapshot.leadTasks = dLeadTasks.nextMap;
 
   const hasChanges = [
     dTenants,
@@ -2011,6 +2410,9 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     dActiveSessions,
     dDailySummaries,
     dFocusEvents,
+    dStudentLeads,
+    dLeadActivities,
+    dLeadTasks,
   ].some(
     (d) => d.toDelete.length > 0 || d.toCreate.length > 0 || d.toUpsert.length > 0
   );
@@ -2152,6 +2554,24 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
         });
       }
       await applyDiffWrites(prisma.focusEvent as never, dFocusEvents);
+    }
+    if (hasPostgresLeadTables && "studentLead" in prisma && prisma.studentLead) {
+      if (dLeadTasks.toDelete.length > 0 && "leadTask" in prisma && prisma.leadTask) {
+        await prisma.leadTask.deleteMany({ where: { id: { in: dLeadTasks.toDelete } } });
+      }
+      if (dLeadActivities.toDelete.length > 0 && "leadActivity" in prisma && prisma.leadActivity) {
+        await prisma.leadActivity.deleteMany({ where: { id: { in: dLeadActivities.toDelete } } });
+      }
+      if (dStudentLeads.toDelete.length > 0) {
+        await prisma.studentLead.deleteMany({ where: { id: { in: dStudentLeads.toDelete } } });
+      }
+      await applyDiffWrites(prisma.studentLead as never, dStudentLeads);
+      if ("leadActivity" in prisma && prisma.leadActivity) {
+        await applyDiffWrites(prisma.leadActivity as never, dLeadActivities);
+      }
+      if ("leadTask" in prisma && prisma.leadTask) {
+        await applyDiffWrites(prisma.leadTask as never, dLeadTasks);
+      }
     }
   } catch {
     // Ignored when Dashboard tables are not yet pushed in an external DB

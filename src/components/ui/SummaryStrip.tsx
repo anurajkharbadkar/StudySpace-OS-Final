@@ -26,7 +26,7 @@ export interface SummaryBreakdownRow {
 }
 
 export interface SummaryStripProps {
-  /** Primary metric label shown above/beside the large 24px figure on phones. */
+  /** Primary metric label shown above/beside the large figure on phones. */
   mainLabel: string;
   /** Large 24px semibold primary figure on phones. */
   mainValue: React.ReactNode;
@@ -42,23 +42,23 @@ export interface SummaryStripProps {
 }
 
 const TONE_TEXT_CLASSES: Record<SummaryStripTone, string> = {
-  default: "text-[#0D2137] dark:text-slate-100",
-  ok: "text-[#047857] dark:text-emerald-300",
-  warn: "text-[#92400E] dark:text-amber-300",
-  bad: "text-[#B91C1C] dark:text-rose-400",
+  default: "text-fg",
+  ok: "text-ok",
+  warn: "text-warn",
+  bad: "text-bad",
 };
 
 const SECONDARY_TONE_CLASSES: Record<SummaryStripTone, string> = {
-  default: "text-[#475569] dark:text-slate-300",
-  ok: "text-[#047857] dark:text-emerald-300",
-  warn: "text-[#92400E] dark:text-amber-300",
-  bad: "text-[#B91C1C] dark:text-rose-400 font-medium",
+  default: "text-fg-3",
+  ok: "text-ok",
+  warn: "text-warn",
+  bad: "text-bad font-medium",
 };
 
 /**
  * Shared compact SummaryStrip above list modules:
  * - No rounded card, no border box, no background; separated by a single bottom hairline.
- * - Phone (< lg): ~64px strip (24px semibold main number + 1 line of up to 3 secondary figures); tappable for breakdown sheet.
+ * - Phone (< lg): compact strip (24px semibold main number + 1 line of up to 3 secondary figures); tappable for breakdown sheet.
  * - Desktop (lg+): 3-4 hairline-divided label/number cells without descriptions.
  */
 export function SummaryStrip({
@@ -80,21 +80,19 @@ export function SummaryStrip({
     <div className="flex items-center justify-between gap-3 w-full">
       <div className="min-w-0">
         <div className="flex items-baseline gap-2 min-w-0">
-          <span className="text-2xl leading-tight font-semibold tabular-nums tracking-tight text-[#0D2137] dark:text-slate-100 truncate">
+          <span className="text-2xl leading-7 font-semibold tabular-nums tracking-tight text-fg truncate">
             {mainValue}
           </span>
-          <span className="text-xs font-medium text-[#64748B] dark:text-slate-400 truncate">
-            {mainLabel}
-          </span>
+          <span className="text-caption text-fg-3 truncate">{mainLabel}</span>
         </div>
         {visibleSecondary.length > 0 && (
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums leading-4">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-secondary tabular-nums">
             {visibleSecondary.map((item, idx) => (
               <React.Fragment key={`${item.label}-${idx}`}>
                 {idx > 0 && (
                   <span
                     aria-hidden="true"
-                    className="inline-block w-1 h-1 rounded-full bg-[#CBD5E1] dark:bg-slate-600 shrink-0"
+                    className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
                   />
                 )}
                 <span className={SECONDARY_TONE_CLASSES[item.tone ?? "default"]}>
@@ -115,7 +113,7 @@ export function SummaryStrip({
       {canOpenBreakdown && (
         <ChevronRight
           aria-hidden="true"
-          className="w-4 h-4 text-[#94A3B8] shrink-0"
+          className="w-4 h-4 text-fg-3 shrink-0"
         />
       )}
     </div>
@@ -124,7 +122,7 @@ export function SummaryStrip({
   return (
     <section
       aria-label={mainLabel}
-      className={`border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5 lg:pb-3.5 ${className}`}
+      className={`border-b border-line pb-3 lg:pb-3.5 ${className}`}
     >
       {/* Phone Compact Strip (< lg) */}
       <div className="lg:hidden">
@@ -133,7 +131,7 @@ export function SummaryStrip({
             type="button"
             onClick={() => setBreakdownOpen(true)}
             aria-label={`Open ${breakdownTitle || mainLabel} breakdown`}
-            className="w-full text-left py-0.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00A896] rounded-sm"
+            className="w-full min-h-[44px] text-left py-0.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page rounded-tag"
           >
             {phoneContent}
           </button>
@@ -146,7 +144,7 @@ export function SummaryStrip({
       <div
         className={`hidden lg:grid ${
           visibleDesktop.length === 3 ? "grid-cols-3" : "grid-cols-4"
-        } divide-x divide-[#E2E8F0] dark:divide-slate-800`}
+        } divide-x divide-line`}
       >
         {visibleDesktop.map((item, idx) => (
           <div
@@ -159,13 +157,11 @@ export function SummaryStrip({
                 : "px-5"
             }`}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 truncate">
-              {item.label}
-            </p>
+            <p className="text-caption text-fg-3 truncate">{item.label}</p>
             <p
-              className={`mt-1 text-xl font-semibold tabular-nums tracking-tight truncate ${
-                TONE_TEXT_CLASSES[item.tone ?? "default"]
-              }`}
+              className={`mt-1 font-semibold tabular-nums tracking-tight truncate ${
+                idx === 0 ? "text-figure-lg" : "text-xl leading-7"
+              } ${TONE_TEXT_CLASSES[item.tone ?? "default"]}`}
             >
               {item.value}
             </p>
@@ -182,14 +178,6 @@ export function SummaryStrip({
           fields={breakdownRows.map((row) => ({
             label: row.label,
             value: row.note ? `${String(row.value)} (${row.note})` : row.value,
-            tone:
-              row.tone === "bad"
-                ? "bad"
-                : row.tone === "warn"
-                ? "warn"
-                : row.tone === "ok"
-                ? "ok"
-                : "default",
           }))}
         />
       )}

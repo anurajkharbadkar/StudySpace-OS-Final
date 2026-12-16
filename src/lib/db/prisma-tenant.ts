@@ -13,6 +13,14 @@ export function getPrismaClient(): PrismaClient {
         rawConnectionString.includes("localhost") ||
         rawConnectionString.includes("127.0.0.1");
       let connectionString = rawConnectionString.trim();
+      const rawAuthMatch = connectionString.match(/^(postgresql:\/\/[^:]+:)(.+)@([^@]+)$/);
+      if (rawAuthMatch && (rawAuthMatch[2].includes("@") || rawAuthMatch[2].includes("$"))) {
+        connectionString =
+          rawAuthMatch[1] +
+          rawAuthMatch[2].replace(/@/g, "%40").replace(/\$/g, "%24") +
+          "@" +
+          rawAuthMatch[3];
+      }
       if (!isLocal) {
         try {
           const parsed = new URL(connectionString);
@@ -72,6 +80,9 @@ const TENANT_SCOPED_MODELS = new Set([
   "ActiveSession",
   "DailyBranchSummary",
   "FocusEvent",
+  "StudentLead",
+  "LeadActivity",
+  "LeadTask",
 ]);
 
 /**

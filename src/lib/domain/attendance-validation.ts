@@ -209,6 +209,6 @@ export function validateAttendanceCheckIn(params: {
     graceDaysLeft: evalResult.graceDaysRemaining,
     balanceDuePaise,
     shiftMismatchWarning,
-    warningMessage: warnings.length > 0 ? warnings.join(" · ") : undefined,
+    warningMessage: warnings.length > 0 ? warnings.join(" — ") : undefined,
   };
 }

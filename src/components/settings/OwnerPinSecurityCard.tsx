@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { KeyRound, ShieldCheck, RefreshCw, History } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Section } from "@/components/ui/Section";
 
 interface AuditEventItem {
   id: string;
@@ -106,13 +108,13 @@ export function OwnerPinSecurityCard({
   return (
     <div className="space-y-5">
       {/* Owner Security PIN Configuration */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-4">
+      <Section variant="card" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-            <KeyRound className="w-4 h-4 text-[#00A896]" />
+          <div className="flex items-center gap-2 text-fg">
+            <KeyRound className="w-4 h-4 text-accent" />
             <div>
-              <h2 className="font-bold text-sm">Owner Step-Up Security PIN</h2>
-              <p className="text-xs text-[#64748B] dark:text-slate-400">
+              <h2 className="font-semibold text-sm">Owner Step-Up Security PIN</h2>
+              <p className="text-caption text-fg-3">
                 Required to authorize cash drawer variance overrides and staff-initiated refunds.
               </p>
             </div>
@@ -124,7 +126,7 @@ export function OwnerPinSecurityCard({
 
         <form
           onSubmit={handleSavePin}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#F8FAFC] dark:bg-slate-950 p-4 rounded-xl border border-[#E2E8F0] dark:border-slate-800"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-caption bg-sunken p-4 rounded-control border border-line"
         >
           {pinConfigured && (
             <input
@@ -135,7 +137,7 @@ export function OwnerPinSecurityCard({
               onChange={(e) => setCurrentPin(e.target.value)}
               placeholder="Current Owner PIN"
               aria-label="Current Owner PIN"
-              className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           )}
           <input
@@ -146,51 +148,44 @@ export function OwnerPinSecurityCard({
             onChange={(e) => setNewPin(e.target.value)}
             placeholder={pinConfigured ? "New 4-6 digit PIN" : "Set 4-6 digit Owner PIN"}
             aria-label="New Owner Security PIN"
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+            className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
           />
-          <button
-            type="submit"
-            disabled={savingPin}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <ShieldCheck className="w-4 h-4 text-white" />
+          <Button type="submit" disabled={savingPin}>
+            <ShieldCheck className="w-4 h-4" />
             <span>{savingPin ? "Updating..." : pinConfigured ? "Rotate Owner PIN" : "Set Owner PIN"}</span>
-          </button>
+          </Button>
         </form>
-      </div>
+      </Section>
 
       {/* Security & Access Audit Trail */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-5 space-y-4">
+      <Section variant="card" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[#0D2137] dark:text-white">
-            <History className="w-4 h-4 text-[#00A896]" />
-            <h3 className="font-bold text-sm">Recent Access &amp; Governance Audit Log</h3>
+          <div className="flex items-center gap-2 text-fg">
+            <History className="w-4 h-4 text-accent" />
+            <h3 className="font-semibold text-sm">Recent Access &amp; Governance Audit Log</h3>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setSecurityOnlyFilter((v) => !v)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                securityOnlyFilter
-                  ? "bg-[#E6F7F5] border-[#99E2D8] text-[#007A6E]"
-                  : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-              }`}
+              className={securityOnlyFilter ? "bg-accent-soft border-accent/30 text-accent" : ""}
             >
               {securityOnlyFilter ? "Security Events" : "All Events"}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => void loadSecurityState()}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Refresh</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         {loadingLogs ? (
-          <div className="h-20 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
+          <div className="h-20 bg-sunken rounded-control animate-pulse" />
         ) : (() => {
           const displayedLogs = securityOnlyFilter
             ? auditLogs.filter(
@@ -202,27 +197,27 @@ export function OwnerPinSecurityCard({
             : auditLogs;
           if (displayedLogs.length === 0) {
             return (
-              <p className="text-xs text-slate-400 py-4 text-center">
+              <p className="text-caption text-fg-3 py-4 text-center">
                 No {securityOnlyFilter ? "security or access " : ""}audit events recorded yet.
               </p>
             );
           }
           return (
-            <div className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
+            <div className="divide-y divide-line">
               {displayedLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-caption"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#0D2137] dark:text-slate-100">
+                    <p className="font-semibold text-fg">
                       {log.details}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-overline text-fg-3 mt-0.5">
                       By {log.actorName} ({log.actorRole})
                     </p>
                   </div>
-                  <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
+                  <span className="tabular-nums text-overline text-fg-3 shrink-0">
                     {log.timestamp.slice(0, 19).replace("T", " ")}
                   </span>
                 </div>
@@ -230,7 +225,7 @@ export function OwnerPinSecurityCard({
             </div>
           );
         })()}
-      </div>
+      </Section>
     </div>
   );
 }

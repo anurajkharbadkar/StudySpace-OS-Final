@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 export type PlanInterestCode =
   | "STARTER_499"
@@ -126,57 +127,59 @@ export function LeadCaptureModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0D2137]/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-overlay backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lead-modal-title"
       onClick={handleResetAndClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90dvh] flex flex-col bg-white dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-slate-800 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg max-h-[88dvh] flex flex-col bg-surface rounded-container border border-line elevation-2 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#E6F7F5] dark:bg-[#00A896]/20 text-[#00A896] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-control bg-accent-soft text-brand flex items-center justify-center shrink-0">
               <CalendarClock className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <h2
                 id="lead-modal-title"
-                className="text-base font-bold text-[#0D2137] dark:text-white truncate"
+                className="text-section font-semibold text-fg truncate"
               >
                 {submittedLeadId ? "Demo Request Confirmed" : "Request a Guided Demo"}
               </h2>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+              <p className="text-secondary text-fg-2 truncate">
                 15-min live walkthrough | Free Excel/Register migration included
               </p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={handleResetAndClose}
             aria-label="Close modal"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="text-fg-2 hover:text-fg shrink-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
         <div className="p-5 overflow-y-auto flex-1">
           {submittedLeadId ? (
             <div className="py-4 space-y-5 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-600 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-container bg-ok-tint border border-ok/30 text-ok flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div className="space-y-1.5">
-                <p className="text-xs font-mono tabular-nums uppercase tracking-wider text-[#00A896] font-bold">
+                <p className="text-overline font-mono tabular-nums uppercase tracking-wider text-accent font-semibold">
                   Reference ID: {submittedLeadId}
                 </p>
-                <h3 className="text-lg font-bold text-[#0D2137] dark:text-white">
+                <h3 className="text-section font-semibold text-fg">
                   We have received your demo request
                 </h3>
-                <p className="text-sm text-[#64748B] dark:text-slate-300 max-w-sm mx-auto">
+                <p className="text-sm text-fg-2 max-w-sm mx-auto">
                   Our onboarding specialist will message you on WhatsApp shortly to
                   confirm your walkthrough slot.
                 </p>
@@ -184,18 +187,19 @@ export function LeadCaptureModal({
               <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
                 <Link
                   href="/start-trial"
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-sm font-semibold transition-colors"
+                  className={buttonClasses({ variant: "primary", size: "lg", className: "flex-1 justify-center" })}
                 >
                   <span>Or Launch Instant Trial</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="lg"
                   onClick={handleResetAndClose}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-sm font-semibold text-[#0D2137] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
                   Done
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
@@ -203,7 +207,7 @@ export function LeadCaptureModal({
               {error && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 flex items-center gap-2 text-xs text-red-700 dark:text-red-300"
+                  className="p-3 rounded-container bg-bad-tint border border-bad/30 flex items-center gap-2 text-secondary text-bad"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
@@ -214,7 +218,7 @@ export function LeadCaptureModal({
                 <div>
                   <label
                     htmlFor="lead-name"
-                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    className="block text-secondary font-semibold text-fg mb-1"
                   >
                     Your Name
                   </label>
@@ -225,13 +229,13 @@ export function LeadCaptureModal({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Rajesh Deshmukh"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="lead-phone"
-                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    className="block text-secondary font-semibold text-fg mb-1"
                   >
                     WhatsApp / Mobile
                   </label>
@@ -243,7 +247,7 @@ export function LeadCaptureModal({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="9876543210"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm font-mono tabular-nums focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm tabular-nums focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -252,7 +256,7 @@ export function LeadCaptureModal({
                 <div>
                   <label
                     htmlFor="lead-library"
-                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    className="block text-secondary font-semibold text-fg mb-1"
                   >
                     Library / Abhyasika Name
                   </label>
@@ -263,13 +267,13 @@ export function LeadCaptureModal({
                     value={libraryName}
                     onChange={(e) => setLibraryName(e.target.value)}
                     placeholder="e.g. Sankalp Study Hall"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="lead-city"
-                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    className="block text-secondary font-semibold text-fg mb-1"
                   >
                     City
                   </label>
@@ -280,7 +284,7 @@ export function LeadCaptureModal({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g. Pune / Delhi / Jaipur"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -289,7 +293,7 @@ export function LeadCaptureModal({
                 <div>
                   <label
                     htmlFor="lead-seats"
-                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    className="block text-secondary font-semibold text-fg mb-1"
                   >
                     Total Seat Capacity
                   </label>
@@ -298,7 +302,7 @@ export function LeadCaptureModal({
                     fullWidth
                     value={seatCount}
                     onChange={(e) => setSeatCount(e.target.value)}
-                    className="min-h-[44px] text-base sm:text-sm"
+                    className="min-h-11 lg:min-h-10 text-base sm:text-sm"
                   >
                     <option value="1-50">1 to 50 seats</option>
                     <option value="51-150">51 to 150 seats</option>
@@ -309,7 +313,7 @@ export function LeadCaptureModal({
                 <div>
                   <label
                     htmlFor="lead-plan"
-                    className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                    className="block text-secondary font-semibold text-fg mb-1"
                   >
                     Plan / Service Interest
                   </label>
@@ -318,7 +322,7 @@ export function LeadCaptureModal({
                     fullWidth
                     value={planInterest}
                     onChange={(e) => setPlanInterest(e.target.value as PlanInterestCode)}
-                    className="min-h-[44px] text-base sm:text-sm"
+                    className="min-h-11 lg:min-h-10 text-base sm:text-sm"
                   >
                     {Object.entries(PLAN_LABELS).map(([key, label]) => (
                       <option key={key} value={key}>
@@ -332,7 +336,7 @@ export function LeadCaptureModal({
               <div>
                 <label
                   htmlFor="lead-notes"
-                  className="block text-xs font-semibold text-[#0D2137] dark:text-slate-200 mb-1"
+                  className="block text-secondary font-semibold text-fg mb-1"
                 >
                   Additional Service Needs (Optional)
                 </label>
@@ -342,12 +346,12 @@ export function LeadCaptureModal({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Excel data import, biometric hardware, multi-branch"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#0D2137] dark:text-white text-base sm:text-sm focus:outline-hidden focus:border-[#00A896]"
+                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm focus:outline-none focus:border-accent"
                 />
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-slate-400">
-                <ShieldCheck className="w-4 h-4 text-[#00A896] shrink-0" />
+              <div className="flex items-center gap-2 text-secondary text-fg-2">
+                <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
                 <span>No credit card required | Your contact stays private</span>
               </div>
             </form>
@@ -355,23 +359,25 @@ export function LeadCaptureModal({
         </div>
 
         {!submittedLeadId && (
-          <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 flex items-center justify-end gap-2.5 shrink-0">
-            <button
+          <div className="px-5 py-3.5 border-t border-line bg-page flex items-center justify-end gap-2.5 shrink-0">
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={handleResetAndClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               form="lead-capture-form"
-              disabled={isSubmitting}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              variant="primary"
+              size="md"
+              loading={isSubmitting}
             >
               <span>{isSubmitting ? "Submitting..." : "Request Guided Demo"}</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -50,16 +50,17 @@ export function OfflineSyncChip() {
   return (
     <div
       role="status"
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-        isOnline
-          ? "bg-amber-50 border-amber-200 text-amber-800"
-          : "bg-slate-100 border-slate-300 text-slate-700"
+      className={`inline-flex items-center gap-1.5 h-[22px] px-2.5 rounded-full text-caption font-medium ${
+        isOnline ? "bg-warn-tint text-warn" : "bg-neutral-tint text-neutral"
       }`}
     >
       {isOnline ? (
-        <RefreshCw className={`w-3 h-3 ${syncing ? "animate-spin" : ""}`} />
+        <RefreshCw
+          strokeWidth={1.75}
+          className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
+        />
       ) : (
-        <WifiOff className="w-3 h-3" />
+        <WifiOff strokeWidth={1.75} className="w-3.5 h-3.5" />
       )}
       <span>
         {!isOnline

@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Section } from "@/components/ui/Section";
 import type { Branch } from "@/types";
 
 interface BranchFormState {
@@ -228,84 +230,71 @@ export function BranchManagementCard() {
   return (
     <div className="space-y-4">
       {/* Minimal Header Row */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <Section variant="card" className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Building className="w-4 h-4 text-[#00A896]" />
-          <h2 className="text-sm font-bold text-[#0D2137] dark:text-white">
+          <Building className="w-4 h-4 text-accent" />
+          <h2 className="text-sm font-semibold text-fg">
             Multi-Branch Console
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => void loadBranches()}
             disabled={isLoading}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-[#0D2137] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
-          </button>
+          </Button>
 
           {canManageBranches && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-            >
+            <Button onClick={openCreateModal}>
               <Plus className="w-4 h-4" />
               <span>Add Branch</span>
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Section>
 
       {/* Loading / Error / Empty / Populated States */}
       {loadError ? (
-        <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-2xl p-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs text-rose-800 dark:text-rose-200">
+        <div className="bg-bad-tint border border-line rounded-container p-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-caption text-bad">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{loadError}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadBranches()}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shrink-0"
-          >
+          <Button variant="danger" onClick={() => void loadBranches()} className="shrink-0">
             Retry
-          </button>
+          </Button>
         </div>
       ) : isLoading && branches.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2].map((skeleton) => (
             <div
               key={skeleton}
-              className="h-44 rounded-2xl bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 animate-pulse p-5"
+              className="h-44 rounded-container bg-surface border border-line animate-pulse p-5"
             />
           ))}
         </div>
       ) : branches.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 p-8 text-center space-y-3">
-          <Building className="w-8 h-8 text-[#00A896] mx-auto" />
+        <Section variant="card" className="p-8 text-center space-y-3">
+          <Building className="w-8 h-8 text-accent mx-auto" />
           <div className="space-y-1">
-            <p className="text-sm font-bold text-[#0D2137] dark:text-white">
+            <p className="text-sm font-semibold text-fg">
               No Branches Configured Yet
             </p>
-            <p className="text-xs text-[#64748B] dark:text-slate-400">
+            <p className="text-caption text-fg-3">
               Add your primary reading room branch to separate receipts, seat capacity, and staff access.
             </p>
           </div>
           {canManageBranches && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] text-white text-xs font-semibold cursor-pointer"
-            >
+            <Button onClick={openCreateModal}>
               <Plus className="w-4 h-4" />
               <span>Create First Branch</span>
-            </button>
+            </Button>
           )}
-        </div>
+        </Section>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {branches.map((branch) => {
@@ -313,26 +302,24 @@ export function BranchManagementCard() {
             return (
               <div
                 key={branch.id}
-                className={`bg-white dark:bg-slate-900 rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
-                  isFocused
-                    ? "border-[#00A896]"
-                    : "border-[#E2E8F0] dark:border-slate-800"
+                className={`bg-surface rounded-container border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                  isFocused ? "border-accent" : "border-line"
                 }`}
               >
                 {/* Point 1: Title/Code + Status */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-bold text-[#0D2137] dark:text-white truncate">
+                      <h3 className="text-sm font-semibold text-fg truncate">
                         {branch.name}
                       </h3>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-mono font-semibold text-[#0D2137] dark:text-slate-200">
+                      <span className="px-2 py-0.5 rounded-tag bg-sunken text-overline font-mono font-semibold text-fg">
                         {branch.code}
                       </span>
                     </div>
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#00A896] shrink-0" />
-                      <span className="truncate font-mono">
+                    <p className="text-caption text-fg-3 mt-1 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                      <span className="truncate tabular-nums">
                         {branch.openingHours || "06:00 AM - 11:00 PM"}
                       </span>
                     </p>
@@ -343,7 +330,7 @@ export function BranchManagementCard() {
                       {branch.isActive ? "Active" : "Paused"}
                     </Badge>
                     {branch.isDefault && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#007A6E] dark:text-[#2DD4BF]">
+                      <span className="inline-flex items-center gap-1 text-overline font-semibold text-accent">
                         <Star className="w-3 h-3 fill-current" />
                         Default
                       </span>
@@ -352,22 +339,22 @@ export function BranchManagementCard() {
                 </div>
 
                 {/* Point 2 & 3: Address + Receipt / Policy Metadata */}
-                <div className="space-y-1.5 text-xs text-[#64748B] dark:text-slate-400">
+                <div className="space-y-1.5 text-caption text-fg-3">
                   <p className="flex items-start gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
+                    <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-fg-3" />
                     <span className="line-clamp-2">
                       {branch.address || "Address not set"}
                     </span>
                   </p>
-                  <p className="font-mono tabular-nums text-[11px] text-[#0D2137] dark:text-slate-300">
-                    Prefix: {branch.receiptPrefix || branch.code} | Grace: {branch.gracePeriodDays}d | Hold: {branch.seatHoldMinutes}m
+                  <p className="tabular-nums text-overline text-fg-2">
+                    Prefix: <span className="font-mono">{branch.receiptPrefix || branch.code}</span> | Grace: {branch.gracePeriodDays}d | Hold: {branch.seatHoldMinutes}m
                   </p>
                 </div>
 
                 {/* Actions */}
-                <div className="pt-3 border-t border-[#F1F5F9] dark:border-slate-800 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
+                <div className="pt-3 border-t border-line flex flex-wrap items-center gap-2">
+                  <Button
+                    variant={isFocused ? "secondary" : "primary"}
                     onClick={() => {
                       setCurrentBranchId(isFocused ? "ALL" : branch.id);
                       showToast(
@@ -377,37 +364,29 @@ export function BranchManagementCard() {
                         "info"
                       );
                     }}
-                    className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      isFocused
-                        ? "bg-[#E6F7F5] text-[#007A6E] dark:bg-[#00A896]/20 dark:text-[#2DD4BF]"
-                        : "bg-[#00A896] hover:bg-[#008f80] text-white"
-                    }`}
+                    className={isFocused ? "bg-accent-soft border-accent/30 text-accent" : ""}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{isFocused ? "Viewing Branch" : "Switch to Branch"}</span>
-                  </button>
+                  </Button>
 
                   {canManageBranches && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(branch)}
-                        className="min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-[#0D2137] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
+                      <Button variant="secondary" onClick={() => openEditModal(branch)}>
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Edit</span>
-                      </button>
+                      </Button>
 
                       {!branch.isDefault && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
                           onClick={() =>
                             void handlePatchBranch(branch, { isDefault: true })
                           }
-                          className="min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-[#007A6E] dark:text-[#2DD4BF] hover:bg-[#E6F7F5]/60 transition-colors cursor-pointer"
+                          className="text-accent"
                         >
                           Set Default
-                        </button>
+                        </Button>
                       )}
                     </>
                   )}
@@ -424,11 +403,11 @@ export function BranchManagementCard() {
           role="dialog"
           aria-modal="true"
           aria-label={modalMode === "create" ? "Add Branch" : "Edit Branch"}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0D2137]/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay"
         >
-          <div className="w-full max-w-lg max-h-[90dvh] bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-              <h3 className="text-sm font-bold text-[#0D2137] dark:text-white">
+          <div className="w-full max-w-lg max-h-[90dvh] bg-surface rounded-container border border-line elevation-2 flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
+              <h3 className="text-sheet-title font-semibold text-fg">
                 {modalMode === "create"
                   ? "Add Reading Room Branch"
                   : `Edit ${editingBranch?.name || "Branch"}`}
@@ -440,7 +419,7 @@ export function BranchManagementCard() {
                   setModalMode(null);
                   setEditingBranch(null);
                 }}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#64748B] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-control text-fg-3 hover:bg-sunken hover:text-fg cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -448,18 +427,18 @@ export function BranchManagementCard() {
 
             <form
               onSubmit={handleSave}
-              className="flex-1 min-h-0 flex flex-col text-xs"
+              className="flex-1 min-h-0 flex flex-col text-caption"
             >
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-200 font-medium">
+                <div className="p-3 rounded-control bg-bad-tint border border-line text-bad font-medium">
                   {formError}
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Branch Name *
                   </label>
                   <input
@@ -468,12 +447,12 @@ export function BranchManagementCard() {
                     value={form.name}
                     onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                     placeholder="e.g. Kothrud Study Hall"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Branch Code *
                   </label>
                   <input
@@ -485,12 +464,12 @@ export function BranchManagementCard() {
                       setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))
                     }
                     placeholder="e.g. KTH-02"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 disabled:bg-slate-100 dark:disabled:bg-slate-800 font-mono uppercase text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface disabled:bg-sunken font-mono uppercase text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Receipt Prefix
                   </label>
                   <input
@@ -503,12 +482,12 @@ export function BranchManagementCard() {
                       }))
                     }
                     placeholder="e.g. KTH"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono uppercase text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface font-mono uppercase text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Branch Phone
                   </label>
                   <input
@@ -517,12 +496,12 @@ export function BranchManagementCard() {
                     value={form.phone}
                     onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
                     placeholder="+91 98765 43210"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Street Address
                   </label>
                   <input
@@ -530,12 +509,12 @@ export function BranchManagementCard() {
                     value={form.address}
                     onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
                     placeholder="Floor 2, Karve Road, Pune"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Opening Hours
                   </label>
                   <input
@@ -544,12 +523,12 @@ export function BranchManagementCard() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, openingHours: e.target.value }))
                     }
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     GSTIN (Optional)
                   </label>
                   <input
@@ -559,12 +538,12 @@ export function BranchManagementCard() {
                       setForm((p) => ({ ...p, gstin: e.target.value.toUpperCase() }))
                     }
                     placeholder="27ABCDE1234F1Z5"
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono uppercase text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface font-mono uppercase text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Grace Period (Days)
                   </label>
                   <input
@@ -575,12 +554,12 @@ export function BranchManagementCard() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, gracePeriodDays: e.target.value }))
                     }
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Expiring Window (Days)
                   </label>
                   <input
@@ -592,12 +571,12 @@ export function BranchManagementCard() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, expiringWindowDays: e.target.value }))
                     }
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0D2137] dark:text-slate-200 mb-1">
+                  <label className="block font-semibold text-fg-2 mb-1">
                     Seat Hold Window (Minutes)
                   </label>
                   <input
@@ -608,34 +587,29 @@ export function BranchManagementCard() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, seatHoldMinutes: e.target.value }))
                     }
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-base sm:text-xs text-[#0D2137] dark:text-white focus:outline-hidden focus:border-[#00A896]"
+                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
               </div>
 
-              <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-end gap-2 shrink-0">
-                <button
-                  type="button"
+              <div className="px-5 py-3.5 border-t border-line bg-surface flex items-center justify-end gap-2 shrink-0">
+                <Button
+                  variant="secondary"
                   onClick={() => {
                     setModalMode(null);
                     setEditingBranch(null);
                   }}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#CBD5E1] dark:border-slate-700 text-xs font-semibold text-[#0D2137] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#00A896] hover:bg-[#008f80] disabled:opacity-60 text-white text-xs font-semibold shadow-xs cursor-pointer"
-                >
+                </Button>
+                <Button type="submit" disabled={isSaving}>
                   {isSaving
                     ? "Saving..."
                     : modalMode === "create"
                     ? "Create Branch"
                     : "Save Branch"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
