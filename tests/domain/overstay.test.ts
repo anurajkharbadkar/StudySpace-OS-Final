@@ -4,6 +4,8 @@ import {
   resolveShiftWindow,
   calculateSessionOverstay,
   summarizeOverstayStatuses,
+  sortShiftsChronologically,
+  pickActiveShiftForClock,
 } from "@/lib/domain/overstay";
 
 describe("Shift Overstay Domain Engine (src/lib/domain/overstay.ts)", () => {
@@ -225,6 +227,72 @@ describe("Shift Overstay Domain Engine (src/lib/domain/overstay.ts)", () => {
         overstayCount: 2,
         criticalCount: 1,
       });
+    });
+  });
+
+  describe("sortShiftsChronologically & pickActiveShiftForClock", () => {
+    const sampleShifts = [
+      {
+        id: "shift-full",
+        name: "Full Day Pass",
+        code: "FULL",
+        startTime: "06:00 AM",
+        endTime: "11:00 PM",
+      },
+      {
+        id: "shift-eve",
+        name: "Evening Shift",
+        code: "EVE",
+        startTime: "06:00 PM",
+        endTime: "11:00 PM",
+      },
+      {
+        id: "shift-aft",
+        name: "Afternoon Shift",
+        code: "AFT",
+        startTime: "02:00 PM",
+        endTime: "06:00 PM",
+      },
+      {
+        id: "shift-morn",
+        name: "Morning Shift",
+        code: "MORN",
+        startTime: "06:00 AM",
+        endTime: "02:00 PM",
+      },
+    ];
+
+    it("sorts shifts chronologically with FULL-day last", () => {
+      expect(sortShiftsChronologically(sampleShifts).map((s) => s.code)).toEqual([
+        "MORN",
+        "AFT",
+        "EVE",
+        "FULL",
+      ]);
+    });
+
+    it("picks active shift for morning, afternoon, evening, and next-upcoming after hours", () => {
+      expect(pickActiveShiftForClock(sampleShifts, 9 * 60)?.code).toBe("MORN");
+      expect(pickActiveShiftForClock(sampleShifts, 17 * 60 + 50)?.code).toBe("AFT");
+      expect(pickActiveShiftForClock(sampleShifts, 19 * 60)?.code).toBe("EVE");
+      // 02:00 AM (closed): falls back to next upcoming shift (MORN at 06:00 AM)
+      expect(pickActiveShiftForClock(sampleShifts, 2 * 60)?.code).toBe("MORN");
+    });
+
+    it("handles overnight shifts spanning midnight", () => {
+      const nightShifts = [
+        ...sampleShifts,
+        {
+          id: "shift-night",
+          name: "Night Shift",
+          code: "NIGHT",
+          startTime: "11:00 PM",
+          endTime: "06:00 AM",
+          crossesMidnight: true,
+        },
+      ];
+      expect(pickActiveShiftForClock(nightShifts, 23 * 60 + 30)?.code).toBe("NIGHT");
+      expect(pickActiveShiftForClock(nightShifts, 3 * 60)?.code).toBe("NIGHT");
     });
   });
 });

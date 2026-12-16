@@ -309,3 +309,94 @@ export function summarizeOverstayStatuses(
     criticalCount,
   };
 }
+
+function isFullDayShift(shift: Shift): boolean {
+  const code = (shift.code || "").trim().toUpperCase();
+  const id = (shift.id || "").trim().toLowerCase();
+  const name = (shift.name || "").trim().toLowerCase();
+  return (
+    code === "FULL" ||
+    code === "FULL_DAY" ||
+    code === "FULLDAY" ||
+    id === "shift-fullday" ||
+    id.startsWith("shift-fullday-") ||
+    name.includes("full day")
+  );
+}
+
+function getSafeStartMinutes(shift: Shift): number {
+  try {
+    return parseTimeToMinutes(shift.startTime);
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
+  }
+}
+
+/**
+ * Sorts shifts chronologically by start time, keeping Full-Day shifts after
+ * time-bounded shifts so dropdown selectors read naturally morning-to-night.
+ */
+export function sortShiftsChronologically(shifts: readonly Shift[]): Shift[] {
+  return [...shifts].sort((a, b) => {
+    const aFull = isFullDayShift(a);
+    const bFull = isFullDayShift(b);
+    if (aFull !== bFull) return aFull ? 1 : -1;
+    const diff = getSafeStartMinutes(a) - getSafeStartMinutes(b);
+    return diff !== 0 ? diff : a.name.localeCompare(b.name);
+  });
+}
+
+/**
+ * Selects the shift active at `nowMinutes` (defaults to current IST wall-clock minutes).
+ * Falls back to the next upcoming shift, a FULL-day shift, or the first configured shift.
+ */
+export function pickActiveShiftForClock(
+  shifts: readonly Shift[],
+  nowMinutes?: number
+): Shift | undefined {
+  if (shifts.length === 0) return undefined;
+  const sorted = sortShiftsChronologically(shifts);
+  const clockMinutes =
+    typeof nowMinutes === "number" && Number.isFinite(nowMinutes)
+      ? ((Math.floor(nowMinutes) % 1440) + 1440) % 1440
+      : (() => {
+          const ist = new Date(Date.now() + IST_OFFSET_MINUTES * 60_000);
+          return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+        })();
+
+  const activeTimedMatches: Array<{ shift: Shift; duration: number }> = [];
+  let nextUpcoming: { shift: Shift; waitMinutes: number } | null = null;
+
+  for (const shift of sorted) {
+    if (isFullDayShift(shift)) continue;
+    try {
+      const start = parseTimeToMinutes(shift.startTime);
+      const end = parseTimeToMinutes(shift.endTime);
+      const spansMidnight = Boolean(shift.crossesMidnight) || end <= start;
+      const duration = spansMidnight ? 1440 - start + end : end - start;
+      const isActive = spansMidnight
+        ? clockMinutes >= start || clockMinutes < end
+        : clockMinutes >= start && clockMinutes < end;
+      if (isActive) {
+        activeTimedMatches.push({ shift, duration });
+      }
+      const waitMinutes = (start - clockMinutes + 1440) % 1440;
+      if (!nextUpcoming || waitMinutes < nextUpcoming.waitMinutes) {
+        nextUpcoming = { shift, waitMinutes };
+      }
+    } catch {
+      // Skip malformed time entries gracefully
+    }
+  }
+
+  if (activeTimedMatches.length > 0) {
+    activeTimedMatches.sort((a, b) => a.duration - b.duration);
+    return activeTimedMatches[0].shift;
+  }
+
+  return (
+    nextUpcoming?.shift ||
+    sorted.find((s) => isFullDayShift(s)) ||
+    sorted[0]
+  );
+}

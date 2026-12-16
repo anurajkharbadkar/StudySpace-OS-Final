@@ -51,10 +51,24 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
     expect(result.current.selectedFloor).toBe(2);
 
     expect(result.current.selectedShiftId).toBe('shift-morning');
+    const morningOccupied = result.current.occupiedSeatsCount;
+    const expectedMorning = result.current.seats.filter((s) => {
+      if (s.isActive === false) return false;
+      const view = result.current.getSeatForShift(s, 'shift-morning');
+      return view.status === 'OCCUPIED' || view.status === 'EXPIRING';
+    }).length;
+    expect(morningOccupied).toBe(expectedMorning);
+
     act(() => {
       result.current.setSelectedShiftId('shift-evening');
     });
     expect(result.current.selectedShiftId).toBe('shift-evening');
+    const expectedEvening = result.current.seats.filter((s) => {
+      if (s.isActive === false) return false;
+      const view = result.current.getSeatForShift(s, 'shift-evening');
+      return view.status === 'OCCUPIED' || view.status === 'EXPIRING';
+    }).length;
+    expect(result.current.occupiedSeatsCount).toBe(expectedEvening);
   });
 
   it('[Tier 1] W1.3 Maintenance Blocking: transitions vacant seat to BLOCKED with recorded reason', () => {

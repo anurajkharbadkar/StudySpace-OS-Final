@@ -24,6 +24,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { sortShiftsChronologically } from "@/lib/domain/overstay";
 
 export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
@@ -94,7 +95,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     ? "StudySpace Platform HQ"
     : tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Study Library");
   const tenantSeats = `${totalSeatsCount} Seats`;
-  const activeShift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
+  const sortedShifts = sortShiftsChronologically(shifts);
+  const activeShift =
+    sortedShifts.find((s) => s.id === selectedShiftId) || sortedShifts[0];
   const occupancyPct =
     totalSeatsCount > 0 ? Math.round((occupiedSeatsCount / totalSeatsCount) * 100) : 0;
 
@@ -432,37 +435,52 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
 
         {/* Shift Live Indicator (full sidebar + mobile drawer only) */}
         {authReady && !isPlatformAdmin && (
-          <div className="block lg:hidden xl:block p-3 mx-3 mb-3 rounded-container bg-white/5 border border-white/10">
-            <div className="flex items-center justify-between text-caption gap-1.5">
-              <label
-                htmlFor="sidebar-shift-select"
-                className="text-caption text-white/65 shrink-0"
-              >
-                Current Shift:
-              </label>
-              <Dropdown
-                id="sidebar-shift-select"
-                ariaLabel="Current Shift"
-                triggerVariant="ghost"
-                surface="dark"
-                menuPlacement="top"
-                menuAlign="right"
-                menuWidthClassName="w-48"
-                wrapperClassName="min-w-0 flex justify-end"
-                className="min-h-7 px-1.5 py-0.5 text-caption font-mono tabular-nums gap-1 rounded-tag border-white/20"
-                value={activeShift?.id || selectedShiftId}
-                onChange={(nextShiftId) => setSelectedShiftId(nextShiftId)}
-                options={shifts.map((s) => ({
-                  value: s.id,
-                  label: `${s.code} (${s.startTime})`,
-                }))}
-              />
+          <div className="block lg:hidden xl:block p-3 mx-3 mb-3 rounded-container bg-white/5 border border-white/10 space-y-2.5">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-caption">
+                <label
+                  htmlFor="sidebar-shift-select"
+                  className="text-caption text-white/65 shrink-0"
+                >
+                  Current Shift
+                </label>
+                {activeShift && (
+                  <span className="font-mono text-caption text-white/80 tabular-nums shrink-0">
+                    {activeShift.code}
+                  </span>
+                )}
+              </div>
+              {sortedShifts.length > 0 ? (
+                <Dropdown
+                  id="sidebar-shift-select"
+                  ariaLabel="Current Shift"
+                  triggerVariant="dark"
+                  surface="dark"
+                  fullWidth
+                  menuPlacement="top"
+                  menuAlign="left"
+                  menuWidthClassName="w-full"
+                  className="min-h-11 xl:min-h-9 px-2.5 py-1 text-caption font-medium tabular-nums rounded-control"
+                  value={activeShift?.id || selectedShiftId}
+                  onChange={(nextShiftId) => setSelectedShiftId(nextShiftId)}
+                  options={sortedShifts.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} (${s.startTime})`,
+                  }))}
+                />
+              ) : (
+                <p className="text-caption text-white/50">No shifts configured</p>
+              )}
             </div>
             <Link
               href="/seats"
               onClick={onClose}
-              className="block group mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-tag"
-              title="Open Seat Map for current shift"
+              className="block group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-tag"
+              title={
+                activeShift
+                  ? `Open Seat Map for ${activeShift.name}`
+                  : "Open Seat Map for current shift"
+              }
             >
               <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
                 <div

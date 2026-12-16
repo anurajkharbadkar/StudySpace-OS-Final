@@ -50,7 +50,11 @@ import {
   calculateVariancePaise,
   FormatPaiseOptions,
 } from "@/lib/money";
-import { IST_OFFSET_MINUTES, type OverstaySummary } from "@/lib/domain/overstay";
+import {
+  IST_OFFSET_MINUTES,
+  pickActiveShiftForClock,
+  type OverstaySummary,
+} from "@/lib/domain/overstay";
 
 export interface ToastNotification {
   id: string;
@@ -587,7 +591,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
           setSelectedShiftId((prev) =>
             tenantShifts.some((sh: Shift) => sh.id === prev)
               ? prev
-              : tenantShifts[0].id
+              : pickActiveShiftForClock(tenantShifts)?.id || tenantShifts[0].id
           );
         }
       }
@@ -2084,8 +2088,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const todayUpiTotal = paiseToRupees(todayUpiTotalPaise);
   const duesOutstandingTotal = paiseToRupees(duesOutstandingTotalPaise);
 
-  const occupiedSeatsCount = scopedSeats.filter((s) => s.status === "OCCUPIED" || s.status === "EXPIRING").length;
-  const totalSeatsCount = scopedSeats.length;
+  const activeScopedSeats = scopedSeats.filter((s) => s.isActive !== false);
+  const occupiedSeatsCount = activeScopedSeats.filter((s) => {
+    const shiftView = selectedShiftId ? getSeatForShift(s, selectedShiftId) : s;
+    return shiftView.status === "OCCUPIED" || shiftView.status === "EXPIRING";
+  }).length;
+  const totalSeatsCount = activeScopedSeats.length;
   const expiringMembershipsCount = scopedStudents.filter((s) => s.status === "EXPIRING").length;
   const currentlyInsideCount = scopedAttendance.filter((a) => a.type === "CHECK_IN").length;
 

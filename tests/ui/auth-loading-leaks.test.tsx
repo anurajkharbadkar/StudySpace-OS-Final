@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
@@ -123,7 +123,7 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     expect(screen.queryByRole("link", { name: /^Attendance$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Payments & Ledger$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^Reports & Exports$/i })).toBeNull();
-    expect(screen.queryByText(/Current Shift:/i)).toBeNull();
+    expect(screen.queryByText(/Current Shift/i)).toBeNull();
     expect(screen.queryByText(/Occupancy Rate/i)).toBeNull();
 
     // Mobile bottom nav hides operator tabs until auth resolves
@@ -181,7 +181,7 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     expect(screen.getByRole("link", { name: /^Platform Console$/i })).toBeDefined();
     expect(screen.getByRole("link", { name: /^Back to Platform Console$/i })).toBeDefined();
     expect(screen.queryByRole("link", { name: /^Dashboard$/i })).toBeNull();
-    expect(screen.queryByText(/Current Shift:/i)).toBeNull();
+    expect(screen.queryByText(/Current Shift/i)).toBeNull();
     expect(screen.queryByText(/Secret Library Dashboard/i)).toBeNull();
     expect(screen.getByText(/Platform Admin Console Scope/i)).toBeDefined();
   });
@@ -214,5 +214,55 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     expect(screen.getAllByText("Hidden").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("₹3200")).toBeNull();
     expect(screen.queryByText("₹5000")).toBeNull();
+  });
+
+  it("renders functional chronological Current Shift switcher and live Occupancy Rate in Sidebar", () => {
+    const setSelectedShiftId = vi.fn();
+    mockPathname.mockReturnValue("/dashboard");
+    mockUseStudySpace.mockReturnValue({
+      ...baseMockContext,
+      isAuthReady: true,
+      isHydrating: false,
+      currentRole: "OWNER",
+      hasUserPermission: vi.fn(() => true),
+      sessionUser: {
+        id: "usr-owner-1",
+        fullName: "Owner",
+        tenantId: "tenant-apex",
+        role: "OWNER",
+        canonicalRole: "LIBRARY_OWNER",
+        defaultBranchId: "branch-1",
+        branchAccessMode: "ALL",
+        permissionOverrides: {},
+        effectivePermissions: ["TENANT_MANAGE"],
+        authenticatedByCookie: true,
+      },
+      occupiedSeatsCount: 12,
+      totalSeatsCount: 80,
+      selectedShiftId: "shift-afternoon",
+      setSelectedShiftId,
+      shifts: [
+        { id: "shift-evening", name: "Evening Shift", code: "EVE", startTime: "06:00 PM", endTime: "11:00 PM" },
+        { id: "shift-morning", name: "Morning Shift", code: "MORN", startTime: "06:00 AM", endTime: "02:00 PM" },
+        { id: "shift-afternoon", name: "Afternoon Shift", code: "AFT", startTime: "02:00 PM", endTime: "06:00 PM" },
+      ] as never,
+    });
+
+    render(<Sidebar />);
+
+    expect(screen.getByText("15% (12/80)")).toBeDefined();
+    const trigger = screen.getByRole("button", { name: "Current Shift" });
+    expect(trigger.textContent).toContain("Afternoon Shift (02:00 PM)");
+
+    fireEvent.click(trigger);
+    const items = screen.getAllByRole("menuitemradio");
+    expect(items.map((el) => el.textContent)).toEqual([
+      "Morning Shift (06:00 AM)",
+      "Afternoon Shift (02:00 PM)",
+      "Evening Shift (06:00 PM)",
+    ]);
+
+    fireEvent.click(items[2]);
+    expect(setSelectedShiftId).toHaveBeenCalledWith("shift-evening");
   });
 });
