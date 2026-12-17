@@ -13,6 +13,7 @@ import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   authorizeRequest,
@@ -321,14 +322,16 @@ export async function POST(request: Request) {
             newEndDate = renewal.endDate;
           } else {
             baseStartDate = todayStr;
-            const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
-            endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
-            newEndDate = endCalc.toISOString().slice(0, 10);
+            newEndDate = computePlanAdmissionCharge({
+              plan,
+              startDate: baseStartDate,
+            }).endDate;
           }
         } else {
-          const endCalc = new Date(`${baseStartDate}T00:00:00Z`);
-          endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
-          newEndDate = endCalc.toISOString().slice(0, 10);
+          newEndDate = computePlanAdmissionCharge({
+            plan,
+            startDate: baseStartDate,
+          }).endDate;
         }
 
         const tenantStudentIds = new Set(
@@ -362,6 +365,7 @@ export async function POST(request: Request) {
             excludeStudentId: student.id,
             excludeMembershipId: student.activeMembership?.id,
             seats: tenantSeats,
+            shifts: shiftPool,
           }
         );
 

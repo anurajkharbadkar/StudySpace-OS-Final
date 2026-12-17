@@ -4,10 +4,13 @@ import {
   doesDateRangeOverlap,
   validateSeatShiftAvailability,
   normalizeShiftCode,
+  sortShiftsChronologically,
   SHIFT_COLLISION_MATRIX,
   ShiftCode,
+  type ShiftIntervalLike,
 } from "@/lib/domain/shift-collision";
-import type { ActiveMembership } from "@/types";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
+import type { ActiveMembership, MembershipPlan } from "@/types";
 
 describe("Unit: Shift Collision & Conflict Prevention Engine (src/lib/domain/shift-collision.ts)", () => {
   const ALL_SHIFTS: ShiftCode[] = ["MORN", "AFTN", "EVEN", "NIGHT", "FULL"];
@@ -219,6 +222,102 @@ describe("Unit: Shift Collision & Conflict Prevention Engine (src/lib/domain/shi
         { excludeMembershipId: "mem-renew-target" }
       );
       expect(res.available).toBe(true);
+    });
+  });
+
+  describe("Dynamic Custom Shift Interval Collisions & Chronological Sorting", () => {
+    const customShifts: ShiftIntervalLike[] = [
+      { id: "shift-full", code: "FULL", name: "Full Day", startTime: "06:00 AM", endTime: "10:00 PM", crossesMidnight: false },
+      { id: "shift-aftn", code: "AFTN", name: "Afternoon", startTime: "02:00 PM", endTime: "10:00 PM", crossesMidnight: false },
+      { id: "shift-early", code: "EARLY", name: "Early Bird", startTime: "05:00 AM", endTime: "09:00 AM", crossesMidnight: false },
+      { id: "shift-night", code: "NIGHT", name: "Night Owl", startTime: "10:00 PM", endTime: "06:00 AM", crossesMidnight: true },
+      { id: "shift-late", code: "LATE", name: "Midnight Owl", startTime: "11:00 PM", endTime: "05:00 AM", crossesMidnight: true },
+      { id: "shift-morn", code: "MORN", name: "Morning", startTime: "06:00 AM", endTime: "02:00 PM", crossesMidnight: false },
+    ];
+
+    it("detects dynamic time-window overlap and non-overlap for custom shift codes", () => {
+      expect(doesShiftOverlap("EARLY", "MORN", customShifts)).toBe(true);
+      expect(doesShiftOverlap("EARLY", "AFTN", customShifts)).toBe(false);
+      expect(doesShiftOverlap("EARLY", "NIGHT", customShifts)).toBe(true); // 05:00-06:00 AM overlaps NIGHT end
+      expect(doesShiftOverlap("LATE", "NIGHT", customShifts)).toBe(true);
+      expect(doesShiftOverlap("LATE", "AFTN", customShifts)).toBe(false);
+    });
+
+    it("prevents double-booking on custom shifts via validateSeatShiftAvailability", () => {
+      const existing: ActiveMembership[] = [
+        {
+          id: "mem-early-1",
+          planId: "plan-early",
+          planName: "Early Pass",
+          shiftId: "shift-early",
+          shiftName: "Early Bird",
+          seatId: "seat-10",
+          seatCode: "S-010",
+          startDate: "2026-10-01",
+          endDate: "2026-10-31",
+          fee: 900,
+          feePaise: 90000,
+          paidAmount: 900,
+          paidAmountPaise: 90000,
+          balanceDue: 0,
+          balanceDuePaise: 0,
+          status: "ACTIVE",
+        },
+      ];
+      const conflictMorn = validateSeatShiftAvailability(
+        "seat-10",
+        "shift-morn",
+        "2026-10-10",
+        "2026-10-20",
+        existing,
+        { shifts: customShifts }
+      );
+      expect(conflictMorn.available).toBe(false);
+
+      const okAftn = validateSeatShiftAvailability(
+        "seat-10",
+        "shift-aftn",
+        "2026-10-10",
+        "2026-10-20",
+        existing,
+        { shifts: customShifts }
+      );
+      expect(okAftn.available).toBe(true);
+    });
+
+    it("sorts shifts chronologically by start time with Full Day at the end", () => {
+      const sorted = sortShiftsChronologically(customShifts);
+      expect(sorted.map((s) => s.code)).toEqual([
+        "EARLY",
+        "MORN",
+        "AFTN",
+        "NIGHT",
+        "LATE",
+        "FULL",
+      ]);
+    });
+
+    it("exposes baseFeePaise, registrationFeePaise, and depositPaise from computePlanAdmissionCharge", () => {
+      const plan: MembershipPlan = {
+        id: "plan-pro",
+        name: "Calendar Pro",
+        durationDays: 30,
+        basePrice: 1500,
+        basePricePaise: 150000,
+        depositPaise: 30000,
+        registrationFeePaise: 20000,
+        maxPauseDays: 3,
+        billingMode: "CALENDAR_MONTH",
+        proRataFirstMonth: true,
+        roundingRule: "NEAREST_RUPEE",
+      };
+      const charge = computePlanAdmissionCharge({ plan, startDate: "2026-10-16" });
+      expect(charge.baseFeePaise).toBe(150000);
+      expect(charge.registrationFeePaise).toBe(20000);
+      expect(charge.depositPaise).toBe(30000);
+      expect(charge.isProRated).toBe(true);
+      expect(charge.endDate).toBe("2026-10-31");
+      expect(charge.feePaise).toBeLessThan(150000);
     });
   });
 });

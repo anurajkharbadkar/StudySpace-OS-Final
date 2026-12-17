@@ -1,4 +1,4 @@
-import type { Seat, SeatStatus, Student } from "@/types";
+import type { Seat, SeatStatus, Shift, Student } from "@/types";
 import { doesShiftOverlap } from "@/lib/domain/shift-collision";
 
 const OCCUPYING_STATUSES = new Set(["ACTIVE", "EXPIRING", "GRACE", "PENDING"]);
@@ -18,7 +18,8 @@ export interface DerivedSeatInfo {
 export function deriveSeatStatusForShift(
   seat: Pick<Seat, "id" | "status" | "type">,
   students: ReadonlyArray<Pick<Student, "id" | "fullName" | "activeMembership">>,
-  targetShiftId?: string
+  targetShiftId?: string,
+  shifts?: ReadonlyArray<Pick<Shift, "id" | "code" | "name" | "startTime" | "endTime" | "crossesMidnight">>
 ): DerivedSeatInfo {
   if (seat.status === "BLOCKED") {
     return { status: "BLOCKED" };
@@ -30,12 +31,14 @@ export function deriveSeatStatusForShift(
     const statusStr = String(m.status);
     if (!OCCUPYING_STATUSES.has(statusStr)) continue;
 
-    if (
-      targetShiftId &&
-      targetShiftId !== "ALL" &&
-      !doesShiftOverlap(m.shiftId, targetShiftId)
-    ) {
-      continue;
+    if (targetShiftId && targetShiftId !== "ALL") {
+      try {
+        if (!doesShiftOverlap(m.shiftId, targetShiftId, shifts)) {
+          continue;
+        }
+      } catch {
+        continue;
+      }
     }
 
     const derivedStatus: SeatStatus =

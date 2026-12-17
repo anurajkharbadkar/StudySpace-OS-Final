@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { parseWallClockToMinutes, sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import type { AuditLog, FocusRulesConfig } from "@/types";
 
 export async function GET(request: Request) {
@@ -89,6 +90,8 @@ export async function POST(request: Request) {
         startTime: string;
         endTime: string;
         crossesMidnight?: boolean;
+        branchId?: string | null;
+        isActive?: boolean;
       };
     };
 
@@ -164,28 +167,82 @@ export async function POST(request: Request) {
     // Create or update shift if provided (SET-03)
     let createdShift = null;
     if (body.customShift?.name && body.customShift?.code) {
-      const shiftCode = body.customShift.code.trim().toUpperCase();
+      const shiftCode = body.customShift.code.trim().toUpperCase().slice(0, 12);
+      const startTimeStr = (body.customShift.startTime || "06:00 AM").trim();
+      const endTimeStr = (body.customShift.endTime || "12:00 PM").trim();
+      let startMin = 360;
+      let endMin = 720;
+      try {
+        startMin = parseWallClockToMinutes(startTimeStr);
+        endMin = parseWallClockToMinutes(endTimeStr);
+      } catch (err) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : "Invalid shift time format." },
+          { status: 400 }
+        );
+      }
+      if (!/^[A-Z0-9_-]{2,12}$/.test(shiftCode)) {
+        return NextResponse.json(
+          { error: "Shift code must be 2–12 letters/numbers (e.g. MORN, EARLY)." },
+          { status: 400 }
+        );
+      }
+
       const existingById = body.customShift.id
-        ? db.shifts.find((s) => s.id === body.customShift?.id && (!s.tenantId || s.tenantId === sec.tenantId))
+        ? db.shifts.find(
+            (s) => s.id === body.customShift?.id && (!s.tenantId || s.tenantId === sec.tenantId)
+          )
         : undefined;
+
+      if (existingById) {
+        const duplicateCode = db.shifts.find(
+          (s) =>
+            s.id !== existingById.id &&
+            (!s.tenantId || s.tenantId === sec.tenantId) &&
+            s.code.toUpperCase() === shiftCode
+        );
+        if (duplicateCode) {
+          return NextResponse.json(
+            { error: `Another shift already uses code "${shiftCode}".` },
+            { status: 409 }
+          );
+        }
+      }
+
+      const autoOvernight =
+        typeof body.customShift.crossesMidnight === "boolean"
+          ? body.customShift.crossesMidnight
+          : endMin <= startMin;
+      const nextBranchId =
+        body.customShift.branchId === null || body.customShift.branchId === ""
+          ? undefined
+          : typeof body.customShift.branchId === "string"
+          ? body.customShift.branchId.trim() || undefined
+          : existingById?.branchId;
+      const nextIsActive =
+        typeof body.customShift.isActive === "boolean"
+          ? body.customShift.isActive
+          : existingById?.isActive;
+
       createdShift = {
         id: existingById?.id || `shift-${sec.tenantId}-${shiftCode.toLowerCase()}`,
         tenantId: sec.tenantId,
-        branchId: existingById?.branchId,
+        ...(nextBranchId ? { branchId: nextBranchId } : {}),
         name: body.customShift.name.trim(),
         code: shiftCode,
-        startTime: body.customShift.startTime || "06:00 AM",
-        endTime: body.customShift.endTime || "12:00 PM",
-        crossesMidnight: Boolean(body.customShift.crossesMidnight),
+        startTime: startTimeStr,
+        endTime: endTimeStr,
+        crossesMidnight: autoOvernight,
+        ...(nextIsActive === false ? { isActive: false } : {}),
       };
-      db.shifts = [
+      db.shifts = sortShiftsChronologically([
         ...db.shifts.filter(
           (s) =>
             s.id !== createdShift!.id &&
-            !(s.tenantId === sec.tenantId && s.code === shiftCode)
+            !((!s.tenantId || s.tenantId === sec.tenantId) && s.code.toUpperCase() === shiftCode)
         ),
         createdShift,
-      ];
+      ]);
     }
 
     const auditEntry: AuditLog = {

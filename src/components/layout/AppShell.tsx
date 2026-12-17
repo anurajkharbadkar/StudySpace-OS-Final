@@ -87,7 +87,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isDetailSubpage = Boolean(pathname && /^\/students\/[^/]+$/.test(pathname));
+  const topbarActions = useOptionalTopbarActions();
+  const isDetailSubpage = Boolean(
+    pathname &&
+      (/^\/students\/[^/]+$/.test(pathname) || /^\/leads\/[^/]+$/.test(pathname))
+  );
+  const chromeMode =
+    topbarActions?.config.chromeMode ??
+    (isDetailSubpage ? "focused-mobile" : "default");
+  const isFullscreen = chromeMode === "fullscreen";
+  const isFocusedMobile = chromeMode === "focused-mobile";
+  const hideBottomChrome = isFullscreen || isFocusedMobile || isDetailSubpage;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const {
@@ -120,22 +130,32 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh flex flex-col bg-page">
       {/* Sidebar (256px desktop, 72px tablet landscape icon rail, slide-over drawer < lg) */}
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      {!isFullscreen && (
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      )}
 
-      {/* Main Container offset by rail/sidebar width */}
-      <div className="lg:pl-[72px] xl:pl-64 flex flex-col flex-1 min-w-0">
-        {!isDetailSubpage && (
-          <TopNavbar
-            onMenuClick={() => setSidebarOpen(true)}
-            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-          />
+      {/* Main Container offset by rail/sidebar width unless fullscreen */}
+      <div
+        className={`flex flex-col flex-1 min-w-0 ${
+          isFullscreen ? "" : "lg:pl-[72px] xl:pl-64"
+        }`}
+      >
+        {!isFullscreen && !isDetailSubpage && (
+          <div className={isFocusedMobile ? "hidden lg:block" : undefined}>
+            <TopNavbar
+              onMenuClick={() => setSidebarOpen(true)}
+              onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+            />
+          </div>
         )}
 
         <main
-          className={`flex-1 min-w-0 px-4 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1200px] w-full mx-auto ${
-            isDetailSubpage
-              ? "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
-              : "pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"
+          className={`flex-1 min-w-0 w-full ${
+            isFullscreen
+              ? "px-4 pt-3 sm:px-6 sm:pt-5 lg:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+              : hideBottomChrome
+              ? "mx-auto px-4 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1200px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-8"
+              : "mx-auto px-4 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1200px] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"
           }`}
         >
           {!authReady ? (
@@ -163,10 +183,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Floating Primary Action (+) */}
-      {!isDetailSubpage && <MobileFabSlot />}
+      {!hideBottomChrome && <MobileFabSlot />}
 
       {/* Mobile 5-Tab Bottom Navigation */}
-      {!isDetailSubpage && (
+      {!hideBottomChrome && (
         <MobileBottomNav onMoreClick={() => setSidebarOpen(true)} />
       )}
 
@@ -180,7 +200,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {toast && (
         <div
           role={toast.type === "error" ? "alert" : "status"}
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[60] flex items-center gap-3 px-4 py-3 rounded-control bg-navy text-white border border-white/15 elevation-2 text-sm font-medium transition-opacity duration-[200ms]"
+          className={`fixed lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[60] flex items-center gap-3 px-4 py-3 rounded-control bg-navy text-white border border-white/15 elevation-2 text-sm font-medium transition-opacity duration-[200ms] ${
+            hideBottomChrome
+              ? "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(5rem+env(safe-area-inset-bottom))]"
+          }`}
         >
           {toast.type === "error" ? (
             <AlertTriangle

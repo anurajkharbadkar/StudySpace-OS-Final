@@ -202,24 +202,8 @@ export async function POST(request: Request) {
       branchId: mainBranch.id,
     }));
 
-    const starterSeats: Seat[] = Array.from({ length: 20 }, (_, i) => {
-      const num = i + 1;
-      const row = Math.floor(i / 5);
-      const col = i % 5;
-      return {
-        id: `seat-${tenantId}-${num}`,
-        tenantId,
-        branchId: mainBranch.id,
-        seatCode: `S-${String(num).padStart(3, "0")}`,
-        floor: 1,
-        zone: num <= 10 ? "AC_SILENT" : "NON_AC",
-        type: "DEDICATED",
-        status: "AVAILABLE",
-        gridRow: row,
-        gridCol: col,
-        isActive: true,
-      };
-    });
+    // New libraries start with 0 seats so the owner builds their real floors/rooms via Map Builder
+    const starterSeats: Seat[] = [];
 
     const ownerUser: User = {
       id: `usr-${tenantId}-owner`,

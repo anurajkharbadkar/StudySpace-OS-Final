@@ -90,6 +90,9 @@ export default function TopNavbar({
     if (pathname.startsWith("/students/")) return "Student Profile";
     if (pathname.startsWith("/students")) return "Student Registry";
     if (pathname.startsWith("/admissions")) return "New Admission";
+    if (pathname.startsWith("/leads/")) return "Lead Profile";
+    if (pathname.startsWith("/leads")) return "Leads Pipeline";
+    if (pathname.startsWith("/helpdesk")) return "Helpdesk";
     if (pathname.startsWith("/attendance")) return "Attendance Terminal";
     if (pathname.startsWith("/payments")) return "Payments & Daily Closing";
     if (pathname.startsWith("/memberships")) return "Membership Lifecycle";
@@ -128,7 +131,7 @@ export default function TopNavbar({
         <button
           type="button"
           onClick={onMenuClick}
-          className="lg:hidden w-10 h-10 flex items-center justify-center rounded-control text-fg-2 hover:bg-sunken hover:text-fg transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="lg:hidden min-w-11 min-h-11 -ml-2 flex items-center justify-center rounded-control text-fg-2 hover:bg-sunken hover:text-fg transition-colors duration-[120ms] shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label="Toggle navigation menu"
         >
           <Menu className="w-5 h-5" strokeWidth={1.75} />
@@ -220,7 +223,7 @@ export default function TopNavbar({
                 type="button"
                 onClick={onOpenCommandPalette}
                 aria-label="Open quick search"
-                className="md:hidden w-10 h-10 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer shrink-0"
+                className="md:hidden min-w-11 min-h-11 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors duration-[120ms] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <Search className="w-4 h-4" strokeWidth={1.75} />
               </button>
@@ -235,7 +238,7 @@ export default function TopNavbar({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="More actions"
               aria-expanded={menuOpen}
-              className="w-10 h-10 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer shrink-0"
+              className="min-w-11 min-h-11 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors duration-[120ms] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
             </button>

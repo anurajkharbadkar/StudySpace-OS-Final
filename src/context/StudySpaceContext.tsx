@@ -25,6 +25,10 @@ import {
   hasPermission,
   toCanonicalRoleSafe,
 } from "@/lib/auth/permissions";
+import {
+  doesShiftOverlap,
+  sortShiftsChronologically,
+} from "@/lib/domain/shift-collision";
 interface StudySpaceTestSeed {
   SHIFTS: Shift[];
   PLANS: MembershipPlan[];
@@ -585,13 +589,17 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         !item.tenantId || item.tenantId === targetTenantId;
 
       if (Array.isArray(payload.shifts)) {
-        const tenantShifts = payload.shifts.filter(matchesTenant);
+        const tenantShifts = sortShiftsChronologically(
+          (payload.shifts as Shift[]).filter(matchesTenant)
+        );
+        const activeShifts = tenantShifts.filter((sh: Shift) => sh.isActive !== false);
+        const clockPool = activeShifts.length > 0 ? activeShifts : tenantShifts;
         setShifts(tenantShifts);
-        if (tenantShifts.length > 0) {
+        if (clockPool.length > 0) {
           setSelectedShiftId((prev) =>
-            tenantShifts.some((sh: Shift) => sh.id === prev)
+            clockPool.some((sh: Shift) => sh.id === prev)
               ? prev
-              : pickActiveShiftForClock(tenantShifts)?.id || tenantShifts[0].id
+              : pickActiveShiftForClock(clockPool)?.id || clockPool[0].id
           );
         }
       }
@@ -654,19 +662,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     };
   }, [hydrateFromApi]);
 
-  // Shift-aware seat resolution
+  // Shift-aware seat resolution (supports canonical 5-shift matrix + custom intervals)
   const getSeatForShift = (seat: Seat, shiftId?: string): Seat => {
     const targetShiftId = shiftId || selectedShiftId;
     if (seat.status === "BLOCKED") {
       return seat;
     }
-
-    const isFullDayShift = (id?: string) => {
-      if (!id) return false;
-      if (id === "shift-fullday" || id.startsWith("shift-fullday-")) return true;
-      const matched = shifts.find((sh) => sh.id === id);
-      return matched?.code === "FULL";
-    };
 
     if (seat.type === "FLEXIBLE") {
       const liveSession = activeSessions.find(
@@ -705,12 +706,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       const m = s.activeMembership;
       if (!m || m.seatId !== seat.id) return false;
       if (!occupyingStatuses.has(String(m.status))) return false;
-      if (targetShiftId === "ALL") return true;
-      return (
-        m.shiftId === targetShiftId ||
-        isFullDayShift(m.shiftId) ||
-        isFullDayShift(targetShiftId)
-      );
+      if (!targetShiftId || targetShiftId === "ALL") return true;
+      try {
+        return doesShiftOverlap(m.shiftId, targetShiftId, shifts);
+      } catch {
+        return m.shiftId === targetShiftId;
+      }
     });
 
     if (student && student.activeMembership) {

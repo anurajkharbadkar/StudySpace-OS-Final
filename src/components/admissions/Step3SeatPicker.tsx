@@ -2,30 +2,48 @@
 
 import React from "react";
 import { Grid3X3, Check, Zap, Lamp, Archive, Armchair, AlertTriangle } from "lucide-react";
-import { Seat, Shift } from "@/types";
+import type { RoomLayout, Seat, SeatingType, Shift } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { formatZoneLabel } from "@/lib/domain/seat-layout";
 import { getSeatZoneAndAmenities } from "@/components/seats/SeatCard";
 
 interface Step3SeatPickerProps {
   seats: Seat[];
+  layouts?: RoomLayout[];
   shift: Shift;
   floor: number;
   onSelectFloor: (floor: number) => void;
   selectedSeatId: string;
   onSelectSeat: (seatId: string) => void;
+  requiredSeatType?: SeatingType;
   error?: string;
 }
 
 export function Step3SeatPicker({
   seats,
+  layouts = [],
   shift,
   floor,
   onSelectFloor,
   selectedSeatId,
   onSelectSeat,
+  requiredSeatType,
   error,
 }: Step3SeatPickerProps) {
-  const floorSeats = seats.filter((s) => s.floor === floor);
+  const availableFloors = Array.from(
+    new Set([
+      ...seats.filter((s) => s.isActive !== false).map((s) => s.floor),
+      ...layouts.map((l) => l.floor),
+    ])
+  )
+    .filter((f) => f >= 1)
+    .sort((a, b) => a - b);
+  const floorOptions = availableFloors.length > 0 ? availableFloors : [1];
+
+  const floorSeats = seats.filter((s) => s.isActive !== false && s.floor === floor);
+  const floorLayouts = layouts
+    .filter((l) => l.floor === floor)
+    .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   const selectedSeat = seats.find((s) => s.id === selectedSeatId);
 
   const availableCount = floorSeats.filter((s) => s.status === "AVAILABLE").length;
@@ -33,7 +51,11 @@ export function Step3SeatPicker({
   const maintenanceCount = floorSeats.filter((s) => s.status === "BLOCKED").length;
 
   const selectedAmenities = selectedSeat
-    ? getSeatZoneAndAmenities(selectedSeat.seatCode, selectedSeat.floor)
+    ? getSeatZoneAndAmenities(
+        selectedSeat.seatCode,
+        selectedSeat.floor,
+        selectedSeat.zone
+      )
     : null;
 
   return (
@@ -43,35 +65,28 @@ export function Step3SeatPicker({
         <div>
           <h2 className="text-base font-semibold text-fg flex items-center gap-2">
             <Grid3X3 className="w-5 h-5 text-accent" />
-            Select Dedicated Desk ({shift.name})
+            Select {requiredSeatType === "FLEXIBLE" ? "Floating Pool" : "Dedicated Desk"} ({shift?.name || "Shift"})
           </h2>
           <p className="text-caption text-fg-3 mt-0.5">
-            Step 3: Choose an open, conflict-free station. Occupied and maintenance desks are locked.
+            Step 3: Choose an open, conflict-free {requiredSeatType === "FLEXIBLE" ? "floating" : "dedicated"} station. Occupied and incompatible desks are locked.
           </p>
         </div>
 
         {/* Floor Switcher */}
-        <div className="flex items-center gap-1 p-1 bg-sunken border border-line rounded-control self-start sm:self-auto">
-          <button
-            type="button"
-            data-testid="seat-picker-floor-1"
-            onClick={() => onSelectFloor(1)}
-            className={`min-h-9 px-3 py-1.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
-              floor === 1 ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
-            }`}
-          >
-            Floor 1
-          </button>
-          <button
-            type="button"
-            data-testid="seat-picker-floor-2"
-            onClick={() => onSelectFloor(2)}
-            className={`min-h-9 px-3 py-1.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
-              floor === 2 ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
-            }`}
-          >
-            Floor 2
-          </button>
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-sunken border border-line rounded-control self-start sm:self-auto">
+          {floorOptions.map((f) => (
+            <button
+              key={f}
+              type="button"
+              data-testid={`seat-picker-floor-${f}`}
+              onClick={() => onSelectFloor(f)}
+              className={`min-h-9 px-3 py-1.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
+                floor === f ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
+              }`}
+            >
+              Floor {f}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -92,8 +107,8 @@ export function Step3SeatPicker({
           </span>
         </div>
 
-        <span className="text-overline text-fg-3">
-          Showing Floor {floor} (40 stations)
+        <span className="text-overline text-fg-3 tabular-nums">
+          Showing Floor {floor} ({floorSeats.length} {floorSeats.length === 1 ? "station" : "stations"})
         </span>
       </div>
 
@@ -104,14 +119,15 @@ export function Step3SeatPicker({
         </div>
       )}
 
-      {/* Interactive Desk Grid */}
-      <div className="p-4 rounded-control border border-line bg-surface">
-        <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
-          {floorSeats.map((seat) => {
+      {/* Interactive Desk Grid (Grouped by Room when layouts exist) */}
+      <div className="p-4 rounded-control border border-line bg-surface space-y-5">
+        {(() => {
+          const renderSeatButton = (seat: Seat) => {
             const isAvailable = seat.status === "AVAILABLE";
             const isFlexible = seat.type === "FLEXIBLE";
             const isBlocked = seat.status === "BLOCKED";
-            const isSelectable = !isBlocked && (isAvailable || isFlexible);
+            const matchesPlanType = !requiredSeatType || seat.type === requiredSeatType;
+            const isSelectable = !isBlocked && (isAvailable || isFlexible) && matchesPlanType;
             const isSelected = selectedSeatId === seat.id;
             const isOccupied = seat.status === "OCCUPIED" || seat.status === "EXPIRING";
 
@@ -125,8 +141,10 @@ export function Step3SeatPicker({
                 title={
                   isBlocked
                     ? `Seat ${seat.seatCode} | Blocked for maintenance`
+                    : !matchesPlanType
+                    ? `Seat ${seat.seatCode} | Requires a ${seat.type === "FLEXIBLE" ? "Floating" : "Dedicated"} plan`
                     : isFlexible
-                    ? `Seat ${seat.seatCode} | FLEXIBLE pool`
+                    ? `Seat ${seat.seatCode} | Floating pool`
                     : isOccupied
                     ? `Seat ${seat.seatCode} | Occupied by ${seat.currentStudentName || "Student"}`
                     : `Seat ${seat.seatCode} | Available`
@@ -152,12 +170,80 @@ export function Step3SeatPicker({
                       : "text-fg-3"
                   }`}
                 >
-                  {isSelected ? "SEL" : isFlexible ? "FLEX" : isAvailable ? "FREE" : isBlocked ? "HOLD" : "BUSY"}
+                  {isSelected
+                    ? "SEL"
+                    : !matchesPlanType
+                    ? isFlexible
+                      ? "FLOAT"
+                      : "FIXED"
+                    : isFlexible
+                    ? "FLOAT"
+                    : isAvailable
+                    ? "FREE"
+                    : isBlocked
+                    ? "HOLD"
+                    : "BUSY"}
                 </span>
               </button>
             );
-          })}
-        </div>
+          };
+
+          if (floorLayouts.length === 0) {
+            return (
+              <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
+                {floorSeats.map(renderSeatButton)}
+              </div>
+            );
+          }
+
+          const assignedIds = new Set<string>();
+          const sections = floorLayouts
+            .map((room) => {
+              const cellSeatIds = new Set(
+                room.cells
+                  .filter((c) => c.cellType === "SEAT" && c.seatId)
+                  .map((c) => c.seatId!)
+              );
+              const seatsInRoom = floorSeats.filter(
+                (s) => s.roomId === room.id || cellSeatIds.has(s.id)
+              );
+              seatsInRoom.forEach((s) => assignedIds.add(s.id));
+              return { room, seatsInRoom };
+            })
+            .filter((sec) => sec.seatsInRoom.length > 0);
+
+          const unassigned = floorSeats.filter((s) => !assignedIds.has(s.id));
+
+          return (
+            <>
+              {sections.map(({ room, seatsInRoom }) => (
+                <div key={room.id} className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-line">
+                    <div className="flex items-center gap-2">
+                      <span className="text-caption font-semibold text-fg">
+                        {room.name}
+                      </span>
+                      <Badge variant="neutral">
+                        {formatZoneLabel(room.zone)}
+                      </Badge>
+                    </div>
+                    <span className="text-caption text-fg-3 tabular-nums">
+                      {seatsInRoom.filter((s) => s.status === "AVAILABLE").length} / {seatsInRoom.length} free
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
+                    {seatsInRoom.map(renderSeatButton)}
+                  </div>
+                </div>
+              ))}
+              {unassigned.length > 0 && (
+                <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2">
+                  {unassigned.map(renderSeatButton)}
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
 
       {/* Selected Desk Preview Details */}

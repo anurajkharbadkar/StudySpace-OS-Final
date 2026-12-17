@@ -85,13 +85,16 @@ export async function POST(
         "seatId" in m && "shiftId" in m && (!m.studentId || tenantStudentIds.has(m.studentId))
     );
 
+    const tenantShifts = (db.shifts || []).filter(
+      (sh) => !sh.tenantId || sh.tenantId === sec.tenantId
+    );
     const collision = validateSeatShiftAvailability(
       seat.id,
       shift.code || shift.id,
       today,
       nextMonth,
       activeMemberships,
-      { seats: tenantSeats }
+      { seats: tenantSeats, shifts: tenantShifts }
     );
     if (!collision.available) {
       return NextResponse.json(

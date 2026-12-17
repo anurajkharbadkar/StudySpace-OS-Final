@@ -6,6 +6,7 @@ import { MembershipPlan, Shift, Seat, PaymentMethod } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { StudentKYCData, ACADEMIC_GOALS } from "./Step1StudentKYC";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 
 interface Step5ReviewEnactProps {
   kycData: StudentKYCData;
@@ -36,15 +37,12 @@ export function Step5ReviewEnact({
 }: Step5ReviewEnactProps) {
   const [rulesAccepted, setRulesAccepted] = useState(true);
 
-  // Auto-calculated expiry date
-  const computeEndDate = () => {
-    const d = new Date(startDate || new Date().toISOString().split("T")[0]);
-    d.setDate(d.getDate() + plan.durationDays);
-    return d.toISOString().split("T")[0];
-  };
-
-  const totalCharge = plan.basePrice + deposit;
-  const balanceDue = Math.max(0, totalCharge - paidAmount);
+  const planCharge = computePlanAdmissionCharge({ plan, startDate });
+  const registrationFeePaise = planCharge.registrationFeePaise ?? 0;
+  const depositPaise = rupeesToPaise(deposit);
+  const totalChargePaise = planCharge.feePaise + registrationFeePaise + depositPaise;
+  const paidPaise = rupeesToPaise(paidAmount);
+  const balanceDuePaise = Math.max(0, totalChargePaise - paidPaise);
 
   const goalObj = ACADEMIC_GOALS.find((g) => g.value === kycData.academicGoal);
   const goalLabel = goalObj ? goalObj.label : kycData.academicGoal || "Competitive Exam Aspirant";
@@ -93,7 +91,9 @@ export function Step5ReviewEnact({
             <p className="font-semibold text-sm text-fg font-mono">
               Seat {seat.seatCode} (Floor {seat.floor})
             </p>
-            <p className="text-fg-3">Dedicated Desk</p>
+            <p className="text-fg-3">
+              {seat.type === "FLEXIBLE" ? "Floating Pool" : "Dedicated Desk"}
+            </p>
           </div>
 
           <div className="space-y-1">
@@ -105,7 +105,7 @@ export function Step5ReviewEnact({
               {plan.name} | {shift.name}
             </p>
             <p className="text-fg-3 tabular-nums">
-              {startDate} to {computeEndDate()} ({plan.durationDays} days)
+              {startDate} to {planCharge.endDate} ({planCharge.daysCovered} days)
             </p>
           </div>
         </div>
@@ -117,21 +117,33 @@ export function Step5ReviewEnact({
             <span>Commercial Breakdown</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-fg-2">Plan Fee:</span>
-            <span className="tabular-nums font-medium text-fg">{formatPaise(plan.basePricePaise ?? rupeesToPaise(plan.basePrice))}</span>
+            <span className="text-fg-2">
+              Plan Fee{planCharge.isProRated ? " (Pro-rated)" : ""}:
+            </span>
+            <span className="tabular-nums font-medium text-fg">
+              {formatPaise(planCharge.feePaise)}
+            </span>
           </div>
+          {registrationFeePaise > 0 && (
+            <div className="flex justify-between items-center">
+              <span className="text-fg-2">Registration Fee:</span>
+              <span className="tabular-nums font-medium text-fg">
+                {formatPaise(registrationFeePaise)}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between items-center">
             <span className="text-fg-2">Refundable Deposit:</span>
-            <span className="tabular-nums font-medium text-fg">{formatPaise(rupeesToPaise(deposit))}</span>
+            <span className="tabular-nums font-medium text-fg">{formatPaise(depositPaise)}</span>
           </div>
           <div className="flex justify-between items-center pt-2 border-t border-line font-semibold text-sm text-fg">
             <span>Total Payable:</span>
-            <span className="tabular-nums">{formatPaise(rupeesToPaise(totalCharge))}</span>
+            <span className="tabular-nums">{formatPaise(totalChargePaise)}</span>
           </div>
           <div className="flex justify-between items-center font-semibold text-accent text-sm">
             <span>Collected Funds:</span>
             <span className="tabular-nums">
-              {formatPaise(rupeesToPaise(paidAmount))} ({paymentMethod})
+              {formatPaise(paidPaise)} ({paymentMethod})
             </span>
           </div>
           {paymentRef && (
@@ -140,10 +152,10 @@ export function Step5ReviewEnact({
               <span className="font-mono font-semibold text-fg">{paymentRef}</span>
             </div>
           )}
-          {balanceDue > 0 && (
+          {balanceDuePaise > 0 && (
             <div className="flex justify-between items-center text-warn font-semibold">
               <span>Remaining Balance Due:</span>
-              <span className="tabular-nums">{formatPaise(rupeesToPaise(balanceDue))}</span>
+              <span className="tabular-nums">{formatPaise(balanceDuePaise)}</span>
             </div>
           )}
         </div>

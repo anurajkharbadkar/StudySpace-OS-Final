@@ -10,6 +10,7 @@ import {
 import { allocateStudentCodeInDb } from "@/lib/domain/receipt-sequence";
 import { normalizeIndianPhone } from "@/lib/student-auth";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
+import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type { ActiveMembership, Student } from "@/types";
@@ -37,17 +38,25 @@ export async function GET(
 
   const tenant = (db.tenants || []).find((t) => t.id === branch.tenantId);
   const plans = (db.plans || []).filter(
-    (p) => (!p.tenantId || p.tenantId === branch.tenantId) && (!p.branchId || p.branchId === branch.id)
+    (p) =>
+      p.isActive !== false &&
+      (!p.tenantId || p.tenantId === branch.tenantId) &&
+      (!p.branchId || p.branchId === branch.id)
   );
-  const shifts = (db.shifts || []).filter(
-    (s) => !s.tenantId || s.tenantId === branch.tenantId
+  const shifts = sortShiftsChronologically(
+    (db.shifts || []).filter(
+      (s) =>
+        s.isActive !== false &&
+        (!s.tenantId || s.tenantId === branch.tenantId) &&
+        (!s.branchId || s.branchId === branch.id)
+    )
   );
   const branchStudents = db.students.filter((s) => s.tenantId === branch.tenantId);
   const branchSeats = db.seats.filter(
     (s) => s.tenantId === branch.tenantId && (!s.branchId || s.branchId === branch.id)
   );
   const availableSeats = branchSeats.filter(
-    (s) => deriveSeatStatusForShift(s, branchStudents).status === "AVAILABLE"
+    (s) => deriveSeatStatusForShift(s, branchStudents, undefined, shifts).status === "AVAILABLE"
   ).length;
 
   return NextResponse.json({

@@ -1,10 +1,12 @@
 "use client";
 
 import React from "react";
-import { Calendar, Clock, Check } from "lucide-react";
+import Link from "next/link";
+import { Calendar, Clock, Check, Lock } from "lucide-react";
 import { MembershipPlan, Shift } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 
 interface Step2PlanShiftProps {
   plans: MembershipPlan[];
@@ -28,13 +30,32 @@ export function Step2PlanShift({
   onChangeStartDate,
 }: Step2PlanShiftProps) {
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+  const boundShift = selectedPlan?.shiftId
+    ? shifts.find((s) => s.id === selectedPlan.shiftId)
+    : undefined;
+  const effectiveStartDate = startDate || new Date().toISOString().split("T")[0];
+  const selectedCharge = selectedPlan
+    ? computePlanAdmissionCharge({ plan: selectedPlan, startDate: effectiveStartDate })
+    : null;
 
-  // Auto-compute expiry date
-  const computeEndDate = () => {
-    const d = new Date(startDate || new Date().toISOString().split("T")[0]);
-    d.setDate(d.getDate() + selectedPlan.durationDays);
-    return d.toISOString().split("T")[0];
-  };
+  if (plans.length === 0 || shifts.length === 0) {
+    return (
+      <div className="p-6 rounded-container border border-line bg-sunken text-center space-y-2" data-testid="admissions-step-2">
+        <p className="text-sm font-semibold text-fg">
+          No active membership plans or shifts configured
+        </p>
+        <p className="text-caption text-fg-3">
+          Configure at least one active shift and plan before admitting students.
+        </p>
+        <Link
+          href="/settings?section=plans"
+          className="inline-flex items-center justify-center min-h-10 px-4 rounded-control bg-accent text-on-accent text-caption font-semibold"
+        >
+          Configure Shifts &amp; Plans
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6" data-testid="admissions-step-2">
@@ -56,6 +77,13 @@ export function Step2PlanShift({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {plans.map((p) => {
             const isSelected = selectedPlanId === p.id;
+            const charge = computePlanAdmissionCharge({
+              plan: p,
+              startDate: effectiveStartDate,
+            });
+            const planShift = p.shiftId
+              ? shifts.find((s) => s.id === p.shiftId)
+              : undefined;
             return (
               <button
                 key={p.id}
@@ -80,17 +108,39 @@ export function Step2PlanShift({
                 )}
                 <div className="flex items-center gap-1.5 flex-wrap pr-6">
                   <span className="font-semibold text-sm text-fg">{p.name}</span>
-                  {p.savePercent && (
+                  {p.savePercent ? (
                     <Badge variant="active">SAVE {p.savePercent}%</Badge>
-                  )}
-                  {p.popular && (
+                  ) : null}
+                  {p.popular ? (
                     <Badge variant="expiring">POPULAR</Badge>
+                  ) : null}
+                </div>
+                <p className="text-caption text-fg-3 mt-1 flex flex-wrap items-center gap-x-2">
+                  <span>{p.durationDays} days</span>
+                  <span>{p.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
+                  {p.billingMode === "CALENDAR_MONTH" && <span>Calendar month</span>}
+                  {planShift && <span>{planShift.name}</span>}
+                </p>
+                <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+                  <span className="text-base font-semibold text-accent tabular-nums">
+                    {formatPaise(charge.feePaise)}
+                  </span>
+                  {charge.isProRated && (
+                    <span className="text-overline text-fg-3 line-through tabular-nums">
+                      {formatPaise(charge.baseFeePaise)}
+                    </span>
+                  )}
+                  {(p.registrationFeePaise ?? 0) > 0 && (
+                    <span className="text-overline text-fg-3 tabular-nums">
+                      +{formatPaise(p.registrationFeePaise ?? 0)} reg.
+                    </span>
                   )}
                 </div>
-                <p className="text-caption text-fg-3 mt-1">{p.durationDays} Days validity</p>
-                <p className="text-base font-semibold text-accent mt-2 tabular-nums">
-                  {p.basePricePaise !== undefined ? formatPaise(p.basePricePaise) : formatPaise(rupeesToPaise(p.basePrice))}
-                </p>
+                {(p.depositPaise ?? 0) > 0 && (
+                  <p className="text-overline text-fg-3 tabular-nums mt-0.5">
+                    Default deposit: {formatPaise(p.depositPaise ?? 0)}
+                  </p>
+                )}
               </button>
             );
           })}
@@ -99,22 +149,34 @@ export function Step2PlanShift({
 
       {/* Shift Selection */}
       <div className="space-y-3">
-        <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
-          Operational Shift Slot
-        </label>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
+            Operational Shift Slot
+          </label>
+          {boundShift && (
+            <span className="inline-flex items-center gap-1 text-caption text-accent font-medium">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              Included with {selectedPlan?.name}: {boundShift.name}
+            </span>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {shifts.map((sh) => {
             const isSelected = selectedShiftId === sh.id;
+            const isLockedOut = Boolean(selectedPlan?.shiftId && selectedPlan.shiftId !== sh.id);
             return (
               <button
                 key={sh.id}
                 type="button"
+                disabled={isLockedOut}
                 data-testid={`shift-card-${sh.id}`}
-                onClick={() => onSelectShift(sh.id)}
-                className={`p-3.5 rounded-control border text-left transition-colors cursor-pointer flex items-center justify-between ${
+                onClick={() => !isLockedOut && onSelectShift(sh.id)}
+                className={`p-3.5 rounded-control border text-left transition-colors flex items-center justify-between ${
                   isSelected
-                    ? "border-accent bg-accent-soft ring-2 ring-accent/20"
-                    : "border-line hover:border-line-strong bg-surface"
+                    ? "border-accent bg-accent-soft ring-2 ring-accent/20 cursor-pointer"
+                    : isLockedOut
+                    ? "border-line bg-sunken opacity-50 cursor-not-allowed"
+                    : "border-line hover:border-line-strong bg-surface cursor-pointer"
                 }`}
               >
                 <div>
@@ -150,16 +212,20 @@ export function Step2PlanShift({
           />
         </div>
 
-        <div className="text-right sm:border-l sm:border-line sm:pl-6">
+        <div className="text-left sm:text-right sm:border-l sm:border-line sm:pl-6">
           <span className="text-overline text-fg-3 block font-medium">Computed Expiration Date:</span>
           <span
             data-testid="computed-end-date"
             className="text-sm font-semibold text-fg tabular-nums block mt-0.5"
           >
-            {computeEndDate()}
+            {selectedCharge?.endDate ?? effectiveStartDate}
           </span>
           <span className="text-overline text-ok font-semibold">
-            ({selectedPlan.durationDays} active consecutive days)
+            {selectedCharge?.isProRated
+              ? `Pro-rated ${selectedCharge.daysCovered} days (${formatPaise(selectedCharge.feePaise)})`
+              : selectedPlan?.billingMode === "CALENDAR_MONTH"
+              ? `Calendar month end (${selectedCharge?.daysCovered ?? selectedPlan.durationDays} days)`
+              : `(${selectedPlan?.durationDays ?? 30} active consecutive days)`}
           </span>
         </div>
       </div>

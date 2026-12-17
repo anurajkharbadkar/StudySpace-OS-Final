@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Section } from "@/components/ui/Section";
+import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -162,25 +163,40 @@ export default function LeadDetailPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/leads"
-          className="inline-flex items-center gap-1.5 text-caption font-semibold text-fg-2 hover:text-fg"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Leads</span>
-        </Link>
-        {canConvert && lead.outcome === "OPEN" && (
-          <Button
-            onClick={() =>
-              router.push(`/admissions/new?leadId=${encodeURIComponent(lead.id)}`)
+      <SubpageHeader
+        bleed="default"
+        backHref="/leads"
+        backAriaLabel="Back to Leads"
+        title={lead.fullName}
+        subtitle={lead.leadCode}
+        badge={
+          <Badge
+            variant={
+              lead.outcome === "WON"
+                ? "active"
+                : lead.outcome === "LOST"
+                ? "overdue"
+                : "neutral"
             }
           >
-            <UserPlus className="w-4 h-4" />
-            <span>Convert to Admission</span>
-          </Button>
-        )}
-      </div>
+            {stageCfg?.label || lead.stage}
+          </Badge>
+        }
+        rightActions={
+          canConvert && lead.outcome === "OPEN" ? (
+            <Button
+              size="sm"
+              onClick={() =>
+                router.push(`/admissions/new?leadId=${encodeURIComponent(lead.id)}`)
+              }
+            >
+              <UserPlus className="w-4 h-4" />
+              <span className="hidden sm:inline">Convert to Admission</span>
+              <span className="sm:hidden">Convert</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Sticky Summary */}

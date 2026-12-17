@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
+  buildBranchBlueprint,
+  calculateGridFromSeatCount,
   generateRoomLayoutByRange,
   deriveSeatCodeFromRowCol,
   deriveRoomSeatAssignments,
@@ -183,5 +185,166 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
     expect(map.get("s1")?.seatCode).toBe("A-01");
     expect(map.get("s2")?.seatCode).toBe("A-02");
     expect(map.get("s3")?.seatCode).toBe("B-01");
+  });
+
+  it("auto-computes clean grid dimensions from seat count with aisle presets", () => {
+    const p1 = calculateGridFromSeatCount(40, "CENTER");
+    expect(p1.rows * p1.seatsPerRow).toBeGreaterThanOrEqual(40);
+    expect(p1.aisleAfterCols.length).toBe(1);
+    expect(p1.seatsPerRow).toBe(8);
+    expect(p1.rows).toBe(5);
+
+    const p2 = calculateGridFromSeatCount(75, "DOUBLE");
+    expect(p2.rows * p2.seatsPerRow).toBeGreaterThanOrEqual(75);
+    expect(p2.aisleAfterCols.length).toBe(2);
+
+    const p3 = calculateGridFromSeatCount(5, "NONE");
+    expect(p3.rows).toBe(2);
+    expect(p3.seatsPerRow).toBe(3);
+    expect(p3.aisleAfterCols).toEqual([]);
+  });
+
+  it("compiles multi-floor multi-room branch blueprint with ROW_COL or SEQUENTIAL codes and safe expansion", () => {
+    const rowColPlan = buildBranchBlueprint({
+      tenantId: "tenant-apex",
+      branchId: "branch-main",
+      numberingMode: "ROW_COL",
+      floors: [
+        {
+          floorNumber: 1,
+          rooms: [
+            {
+              name: "Silent Hall",
+              zone: "AC_SILENT",
+              seatingType: "DEDICATED",
+              sizingMode: "COUNT",
+              targetSeatCount: 15,
+              aislePreset: "CENTER",
+              doorPosition: 6,
+              includeReceptionDesk: true,
+            },
+            {
+              name: "Floating Wing",
+              zone: "NON_AC",
+              seatingType: "FLEXIBLE",
+              sizingMode: "DIMENSIONS",
+              rows: 2,
+              cols: 4,
+              aislePreset: "NONE",
+            },
+          ],
+        },
+        {
+          floorNumber: 2,
+          rooms: [
+            {
+              name: "Upper Pods",
+              zone: "PREMIUM_CUBICLE",
+              seatingType: "DEDICATED",
+              sizingMode: "COUNT",
+              targetSeatCount: 10,
+              aislePreset: "NONE",
+            },
+          ],
+        },
+      ],
+      stamp: "test",
+    });
+
+    expect(rowColPlan.layouts).toHaveLength(3);
+    // Exact seat counts (no phantom extra seats for 15!)
+    expect(rowColPlan.seats).toHaveLength(15 + 8 + 10);
+    expect(rowColPlan.seats[0].seatCode).toBe("A-01");
+    expect(rowColPlan.seats.some((s) => s.seatCode === "R2-A-01")).toBe(true);
+    expect(rowColPlan.seats.some((s) => s.seatCode === "F2-A-01")).toBe(true);
+    expect(
+      rowColPlan.layouts[0].cells.some((c) => c.cellType === "DOOR" && c.label === "6")
+    ).toBe(true);
+    expect(
+      rowColPlan.layouts[0].cells.some((c) => c.cellType === "RECEPTION")
+    ).toBe(true);
+
+    // Sequential mode
+    const seqPlan = buildBranchBlueprint({
+      tenantId: "tenant-apex",
+      branchId: "branch-main",
+      numberingMode: "SEQUENTIAL",
+      sequentialPrefix: "S-",
+      floors: [
+        {
+          floorNumber: 1,
+          rooms: [
+            {
+              name: "Hall A",
+              zone: "AC_SILENT",
+              seatingType: "DEDICATED",
+              sizingMode: "COUNT",
+              targetSeatCount: 12,
+            },
+          ],
+        },
+      ],
+      stamp: "seq",
+    });
+    expect(seqPlan.seats[0].seatCode).toBe("S-001");
+    expect(seqPlan.seats[11].seatCode).toBe("S-012");
+
+    // Occupied room expansion preserves existing seats and appends new capacity
+    const occupiedSeatId = rowColPlan.seats[0].id;
+    const expanded = buildBranchBlueprint({
+      tenantId: "tenant-apex",
+      branchId: "branch-main",
+      numberingMode: "ROW_COL",
+      existingLayouts: [rowColPlan.layouts[0]],
+      existingSeats: rowColPlan.seats.filter((s) => s.roomId === rowColPlan.layouts[0].id),
+      occupiedSeatIds: new Set([occupiedSeatId]),
+      floors: [
+        {
+          floorNumber: 1,
+          rooms: [
+            {
+              roomId: rowColPlan.layouts[0].id,
+              name: "Silent Hall",
+              zone: "AC_SILENT",
+              seatingType: "DEDICATED",
+              sizingMode: "COUNT",
+              targetSeatCount: 20,
+              preserveExisting: false,
+            },
+          ],
+        },
+      ],
+      stamp: "exp",
+    });
+    expect(expanded.seats).toHaveLength(20);
+    expect(expanded.seats.some((s) => s.id === occupiedSeatId && s.seatCode === "A-01")).toBe(true);
+
+    // Shrinking an occupied room throws
+    expect(() =>
+      buildBranchBlueprint({
+        tenantId: "tenant-apex",
+        branchId: "branch-main",
+        numberingMode: "ROW_COL",
+        existingLayouts: [rowColPlan.layouts[0]],
+        existingSeats: rowColPlan.seats.filter((s) => s.roomId === rowColPlan.layouts[0].id),
+        occupiedSeatIds: new Set([occupiedSeatId]),
+        floors: [
+          {
+            floorNumber: 1,
+            rooms: [
+              {
+                roomId: rowColPlan.layouts[0].id,
+                name: "Silent Hall",
+                zone: "AC_SILENT",
+                seatingType: "DEDICATED",
+                sizingMode: "COUNT",
+                targetSeatCount: 5,
+                preserveExisting: false,
+              },
+            ],
+          },
+        ],
+      })
+    ).toThrow(/Cannot shrink/i);
   });
 });

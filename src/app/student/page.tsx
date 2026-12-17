@@ -230,16 +230,20 @@ export default function StudentPortalPage() {
 
   return (
     <div className="min-h-screen bg-page pb-12">
-      <header className="bg-surface border-b border-line sticky top-0 z-20">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <header className="h-14 bg-surface border-b border-line sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto h-full px-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-section font-semibold text-fg truncate">{data.library.name}</h1>
-            <p className="text-overline text-fg-2 truncate">{data.library.branchName}</p>
+            <h1 className="text-base font-semibold tracking-tight text-fg truncate">
+              {data.library.name}
+            </h1>
+            <p className="text-caption text-fg-3 truncate">
+              {data.library.branchName}
+            </p>
           </div>
           <Button
             type="button"
             variant="secondary"
-            size="md"
+            size="sm"
             onClick={() => void handleLogout()}
           >
             <LogOut className="w-3.5 h-3.5" />

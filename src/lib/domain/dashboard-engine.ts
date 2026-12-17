@@ -361,6 +361,7 @@ function getEffectiveOccupancyMap(params: {
   seats: Seat[];
   students: Student[];
   shiftId?: string;
+  shifts?: readonly Shift[];
 }): { occupiedCount: number; totalCount: number; freeCount: number } {
   const activeSeats = params.seats.filter((s) => s.isActive !== false);
   let occupiedCount = 0;
@@ -369,7 +370,8 @@ function getEffectiveOccupancyMap(params: {
     const derived = deriveSeatStatusForShift(
       s,
       params.students,
-      params.shiftId
+      params.shiftId,
+      params.shifts
     );
     if (derived.status === "AVAILABLE") freeCount += 1;
     else if (derived.status === "OCCUPIED" || derived.status === "EXPIRING") {
@@ -606,7 +608,7 @@ export function computeDashboardPayload(params: {
       id: "add_seats",
       label: "Add library seats",
       completed: scopedSeats.length > 0,
-      href: "/seats",
+      href: "/seats?setup=1",
     },
     {
       id: "add_student",
@@ -661,6 +663,7 @@ export function computeDashboardPayload(params: {
       seats: scopedSeats,
       students: scopedStudents,
       shiftId: shift.id,
+      shifts: scopedShifts,
     });
     return {
       shiftId: shift.id,

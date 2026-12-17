@@ -12,6 +12,7 @@ import {
   contextHasPermission,
 } from "@/lib/auth";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
@@ -171,9 +172,8 @@ export async function POST(request: Request) {
         }
       }
 
-      const endCalc = new Date(`${startDate}T00:00:00Z`);
-      endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
-      const endDate = endCalc.toISOString().slice(0, 10);
+      const planCharge = computePlanAdmissionCharge({ plan, startDate });
+      const endDate = planCharge.endDate;
 
       // Business rule: a student can have only one active pass per shift
       if (
@@ -200,6 +200,9 @@ export async function POST(request: Request) {
         (m): m is ActiveMembership =>
           "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
       );
+      const tenantShifts = (db.shifts || []).filter(
+        (sh) => !sh.tenantId || sh.tenantId === effectiveTenantId
+      );
       const collision = validateSeatShiftAvailability(
         seat.id,
         shift.code || shift.id,
@@ -210,6 +213,7 @@ export async function POST(request: Request) {
           excludeStudentId: student.id,
           excludeMembershipId: student.activeMembership?.id,
           seats: tenantSeats,
+          shifts: tenantShifts,
         }
       );
       if (!collision.available) {
@@ -243,7 +247,7 @@ export async function POST(request: Request) {
       const baseFee =
         customFeePaise !== undefined
           ? customFeePaise
-          : plan.basePricePaise ?? rupeesToPaise(plan.basePrice);
+          : planCharge.feePaise;
       const finalFeePaise = Math.max(0, baseFee - Math.min(baseFee, discountPaise));
       if (paidAmountPaise > finalFeePaise) {
         return NextResponse.json(

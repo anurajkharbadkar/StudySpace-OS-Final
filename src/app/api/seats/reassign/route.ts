@@ -136,6 +136,9 @@ export async function POST(request: Request) {
           };
         });
 
+      const tenantShifts = (db.shifts || []).filter(
+        (sh) => !sh.tenantId || sh.tenantId === effectiveTenantId
+      );
       const collisionResult = validateSeatShiftAvailability(
         destinationSeat.id,
         currentMembership.shiftId,
@@ -146,6 +149,7 @@ export async function POST(request: Request) {
           excludeStudentId: student.id,
           excludeMembershipId: currentMembership.id,
           seats: tenantSeats,
+          shifts: tenantShifts,
         }
       );
 

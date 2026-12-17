@@ -55,6 +55,7 @@ import type {
 } from "@/types";
 import { getPrismaClient } from "@/lib/db/prisma-tenant";
 import { paiseToRupees, rupeesToPaise } from "../money";
+import { sortShiftsChronologically } from "../domain/shift-collision";
 
 const VALID_ROLES = new Set<string>([
   "PLATFORM_ADMIN",
@@ -359,7 +360,7 @@ function buildPlanPayload(p: MembershipPlan, fallbackTenantId: string) {
     basePricePaise: p.basePricePaise ?? rupeesToPaise(p.basePrice || 0),
     savePercent: p.savePercent ?? null,
     popular: Boolean(p.popular),
-    isActive: true,
+    isActive: p.isActive !== false,
   };
 }
 
@@ -392,8 +393,12 @@ function buildRoomLayoutPayload(r: RoomLayout, fallbackTenantId: string) {
   return {
     id: r.id,
     tenantId: r.tenantId || fallbackTenantId,
+    branchId: r.branchId ?? null,
     name: r.name,
     floor: r.floor ?? 1,
+    zone: r.zone || "AC_SILENT",
+    doorPosition: r.doorPosition ?? null,
+    displayOrder: r.displayOrder ?? 0,
     rows: r.rows ?? 4,
     cols: r.cols ?? 6,
     aisleAfterColsJson: JSON.stringify(r.aisleAfterCols ?? []),
@@ -955,7 +960,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         'shifts', COALESCE((SELECT json_agg(s ORDER BY s."id" ASC) FROM "Shift" s), '[]'::json),
         'plans', COALESCE((SELECT json_agg(p ORDER BY p."durationDays" ASC) FROM "Plan" p), '[]'::json),
         'seats', COALESCE((SELECT json_agg(se ORDER BY se."floor" ASC, se."seatCode" ASC) FROM "Seat" se), '[]'::json),
-        'roomLayouts', COALESCE((SELECT json_agg(rl ORDER BY rl."floor" ASC, rl."id" ASC) FROM "RoomLayout" rl), '[]'::json),
+        'roomLayouts', COALESCE((SELECT json_agg(rl ORDER BY rl."floor" ASC, rl."displayOrder" ASC, rl."id" ASC) FROM "RoomLayout" rl), '[]'::json),
         'students', COALESCE((SELECT json_agg(st ORDER BY st."createdAt" ASC) FROM "Student" st), '[]'::json),
         'memberships', COALESCE((SELECT json_agg(m ORDER BY m."createdAt" ASC) FROM "Membership" m), '[]'::json),
         'payments', COALESCE((SELECT json_agg(pm ORDER BY pm."recordedAt" DESC) FROM "Payment" pm), '[]'::json),
@@ -1067,7 +1072,9 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       prisma.shift.findMany({ orderBy: { id: "asc" } }),
       prisma.plan.findMany({ orderBy: { durationDays: "asc" } }),
       prisma.seat.findMany({ orderBy: [{ floor: "asc" }, { seatCode: "asc" }] }),
-      prisma.roomLayout.findMany({ orderBy: [{ floor: "asc" }, { id: "asc" }] }),
+      prisma.roomLayout.findMany({
+        orderBy: [{ floor: "asc" }, { displayOrder: "asc" }, { id: "asc" }],
+      }),
       prisma.student.findMany({ orderBy: { createdAt: "asc" } }),
       prisma.membership.findMany({ orderBy: { createdAt: "asc" } }),
       prisma.payment.findMany({ orderBy: { recordedAt: "desc" } }),
@@ -1248,22 +1255,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     }
   }
 
-  const shifts: Shift[] = shiftRows.map((row) => {
-    const s: Shift = {
-      id: row.id,
-      tenantId: row.tenantId,
-      ...(row.branchId ? { branchId: row.branchId } : {}),
-      name: row.name,
-      code: row.code,
-      startTime: row.startTime,
-      endTime: row.endTime,
-      ...(row.crossesMidnight ? { crossesMidnight: true } : {}),
-    };
-    nextSnapshot.shifts.set(s.id, canonicalString(buildShiftPayload(s, fallbackTenantId)));
-    return s;
-  });
-
   const planMetaById = new Map<string, Record<string, unknown>>();
+  const shiftMetaById = new Map<string, Record<string, unknown>>();
   for (const row of branchRows) {
     const rawRules = safeParseJson<Record<string, unknown>>(
       (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
@@ -1276,7 +1269,34 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         }
       }
     }
+    const shiftMap = rawRules?._shiftMeta;
+    if (shiftMap && typeof shiftMap === "object" && !Array.isArray(shiftMap)) {
+      for (const [shiftId, meta] of Object.entries(shiftMap as Record<string, unknown>)) {
+        if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+          shiftMetaById.set(shiftId, meta as Record<string, unknown>);
+        }
+      }
+    }
   }
+
+  const shifts: Shift[] = sortShiftsChronologically(
+    shiftRows.map((row) => {
+      const sMeta = shiftMetaById.get(row.id) || {};
+      const s: Shift = {
+        id: row.id,
+        tenantId: row.tenantId,
+        ...(row.branchId ? { branchId: row.branchId } : {}),
+        name: row.name,
+        code: row.code,
+        startTime: row.startTime,
+        endTime: row.endTime,
+        ...(row.crossesMidnight ? { crossesMidnight: true } : {}),
+        ...(sMeta.isActive === false ? { isActive: false } : {}),
+      };
+      nextSnapshot.shifts.set(s.id, canonicalString(buildShiftPayload(s, fallbackTenantId)));
+      return s;
+    })
+  );
 
   const plans: MembershipPlan[] = planRows.map((row) => {
     const meta = planMetaById.get(row.id) || {};
@@ -1302,8 +1322,12 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         ? { roundingRule: meta.roundingRule }
         : {}),
       ...(typeof meta.depositPaise === "number" ? { depositPaise: meta.depositPaise } : {}),
+      ...(typeof meta.registrationFeePaise === "number"
+        ? { registrationFeePaise: meta.registrationFeePaise }
+        : {}),
       ...(row.savePercent !== null ? { savePercent: row.savePercent } : {}),
       ...(row.popular ? { popular: true } : {}),
+      isActive: row.isActive,
     };
     nextSnapshot.plans.set(p.id, canonicalString(buildPlanPayload(p, fallbackTenantId)));
     return p;
@@ -1338,11 +1362,22 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
   });
 
   const roomLayouts: RoomLayout[] = roomLayoutRows.map((row) => {
+    const validDoor =
+      row.doorPosition === 12 ||
+      row.doorPosition === 3 ||
+      row.doorPosition === 6 ||
+      row.doorPosition === 9
+        ? row.doorPosition
+        : null;
     const r: RoomLayout = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       name: row.name,
       floor: row.floor,
+      ...(row.zone ? { zone: row.zone } : {}),
+      ...(validDoor ? { doorPosition: validDoor } : {}),
+      ...(typeof row.displayOrder === "number" ? { displayOrder: row.displayOrder } : {}),
       rows: row.rows,
       cols: row.cols,
       aisleAfterCols: safeParseJsonArray<number>(row.aisleAfterColsJson),
@@ -2097,10 +2132,23 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     if (typeof p.proRataFirstMonth === "boolean") meta.proRataFirstMonth = p.proRataFirstMonth;
     if (p.roundingRule) meta.roundingRule = p.roundingRule;
     if (typeof p.depositPaise === "number") meta.depositPaise = p.depositPaise;
+    if (typeof p.registrationFeePaise === "number") {
+      meta.registrationFeePaise = p.registrationFeePaise;
+    }
     if (Object.keys(meta).length > 0) {
       const tMap = planMetaByTenant.get(tid) ?? {};
       tMap[p.id] = meta;
       planMetaByTenant.set(tid, tMap);
+    }
+  }
+
+  const shiftMetaByTenant = new Map<string, Record<string, Record<string, unknown>>>();
+  for (const s of data.shifts ?? []) {
+    if (s.isActive === false) {
+      const tid = s.tenantId || fallbackTenantId;
+      const sMap = shiftMetaByTenant.get(tid) ?? {};
+      sMap[s.id] = { isActive: false };
+      shiftMetaByTenant.set(tid, sMap);
     }
   }
 
@@ -2115,10 +2163,16 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
       const payload = buildBranchPayload(b);
       if (b.isDefault) {
         const planMeta = planMetaByTenant.get(b.tenantId);
+        const shiftMeta = shiftMetaByTenant.get(b.tenantId);
         const leadsCfg = leadsConfigByTenant.get(b.tenantId);
-        const existing = safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {};
+        const existing = {
+          ...(safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {}),
+        };
+        delete existing._planMeta;
+        delete existing._shiftMeta;
         const extra: Record<string, unknown> = {};
         if (planMeta) extra._planMeta = planMeta;
+        if (shiftMeta) extra._shiftMeta = shiftMeta;
         if (leadsCfg) extra._leadsConfig = leadsCfg;
         if (!hasPostgresLeadTables) {
           extra._leadsData = {
@@ -2127,9 +2181,7 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
             leadTasks: (data.leadTasks ?? []).filter((lt) => lt.tenantId === b.tenantId),
           };
         }
-        if (Object.keys(extra).length > 0) {
-          payload.focusRulesConfigJson = JSON.stringify({ ...existing, ...extra });
-        }
+        payload.focusRulesConfigJson = JSON.stringify({ ...existing, ...extra });
       }
       return payload;
     });

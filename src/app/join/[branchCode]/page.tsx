@@ -6,7 +6,8 @@ import Link from "next/link";
 import { BookOpen, CheckCircle2, MapPin, Clock } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { formatPaise } from "@/lib/money";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import type { MembershipPlan, Shift } from "@/types";
 
 interface PublicBranchPayload {
@@ -55,8 +56,16 @@ export default function PublicBranchJoinPage() {
         if (!res.ok) throw new Error(json.error || "Branch not found.");
         if (!active) return;
         setInfo(json);
-        if (json.plans[0]) setPlanId(json.plans[0].id);
-        if (json.shifts[0]) setShiftId(json.shifts[0].id);
+        if (json.plans[0]) {
+          setPlanId(json.plans[0].id);
+          if (json.plans[0].shiftId) {
+            setShiftId(json.plans[0].shiftId);
+          } else if (json.shifts[0]) {
+            setShiftId(json.shifts[0].id);
+          }
+        } else if (json.shifts[0]) {
+          setShiftId(json.shifts[0].id);
+        }
       })
       .catch((err: unknown) => {
         if (active) setLoadError(err instanceof Error ? err.message : "Failed to load branch.");
@@ -258,17 +267,44 @@ export default function PublicBranchJoinPage() {
                 <SelectDropdown
                   className="w-full"
                   value={planId}
-                  onChange={(e) => setPlanId(e.target.value)}
-                  options={info.plans.map((p) => ({
-                    value: p.id,
-                    label: `${p.name} (${formatPaise(p.basePricePaise ?? rupeesToPaise(p.basePrice))})`,
-                  }))}
+                  onChange={(e) => {
+                    const nextPlanId = e.target.value;
+                    setPlanId(nextPlanId);
+                    const matched = info.plans.find((pl) => pl.id === nextPlanId);
+                    if (matched?.shiftId) {
+                      setShiftId(matched.shiftId);
+                    }
+                  }}
+                  options={info.plans.map((p) => {
+                    const charge = computePlanAdmissionCharge({
+                      plan: p,
+                      startDate: new Date().toISOString().split("T")[0],
+                    });
+                    return {
+                      value: p.id,
+                      label: `${p.name} (${formatPaise(charge.feePaise)})`,
+                    };
+                  })}
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-semibold text-fg mb-1">Preferred Shift</label>
+                <label className="block font-semibold text-fg mb-1">
+                  Preferred Shift
+                  {(() => {
+                    const selected = info.plans.find((pl) => pl.id === planId);
+                    if (selected?.shiftId) {
+                      return (
+                        <span className="ml-2 text-caption font-normal text-accent">
+                          Included with plan
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
+                </label>
                 <SelectDropdown
                   className="w-full"
+                  disabled={Boolean(info.plans.find((pl) => pl.id === planId)?.shiftId)}
                   value={shiftId}
                   onChange={(e) => setShiftId(e.target.value)}
                   options={info.shifts.map((s) => ({
@@ -277,6 +313,35 @@ export default function PublicBranchJoinPage() {
                   }))}
                 />
               </div>
+              {(() => {
+                const selectedPlan = info.plans.find((pl) => pl.id === planId);
+                if (!selectedPlan) return null;
+                const charge = computePlanAdmissionCharge({
+                  plan: selectedPlan,
+                  startDate: new Date().toISOString().split("T")[0],
+                });
+                const totalIntakePaise =
+                  charge.feePaise + (charge.registrationFeePaise ?? 0) + (charge.depositPaise ?? 0);
+                return (
+                  <div className="sm:col-span-2 p-3 rounded-control bg-sunken border border-line text-caption flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-fg-2 space-x-2">
+                      <span>{selectedPlan.seatType === "FLEXIBLE" ? "Floating Pool" : "Dedicated Desk"}</span>
+                      <span className="tabular-nums">
+                        {charge.isProRated ? `Pro-rated (${charge.daysCovered}d)` : `${charge.daysCovered} days`}
+                      </span>
+                      {(charge.registrationFeePaise ?? 0) > 0 && (
+                        <span className="tabular-nums">+{formatPaise(charge.registrationFeePaise ?? 0)} reg.</span>
+                      )}
+                      {(charge.depositPaise ?? 0) > 0 && (
+                        <span className="tabular-nums">+{formatPaise(charge.depositPaise ?? 0)} deposit</span>
+                      )}
+                    </div>
+                    <span className="font-semibold text-fg tabular-nums">
+                      Est. due at intake: {formatPaise(totalIntakePaise)}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             {isMinor && (

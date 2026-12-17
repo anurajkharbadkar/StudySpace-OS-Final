@@ -75,7 +75,16 @@ export async function POST(request: Request) {
         typeof body.depositPaise === "number" && body.depositPaise >= 0
           ? Math.round(body.depositPaise)
           : undefined,
+      registrationFeePaise:
+        typeof body.registrationFeePaise === "number" && body.registrationFeePaise >= 0
+          ? Math.round(body.registrationFeePaise)
+          : undefined,
+      savePercent:
+        typeof body.savePercent === "number" && body.savePercent > 0 && body.savePercent <= 90
+          ? Math.round(body.savePercent)
+          : undefined,
       popular: Boolean(body.popular),
+      isActive: body.isActive === false ? false : true,
     };
 
     db.plans = [...(db.plans || []), newPlan];
@@ -137,10 +146,24 @@ export async function PATCH(request: Request) {
         body?.seatType === "FLEXIBLE" || body?.seatType === "DEDICATED"
           ? body.seatType
           : before.seatType,
-      branchId: typeof body?.branchId === "string" ? body.branchId.trim() || undefined : before.branchId,
-      shiftId: typeof body?.shiftId === "string" ? body.shiftId.trim() || undefined : before.shiftId,
+      branchId:
+        body?.branchId === null || body?.branchId === ""
+          ? undefined
+          : typeof body?.branchId === "string"
+          ? body.branchId.trim() || undefined
+          : before.branchId,
+      shiftId:
+        body?.shiftId === null || body?.shiftId === ""
+          ? undefined
+          : typeof body?.shiftId === "string"
+          ? body.shiftId.trim() || undefined
+          : before.shiftId,
       shiftName:
-        typeof body?.shiftName === "string" ? body.shiftName.trim() || undefined : before.shiftName,
+        body?.shiftId === null || body?.shiftId === ""
+          ? undefined
+          : typeof body?.shiftName === "string"
+          ? body.shiftName.trim() || undefined
+          : before.shiftName,
       maxPauseDays:
         typeof body?.maxPauseDays === "number"
           ? Math.max(0, Math.round(body.maxPauseDays))
@@ -160,9 +183,25 @@ export async function PATCH(request: Request) {
           ? body.roundingRule
           : before.roundingRule,
       depositPaise:
-        typeof body?.depositPaise === "number" && body.depositPaise >= 0
+        body?.depositPaise === null
+          ? undefined
+          : typeof body?.depositPaise === "number" && body.depositPaise >= 0
           ? Math.round(body.depositPaise)
           : before.depositPaise,
+      registrationFeePaise:
+        body?.registrationFeePaise === null
+          ? undefined
+          : typeof body?.registrationFeePaise === "number" && body.registrationFeePaise >= 0
+          ? Math.round(body.registrationFeePaise)
+          : before.registrationFeePaise,
+      savePercent:
+        body?.savePercent === null || body?.savePercent === 0
+          ? undefined
+          : typeof body?.savePercent === "number" && body.savePercent > 0 && body.savePercent <= 90
+          ? Math.round(body.savePercent)
+          : before.savePercent,
+      popular: typeof body?.popular === "boolean" ? body.popular : before.popular,
+      isActive: typeof body?.isActive === "boolean" ? body.isActive : before.isActive ?? true,
     };
 
     db.plans[idx] = updated;

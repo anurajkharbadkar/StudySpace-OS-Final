@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Building,
+  Grid3X3,
   Plus,
   Pencil,
   CheckCircle2,
@@ -15,7 +17,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import type { Branch } from "@/types";
 
@@ -372,6 +374,14 @@ export function BranchManagementCard() {
 
                   {canManageBranches && (
                     <>
+                      <Link
+                        href={`/seats?branchId=${encodeURIComponent(branch.id)}&setup=1`}
+                        className={buttonClasses({ variant: "secondary" })}
+                      >
+                        <Grid3X3 className="w-3.5 h-3.5 text-accent" />
+                        <span>Seat Map</span>
+                      </Link>
+
                       <Button variant="secondary" onClick={() => openEditModal(branch)}>
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Edit</span>

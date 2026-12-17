@@ -1,0 +1,263 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import React from "react";
+import AppShell from "@/components/layout/AppShell";
+import { useRegisterMobileActions, type ChromeMode } from "@/context/TopbarActionsContext";
+import SettingsPage from "@/app/settings/page";
+import NewAdmissionPage from "@/app/admissions/new/page";
+
+const mockPathname = vi.fn(() => "/seats");
+const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => mockPathname(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => ({
+    get: (k: string) => mockSearchParamsGet(k),
+  }),
+}));
+
+const baseContext = {
+  expiringMembershipsCount: 0,
+  currentlyInsideCount: 0,
+  duesOutstandingCount: 0,
+  currentTenantId: "tenant-apex",
+  tenantMeta: {
+    id: "tenant-apex",
+    name: "Apex Study Library",
+    code: "APX",
+    receiptPrefix: "APX",
+    isActive: true,
+  },
+  isHydrating: false,
+  hydrationError: null,
+  retryHydration: vi.fn(),
+  isAuthReady: true,
+  branches: [
+    {
+      id: "branch-1",
+      tenantId: "tenant-apex",
+      name: "Main Branch",
+      code: "APX-01",
+      isActive: true,
+      seatNumberingMode: "ROW_COL",
+    },
+  ],
+  currentBranchId: "branch-1",
+  setCurrentBranchId: vi.fn(),
+  sessionUser: {
+    id: "usr-owner",
+    fullName: "Anuraj",
+    email: "anuraj@apexstudy.com",
+    phone: "9876543210",
+    tenantId: "tenant-apex",
+    role: "OWNER",
+    canonicalRole: "LIBRARY_OWNER",
+    defaultBranchId: "branch-1",
+    branchAccessMode: "ALL",
+    permissionOverrides: {},
+    effectivePermissions: ["TENANT_MANAGE", "SETTINGS_MODIFY", "STUDENT_ADMIT", "SEAT_LAYOUT_EDIT"],
+    authenticatedByCookie: true,
+  },
+  currentRole: "OWNER",
+  hasUserPermission: vi.fn(() => true),
+  occupiedSeatsCount: 0,
+  totalSeatsCount: 24,
+  shifts: [
+    {
+      id: "shift-1",
+      name: "Morning",
+      code: "MORN",
+      startTime: "06:00 AM",
+      endTime: "02:00 PM",
+      basePricePaise: 120000,
+      isActive: true,
+    },
+  ],
+  plans: [
+    {
+      id: "plan-1",
+      name: "Monthly Pass",
+      code: "MON",
+      durationDays: 30,
+      pricePaise: 150000,
+      isActive: true,
+    },
+  ],
+  students: [],
+  seats: [],
+  payments: [],
+  expenses: [],
+  dailyClosings: [],
+  dailyClosingMeta: null,
+  refreshDailyClosing: vi.fn(),
+  submitServerDailyClosing: vi.fn(),
+  todayCollectionTotalPaise: 0,
+  todayCashTotalPaise: 0,
+  todayUpiTotalPaise: 0,
+  duesOutstandingTotalPaise: 0,
+  setActiveReceipt: vi.fn(),
+  exportCsv: vi.fn(),
+  selectedShiftId: "shift-1",
+  setSelectedShiftId: vi.fn(),
+  logout: vi.fn(),
+  showToast: vi.fn(),
+  clearToast: vi.fn(),
+  toast: null,
+  activeReceipt: null,
+  formatPaise: (p: number) => `₹${Math.round(p / 100)}`,
+  canAccessStaffConsole: true,
+};
+
+const mockUseStudySpace = vi.fn(() => baseContext);
+
+vi.mock("@/context/StudySpaceContext", () => ({
+  useStudySpace: () => mockUseStudySpace(),
+  useOptionalStudySpace: () => mockUseStudySpace(),
+}));
+
+vi.mock("@/context/ThemeContext", () => ({
+  useTheme: () => ({ theme: "light", setTheme: vi.fn() }),
+}));
+
+vi.mock("@/context/LanguageContext", () => ({
+  useLanguage: () => ({
+    locale: "en",
+    setLocale: vi.fn(),
+    t: {
+      nav: {
+        home: "Home",
+        members: "Members",
+        seats: "Seats",
+        money: "Money",
+        more: "More",
+      },
+      settings: {
+        appearanceTitle: "Appearance & Language",
+        appearanceSubtitle: "Theme and display language",
+        themeLabel: "Theme",
+        languageLabel: "Language",
+      },
+    },
+  }),
+}));
+
+function ChromeModeProbe({ mode }: { mode: ChromeMode }) {
+  useRegisterMobileActions({ chromeMode: mode }, [mode]);
+  return <div>Focused Content</div>;
+}
+
+describe("AppShell chromeMode behavior", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPathname.mockReturnValue("/seats");
+    mockSearchParamsGet.mockReturnValue(null);
+    mockUseStudySpace.mockReturnValue(baseContext);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ users: [], branches: baseContext.branches, roles: [], rules: [] }),
+    }) as unknown as typeof fetch;
+  });
+
+  it("hides Sidebar, TopNavbar, and MobileBottomNav in fullscreen mode", () => {
+    const { container } = render(
+      <AppShell>
+        <ChromeModeProbe mode="fullscreen" />
+      </AppShell>
+    );
+
+    expect(screen.getByText("Focused Content")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Toggle navigation menu/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Home$/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Dashboard$/i })).toBeNull();
+    expect(container.querySelector(".xl\\:pl-64")).toBeNull();
+  });
+
+  it("keeps desktop TopNavbar hidden below lg and omits MobileBottomNav in focused-mobile mode", () => {
+    const { container } = render(
+      <AppShell>
+        <ChromeModeProbe mode="focused-mobile" />
+      </AppShell>
+    );
+
+    expect(screen.getByText("Focused Content")).toBeDefined();
+    const menuBtn = screen.getByRole("button", { name: /Toggle navigation menu/i });
+    const topbarWrapper = menuBtn.closest("header")?.parentElement;
+    expect(topbarWrapper?.className).toContain("hidden lg:block");
+    expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).toBeNull();
+    expect(screen.getByRole("link", { name: /^Dashboard$/i })).toBeDefined();
+  });
+
+  it("treats /leads/[id] as a detail subpage hiding TopNavbar and MobileBottomNav", () => {
+    mockPathname.mockReturnValue("/leads/lead-1");
+    render(
+      <AppShell>
+        <div>Lead Detail</div>
+      </AppShell>
+    );
+
+    expect(screen.getByText("Lead Detail")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Toggle navigation menu/i })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: /Mobile bottom navigation/i })).toBeNull();
+  });
+
+  it("switches SettingsPage into focused-mobile mode when opening a section and restores default on back", () => {
+    mockPathname.mockReturnValue("/settings");
+    const { container } = render(
+      <AppShell>
+        <SettingsPage />
+      </AppShell>
+    );
+
+    expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).not.toBeNull();
+    const settingsHeading = screen.getAllByRole("heading", { name: /^Settings$/i });
+    expect(settingsHeading.length).toBeGreaterThanOrEqual(1);
+
+    // Click Appearance & Language section tab
+    const appearanceTabs = screen.getAllByRole("tab", { name: /Appearance/i });
+    fireEvent.click(appearanceTabs[0]);
+
+    expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).toBeNull();
+    const menuBtn = screen.getByRole("button", { name: /Toggle navigation menu/i });
+    expect(menuBtn.closest("header")?.parentElement?.className).toContain("hidden lg:block");
+
+    // Verify focused detail uses unified sticky h-14 SubpageHeader back button
+    const backBtn = screen.getByRole("button", { name: /^Settings$/i });
+    expect(backBtn.closest("header")?.className).toContain("h-14");
+    expect(backBtn.closest("header")?.className).toContain("border-b border-line");
+    fireEvent.click(backBtn);
+    expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).not.toBeNull();
+  });
+
+  it("renders focused mobile Back link and hides MobileBottomNav on /admissions/new", () => {
+    mockPathname.mockReturnValue("/admissions/new");
+    const { container } = render(
+      <AppShell>
+        <NewAdmissionPage />
+      </AppShell>
+    );
+
+    expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).toBeNull();
+    const backLink = screen.getByRole("link", { name: /^Back$/i });
+    expect(backLink.getAttribute("href")).toBe("/students");
+    expect(backLink.closest("header")?.className).toContain("h-14");
+  });
+
+  it("does not crash on /admissions/new when plans or shifts are empty", () => {
+    mockPathname.mockReturnValue("/admissions/new");
+    mockUseStudySpace.mockReturnValue({
+      ...baseContext,
+      plans: [],
+      shifts: [],
+      isHydrating: false,
+    });
+    const { container } = render(
+      <AppShell>
+        <NewAdmissionPage />
+      </AppShell>
+    );
+
+    expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).toBeNull();
+    expect(screen.getByRole("link", { name: /^Back$/i })).toBeDefined();
+  });
+});

@@ -51,7 +51,7 @@ export async function GET(request: Request) {
       startDate,
       endDate,
       activeMemberships,
-      { seats: db.seats }
+      { seats: db.seats, shifts: db.shifts }
     );
     return check.available;
   });

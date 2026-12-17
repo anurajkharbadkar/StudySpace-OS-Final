@@ -56,12 +56,17 @@ export function computePlanAdmissionCharge(params: {
     | "billingMode"
     | "proRataFirstMonth"
     | "roundingRule"
+    | "depositPaise"
+    | "registrationFeePaise"
   >;
   startDate: string; // YYYY-MM-DD
 }): {
   startDate: string;
   endDate: string;
   feePaise: number;
+  baseFeePaise: number;
+  depositPaise: number;
+  registrationFeePaise: number;
   isProRated: boolean;
   daysCovered: number;
 } {
@@ -69,6 +74,11 @@ export function computePlanAdmissionCharge(params: {
     typeof params.plan.basePricePaise === "number"
       ? params.plan.basePricePaise
       : Math.round((params.plan.basePrice || 0) * 100);
+  const depositPaise = Math.max(0, Math.round(params.plan.depositPaise ?? 0));
+  const registrationFeePaise = Math.max(
+    0,
+    Math.round(params.plan.registrationFeePaise ?? 0)
+  );
   const roundingRule: RoundingRule = params.plan.roundingRule ?? "NEAREST_RUPEE";
 
   if (params.plan.billingMode === "CALENDAR_MONTH") {
@@ -96,6 +106,9 @@ export function computePlanAdmissionCharge(params: {
         startDate: params.startDate,
         endDate,
         feePaise: firstMonthPaise + extraMonthsPaise,
+        baseFeePaise: basePricePaise,
+        depositPaise,
+        registrationFeePaise,
         isProRated: true,
         daysCovered,
       };
@@ -105,6 +118,9 @@ export function computePlanAdmissionCharge(params: {
       startDate: params.startDate,
       endDate,
       feePaise: roundPaisePerPolicy(basePricePaise, roundingRule),
+      baseFeePaise: basePricePaise,
+      depositPaise,
+      registrationFeePaise,
       isProRated: false,
       daysCovered,
     };
@@ -117,6 +133,9 @@ export function computePlanAdmissionCharge(params: {
     startDate: params.startDate,
     endDate: startUtc.toISOString().slice(0, 10),
     feePaise: roundPaisePerPolicy(basePricePaise, roundingRule),
+    baseFeePaise: basePricePaise,
+    depositPaise,
+    registrationFeePaise,
     isProRated: false,
     daysCovered: Math.max(1, params.plan.durationDays),
   };

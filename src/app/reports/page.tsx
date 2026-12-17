@@ -16,6 +16,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Section } from "@/components/ui/Section";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { SortControl } from "@/components/ui/SortControl";
@@ -363,15 +364,10 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="hidden lg:block">
-        <h1 className="text-xl font-semibold tracking-tight text-fg">
-          Reports &amp; Data Exports
-        </h1>
-        <p className="text-caption text-fg-3 mt-0.5">
-          Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports.
-        </p>
-      </div>
+      <PageHeader
+        title="Reports & Data Exports"
+        subtitle="Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports."
+      />
 
       {/* Report Filters (RPT-02) */}
       <div className="bg-surface rounded-container border border-line p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-caption items-end">

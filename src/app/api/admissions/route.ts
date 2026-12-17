@@ -285,13 +285,16 @@ export async function POST(request: Request) {
           };
         });
 
+      const tenantShifts = (db.shifts || []).filter(
+        (sh) => !sh.tenantId || sh.tenantId === context.tenantId
+      );
       const collisionResult = validateSeatShiftAvailability(
         seat.id,
         shift.code || shift.id,
         startDate,
         endDate,
         activeMemberships,
-        { seats: tenantSeats }
+        { seats: tenantSeats, shifts: tenantShifts }
       );
 
       if (!collisionResult.available) {
@@ -349,14 +352,14 @@ export async function POST(request: Request) {
           ? Math.round(body.feePaise)
           : typeof body.fee === "number"
             ? rupeesToPaise(body.fee)
-            : planCharge.feePaise;
+            : planCharge.feePaise + (planCharge.registrationFeePaise ?? 0);
 
       const depositPaise =
         typeof body.depositPaise === "number"
           ? Math.round(body.depositPaise)
           : typeof body.deposit === "number"
             ? rupeesToPaise(body.deposit)
-            : 0;
+            : planCharge.depositPaise ?? 0;
 
       const paidAmountPaise =
         typeof body.paidAmountPaise === "number"

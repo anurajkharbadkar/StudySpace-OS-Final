@@ -149,7 +149,7 @@ export function RenewPlanModal({
     (s) =>
       s.id === student.activeMembership?.seatId ||
       (students.length > 0
-        ? deriveSeatStatusForShift(s, students, shiftId).status === "AVAILABLE"
+        ? deriveSeatStatusForShift(s, students, shiftId, shifts).status === "AVAILABLE"
         : s.status === "AVAILABLE")
   );
   const [seatId, setSeatId] = useState(
@@ -315,6 +315,7 @@ export function TransferSeatModal({
   student,
   students = [],
   seats,
+  shifts = [],
   onSubmit,
 }: {
   isOpen: boolean;
@@ -322,14 +323,19 @@ export function TransferSeatModal({
   student: Student;
   students?: Student[];
   seats: Seat[];
+  shifts?: Shift[];
   onSubmit: (newSeatId: string) => Promise<void>;
 }) {
   const availableSeats = seats.filter((s) => {
     if (s.id === student.activeMembership?.seatId) return false;
     if (students.length > 0 && student.activeMembership?.shiftId) {
       return (
-        deriveSeatStatusForShift(s, students, student.activeMembership.shiftId).status ===
-        "AVAILABLE"
+        deriveSeatStatusForShift(
+          s,
+          students,
+          student.activeMembership.shiftId,
+          shifts
+        ).status === "AVAILABLE"
       );
     }
     return s.status === "AVAILABLE";

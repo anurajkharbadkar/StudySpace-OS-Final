@@ -14,6 +14,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
@@ -246,14 +247,10 @@ export default function PlatformAdminPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <div className="hidden lg:block">
-        <h1 className="text-xl font-semibold tracking-tight text-fg">
-          Platform Admin Console
-        </h1>
-        <p className="text-caption text-fg-3 mt-0.5">
-          Provision tenants, monitor system health, export archives, and execute verified deletions.
-        </p>
-      </div>
+      <PageHeader
+        title="Platform Admin Console"
+        subtitle="Provision tenants, monitor system health, export archives, and execute verified deletions."
+      />
 
       {/* Health Telemetry */}
       <SummaryBar

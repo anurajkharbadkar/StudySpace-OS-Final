@@ -90,6 +90,9 @@ export async function POST(request: Request) {
           (m): m is ActiveMembership =>
             "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m
         );
+        const tenantShifts = (db.shifts || []).filter(
+          (sh) => !sh.tenantId || sh.tenantId === effectiveTenantId
+        );
         const collision = validateSeatShiftAvailability(
           targetSeat.id,
           student.activeMembership.shiftId,
@@ -100,6 +103,7 @@ export async function POST(request: Request) {
             excludeStudentId: student.id,
             excludeMembershipId: student.activeMembership.id,
             seats: tenantSeats,
+            shifts: tenantShifts,
           }
         );
         if (!collision.available) {

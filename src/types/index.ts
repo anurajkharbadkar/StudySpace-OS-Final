@@ -206,6 +206,7 @@ export interface Shift {
   startTime: string; // e.g. "06:00 AM"
   endTime: string;   // e.g. "02:00 PM"
   crossesMidnight?: boolean;
+  isActive?: boolean;
 }
 
 export interface Seat {
@@ -278,10 +279,12 @@ export type DoorClockPosition = 12 | 3 | 6 | 9;
 export interface RoomLayout {
   id: string;
   tenantId: string;
+  branchId?: string;
   name: string;
   floor: number;
   zone?: SeatZone;
   doorPosition?: DoorClockPosition | null;
+  displayOrder?: number;
   rows: number;
   cols: number;
   aisleAfterCols?: number[];
@@ -305,8 +308,10 @@ export interface MembershipPlan {
   proRataFirstMonth?: boolean;
   roundingRule?: 'NEAREST_RUPEE' | 'CEIL_RUPEE' | 'FLOOR_RUPEE';
   depositPaise?: number;
+  registrationFeePaise?: number;
   savePercent?: number;
   popular?: boolean;
+  isActive?: boolean;
 }
 
 export interface ActiveMembership {

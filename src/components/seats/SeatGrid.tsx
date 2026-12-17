@@ -244,7 +244,9 @@ export function SeatGrid({
   return (
     <ElasticSeatCanvas
       disabledPan={isEditing}
-      fitTriggerKey={`${floor}-${floorRooms.length}-${roomFilter}-${isEditing ? "edit" : "view"}`}
+      fitTriggerKey={`${floor}-${floorRooms
+        .map((r) => `${r.id}:${r.rows}x${r.cols}`)
+        .join("|")}-${roomFilter}-${isEditing ? "edit" : "view"}`}
     >
       {zoneCounts.size === 0 && (
         <p className="text-center text-overline font-medium text-fg-3 mb-3">
@@ -472,7 +474,7 @@ export function SeatGrid({
                               onClick={() => onInsertCol(room.id, c)}
                               title={`Insert column before Col ${c + 1}`}
                               aria-label={`Insert column at ${c + 1}`}
-                              className="w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                              className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-100 lg:opacity-0 lg:group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </button>
@@ -495,7 +497,22 @@ export function SeatGrid({
                 )}
 
                 {Array.from({ length: displayRows }, (_, r) => {
-                  const rowLabel = String.fromCharCode(65 + (r % 26));
+                  let firstRowSeat: Seat | undefined;
+                  for (let c = 0; c < displayCols; c++) {
+                    const cell = cellMap.get(`${r}:${c}`);
+                    if (cell?.cellType === "SEAT" && cell.seatId) {
+                      const s = seatMap.get(cell.seatId);
+                      if (s) {
+                        firstRowSeat = s;
+                        break;
+                      }
+                    }
+                  }
+                  const rowLabel = firstRowSeat
+                    ? firstRowSeat.rowLabel || String.fromCharCode(65 + (r % 26))
+                    : isEditing
+                    ? String.fromCharCode(65 + (r % 26))
+                    : "";
                   if (!isEditing) {
                     const rowHasContent = Array.from(
                       { length: displayCols },
@@ -550,7 +567,7 @@ export function SeatGrid({
                               onClick={() => onInsertRow(room.id, r)}
                               title={`Insert row before Row ${r + 1}`}
                               aria-label={`Insert row at ${r + 1}`}
-                              className="w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-0 group-hover/row:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                              className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-100 lg:opacity-0 lg:group-hover/row:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </button>

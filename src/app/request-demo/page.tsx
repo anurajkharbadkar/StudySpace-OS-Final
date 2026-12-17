@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   CalendarClock,
   CheckCircle2,
   ShieldCheck,
@@ -103,17 +104,22 @@ function RequestDemoContent() {
 
   return (
     <div className="min-h-screen bg-page text-fg flex flex-col">
-      <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur border-b border-line">
+      <header className="sticky top-0 z-30 bg-surface border-b border-line">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 min-h-11">
-            <div className="w-9 h-9 rounded-control bg-navy text-white flex items-center justify-center font-semibold text-sm tracking-tight">
-              SS
+            <div className="w-9 h-9 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" />
             </div>
             <div className="leading-tight">
-              <div className="text-sm font-semibold text-fg tracking-tight">
-                StudySpace OS
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold text-fg tracking-tight">
+                  StudySpace
+                </span>
+                <span className="text-overline font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent border border-accent/25">
+                  OS
+                </span>
               </div>
-              <div className="text-overline font-medium text-fg-2">
+              <div className="text-caption text-fg-3">
                 Guided Demo Request
               </div>
             </div>

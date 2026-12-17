@@ -20,6 +20,8 @@ export interface FilterChipsProps<T extends string | number = string> {
   value: T;
   onChange: (value: T) => void;
   ariaLabel?: string;
+  fadeEdge?: boolean;
+  wrap?: boolean;
   className?: string;
 }
 
@@ -28,13 +30,23 @@ export function FilterChips<T extends string | number = string>({
   value,
   onChange,
   ariaLabel = "List filters",
+  fadeEdge = true,
+  wrap = false,
   className = "",
 }: FilterChipsProps<T>) {
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-nowrap items-center gap-2 pb-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:[mask-image:none] ${className}`}
+      className={`${
+        wrap
+          ? "flex flex-wrap items-center gap-2"
+          : `scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-nowrap items-center gap-2 pb-0.5 ${
+              fadeEdge
+                ? "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:[mask-image:none]"
+                : ""
+            }`
+      } ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;

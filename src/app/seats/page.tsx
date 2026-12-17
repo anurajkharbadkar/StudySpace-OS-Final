@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   SlidersHorizontal,
   Save,
@@ -18,8 +19,10 @@ import {
   CheckSquare,
   Layers,
   Search,
+  Building2,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import type {
   LayoutCellType,
   RoomLayout,
@@ -33,7 +36,10 @@ import { SeatDetailModal } from "@/components/seats/SeatDetailModal";
 import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
 import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
 import { LockersAndWaitlistPanel } from "@/components/seats/LockersAndWaitlistPanel";
+import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
+import { Section } from "@/components/ui/Section";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SelectDropdown } from "@/components/ui/Dropdown";
@@ -67,11 +73,18 @@ type QuickChipId =
   | "EXPIRING"
   | "MAINTENANCE";
 
-export default function SeatMapPage() {
+function SeatMapContent() {
+  const searchParams = useSearchParams();
+  const setupParam = searchParams.get("setup") === "1";
+  const branchParam = searchParams.get("branchId");
+
   const {
     seats,
     shifts,
     students,
+    branches,
+    currentBranchId,
+    setCurrentBranchId,
     selectedShiftId,
     setSelectedShiftId,
     selectedFloor,
@@ -85,6 +98,17 @@ export default function SeatMapPage() {
     retryHydration,
     showToast,
   } = useStudySpace();
+
+  const defaultBranchId =
+    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
+  const effectiveBranchId =
+    currentBranchId && currentBranchId !== "ALL"
+      ? currentBranchId
+      : defaultBranchId;
+  const activeBranchObj =
+    branches.find((b) => b.id === effectiveBranchId) || branches[0] || null;
+  const layoutFetchBranchId =
+    currentBranchId === "ALL" ? "ALL" : effectiveBranchId;
 
   const [activeTab, setActiveTab] = useState<"map" | "lockers" | "waitlist">(
     "map"
@@ -100,6 +124,10 @@ export default function SeatMapPage() {
 
   const [layouts, setLayouts] = useState<RoomLayout[]>([]);
   const [floors, setFloors] = useState<number[]>([1]);
+  const [occupiedSeatCountsByRoom, setOccupiedSeatCountsByRoom] = useState<
+    Record<string, number>
+  >({});
+  const [isBuilderOpen, setIsBuilderOpen] = useState<boolean>(setupParam);
   const [lockersCount, setLockersCount] = useState<number | undefined>(undefined);
   const [waitlistCount, setWaitlistCount] = useState<number | undefined>(undefined);
   const [isEditing, setIsEditing] = useState(false);
@@ -148,10 +176,31 @@ export default function SeatMapPage() {
   const currentShift =
     shifts.find((sh) => sh.id === selectedShiftId) || shifts[0];
 
+  useEffect(() => {
+    if (
+      branchParam &&
+      branches.some((b) => b.id === branchParam) &&
+      currentBranchId !== branchParam
+    ) {
+      setCurrentBranchId(branchParam);
+    }
+  }, [branchParam, branches, currentBranchId, setCurrentBranchId]);
+
+  useEffect(() => {
+    if (setupParam) {
+      setIsBuilderOpen(true);
+    }
+  }, [setupParam]);
+
+  const branchFilteredSeats = useMemo(() => {
+    if (currentBranchId === "ALL" || branches.length === 0) return seats;
+    return seats.filter((s) => (s.branchId || defaultBranchId) === currentBranchId);
+  }, [seats, currentBranchId, branches.length, defaultBranchId]);
+
   const mergedSeats = useMemo(() => {
     const updateMap = new Map(draftSeatUpdates.map((u) => [u.id, u]));
     return [
-      ...seats.map((s) => {
+      ...branchFilteredSeats.map((s) => {
         const u = updateMap.get(s.id);
         return u ? { ...s, ...u } : s;
       }),
@@ -160,7 +209,7 @@ export default function SeatMapPage() {
         return u ? { ...s, ...u } : s;
       }),
     ];
-  }, [seats, draftNewSeats, draftSeatUpdates]);
+  }, [branchFilteredSeats, draftNewSeats, draftSeatUpdates]);
 
   const rawFloorSeats = mergedSeats.filter(
     (s) => s.floor === selectedFloor && s.isActive !== false
@@ -283,8 +332,11 @@ export default function SeatMapPage() {
         "x-tenant-id": currentTenantId,
         "x-user-role": currentRole,
       };
+      const layoutQuery = layoutFetchBranchId
+        ? `?branchId=${encodeURIComponent(layoutFetchBranchId)}`
+        : "";
       const [res, lRes, wRes] = await Promise.all([
-        fetch("/api/seats/layout", { headers }),
+        fetch(`/api/seats/layout${layoutQuery}`, { headers }),
         fetch("/api/lockers", { headers }),
         fetch("/api/waitlist", { headers }),
       ]);
@@ -292,8 +344,10 @@ export default function SeatMapPage() {
         const data = (await res.json()) as {
           layouts?: RoomLayout[];
           floors?: number[];
+          occupiedSeatCountsByRoom?: Record<string, number>;
         };
         setLayouts(data.layouts ?? []);
+        setOccupiedSeatCountsByRoom(data.occupiedSeatCountsByRoom ?? {});
         if (Array.isArray(data.floors) && data.floors.length > 0) {
           setFloors(data.floors);
         }
@@ -313,7 +367,7 @@ export default function SeatMapPage() {
     } catch {
       // Fallback to derived layout
     }
-  }, [currentTenantId, currentRole]);
+  }, [currentTenantId, currentRole, layoutFetchBranchId]);
 
   useEffect(() => {
     let active = true;
@@ -329,7 +383,7 @@ export default function SeatMapPage() {
     new Set([
       ...floors,
       ...layouts.map((l) => l.floor),
-      ...seats.filter((s) => s.isActive !== false).map((s) => s.floor),
+      ...branchFilteredSeats.filter((s) => s.isActive !== false).map((s) => s.floor),
     ])
   )
     .filter((f) => f >= 1)
@@ -893,8 +947,10 @@ export default function SeatMapPage() {
         },
         body: JSON.stringify({
           action: "ADD_ROOM",
+          branchId: effectiveBranchId || undefined,
           floor: selectedFloor,
           roomName: trimmedZone,
+          zone: trimmedZone,
           rows: Math.max(2, Math.min(20, newZoneRows)),
           cols: Math.max(2, Math.min(24, newZoneCols)),
         }),
@@ -935,6 +991,7 @@ export default function SeatMapPage() {
         },
         body: JSON.stringify({
           action: "DELETE_ROOM",
+          branchId: effectiveBranchId || undefined,
           floor: selectedFloor,
           roomId,
         }),
@@ -969,6 +1026,7 @@ export default function SeatMapPage() {
         },
         body: JSON.stringify({
           action: "ADD_FLOOR",
+          branchId: effectiveBranchId || undefined,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -1005,6 +1063,7 @@ export default function SeatMapPage() {
         },
         body: JSON.stringify({
           action: "DELETE_FLOOR",
+          branchId: effectiveBranchId || undefined,
           floor: selectedFloor,
         }),
       });
@@ -1047,6 +1106,7 @@ export default function SeatMapPage() {
           },
           body: JSON.stringify({
             action: "SAVE_LAYOUT",
+            branchId: effectiveBranchId || undefined,
             layout: room,
             seatUpdates: i === 0 ? draftSeatUpdates : [],
             newSeats: roomNewSeats,
@@ -1384,30 +1444,119 @@ export default function SeatMapPage() {
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: "MOVE", label: "Move / Edit", icon: Move },
-    { id: "SET_DEDICATED", label: "Set DEDICATED", icon: CheckSquare },
-    { id: "SET_FLEXIBLE", label: "Set FLEXIBLE", icon: Layers },
+    { id: "SET_DEDICATED", label: "Set Dedicated", icon: CheckSquare },
+    { id: "SET_FLEXIBLE", label: "Set Floating", icon: Layers },
     { id: "SEAT", label: "+ Seat", icon: Armchair },
     { id: "DOOR", label: "Door", icon: DoorOpen },
     { id: "RECEPTION", label: "Desk", icon: Monitor },
     { id: "CLEAR", label: "Clear", icon: Eraser },
   ];
 
+  const canEditMap =
+    hasUserPermission("SEAT_LAYOUT_EDIT") ||
+    hasUserPermission("SETTINGS_MODIFY");
+  const activeBranchSeatCount = branchFilteredSeats.filter(
+    (s) => s.isActive !== false
+  ).length;
+
+  useRegisterMobileActions(
+    {
+      chromeMode:
+        (isBuilderOpen && canEditMap) || isEditing ? "fullscreen" : "default",
+    },
+    [isBuilderOpen, canEditMap, isEditing]
+  );
+
+  if (isBuilderOpen && canEditMap) {
+    const builderBranchLayouts = layouts.filter(
+      (l) => !effectiveBranchId || !l.branchId || l.branchId === effectiveBranchId
+    );
+    const builderBranchSeats = seats.filter(
+      (s) =>
+        s.isActive !== false &&
+        (!effectiveBranchId || !s.branchId || s.branchId === effectiveBranchId)
+    );
+    return (
+      <SeatMapBuilder
+        tenantId={currentTenantId}
+        branchId={effectiveBranchId}
+        branchName={activeBranchObj?.name || "Main Branch"}
+        branches={branches.filter((b) => b.isActive !== false)}
+        canSwitchBranch={currentRole === "OWNER" || currentRole === "LIBRARY_OWNER"}
+        onSelectBranch={(nextId) => setCurrentBranchId(nextId)}
+        existingLayouts={builderBranchLayouts}
+        existingSeats={builderBranchSeats}
+        occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
+        onCancel={() => setIsBuilderOpen(false)}
+        onSuccess={async (res) => {
+          setIsBuilderOpen(false);
+          setIsEditing(false);
+          if (res.floors.length > 0) {
+            setSelectedFloor(res.floors[0]);
+          }
+          await Promise.all([loadLayouts(), retryHydration()]);
+          showToast(
+            `Seat map ready (${res.seatsCount} seats across ${res.floors.length} floor${
+              res.floors.length === 1 ? "" : "s"
+            }).`,
+            "success"
+          );
+        }}
+      />
+    );
+  }
+
   return (
     <div
       className={
-        activeTab === "map"
+        isEditing
+          ? "space-y-3 pb-14"
+          : activeTab === "map"
           ? "space-y-2.5 -mb-24 lg:-mb-8"
           : "space-y-4 pb-16 lg:pb-14"
       }
     >
-      {/* Unified Seat Matrix Header: Desktop (Title + Underline Tabs + Customize) | Mobile (TopNavbar has Title; Underline Tabs + Icon Customize here) */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-5 min-w-0 flex-1">
-          <h1 className="hidden lg:block text-xl font-semibold tracking-tight text-fg shrink-0">
-            {isEditing ? "Editing layout" : "Seat Matrix"}
-          </h1>
+      {isEditing ? (
+        <SubpageHeader
+          bleed="fullscreen"
+          onBack={handleCancelEdit}
+          backAriaLabel="Cancel layout editing"
+          title="Editing layout"
+          subtitle={`Floor ${selectedFloor}`}
+          rightActions={
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="Cancel"
+                title="Cancel"
+                onClick={handleCancelEdit}
+              >
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden sm:inline">Cancel</span>
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                aria-label="Save Layout"
+                title="Save Layout"
+                disabled={isSavingLayout}
+                onClick={() => void handleSaveLayout()}
+              >
+                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <span>{isSavingLayout ? "Saving..." : "Save"}</span>
+              </Button>
+            </>
+          }
+        />
+      ) : (
+        /* Unified Seat Matrix Header: Desktop (Title + Underline Tabs + Actions) | Mobile (TopNavbar has Title; Underline Tabs + Icon Actions here) */
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-5 min-w-0 flex-1">
+            <h1 className="hidden lg:block text-xl leading-7 font-semibold tracking-tight text-fg shrink-0">
+              Seat Matrix
+            </h1>
 
-          {!isEditing && (
             <SegmentedControl
               variant="underline"
               ariaLabel="Select seat matrix section"
@@ -1419,43 +1568,56 @@ export default function SeatMapPage() {
                 { value: "waitlist", label: "Waitlist", count: waitlistCount },
               ]}
             />
-          )}
-        </div>
+          </div>
 
-        {activeTab === "map" && !isEditing && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                if (!vacantShiftId) setVacantShiftId(selectedShiftId || shifts[0]?.id || "");
-                setShowVacantFinder(true);
-              }}
-              aria-label="Find vacant slots"
-              title="Find vacant slots"
-              className="px-2 lg:px-3"
-            >
-              <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
-              <span className="hidden lg:inline">Vacant Slots</span>
-            </Button>
-
-            {(hasUserPermission("SEAT_LAYOUT_EDIT") ||
-              hasUserPermission("SETTINGS_MODIFY")) && (
+          {activeTab === "map" && (
+            <div className="flex items-center gap-1.5 shrink-0">
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={handleStartEdit}
-                aria-label="Customize layout"
-                title="Customize layout"
+                onClick={() => {
+                  if (!vacantShiftId) setVacantShiftId(selectedShiftId || shifts[0]?.id || "");
+                  setShowVacantFinder(true);
+                }}
+                aria-label="Find vacant slots"
+                title="Find vacant slots"
                 className="px-2 lg:px-3"
               >
-                <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
-                <span className="hidden lg:inline">Customize</span>
+                <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
+                <span className="hidden lg:inline">Vacant Slots</span>
               </Button>
-            )}
-          </div>
-        )}
-      </div>
+
+              {(hasUserPermission("SEAT_LAYOUT_EDIT") ||
+                hasUserPermission("SETTINGS_MODIFY")) && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsBuilderOpen(true)}
+                    aria-label="Open Map Builder"
+                    title="Open Map Builder"
+                    className="px-2 lg:px-3"
+                  >
+                    <Building2 className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
+                    <span className="hidden lg:inline">Map Builder</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleStartEdit}
+                    aria-label="Customize layout"
+                    title="Customize layout"
+                    className="px-2 lg:px-3"
+                  >
+                    <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
+                    <span className="hidden lg:inline">Customize</span>
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Two-Tier Filter Bar (Hidden while customizing) */}
       {!isEditing && (
@@ -1543,8 +1705,8 @@ export default function SeatMapPage() {
                 containerClassName="shrink-0"
               >
                 <option value="ALL">All Types</option>
-                <option value="DEDICATED">DEDICATED</option>
-                <option value="FLEXIBLE">FLEXIBLE</option>
+                <option value="DEDICATED">Dedicated</option>
+                <option value="FLEXIBLE">Floating</option>
               </SelectDropdown>
 
               <SelectDropdown
@@ -1576,30 +1738,42 @@ export default function SeatMapPage() {
 
         {/* Bar 2: Quick Selectors */}
         {activeTab === "map" && (
-          <FilterChips
-            ariaLabel="Quick seat selectors"
-            value={activeQuickChip}
-            onChange={handleQuickChipChange}
-            options={[
-              { value: "ALL", label: "All", count: counts.total },
-              { value: "DEDICATED", label: "DEDICATED", count: counts.dedicated },
-              { value: "FLEXIBLE", label: "FLEXIBLE", count: counts.flexible },
-              { value: "AVAILABLE", label: "Vacant", count: counts.available },
-              { value: "OCCUPIED", label: "Occupied", count: counts.occupied },
-              { value: "EXPIRING", label: "Expiring", count: counts.expiring },
-              { value: "MAINTENANCE", label: "Blocked", count: counts.blocked },
-            ]}
-          />
+            <FilterChips
+              ariaLabel="Quick seat selectors"
+              value={activeQuickChip}
+              onChange={handleQuickChipChange}
+              options={[
+                { value: "ALL", label: "All", count: counts.total },
+                { value: "DEDICATED", label: "Dedicated", count: counts.dedicated },
+                { value: "FLEXIBLE", label: "Floating", count: counts.flexible },
+                { value: "AVAILABLE", label: "Vacant", count: counts.available },
+                { value: "OCCUPIED", label: "Occupied", count: counts.occupied },
+                { value: "EXPIRING", label: "Expiring", count: counts.expiring },
+                { value: "MAINTENANCE", label: "Blocked", count: counts.blocked },
+              ]}
+            />
         )}
       </div>
       )}
 
-      {/* Floor Layout Studio Toolbar (Customize Mode Only — matches 2-bar design consistency) */}
+      {/* Floor Layout Studio Toolbar (Customize Mode Only — Cancel/Save live in SubpageHeader) */}
       {isEditing && (
         <div className="space-y-2 text-caption">
-          {/* Bar 1: Zone/Floor Actions (scrollable left) + Pinned Cancel/Save (no scroll, icon-only on mobile) */}
-          <div className="flex items-center justify-between gap-2 pb-0.5">
-            <div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Bar 1: Room/Floor Actions (scrollable) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isSavingLayout}
+                onClick={() => {
+                  setIsEditing(false);
+                  setIsBuilderOpen(true);
+                }}
+                className="shrink-0 whitespace-nowrap"
+              >
+                <Building2 className="w-3.5 h-3.5 text-accent" />
+                <span>Map Builder</span>
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"
@@ -1608,7 +1782,7 @@ export default function SeatMapPage() {
                 className="shrink-0 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 text-accent" />
-                <span>Add Zone</span>
+                <span>Add Room</span>
               </Button>
               <Button
                 variant="secondary"
@@ -1632,35 +1806,6 @@ export default function SeatMapPage() {
                   <span>Delete Floor {selectedFloor}</span>
                 </Button>
               )}
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label="Cancel"
-                title="Cancel"
-                onClick={handleCancelEdit}
-                className="px-2 sm:px-2.5 whitespace-nowrap"
-              >
-                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span className="hidden sm:inline">Cancel</span>
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                aria-label="Save Layout"
-                title="Save Layout"
-                disabled={isSavingLayout}
-                onClick={() => void handleSaveLayout()}
-                className="px-2 sm:px-3 whitespace-nowrap"
-              >
-                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span className="hidden sm:inline">
-                  {isSavingLayout ? "Saving..." : "Save"}
-                </span>
-              </Button>
-            </div>
           </div>
 
           {/* Bar 2: Pill Tool Selectors (matches FilterChips rhythm) */}
@@ -1883,8 +2028,29 @@ export default function SeatMapPage() {
         </form>
       </Drawer>
 
-      {/* Main Zoomable Heatmap View */}
+      {/* Main Zoomable Heatmap View (or clean Empty State for fresh branches) */}
       {activeTab === "map" ? (
+        !isEditing && activeBranchSeatCount === 0 ? (
+          <Section variant="card" className="p-8 text-center space-y-4 max-w-lg mx-auto my-6">
+            <Grid3X3 className="w-10 h-10 text-accent mx-auto" />
+            <div className="space-y-1.5">
+              <h2 className="text-base font-semibold text-fg">
+                No seat map set up for {activeBranchObj?.name || "this branch"}
+              </h2>
+              <p className="text-caption text-fg-3">
+                Enter your floors, rooms, and seat counts or room dimensions to create your library layout in a few steps.
+              </p>
+            </div>
+            {canEditMap && (
+              <div className="pt-1 flex justify-center">
+                <Button size="lg" onClick={() => setIsBuilderOpen(true)}>
+                  <Building2 className="w-4 h-4" />
+                  <span>Create Seat Map</span>
+                </Button>
+              </div>
+            )}
+          </Section>
+        ) : (
         <SeatGrid
           floor={selectedFloor}
           seats={floorSeats}
@@ -1916,6 +2082,7 @@ export default function SeatMapPage() {
           onQuickSetSeatType={handleQuickSetSeatType}
           onRotateDoorCell={handleRotateDoorCell}
         />
+        )
       ) : (
         <LockersAndWaitlistPanel
           tenantId={currentTenantId}
@@ -2007,8 +2174,8 @@ export default function SeatMapPage() {
               onChange={(e) => setMetaType(e.target.value as SeatingType)}
               aria-label="Select seat type"
             >
-              <option value="DEDICATED">DEDICATED</option>
-              <option value="FLEXIBLE">FLEXIBLE</option>
+              <option value="DEDICATED">Dedicated</option>
+              <option value="FLEXIBLE">Floating</option>
             </SelectDropdown>
           </div>
 
@@ -2121,22 +2288,26 @@ export default function SeatMapPage() {
         </form>
       </Drawer>
 
-      {/* Fixed Bottom Legend Bar (Outside Map Component: Bottom on Desktop, Above BottomNav on Mobile) */}
+      {/* Fixed Bottom Legend Bar (Outside Map Component: Bottom on Desktop/Fullscreen, Above BottomNav on Mobile) */}
       {activeTab === "map" && (
         <div
           data-testid="seat-legend-bar"
-          className="fixed inset-x-0 lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-surface/95 backdrop-blur-xs border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
+          className={`fixed inset-x-0 z-20 bg-surface border-t border-line px-3 sm:px-6 flex items-center justify-between gap-3 ${
+            isEditing
+              ? "bottom-0 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+              : "lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 py-2.5"
+          }`}
         >
           <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-caption text-fg-2 min-w-0">
             {isEditing ? (
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-surface inline-block" />
-                  DEDICATED
+                  Dedicated
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line-strong bg-surface inline-block" />
-                  FLEXIBLE
+                  Floating
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line bg-sunken inline-block" />
@@ -2173,7 +2344,7 @@ export default function SeatMapPage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line-strong bg-surface inline-block" />
-                  FLEXIBLE
+                  Floating
                 </span>
               </>
             )}
@@ -2187,5 +2358,19 @@ export default function SeatMapPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SeatMapPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[320px] flex items-center justify-center text-caption text-fg-3">
+          Loading seat map...
+        </div>
+      }
+    >
+      <SeatMapContent />
+    </Suspense>
   );
 }

@@ -487,9 +487,9 @@ export default function DashboardPage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Block 1: Header */}
-      <header className="flex items-center justify-between gap-3 pb-2 border-b border-line">
+      <header className="flex items-center justify-between gap-3 pb-3 border-b border-line">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-fg truncate">
+          <h1 className="text-lg sm:text-xl sm:leading-7 font-semibold tracking-tight text-fg truncate">
             {greeting}
           </h1>
           <p className="text-caption text-fg-3 tabular-nums truncate mt-0.5">

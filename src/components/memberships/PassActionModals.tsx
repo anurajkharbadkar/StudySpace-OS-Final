@@ -54,7 +54,7 @@ export function CreatePassSheet({
       seats.find(
         (s) =>
           s.isActive !== false &&
-          deriveSeatStatusForShift(s, students, shifts[0]?.id).status === "AVAILABLE"
+          deriveSeatStatusForShift(s, students, shifts[0]?.id, shifts).status === "AVAILABLE"
       )?.id ||
       seats[0]?.id ||
       ""
@@ -92,7 +92,7 @@ export function CreatePassSheet({
           s.isActive !== false &&
           s.status !== "BLOCKED" &&
           (s.type === "FLEXIBLE" ||
-            deriveSeatStatusForShift(s, students, shiftId).status === "AVAILABLE")
+            deriveSeatStatusForShift(s, students, shiftId, shifts).status === "AVAILABLE")
       ),
     [seats, students, shiftId]
   );
@@ -232,7 +232,12 @@ export function CreatePassSheet({
             </label>
             <SelectDropdown value={seatId} onChange={(e) => setSeatId(e.target.value)}>
               {availableSeats.map((s) => {
-                const derivedStatus = deriveSeatStatusForShift(s, students, shiftId).status;
+                const derivedStatus = deriveSeatStatusForShift(
+                  s,
+                  students,
+                  shiftId,
+                  shifts
+                ).status;
                 return (
                   <option key={s.id} value={s.id}>
                     {s.seatCode} (Floor {s.floor}, {s.type === "FLEXIBLE" ? "FLEXIBLE" : derivedStatus})
@@ -448,7 +453,8 @@ export function ChangePlanSheet({
                   (s) =>
                     s.id === m?.seatId ||
                     (students.length > 0
-                      ? deriveSeatStatusForShift(s, students, newShiftId).status === "AVAILABLE"
+                      ? deriveSeatStatusForShift(s, students, newShiftId, shifts).status ===
+                        "AVAILABLE"
                       : s.status === "AVAILABLE")
                 )
                 .map((s) => (

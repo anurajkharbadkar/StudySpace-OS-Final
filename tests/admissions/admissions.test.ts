@@ -513,6 +513,13 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
         status: 'OCCUPIED',
         currentStudentName: 'Devika Nair',
       },
+      {
+        id: 'seat-f2-1',
+        seatCode: 'S-041',
+        floor: 2,
+        type: 'DEDICATED',
+        status: 'AVAILABLE',
+      },
     ];
 
     render(

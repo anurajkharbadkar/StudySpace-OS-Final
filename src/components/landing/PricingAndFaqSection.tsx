@@ -439,24 +439,27 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
       <footer className="bg-surface border-t border-line py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-secondary text-fg-2">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-brand" />
+            <BookOpen className="w-4 h-4 text-brand shrink-0" />
             <span className="font-semibold text-fg">StudySpace OS</span>
             <span>| Built for Indian Reading Rooms &amp; Study Libraries</span>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <a href="#platform" className="hover:text-fg">
+          <nav aria-label="Footer links" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+            <a href="#platform" className="min-h-11 inline-flex items-center hover:text-fg transition-colors">
               Platform
             </a>
-            <a href="#pricing" className="hover:text-fg">
+            <a href="#pricing" className="min-h-11 inline-flex items-center hover:text-fg transition-colors">
               Pricing
             </a>
-            <a href="#security" className="hover:text-fg">
+            <a href="#security" className="min-h-11 inline-flex items-center hover:text-fg transition-colors">
               Security
             </a>
-            <Link href="/login" className="hover:text-fg font-semibold text-fg">
+            <Link href="/privacy" className="min-h-11 inline-flex items-center hover:text-fg transition-colors">
+              Privacy
+            </Link>
+            <Link href="/login" className="min-h-11 inline-flex items-center hover:text-fg font-semibold text-fg transition-colors">
               Staff Login
             </Link>
-          </div>
+          </nav>
         </div>
       </footer>
     </>

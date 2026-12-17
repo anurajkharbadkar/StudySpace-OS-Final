@@ -8,6 +8,7 @@ import {
   contextHasPermission,
 } from "@/lib/auth";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { computeProRataPlanChange } from "@/lib/domain/membership-metrics";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
@@ -126,12 +127,13 @@ export async function POST(request: Request) {
       }
 
       const todayStr = getIstTodayDate();
-      const endCalc = new Date(`${todayStr}T00:00:00Z`);
-      endCalc.setUTCDate(endCalc.getUTCDate() + plan.durationDays);
-      const newEndDate = endCalc.toISOString().slice(0, 10);
+      const newEndDate = computePlanAdmissionCharge({ plan, startDate: todayStr }).endDate;
 
       const tenantSeats = db.seats.filter(
         (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
+      );
+      const tenantShifts = (db.shifts || []).filter(
+        (sh) => !sh.tenantId || sh.tenantId === effectiveTenantId
       );
       const activeMemberships = (db.memberships || []).filter(
         (m): m is ActiveMembership =>
@@ -147,6 +149,7 @@ export async function POST(request: Request) {
           excludeStudentId: student.id,
           excludeMembershipId: student.activeMembership.id,
           seats: tenantSeats,
+          shifts: tenantShifts,
         }
       );
       if (!collision.available) {

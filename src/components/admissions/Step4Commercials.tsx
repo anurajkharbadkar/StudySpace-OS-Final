@@ -3,12 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { CreditCard, AlertCircle, CheckCircle, QrCode } from "lucide-react";
 import { MembershipPlan, PaymentMethod } from "@/types";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { formatPaise, paiseToRupees, rupeesToPaise } from "@/lib/money";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { generateUpiQrSvg } from "@/lib/domain/upi-qr";
 import { Button } from "@/components/ui/Button";
 
 interface Step4CommercialsProps {
   plan: MembershipPlan;
+  startDate?: string;
   deposit: number;
   onChangeDeposit: (deposit: number) => void;
   paidAmount: number;
@@ -21,6 +23,7 @@ interface Step4CommercialsProps {
 
 export function Step4Commercials({
   plan,
+  startDate,
   deposit,
   onChangeDeposit,
   paidAmount,
@@ -30,13 +33,18 @@ export function Step4Commercials({
   paymentRef,
   onChangePaymentRef,
 }: Step4CommercialsProps) {
-  const totalCharge = plan.basePrice + deposit;
-  const balanceDue = Math.max(0, totalCharge - paidAmount);
+  const effectiveStartDate = startDate || new Date().toISOString().split("T")[0];
+  const planCharge = computePlanAdmissionCharge({ plan, startDate: effectiveStartDate });
+  const registrationFeePaise = planCharge.registrationFeePaise ?? 0;
+  const depositPaise = rupeesToPaise(deposit);
+  const totalChargePaise = planCharge.feePaise + registrationFeePaise + depositPaise;
+  const paidPaise = rupeesToPaise(paidAmount);
+  const balanceDuePaise = Math.max(0, totalChargePaise - paidPaise);
   const [upiQrSvg, setUpiQrSvg] = useState<string>("");
 
   useEffect(() => {
     let active = true;
-    if (paymentMethod !== "UPI" || paidAmount <= 0) {
+    if (paymentMethod !== "UPI" || paidPaise <= 0) {
       Promise.resolve().then(() => {
         if (active) setUpiQrSvg("");
       });
@@ -47,7 +55,7 @@ export function Step4Commercials({
     generateUpiQrSvg({
       upiId: "studyspace@upi",
       payeeName: "StudySpace Library",
-      amountRupees: paidAmount,
+      amountRupees: paiseToRupees(paidPaise),
       transactionNote: `${plan.name} Admission`,
     })
       .then((res) => {
@@ -75,12 +83,32 @@ export function Step4Commercials({
 
       {/* Fee Calculation Breakdown Card */}
       <div className="p-4 rounded-container bg-sunken border border-line space-y-2.5 text-secondary">
-        <div className="flex justify-between items-center text-fg-2">
-          <span>Membership Subscription Fee ({plan.name}):</span>
-          <span className="font-semibold text-fg tabular-nums">
-            {formatPaise(plan.basePricePaise ?? rupeesToPaise(plan.basePrice))}
+        <div className="flex justify-between items-center text-fg-2 gap-3">
+          <span>
+            Membership Subscription Fee ({plan.name}
+            {planCharge.isProRated
+              ? ` — Pro-rated ${planCharge.daysCovered} days`
+              : ""}
+            ):
+          </span>
+          <span className="font-semibold text-fg tabular-nums shrink-0 flex items-center gap-2">
+            {planCharge.isProRated && (
+              <span className="text-caption text-fg-3 line-through">
+                {formatPaise(planCharge.baseFeePaise)}
+              </span>
+            )}
+            <span>{formatPaise(planCharge.feePaise)}</span>
           </span>
         </div>
+
+        {registrationFeePaise > 0 && (
+          <div className="flex justify-between items-center text-fg-2 gap-3">
+            <span>One-Time Registration Fee:</span>
+            <span className="font-semibold text-fg tabular-nums shrink-0">
+              {formatPaise(registrationFeePaise)}
+            </span>
+          </div>
+        )}
 
         <div className="flex justify-between items-center text-fg-2">
           <span>Refundable Security Deposit (Locker/Card):</span>
@@ -100,7 +128,7 @@ export function Step4Commercials({
         <div className="flex justify-between items-center border-t border-line pt-2.5 text-sm font-semibold text-fg">
           <span>Total Payable at Intake:</span>
           <span data-testid="total-charge" className="tabular-nums">
-            {formatPaise(rupeesToPaise(totalCharge))}
+            {formatPaise(totalChargePaise)}
           </span>
         </div>
       </div>
@@ -124,11 +152,11 @@ export function Step4Commercials({
           />
         </div>
 
-        {balanceDue > 0 ? (
+        {balanceDuePaise > 0 ? (
           <div className="p-3 rounded-container bg-warn-tint border border-warn/30 text-warn text-secondary flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-warn shrink-0" />
             <span>
-              Outstanding balance of <strong className="tabular-nums">{formatPaise(rupeesToPaise(balanceDue))}</strong> will be tracked in student dues and flagged on their profile.
+              Outstanding balance of <strong className="tabular-nums">{formatPaise(balanceDuePaise)}</strong> will be tracked in student dues and flagged on their profile.
             </span>
           </div>
         ) : (
@@ -187,7 +215,7 @@ export function Step4Commercials({
               <div className="text-secondary space-y-1 text-center sm:text-left">
                 <p className="font-semibold text-fg flex items-center justify-center sm:justify-start gap-1.5 tabular-nums">
                   <QrCode className="w-4 h-4 text-brand" />
-                  <span>Scan Library UPI QR ({formatPaise(rupeesToPaise(paidAmount))})</span>
+                  <span>Scan Library UPI QR ({formatPaise(paidPaise)})</span>
                 </p>
                 <p className="text-fg-2">
                   Show this QR to the student, then enter the UTR reference below once confirmed.

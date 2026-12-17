@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, Suspense } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -10,10 +11,13 @@ import {
   Check,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
-import { PaymentMethod } from "@/types";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
+import { PaymentMethod, type RoomLayout } from "@/types";
+import { formatPaise, paiseToRupees, rupeesToPaise } from "@/lib/money";
+import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { validateMinorGuardianConsent, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Step1StudentKYC, StudentKYCData } from "@/components/admissions/Step1StudentKYC";
@@ -39,7 +43,10 @@ function NewAdmissionContent() {
     getSeatForShift,
     hasUserPermission,
     isAuthReady,
+    isHydrating,
     sessionUser,
+    currentBranchId,
+    branches,
   } = useStudySpace();
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
@@ -84,24 +91,53 @@ function NewAdmissionContent() {
     return match ? { id: match.id, fullName: match.fullName, studentCode: match.studentCode } : null;
   }, [students, phoneDigits]);
 
+  const defaultBranchIdForCatalog =
+    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
+  const activeBranchCatalogId =
+    currentBranchId && currentBranchId !== "ALL" && branches.length > 0
+      ? currentBranchId
+      : defaultBranchIdForCatalog;
+
+  const availablePlans = React.useMemo(
+    () =>
+      plans.filter(
+        (p) =>
+          p.isActive !== false &&
+          (!p.branchId || !activeBranchCatalogId || p.branchId === activeBranchCatalogId)
+      ),
+    [plans, activeBranchCatalogId]
+  );
+
+  const availableShifts = React.useMemo(
+    () =>
+      shifts.filter(
+        (s) =>
+          s.isActive !== false &&
+          (!s.branchId || !activeBranchCatalogId || s.branchId === activeBranchCatalogId)
+      ),
+    [shifts, activeBranchCatalogId]
+  );
+
   // Form State: Step 2 (Plan & Shift)
-  const [selectedPlanId, setSelectedPlanId] = useState<string>(plans[0]?.id || "");
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(availablePlans[0]?.id || "");
   const [selectedShiftId, setSelectedShiftId] = useState<string>(
-    preselectShiftId || shifts[0]?.id || ""
+    preselectShiftId || availableShifts[0]?.id || ""
   );
   const [startDate, setStartDate] = useState<string>(new Date().toISOString().split("T")[0]);
 
-  useEffect(() => {
-    if (plans.length > 0 && !plans.some((p) => p.id === selectedPlanId)) {
-      setSelectedPlanId(plans[0].id);
-    }
-  }, [plans, selectedPlanId]);
+  useRegisterMobileActions({ chromeMode: "focused-mobile" }, []);
 
   useEffect(() => {
-    if (shifts.length > 0 && !shifts.some((s) => s.id === selectedShiftId)) {
-      setSelectedShiftId(shifts[0].id);
+    if (availablePlans.length > 0 && !availablePlans.some((p) => p.id === selectedPlanId)) {
+      setSelectedPlanId(availablePlans[0].id);
     }
-  }, [shifts, selectedShiftId]);
+  }, [availablePlans, selectedPlanId]);
+
+  useEffect(() => {
+    if (availableShifts.length > 0 && !availableShifts.some((s) => s.id === selectedShiftId)) {
+      setSelectedShiftId(availableShifts[0].id);
+    }
+  }, [availableShifts, selectedShiftId]);
 
   // Prefill admission intake when converting from a Lead (?leadId=...)
   useEffect(() => {
@@ -160,6 +196,7 @@ function NewAdmissionContent() {
   }, [preselectLeadId, authReady]);
 
   // Form State: Step 3 (Seat)
+  const [roomLayouts, setRoomLayouts] = useState<RoomLayout[]>([]);
   const [selectedSeatId, setSelectedSeatId] = useState<string>(preselectSeatId || "");
   const [seatFloor, setSeatFloor] = useState<number>(() => {
     if (preselectSeatId) {
@@ -169,6 +206,26 @@ function NewAdmissionContent() {
     return 1;
   });
 
+  useEffect(() => {
+    if (!authReady) return;
+    let cancelled = false;
+    const branchParam =
+      currentBranchId && currentBranchId !== "ALL"
+        ? `?branchId=${encodeURIComponent(currentBranchId)}`
+        : "";
+    fetch(`/api/seats/layout${branchParam}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.layouts)) {
+          setRoomLayouts(data.layouts);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, currentBranchId]);
+
   // Form State: Step 4 (Commercials)
   const [deposit, setDeposit] = useState<number>(200);
   const [customPaidAmount, setCustomPaidAmount] = useState<number | null>(null);
@@ -176,17 +233,57 @@ function NewAdmissionContent() {
   const [paymentRef, setPaymentRef] = useState<string>("");
 
   // Resolving selected objects
-  const plan = plans.find((p) => p.id === selectedPlanId) || plans[0];
-  const shift = shifts.find((s) => s.id === selectedShiftId) || shifts[0];
-  const totalCharge = (plan?.basePrice ?? 0) + deposit;
-  const paidAmount = customPaidAmount !== null ? customPaidAmount : totalCharge;
+  const plan = availablePlans.find((p) => p.id === selectedPlanId) || availablePlans[0];
+  const shift = availableShifts.find((s) => s.id === selectedShiftId) || availableShifts[0];
+  const prevPlanIdRef = React.useRef<string>("");
 
-  // Shift-aware seats for the picker
-  const shiftAwareSeats = seats.map((s) => getSeatForShift(s, selectedShiftId));
+  useEffect(() => {
+    if (!plan) return;
+    if (plan.shiftId && availableShifts.some((s) => s.id === plan.shiftId) && selectedShiftId !== plan.shiftId) {
+      setSelectedShiftId(plan.shiftId);
+    }
+    if (prevPlanIdRef.current !== plan.id) {
+      prevPlanIdRef.current = plan.id;
+      if (plan.depositPaise !== undefined) {
+        setDeposit(paiseToRupees(plan.depositPaise));
+      } else {
+        setDeposit(200);
+      }
+    }
+  }, [plan, availableShifts, selectedShiftId]);
+
+  const planCharge = plan ? computePlanAdmissionCharge({ plan, startDate }) : null;
+  const effectivePlanFeePaise = planCharge?.feePaise ?? 0;
+  const registrationFeePaise = planCharge?.registrationFeePaise ?? 0;
+  const depositPaise = rupeesToPaise(deposit);
+  const totalChargePaise = effectivePlanFeePaise + registrationFeePaise + depositPaise;
+  const totalCharge = paiseToRupees(totalChargePaise);
+  const paidAmountPaise =
+    customPaidAmount !== null ? rupeesToPaise(customPaidAmount) : totalChargePaise;
+  const paidAmount = paiseToRupees(paidAmountPaise);
+  const balanceDuePaise = Math.max(0, totalChargePaise - paidAmountPaise);
+
+  // Shift-aware seats for the picker (scoped to branch when a specific branch is active)
+  const defaultBranchId =
+    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
+  const branchScopedSeats =
+    currentBranchId && currentBranchId !== "ALL" && branches.length > 0
+      ? seats.filter((s) => (s.branchId || defaultBranchId) === currentBranchId)
+      : seats;
+  const shiftAwareSeats = branchScopedSeats.map((s) =>
+    getSeatForShift(s, selectedShiftId)
+  );
   const selectedSeat = shiftAwareSeats.find((s) => s.id === selectedSeatId);
+
+  useEffect(() => {
+    if (plan?.seatType && selectedSeat && selectedSeat.type !== plan.seatType) {
+      setSelectedSeatId("");
+    }
+  }, [plan?.seatType, selectedSeat]);
 
   // Compute End Date
   const computeEndDate = () => {
+    if (planCharge) return planCharge.endDate;
     const d = new Date(startDate || new Date().toISOString().split("T")[0]);
     d.setDate(d.getDate() + (plan?.durationDays ?? 30));
     return d.toISOString().split("T")[0];
@@ -236,8 +333,11 @@ function NewAdmissionContent() {
       return "Please select an available seat from the floor grid.";
     }
     const seatObj = shiftAwareSeats.find((s) => s.id === selectedSeatId);
-    if (!seatObj || seatObj.status !== "AVAILABLE") {
+    if (!seatObj || (seatObj.status !== "AVAILABLE" && seatObj.type !== "FLEXIBLE") || seatObj.status === "BLOCKED") {
       return `Seat ${seatObj?.seatCode || selectedSeatId} is not available. Please choose an open station.`;
+    }
+    if (plan?.seatType && seatObj.type !== plan.seatType) {
+      return `Seat ${seatObj.seatCode} is ${seatObj.type === "FLEXIBLE" ? "Floating Pool" : "Dedicated"}, which does not match ${plan.name}.`;
     }
     return null;
   };
@@ -294,6 +394,12 @@ function NewAdmissionContent() {
 
       const notesWithGoal = kycData.notes?.trim() || undefined;
 
+      if (!plan || !shift) {
+        setValidationError("Select a plan and shift (or configure them in Settings) before admitting.");
+        setIsSubmitting(false);
+        return;
+      }
+
       const res = await admitNewStudent({
         fullName: kycData.fullName.trim(),
         phone: cleanPhone,
@@ -315,9 +421,12 @@ function NewAdmissionContent() {
         shiftId: shift.id,
         seatId: selectedSeatId,
         startDate,
-        fee: plan.basePrice,
+        fee: paiseToRupees(effectivePlanFeePaise + registrationFeePaise),
+        feePaise: effectivePlanFeePaise + registrationFeePaise,
         deposit,
+        depositPaise,
         paidAmount,
+        paidAmountPaise,
         paymentMethod,
         paymentRef: paymentRef.trim() || undefined,
         notes: notesWithGoal,
@@ -347,7 +456,7 @@ function NewAdmissionContent() {
     { num: 5, label: "Review & Enact" },
   ];
 
-  if (!authReady) {
+  if (!authReady || (Boolean(isHydrating) && plans.length === 0 && shifts.length === 0)) {
     return (
       <div
         data-testid="loading-skeleton"
@@ -401,11 +510,23 @@ function NewAdmissionContent() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      {/* Title & Mode Switcher (Quick Walk-In < 2m vs 5-Step Guided Wizard) */}
+    <div className="max-w-5xl mx-auto space-y-5 lg:space-y-6">
+      <SubpageHeader
+        bleed="mobile-only"
+        backHref={preselectLeadId ? `/leads/${preselectLeadId}` : "/students"}
+        backAriaLabel="Back"
+        title={admissionMode === "quick" ? "Walk-In Admission" : "New Admission"}
+        rightActions={
+          admissionMode === "wizard" ? (
+            <Badge variant="active">Step {currentStep} of 5</Badge>
+          ) : undefined
+        }
+      />
+
+      {/* Desktop Module Title & Mode Switcher (Quick Walk-In < 2m vs 5-Step Guided Wizard) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="hidden lg:block min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-fg">
+          <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg">
             {admissionMode === "quick" ? "Quick Walk-In Admission" : "New Student Intake Wizard"}
           </h1>
           <p className="text-caption text-fg-3 mt-0.5">
@@ -427,7 +548,9 @@ function NewAdmissionContent() {
             ]}
           />
           {admissionMode === "wizard" && (
-            <Badge variant="active">Step {currentStep} of 5</Badge>
+            <span className="hidden lg:inline-flex">
+              <Badge variant="active">Step {currentStep} of 5</Badge>
+            </span>
           )}
         </div>
       </div>
@@ -525,8 +648,8 @@ function NewAdmissionContent() {
           {(admissionMode === "quick" || currentStep === 2) && (
             <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step2PlanShift
-                plans={plans}
-                shifts={shifts}
+                plans={availablePlans}
+                shifts={availableShifts}
                 selectedPlanId={selectedPlanId}
                 onSelectPlan={setSelectedPlanId}
                 selectedShiftId={selectedShiftId}
@@ -542,11 +665,13 @@ function NewAdmissionContent() {
             <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step3SeatPicker
                 seats={shiftAwareSeats}
+                layouts={roomLayouts}
                 shift={shift}
                 floor={seatFloor}
                 onSelectFloor={setSeatFloor}
                 selectedSeatId={selectedSeatId}
                 onSelectSeat={setSelectedSeatId}
+                requiredSeatType={plan?.seatType}
                 error={validationError || undefined}
               />
             </div>
@@ -557,6 +682,7 @@ function NewAdmissionContent() {
             <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step4Commercials
                 plan={plan}
+                startDate={startDate}
                 deposit={deposit}
                 onChangeDeposit={setDeposit}
                 paidAmount={paidAmount}
@@ -587,7 +713,7 @@ function NewAdmissionContent() {
           )}
 
           {/* Stepper / Quick Submit Navigation Buttons */}
-          <div className="pt-4 border-t border-line flex justify-between items-center">
+          <div className="pt-4 border-t border-line flex justify-between items-center gap-3">
             {admissionMode === "wizard" && currentStep > 1 ? (
               <Button
                 variant="secondary"
@@ -640,9 +766,9 @@ function NewAdmissionContent() {
 
             <div className="pt-2 border-t border-line">
               <span className="text-fg-3 block text-overline font-medium">Plan &amp; Shift</span>
-              <span className="font-semibold text-fg">{plan.name}</span>
+              <span className="font-semibold text-fg">{plan?.name || "—"}</span>
               <span className="text-fg-2 block">
-                {shift.name} ({shift.startTime} – {shift.endTime})
+                {shift ? `${shift.name} (${shift.startTime} – ${shift.endTime})` : "—"}
               </span>
             </div>
 
@@ -661,31 +787,43 @@ function NewAdmissionContent() {
                 {startDate} to {computeEndDate()}
               </span>
               <span className="text-overline text-fg-3 block font-medium">
-                ({plan.durationDays} days)
+                ({planCharge?.daysCovered ?? plan?.durationDays ?? 30} days{planCharge?.isProRated ? ", pro-rated" : ""})
               </span>
             </div>
 
             <div className="pt-3 border-t border-line space-y-1.5 font-medium">
               <div className="flex justify-between">
-                <span className="text-fg-3">Plan Fee:</span>
-                <span className="font-semibold text-fg tabular-nums">{formatPaise(plan.basePricePaise ?? rupeesToPaise(plan.basePrice))}</span>
+                <span className="text-fg-3">
+                  Plan Fee{planCharge?.isProRated ? " (Pro-rated)" : ""}:
+                </span>
+                <span className="font-semibold text-fg tabular-nums">
+                  {plan ? formatPaise(effectivePlanFeePaise) : "—"}
+                </span>
               </div>
+              {registrationFeePaise > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-fg-3">Registration Fee:</span>
+                  <span className="font-semibold text-fg tabular-nums">
+                    {formatPaise(registrationFeePaise)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-fg-3">Security Deposit:</span>
-                <span className="font-semibold text-fg tabular-nums">{formatPaise(rupeesToPaise(deposit))}</span>
+                <span className="font-semibold text-fg tabular-nums">{formatPaise(depositPaise)}</span>
               </div>
               <div className="flex justify-between text-sm font-semibold text-fg pt-1 border-t border-line">
                 <span>Total Payable:</span>
-                <span className="tabular-nums">{formatPaise(rupeesToPaise(totalCharge))}</span>
+                <span className="tabular-nums">{formatPaise(totalChargePaise)}</span>
               </div>
               <div className="flex justify-between text-caption font-semibold text-accent pt-1">
                 <span>Paying Now:</span>
-                <span className="tabular-nums">{formatPaise(rupeesToPaise(paidAmount))}</span>
+                <span className="tabular-nums">{formatPaise(paidAmountPaise)}</span>
               </div>
-              {totalCharge - paidAmount > 0 && (
+              {balanceDuePaise > 0 && (
                 <div className="flex justify-between text-caption font-semibold text-warn pt-0.5">
                   <span>Balance Due:</span>
-                  <span className="tabular-nums">{formatPaise(rupeesToPaise(totalCharge - paidAmount))}</span>
+                  <span className="tabular-nums">{formatPaise(balanceDuePaise)}</span>
                 </div>
               )}
             </div>

@@ -21,9 +21,9 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur-md border-b border-line">
+    <header className="sticky top-0 z-40 bg-surface border-b border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
+        <Link href="/" className="min-h-11 flex items-center gap-2.5 shrink-0">
           <div className="w-9 h-9 rounded-control bg-brand text-white flex items-center justify-center">
             <BookOpen className="w-5 h-5" />
           </div>
@@ -45,7 +45,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
             <a
               key={link.href}
               href={link.href}
-              className="hover:text-fg transition-colors"
+              className="min-h-11 inline-flex items-center hover:text-fg transition-colors"
             >
               {link.label}
             </a>

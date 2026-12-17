@@ -23,10 +23,21 @@ export interface SeatShiftValidationResult {
   conflictingStudentName?: string;
 }
 
+export interface ShiftIntervalLike {
+  id: string;
+  code: string;
+  name?: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight?: boolean;
+  isActive?: boolean;
+}
+
 export interface SeatShiftValidationOptions {
   excludeMembershipId?: string;
   excludeStudentId?: string;
   seats?: { id: string; seatCode: string; status: string; type?: string; blockedReason?: string }[];
+  shifts?: ReadonlyArray<ShiftIntervalLike>;
 }
 
 export const CANONICAL_SHIFTS: Record<ShiftCode, ShiftTimeWindow> = {
@@ -75,10 +86,179 @@ export function normalizeShiftCode(input: ShiftCode | string): ShiftCode {
   throw new Error(`Unrecognized shift identifier: "${input}"`);
 }
 
+export function tryNormalizeShiftCode(input: string): ShiftCode | null {
+  try {
+    return normalizeShiftCode(input);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Determines whether two shifts overlap daily.
+ * Parses 12-hour ("06:00 AM") or 24-hour ("14:00") clock strings to minutes since midnight (0..1439).
  */
-export function doesShiftOverlap(shiftA: ShiftCode | string, shiftB: ShiftCode | string): boolean {
+export function parseWallClockToMinutes(timeStr: string): number {
+  const trimmed = typeof timeStr === "string" ? timeStr.trim() : "";
+  if (!trimmed) {
+    throw new Error("Time string is required");
+  }
+
+  const twelve = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (twelve) {
+    const rawHours = Number(twelve[1]);
+    const mins = Number(twelve[2]);
+    const meridiem = twelve[4].toUpperCase();
+    if (
+      !Number.isInteger(rawHours) ||
+      rawHours < 1 ||
+      rawHours > 12 ||
+      !Number.isInteger(mins) ||
+      mins < 0 ||
+      mins > 59
+    ) {
+      throw new Error(`Invalid 12-hour time string: "${timeStr}"`);
+    }
+    let hours24 = rawHours % 12;
+    if (meridiem === "PM") hours24 += 12;
+    return hours24 * 60 + mins;
+  }
+
+  const twentyFour = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (twentyFour) {
+    const hours = Number(twentyFour[1]);
+    const mins = Number(twentyFour[2]);
+    if (
+      !Number.isInteger(hours) ||
+      hours < 0 ||
+      hours > 23 ||
+      !Number.isInteger(mins) ||
+      mins < 0 ||
+      mins > 59
+    ) {
+      throw new Error(`Invalid 24-hour time string: "${timeStr}"`);
+    }
+    return hours * 60 + mins;
+  }
+
+  throw new Error(`Unrecognized time format: "${timeStr}"`);
+}
+
+function buildMinuteSegments(
+  startMin: number,
+  endMin: number,
+  crossesMidnight?: boolean
+): Array<[number, number]> {
+  const isOvernight = Boolean(crossesMidnight) || endMin <= startMin;
+  if (!isOvernight) {
+    return [[startMin, endMin]];
+  }
+  if (endMin === startMin) {
+    return [[0, 1440]];
+  }
+  const segs: Array<[number, number]> = [[startMin, 1440]];
+  if (endMin > 0) segs.push([0, endMin]);
+  return segs;
+}
+
+function resolveShiftSegments(
+  shiftRef: string,
+  shifts?: ReadonlyArray<ShiftIntervalLike>
+): Array<[number, number]> | null {
+  const refTrimmed = typeof shiftRef === "string" ? shiftRef.trim() : "";
+  if (!refTrimmed) return null;
+
+  const refLower = refTrimmed.toLowerCase();
+  const matched = shifts?.find(
+    (s) =>
+      s.id === refTrimmed ||
+      s.code.toLowerCase() === refLower ||
+      (s.name ? s.name.toLowerCase() === refLower : false)
+  );
+
+  if (matched) {
+    const normCode = tryNormalizeShiftCode(matched.code);
+    if (normCode === "FULL") {
+      return [[0, 1440]];
+    }
+    try {
+      const startMin = parseWallClockToMinutes(matched.startTime);
+      const endMin = parseWallClockToMinutes(matched.endTime);
+      return buildMinuteSegments(startMin, endMin, matched.crossesMidnight);
+    } catch {
+      // Fall back to canonical definition if available
+    }
+  }
+
+  const canonicalCode = tryNormalizeShiftCode(refTrimmed);
+  if (!canonicalCode) return null;
+  if (canonicalCode === "FULL") return [[0, 1440]];
+  const canonical = CANONICAL_SHIFTS[canonicalCode];
+  return buildMinuteSegments(
+    parseWallClockToMinutes(canonical.startTime),
+    parseWallClockToMinutes(canonical.endTime),
+    canonical.crossesMidnight
+  );
+}
+
+/**
+ * Chronologically sorts shift schedules by start time (00:00..23:59), placing
+ * Full Day passes at the end for intuitive reading-room presentation.
+ */
+export function sortShiftsChronologically<
+  T extends Pick<ShiftIntervalLike, "id" | "code" | "startTime" | "endTime">,
+>(shifts: ReadonlyArray<T>): T[] {
+  return [...shifts].sort((a, b) => {
+    const aFull = tryNormalizeShiftCode(a.code) === "FULL" ? 1 : 0;
+    const bFull = tryNormalizeShiftCode(b.code) === "FULL" ? 1 : 0;
+    if (aFull !== bFull) return aFull - bFull;
+    let aMin = 1440;
+    let bMin = 1440;
+    try {
+      aMin = parseWallClockToMinutes(a.startTime);
+    } catch {
+      // leave fallback at end
+    }
+    try {
+      bMin = parseWallClockToMinutes(b.startTime);
+    } catch {
+      // leave fallback at end
+    }
+    if (aMin !== bMin) return aMin - bMin;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+/**
+ * Determines whether two shifts overlap daily. Supports both the canonical 5-shift
+ * truth matrix and dynamic custom shifts via minute-interval overlap evaluation.
+ */
+export function doesShiftOverlap(
+  shiftA: ShiftCode | string,
+  shiftB: ShiftCode | string,
+  shifts?: ReadonlyArray<ShiftIntervalLike>
+): boolean {
+  if (!shiftA || !shiftB) {
+    throw new Error("Shift identifier is required");
+  }
+  if (shiftA.trim().toLowerCase() === shiftB.trim().toLowerCase()) {
+    return true;
+  }
+
+  // If custom shifts are supplied, evaluate real configured intervals (supporting arbitrary shift codes)
+  const segsA = resolveShiftSegments(shiftA, shifts);
+  const segsB = resolveShiftSegments(shiftB, shifts);
+
+  if (segsA && segsB) {
+    for (const [s1, e1] of segsA) {
+      for (const [s2, e2] of segsB) {
+        if (Math.max(s1, s2) < Math.min(e1, e2)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   const codeA = normalizeShiftCode(shiftA);
   const codeB = normalizeShiftCode(shiftB);
   return SHIFT_COLLISION_MATRIX[codeA][codeB];
@@ -128,14 +308,19 @@ export function validateSeatShiftAvailability(
   }[],
   options?: SeatShiftValidationOptions
 ): SeatShiftValidationResult {
-  // 1. Normalize shift code
-  let targetShiftCode: ShiftCode;
-  try {
-    targetShiftCode = normalizeShiftCode(shift);
-  } catch (err) {
+  // 1. Validate shift identifier (canonical or defined in options.shifts)
+  const hasCanonical = Boolean(tryNormalizeShiftCode(shift));
+  const hasDefinedShift = Boolean(
+    options?.shifts?.some(
+      (s) =>
+        s.id === shift ||
+        s.code.trim().toLowerCase() === shift.trim().toLowerCase()
+    )
+  );
+  if (!shift || (!hasCanonical && !hasDefinedShift)) {
     return {
       available: false,
-      conflictReason: err instanceof Error ? err.message : "Invalid shift code provided",
+      conflictReason: shift ? `Unrecognized shift identifier: "${shift}"` : "Shift identifier is required",
     };
   }
 
@@ -178,15 +363,21 @@ export function validateSeatShiftAvailability(
     const datesOverlap = doesDateRangeOverlap(startDate, endDate, mem.startDate, mem.endDate);
     if (!datesOverlap) continue;
 
-    const shiftsCollide = doesShiftOverlap(targetShiftCode, mem.shiftId);
+    let shiftsCollide = true;
+    try {
+      shiftsCollide = doesShiftOverlap(shift, mem.shiftId, options?.shifts);
+    } catch {
+      shiftsCollide = true;
+    }
     if (shiftsCollide) {
       const occupantLabel = mem.studentName || mem.studentId || "an active student";
       const shiftLabel = mem.shiftName || mem.shiftId;
       const seatLabel = mem.seatCode || seatId;
-      const memShiftCode = normalizeShiftCode(mem.shiftId);
+      const targetCode = tryNormalizeShiftCode(shift);
+      const memShiftCode = tryNormalizeShiftCode(mem.shiftId);
 
       let conflictDetail = `Seat ${seatLabel} is already reserved by ${occupantLabel} for shift ${shiftLabel} between ${mem.startDate} and ${mem.endDate}.`;
-      if (targetShiftCode === "FULL") {
+      if (targetCode === "FULL") {
         conflictDetail = `Seat ${seatLabel} is already reserved: cannot assign Full Day pass because occupant ${occupantLabel} has an active membership for ${shiftLabel} between ${mem.startDate} and ${mem.endDate}.`;
       } else if (memShiftCode === "FULL") {
         conflictDetail = `Seat ${seatLabel} is already reserved for Full Day pass by ${occupantLabel} between ${mem.startDate} and ${mem.endDate}.`;

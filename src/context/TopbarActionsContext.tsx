@@ -22,10 +22,13 @@ export interface MobileFabAction {
   hidden?: boolean;
 }
 
+export type ChromeMode = "default" | "focused-mobile" | "fullscreen";
+
 export interface MobilePageActionsConfig {
   menuItems?: TopbarMenuItem[];
   fab?: MobileFabAction | null;
   hideMobileSearch?: boolean;
+  chromeMode?: ChromeMode;
 }
 
 interface TopbarActionsContextValue {

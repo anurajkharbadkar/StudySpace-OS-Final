@@ -6,7 +6,6 @@ import {
   Settings,
   Building2,
   Clock,
-  Receipt,
   Users,
   Save,
   Sun,
@@ -17,17 +16,18 @@ import {
   Lock,
   Building,
   ChevronRight,
-  ArrowLeft,
   LogOut,
   FileText,
   Sparkles,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { useTheme, type ThemePreference } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import type { SupportedLocale } from "@/lib/i18n/translations";
 import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
@@ -37,9 +37,9 @@ import { RolePermissionsMatrixCard } from "@/components/settings/RolePermissions
 import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard";
 import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
 import { LeadsSetupCard } from "@/components/settings/LeadsSetupCard";
+import { ShiftsAndPlansCard } from "@/components/settings/ShiftsAndPlansCard";
 import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
 
 type SettingsSectionId =
   | "profile"
@@ -71,6 +71,7 @@ export default function SettingsPage() {
     currentBranchId,
     plans,
     shifts,
+    students,
     retryHydration,
     showToast,
     hasUserPermission,
@@ -81,6 +82,26 @@ export default function SettingsPage() {
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sec = new URLSearchParams(window.location.search).get("section");
+    const validSections: SettingsSectionId[] = [
+      "profile",
+      "preferences",
+      "library",
+      "branches",
+      "plans",
+      "leads",
+      "staff",
+      "roles",
+      "security",
+    ];
+    if (sec && (validSections as string[]).includes(sec)) {
+      setActiveSection(sec as SettingsSectionId);
+      setMobileDetailOpen(true);
+    }
+  }, []);
 
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
@@ -109,29 +130,8 @@ export default function SettingsPage() {
   const timezone = "Asia/Kolkata (IST +05:30)";
   const [isSaving, setIsSaving] = useState(false);
 
-  // Owner Plan Catalogue & Shift editor state
+  // Owner Plan Catalogue permission
   const canManagePlans = !isPlatformAdmin && hasUserPermission("PLAN_CATALOGUE_MANAGE");
-  const [newPlanName, setNewPlanName] = useState("");
-  const [newPlanDays, setNewPlanDays] = useState("30");
-  const [newPlanPrice, setNewPlanPrice] = useState("1000");
-  const [newPlanMaxPause, setNewPlanMaxPause] = useState("30");
-  const [newPlanSeatType, setNewPlanSeatType] = useState<"DEDICATED" | "FLEXIBLE">("DEDICATED");
-  const [newPlanShiftId, setNewPlanShiftId] = useState("");
-  const [newPlanBranchId, setNewPlanBranchId] = useState("");
-  const [newPlanBillingMode, setNewPlanBillingMode] = useState<"FIXED_DAYS" | "CALENDAR_MONTH">("FIXED_DAYS");
-  const [newPlanProRata, setNewPlanProRata] = useState(false);
-  const [newPlanRoundingRule, setNewPlanRoundingRule] = useState<"NEAREST_RUPEE" | "CEIL_RUPEE" | "FLOOR_RUPEE">("NEAREST_RUPEE");
-  const [isAddingPlan, setIsAddingPlan] = useState(false);
-
-  // Shift create/edit state (SET-03)
-  const [shiftFormOpen, setShiftFormOpen] = useState(false);
-  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
-  const [shiftName, setShiftName] = useState("");
-  const [shiftCode, setShiftCode] = useState("");
-  const [shiftStartTime, setShiftStartTime] = useState("06:00 AM");
-  const [shiftEndTime, setShiftEndTime] = useState("02:00 PM");
-  const [shiftCrossesMidnight, setShiftCrossesMidnight] = useState(false);
-  const [isSavingShift, setIsSavingShift] = useState(false);
 
   // Holiday calendar state (SET-05)
   const [holidayDate, setHolidayDate] = useState("");
@@ -200,6 +200,13 @@ export default function SettingsPage() {
     setMobileDetailOpen(true);
   };
 
+  useRegisterMobileActions(
+    {
+      chromeMode: mobileDetailOpen ? "focused-mobile" : "default",
+    },
+    [mobileDetailOpen]
+  );
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
@@ -233,85 +240,6 @@ export default function SettingsPage() {
       showToast("Network error while saving settings.", "error");
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const handleAddPlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPlanName.trim()) return;
-    setIsAddingPlan(true);
-    try {
-      const matchedShift = shifts.find((s) => s.id === newPlanShiftId);
-      const res = await fetch("/api/plans", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newPlanName.trim(),
-          durationDays: Number(newPlanDays) || 30,
-          basePrice: Number(newPlanPrice) || 0,
-          maxPauseDays: Number(newPlanMaxPause) || 30,
-          seatType: newPlanSeatType,
-          shiftId: newPlanShiftId || undefined,
-          shiftName: matchedShift?.name || undefined,
-          branchId: newPlanBranchId || undefined,
-          billingMode: newPlanBillingMode,
-          proRataFirstMonth: newPlanBillingMode === "CALENDAR_MONTH" ? newPlanProRata : false,
-          roundingRule: newPlanRoundingRule,
-        }),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
-      if (!res.ok || !data.success) {
-        showToast(data.error || "Failed to create plan.", "error");
-        return;
-      }
-      setNewPlanName("");
-      await retryHydration();
-      showToast("Plan added to catalogue.", "success");
-    } catch {
-      showToast("Network error while creating plan.", "error");
-    } finally {
-      setIsAddingPlan(false);
-    }
-  };
-
-  const handleSaveShift = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!shiftName.trim() || !shiftCode.trim()) return;
-    setIsSavingShift(true);
-    try {
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": currentTenantId,
-          "x-user-role": currentRole,
-        },
-        body: JSON.stringify({
-          customShift: {
-            ...(editingShiftId ? { id: editingShiftId } : {}),
-            name: shiftName.trim(),
-            code: shiftCode.trim().toUpperCase(),
-            startTime: shiftStartTime.trim(),
-            endTime: shiftEndTime.trim(),
-            crossesMidnight: shiftCrossesMidnight,
-          },
-        }),
-      });
-      const data = (await res.json()) as { success?: boolean; error?: string };
-      if (!res.ok || !data.success) {
-        showToast(data.error || "Failed to save shift.", "error");
-        return;
-      }
-      setShiftFormOpen(false);
-      setEditingShiftId(null);
-      setShiftName("");
-      setShiftCode("");
-      await retryHydration();
-      showToast("Shift schedule saved.", "success");
-    } catch {
-      showToast("Network error while saving shift.", "error");
-    } finally {
-      setIsSavingShift(false);
     }
   };
 
@@ -454,11 +382,13 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <PageHeader
-        title="Settings"
-        subtitle="Manage your profile, library configuration, branches, staff access, and preferences."
-        icon={Settings}
-      />
+      <div className={mobileDetailOpen ? "hidden lg:block" : "block"}>
+        <PageHeader
+          title="Settings"
+          subtitle="Manage your profile, library configuration, branches, staff access, and preferences."
+          icon={Settings}
+        />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-6 items-start">
         {/* Left Pane: Stacked Library Identity + User Profile + Menu */}
@@ -592,20 +522,13 @@ export default function SettingsPage() {
             mobileDetailOpen ? "block" : "hidden lg:block"
           }`}
         >
-          {/* Mobile Back Bar */}
-          <div className="lg:hidden flex items-center gap-2 pb-2 border-b border-line">
-            <button
-              type="button"
-              onClick={() => setMobileDetailOpen(false)}
-              className="min-h-11 inline-flex items-center gap-1.5 px-2 -ml-2 rounded-control text-sm font-semibold text-accent cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Settings</span>
-            </button>
-            <span className="text-sm font-semibold text-fg truncate">
-              {sectionTitles[activeSection]}
-            </span>
-          </div>
+          {/* Mobile Sticky Back Bar (matches SubpageHeader h-14 standard) */}
+          <SubpageHeader
+            bleed="mobile-only"
+            onBack={() => setMobileDetailOpen(false)}
+            backAriaLabel="Settings"
+            title={sectionTitles[activeSection]}
+          />
 
           {activeSection === "profile" && <MyProfileCard />}
 
@@ -1014,384 +937,18 @@ export default function SettingsPage() {
           )}
 
           {activeSection === "plans" && (
-            <div className="space-y-6">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 text-fg">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-accent" />
-                    <h2 className="font-semibold text-sm">Shift Schedules &amp; Slot Definitions</h2>
-                  </div>
-                  {canModifySettings && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setEditingShiftId(null);
-                        setShiftName("");
-                        setShiftCode("");
-                        setShiftStartTime("06:00 AM");
-                        setShiftEndTime("02:00 PM");
-                        setShiftCrossesMidnight(false);
-                        setShiftFormOpen((v) => !v);
-                      }}
-                    >
-                      {shiftFormOpen ? "Close Shift Form" : "Add Shift"}
-                    </Button>
-                  )}
-                </div>
-
-                {shiftFormOpen && canModifySettings && (
-                  <form
-                    onSubmit={handleSaveShift}
-                    className="bg-surface rounded-container border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-caption items-end"
-                  >
-                    <div className="sm:col-span-2">
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Shift Name
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Early Morning"
-                        value={shiftName}
-                        onChange={(e) => setShiftName(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Code
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="MRN"
-                        value={shiftCode}
-                        onChange={(e) => setShiftCode(e.target.value.toUpperCase())}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Start
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={shiftStartTime}
-                        onChange={(e) => setShiftStartTime(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        End
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={shiftEndTime}
-                        onChange={(e) => setShiftEndTime(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-fg-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={shiftCrossesMidnight}
-                          onChange={(e) => setShiftCrossesMidnight(e.target.checked)}
-                          className="accent-accent"
-                        />
-                        <span>Overnight</span>
-                      </label>
-                      <Button type="submit" disabled={isSavingShift} className="ml-auto">
-                        {isSavingShift ? "Saving..." : "Save"}
-                      </Button>
-                    </div>
-                  </form>
-                )}
-
-                <Section variant="bleed">
-                  <div className="lg:hidden divide-y divide-line px-4">
-                    {shifts.map((sh) => (
-                      <div key={sh.id} className="py-3 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-sm text-fg truncate">
-                            {sh.name}{" "}
-                            <span className="font-mono text-caption text-fg-3">({sh.code})</span>
-                          </div>
-                          <div className="text-caption tabular-nums text-fg-2 mt-0.5">
-                            {sh.startTime} - {sh.endTime}
-                            {sh.crossesMidnight ? " | Overnight" : ""}
-                          </div>
-                        </div>
-                        <Badge variant="active">Active</Badge>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="hidden lg:block overflow-x-auto">
-                    <table className="w-full text-left text-caption">
-                      <thead className="sticky top-0 z-10 bg-page">
-                        <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
-                          <th className="py-2 px-4">Shift Name</th>
-                          <th className="py-2 px-4">Code</th>
-                          <th className="py-2 px-4">Operating Window</th>
-                          <th className="py-2 px-4">Midnight Crossing</th>
-                          <th className="py-2 px-4">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {shifts.map((sh) => (
-                          <tr key={sh.id} className="h-[52px] hover:bg-sunken transition-colors">
-                            <td className="py-2 px-4 font-semibold text-fg">
-                              {sh.name}
-                            </td>
-                            <td className="py-2 px-4 font-mono text-fg-3">{sh.code}</td>
-                            <td className="py-2 px-4 tabular-nums text-fg-2">
-                              {sh.startTime} – {sh.endTime}
-                            </td>
-                            <td className="py-2 px-4">
-                              {sh.crossesMidnight ? (
-                                <span className="text-warn font-semibold text-overline tabular-nums">
-                                  Yes (22:00 – 06:00)
-                                </span>
-                              ) : (
-                                <span className="text-fg-3 text-overline">No</span>
-                              )}
-                            </td>
-                            <td className="py-2 px-4">
-                              <Badge variant="active">Active</Badge>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Section>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-fg">
-                  <Receipt className="w-4 h-4 text-accent" />
-                  <h2 className="font-semibold text-sm">Membership Plans &amp; Pricing</h2>
-                </div>
-
-                {canManagePlans && (
-                  <form
-                    onSubmit={handleAddPlan}
-                    className="bg-surface rounded-container border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-caption items-end"
-                  >
-                    <div className="sm:col-span-2">
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Plan Name
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Monthly Morning"
-                        value={newPlanName}
-                        onChange={(e) => setNewPlanName(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Days
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        required
-                        value={newPlanDays}
-                        onChange={(e) => setNewPlanDays(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Price (₹)
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        required
-                        value={newPlanPrice}
-                        onChange={(e) => setNewPlanPrice(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Max Pause (d)
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        value={newPlanMaxPause}
-                        onChange={(e) => setNewPlanMaxPause(e.target.value)}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Shift Scope
-                      </label>
-                      <SelectDropdown
-                        value={newPlanShiftId}
-                        onChange={(e) => setNewPlanShiftId(e.target.value)}
-                        options={[
-                          { value: "", label: "All Shifts" },
-                          ...shifts.map((sh) => ({ value: sh.id, label: sh.name })),
-                        ]}
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Seat Type
-                      </label>
-                      <SelectDropdown
-                        value={newPlanSeatType}
-                        onChange={(e) => setNewPlanSeatType(e.target.value as "DEDICATED" | "FLEXIBLE")}
-                        options={[
-                          { value: "DEDICATED", label: "Dedicated" },
-                          { value: "FLEXIBLE", label: "Floating" },
-                        ]}
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Billing Mode
-                      </label>
-                      <SelectDropdown
-                        value={newPlanBillingMode}
-                        onChange={(e) => setNewPlanBillingMode(e.target.value as "FIXED_DAYS" | "CALENDAR_MONTH")}
-                        options={[
-                          { value: "FIXED_DAYS", label: "Fixed Days" },
-                          { value: "CALENDAR_MONTH", label: "Calendar Month" },
-                        ]}
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold text-fg-2 mb-1">
-                        Rounding (BR-11)
-                      </label>
-                      <SelectDropdown
-                        value={newPlanRoundingRule}
-                        onChange={(e) =>
-                          setNewPlanRoundingRule(
-                            e.target.value as "NEAREST_RUPEE" | "CEIL_RUPEE" | "FLOOR_RUPEE"
-                          )
-                        }
-                        options={[
-                          { value: "NEAREST_RUPEE", label: "Nearest Rupee" },
-                          { value: "CEIL_RUPEE", label: "Round Up" },
-                          { value: "FLOOR_RUPEE", label: "Round Down" },
-                        ]}
-                      />
-                    </div>
-                    {branches.length > 1 && (
-                      <div>
-                        <label className="block font-semibold text-fg-2 mb-1">
-                          Branch Scope
-                        </label>
-                        <SelectDropdown
-                          value={newPlanBranchId}
-                          onChange={(e) => setNewPlanBranchId(e.target.value)}
-                          options={[
-                            { value: "", label: "All Branches" },
-                            ...branches.map((b) => ({ value: b.id, label: b.name })),
-                          ]}
-                        />
-                      </div>
-                    )}
-                    {newPlanBillingMode === "CALENDAR_MONTH" && (
-                      <label className="flex items-center gap-2 min-h-11 px-2 text-fg-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={newPlanProRata}
-                          onChange={(e) => setNewPlanProRata(e.target.checked)}
-                          className="accent-accent"
-                        />
-                        <span>Pro-rata 1st month</span>
-                      </label>
-                    )}
-                    <div>
-                      <Button
-                        type="submit"
-                        disabled={isAddingPlan}
-                        className="w-full"
-                      >
-                        {isAddingPlan ? "Adding..." : "Add Plan"}
-                      </Button>
-                    </div>
-                  </form>
-                )}
-
-                <Section variant="bleed">
-                  <div className="lg:hidden divide-y divide-line px-4">
-                    {plans.map((pl) => (
-                      <div key={pl.id} className="py-3 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-sm text-fg truncate">
-                            {pl.name}
-                          </div>
-                          <div className="text-caption tabular-nums text-fg-3 mt-0.5">
-                            {pl.durationDays} Days
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0 space-y-1">
-                          <div className="font-semibold tabular-nums text-sm text-fg">
-                            {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
-                          </div>
-                          {pl.popular && <Badge variant="available">Popular</Badge>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="hidden lg:block overflow-x-auto">
-                    <table className="w-full text-left text-caption">
-                      <thead className="sticky top-0 z-10 bg-page">
-                        <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
-                          <th className="py-2 px-4">Plan Name</th>
-                          <th className="py-2 px-4">Duration (Days)</th>
-                          <th className="py-2 px-4">Base Fee</th>
-                          <th className="py-2 px-4">Popular Tag</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {plans.map((pl) => (
-                          <tr key={pl.id} className="h-[52px] hover:bg-sunken transition-colors">
-                            <td className="py-2 px-4 font-semibold text-fg">
-                              {pl.name}
-                            </td>
-                            <td className="py-2 px-4 text-fg-2 tabular-nums">
-                              {pl.durationDays} Days
-                            </td>
-                            <td className="py-2 px-4 font-semibold tabular-nums text-fg">
-                              {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
-                            </td>
-                            <td className="py-2 px-4">
-                              {pl.popular ? (
-                                <Badge variant="available">Popular</Badge>
-                              ) : (
-                                <span className="text-fg-3">-</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Section>
-              </div>
-            </div>
+            <ShiftsAndPlansCard
+              shifts={shifts}
+              plans={plans}
+              branches={branches}
+              students={students}
+              canModifySettings={canModifySettings}
+              canManagePlans={canManagePlans}
+              currentTenantId={currentTenantId}
+              currentRole={currentRole}
+              onRefresh={retryHydration}
+              showToast={showToast}
+            />
           )}
 
           {activeSection === "leads" && (

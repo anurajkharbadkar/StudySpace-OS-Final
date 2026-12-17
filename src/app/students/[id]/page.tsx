@@ -28,6 +28,7 @@ import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
@@ -814,28 +815,22 @@ export default function StudentDetailPage() {
       )}
 
       {/* Independent Detail Page Header (Back button left, Student title, More menu right) */}
-      <header className="-mx-4 -mt-4 sm:-mx-6 sm:-mt-6 lg:-mx-8 lg:-mt-8 h-14 bg-surface border-b border-line px-2 sm:px-5 flex items-center justify-between gap-2 sticky top-0 z-30">
-        <div className="flex items-center gap-1 min-w-0">
-          <Link
-            href="/students"
-            aria-label="Back to Student Registry"
-            className="min-w-11 min-h-11 rounded-control flex items-center justify-center text-fg-2 hover:bg-sunken hover:text-fg transition-colors shrink-0"
+      <SubpageHeader
+        bleed="default"
+        backHref="/students"
+        backAriaLabel="Back to Student Registry"
+        title="Student"
+        rightActions={
+          <button
+            type="button"
+            aria-label="More actions"
+            onClick={() => setShowActionsSheet(true)}
+            className="min-w-11 min-h-11 -mr-2 rounded-control flex items-center justify-center text-fg-2 hover:bg-sunken hover:text-fg transition-colors duration-[120ms] shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <span className="text-sheet-title font-semibold text-fg truncate">
-            Student
-          </span>
-        </div>
-        <button
-          type="button"
-          aria-label="More actions"
-          onClick={() => setShowActionsSheet(true)}
-          className="min-w-11 min-h-11 rounded-control flex items-center justify-center text-fg-2 hover:bg-sunken hover:text-fg transition-colors shrink-0 cursor-pointer"
-        >
-          <MoreVertical className="w-5 h-5" />
-        </button>
-      </header>
+            <MoreVertical className="w-5 h-5" strokeWidth={1.75} />
+          </button>
+        }
+      />
 
       {/* Two-Column Desktop / Single-Scroll Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-0 lg:gap-6 items-start">
