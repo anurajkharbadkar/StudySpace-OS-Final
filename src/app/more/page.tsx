@@ -1,0 +1,316 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ChevronRight,
+  Clock,
+  Lock,
+  LogOut,
+  MapPin,
+  ShieldCheck,
+} from "lucide-react";
+import { useStudySpace } from "@/context/StudySpaceContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Dropdown";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Section } from "@/components/ui/Section";
+import {
+  APP_NAV_GROUP_LABELS,
+  getAppNavItems,
+  type AppNavGroup,
+} from "@/lib/domain/app-nav";
+import { sortShiftsChronologically } from "@/lib/domain/overstay";
+
+export default function MoreNavigationPage() {
+  const {
+    expiringMembershipsCount,
+    currentlyInsideCount,
+    duesOutstandingCount,
+    currentTenantId,
+    tenantMeta,
+    isAuthReady,
+    isHydrating,
+    branches,
+    currentBranchId,
+    setCurrentBranchId,
+    sessionUser,
+    currentRole,
+    hasUserPermission,
+    occupiedSeatsCount,
+    totalSeatsCount,
+    shifts,
+    selectedShiftId,
+    setSelectedShiftId,
+    logout,
+    showToast,
+  } = useStudySpace();
+  const { locale, t } = useLanguage();
+
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
+  const [leadsDueCount, setLeadsDueCount] = useState(0);
+
+  useEffect(() => {
+    if (!canViewLeads) return;
+    let cancelled = false;
+    fetch("/api/student-leads?limit=25")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.summary?.dueNow) {
+          setLeadsDueCount(Number(d.summary.dueNow) || 0);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canViewLeads]);
+
+  const tenantName = isPlatformAdmin
+    ? "StudySpace Platform HQ"
+    : tenantMeta?.name ||
+      (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
+
+  const sortedShifts = sortShiftsChronologically(shifts);
+  const activeShift =
+    sortedShifts.find((s) => s.id === selectedShiftId) || sortedShifts[0];
+  const occupancyPct =
+    totalSeatsCount > 0 ? Math.round((occupiedSeatsCount / totalSeatsCount) * 100) : 0;
+
+  const activeBranches = branches.filter((b) => b.isActive);
+  const activeBranchObj =
+    currentBranchId === "ALL"
+      ? null
+      : branches.find((b) => b.id === currentBranchId) || null;
+  const isBranchLocked =
+    Boolean(sessionUser?.authenticatedByCookie) &&
+    sessionUser?.canonicalRole !== "LIBRARY_OWNER" &&
+    sessionUser?.canonicalRole !== "PLATFORM_ADMIN" &&
+    sessionUser?.branchAccessMode === "LOCKED" &&
+    Boolean(sessionUser?.defaultBranchId);
+
+  const navItems = authReady
+    ? getAppNavItems({
+        isPlatformAdmin,
+        locale,
+        labels: t.nav,
+        hasPermission: hasUserPermission,
+        expiringMembershipsCount,
+        leadsDueCount,
+        currentlyInsideCount,
+        duesOutstandingCount,
+      })
+    : [];
+
+  const groups: AppNavGroup[] = isPlatformAdmin
+    ? ["platform"]
+    : ["operations", "finance", "workspace"];
+
+  const initials =
+    (sessionUser?.fullName || "Desk")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ?? "")
+      .join("")
+      .toUpperCase() || "D";
+
+  return (
+    <div className="space-y-6 pb-8">
+      <PageHeader
+        title="More"
+        subtitle={`${tenantName}${activeBranchObj ? ` (${activeBranchObj.name})` : ""}`}
+      />
+
+      {/* Operator & Workspace Context Strip */}
+      <Section variant="card" className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-sunken border border-line flex items-center justify-center font-semibold text-secondary text-fg-2 shrink-0">
+              {isHydrating && !sessionUser ? "--" : initials}
+            </div>
+            <div className="min-w-0">
+              <p className="text-secondary font-semibold text-fg truncate">
+                {sessionUser?.fullName || "StudySpace Desk"}
+              </p>
+              <p className="text-caption text-fg-3 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>{currentRole}</span>
+              </p>
+            </div>
+          </div>
+
+          {!isPlatformAdmin && (
+            <Link
+              href="/seats"
+              className="min-h-11 lg:min-h-9 inline-flex items-center gap-2 px-3.5 py-2 rounded-control bg-sunken border border-line hover:border-line-strong transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
+              <span className="text-caption font-semibold text-fg tabular-nums">
+                {occupancyPct}% occupied ({occupiedSeatsCount}/{totalSeatsCount})
+              </span>
+            </Link>
+          )}
+        </div>
+
+        {!isPlatformAdmin && (activeBranches.length > 0 || sortedShifts.length > 0) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-line">
+            {activeBranches.length > 0 && (
+              <div className="min-w-0 space-y-1">
+                <label className="text-overline uppercase font-semibold text-fg-3 flex items-center gap-1.5">
+                  <MapPin className="w-3 h-3" />
+                  <span>Active Branch</span>
+                </label>
+                {isBranchLocked ? (
+                  <div className="min-h-11 px-3 rounded-control bg-sunken border border-line flex items-center gap-2 text-caption font-medium text-fg">
+                    <Lock className="w-3.5 h-3.5 text-fg-3 shrink-0" />
+                    <span className="truncate">
+                      {activeBranchObj
+                        ? `${activeBranchObj.name} (${activeBranchObj.code})`
+                        : "Assigned Branch"}
+                    </span>
+                  </div>
+                ) : (
+                  <Dropdown
+                    ariaLabel="Active Branch"
+                    triggerVariant="field"
+                    size="lg"
+                    fullWidth
+                    value={currentBranchId}
+                    onChange={(next) => {
+                      setCurrentBranchId(next);
+                      const match = branches.find((b) => b.id === next);
+                      showToast(
+                        next === "ALL"
+                          ? "Showing all branches across the library."
+                          : `Switched branch view to: ${
+                              match ? `${match.name} (${match.code})` : next
+                            }`,
+                        "info"
+                      );
+                    }}
+                    options={[
+                      {
+                        value: "ALL",
+                        label: `All Branches (${activeBranches.length})`,
+                      },
+                      ...activeBranches.map((b) => ({
+                        value: b.id,
+                        label: `${b.name} (${b.code})`,
+                      })),
+                    ]}
+                  />
+                )}
+              </div>
+            )}
+
+            {sortedShifts.length > 0 && (
+              <div className="min-w-0 space-y-1">
+                <label className="text-overline uppercase font-semibold text-fg-3 flex items-center gap-1.5">
+                  <Clock className="w-3 h-3" />
+                  <span>Current Shift</span>
+                </label>
+                <Dropdown
+                  ariaLabel="Current Shift"
+                  triggerVariant="field"
+                  size="lg"
+                  fullWidth
+                  value={activeShift?.id || selectedShiftId}
+                  onChange={(nextShiftId) => setSelectedShiftId(nextShiftId)}
+                  options={sortedShifts.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} (${s.startTime})`,
+                  }))}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </Section>
+
+      {/* Grouped Navigation Sections */}
+      {!authReady ? (
+        <div className="space-y-3 animate-pulse" aria-busy="true">
+          <div className="h-14 rounded-container bg-sunken" />
+          <div className="h-14 rounded-container bg-sunken" />
+          <div className="h-14 rounded-container bg-sunken" />
+        </div>
+      ) : (
+        groups.map((groupKey) => {
+          const groupItems = navItems.filter((item) => item.group === groupKey);
+          if (groupItems.length === 0) return null;
+
+          return (
+            <div key={groupKey} className="space-y-2">
+              <p className="text-overline uppercase font-semibold tracking-wider text-fg-3 px-1">
+                {APP_NAV_GROUP_LABELS[groupKey]}
+              </p>
+              <Section variant="list" className="divide-y divide-line overflow-hidden">
+                {groupItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken active:bg-sunken transition-colors duration-[120ms]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-control bg-sunken border border-line flex items-center justify-center text-fg-2 shrink-0">
+                          <Icon className="w-4 h-4" strokeWidth={1.75} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-secondary font-semibold text-fg truncate">
+                            {item.name}
+                          </p>
+                          <p className="text-caption text-fg-3 truncate">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {item.dotLabel && (
+                          <Badge
+                            variant={
+                              item.dotVariant === "red"
+                                ? "overdue"
+                                : item.dotVariant === "amber"
+                                ? "expiring"
+                                : "active"
+                            }
+                            dot
+                          >
+                            {item.dotLabel}
+                          </Badge>
+                        )}
+                        <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </Section>
+            </div>
+          );
+        })
+      )}
+
+      {/* Session Footer */}
+      <div className="pt-1">
+        <Button
+          variant="secondary"
+          size="lg"
+          onClick={() => void logout()}
+          className="w-full justify-center text-bad"
+        >
+          <LogOut className="w-4 h-4" strokeWidth={1.75} />
+          <span>Sign out</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

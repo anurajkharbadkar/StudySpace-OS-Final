@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CreditCard,
   IndianRupee,
@@ -12,6 +14,8 @@ import {
   RefreshCw,
   CheckCircle2,
   EyeOff,
+  MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -25,8 +29,8 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { Drawer } from "@/components/ui/Drawer";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
-import { FinanceControlsPanel } from "@/components/payments/FinanceControlsPanel";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortPayments, type PaymentSortKey } from "@/lib/domain/sorting";
 import { CashDenominations, DailyClosingRecord, PaymentMethod } from "@/types";
@@ -59,6 +63,7 @@ function getIstTodayDate(): string {
 }
 
 export default function PaymentsPage() {
+  const router = useRouter();
   const {
     payments,
     students,
@@ -249,14 +254,30 @@ export default function PaymentsPage() {
   useRegisterMobileActions(
     {
       menuItems:
-        authReady && !isPlatformAdmin && canExportCsv
+        authReady && !isPlatformAdmin
           ? [
               {
-                id: "export-payments-csv",
-                label: "Export Payments CSV",
-                icon: Download,
-                onClick: () => exportCsv("payments"),
+                id: "dues-reminders",
+                label: "Dues & Reminders",
+                icon: MessageCircle,
+                onClick: () => router.push("/payments/dues"),
               },
+              {
+                id: "finance-controls",
+                label: "UTR Verify & Finance Controls",
+                icon: ShieldCheck,
+                onClick: () => router.push("/payments/controls"),
+              },
+              ...(canExportCsv
+                ? [
+                    {
+                      id: "export-payments-csv",
+                      label: "Export Payments CSV",
+                      icon: Download,
+                      onClick: () => exportCsv("payments"),
+                    },
+                  ]
+                : []),
             ]
           : [],
     },
@@ -288,16 +309,30 @@ export default function PaymentsPage() {
     );
   }
 
-  const desktopOverflowItems: PageHeaderOverflowItem[] = canExportCsv
-    ? [
-        {
-          id: "export-payments-csv",
-          label: "Export Payments CSV",
-          icon: Download,
-          onClick: () => exportCsv("payments"),
-        },
-      ]
-    : [];
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    {
+      id: "dues-reminders",
+      label: "Dues & Reminders",
+      icon: MessageCircle,
+      onClick: () => router.push("/payments/dues"),
+    },
+    {
+      id: "finance-controls",
+      label: "UTR Verify & Finance Controls",
+      icon: ShieldCheck,
+      onClick: () => router.push("/payments/controls"),
+    },
+    ...(canExportCsv
+      ? [
+          {
+            id: "export-payments-csv",
+            label: "Export Payments CSV",
+            icon: Download,
+            onClick: () => exportCsv("payments"),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="space-y-2.5 lg:space-y-4">
@@ -307,10 +342,19 @@ export default function PaymentsPage() {
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
-          <Button onClick={handleOpenClosingModal}>
-            <Lock className="w-3.5 h-3.5" />
-            <span>Perform Daily Cash Closing</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/payments/dues"
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Dues &amp; Reminders</span>
+            </Link>
+            <Button onClick={handleOpenClosingModal}>
+              <Lock className="w-3.5 h-3.5" />
+              <span>Perform Daily Cash Closing</span>
+            </Button>
+          </div>
         }
       />
 
@@ -869,8 +913,6 @@ export default function PaymentsPage() {
         </Section>
       </div>
 
-      <FinanceControlsPanel />
-
       {selectedClosing && (
         <MobileDetailSheet
           isOpen={true}
@@ -911,44 +953,15 @@ export default function PaymentsPage() {
         />
       )}
 
-      {/* Daily Cash Closing Modal */}
-      {showClosingModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Daily Drawer Cash Closing"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          <div
-            onClick={() => setShowClosingModal(false)}
-            className="fixed inset-0 bg-navy/50 backdrop-blur-xs"
-          />
-
-          <form
-            onSubmit={handleClosingSubmit}
-            className="relative bg-surface text-fg rounded-container max-w-[480px] w-full p-5 sm:p-6 elevation-2 border border-line z-10 space-y-4 max-h-[88dvh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center gap-2">
-                <Lock className="w-5 h-5 text-accent" strokeWidth={1.75} />
-                <div>
-                  <h3 className="text-base font-semibold text-fg">
-                    Daily Drawer Cash Closing
-                  </h3>
-                  <p className="text-caption text-fg-3 tabular-nums">
-                    Closing Date: {targetDate}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowClosingModal(false)}
-                aria-label="Close"
-                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" strokeWidth={1.75} />
-              </button>
-            </div>
+      {/* Daily Cash Closing Drawer */}
+      <Drawer
+        isOpen={showClosingModal}
+        onClose={() => setShowClosingModal(false)}
+        title="Daily Drawer Cash Closing"
+        subtitle={`Closing Date: ${targetDate}`}
+        width="max-w-[480px]"
+      >
+        <form onSubmit={handleClosingSubmit} className="space-y-4">
 
             {isBlindMode ? (
               <div className="p-3.5 rounded-control bg-info-tint border border-line text-secondary text-info flex items-start gap-2">
@@ -1107,8 +1120,7 @@ export default function PaymentsPage() {
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </Drawer>
 
       <OwnerPinPromptModal
         isOpen={showOwnerPinModal}

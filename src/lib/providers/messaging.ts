@@ -279,6 +279,19 @@ const whatsAppProvider = new WhatsAppBusinessProvider();
 const smsProvider = new Msg91SmsProvider();
 const outboxProvider = new OutboxFallbackProvider();
 
+export function isLiveOtpConfigured(): boolean {
+  if (process.env.NODE_ENV !== "production" || Boolean(process.env.VITEST)) {
+    return true;
+  }
+  const hasWhatsApp = Boolean(
+    process.env.WHATSAPP_API_URL?.trim() && process.env.WHATSAPP_API_TOKEN?.trim()
+  );
+  const hasSms = Boolean(
+    process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_OTP_TEMPLATE_ID?.trim()
+  );
+  return hasWhatsApp || hasSms;
+}
+
 export function resolveMessageProvider(channel: "WHATSAPP" | "SMS"): OtpAndMessageProvider {
   if (channel === "WHATSAPP" && process.env.WHATSAPP_API_URL && process.env.WHATSAPP_API_TOKEN) {
     return whatsAppProvider;

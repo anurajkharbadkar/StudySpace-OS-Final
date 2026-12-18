@@ -1,0 +1,274 @@
+import type React from "react";
+import {
+  LayoutDashboard,
+  Users,
+  UserPlus,
+  Grid3X3,
+  CheckSquare,
+  CreditCard,
+  ShieldCheck,
+  Receipt,
+  Wallet,
+  BarChart3,
+  Settings,
+  LifeBuoy,
+  Inbox,
+  Megaphone,
+  ClipboardCheck,
+  Lock,
+  Clock,
+  MessageCircle,
+  SlidersHorizontal,
+} from "lucide-react";
+import type { PermissionAction } from "@/lib/auth/permissions";
+
+export type AppNavGroup = "operations" | "finance" | "workspace" | "platform";
+
+export interface AppNavItem {
+  name: string;
+  description: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  group: AppNavGroup;
+  visible?: boolean;
+  dotVariant?: "teal" | "amber" | "red";
+  dotLabel?: string;
+}
+
+export const APP_NAV_GROUP_LABELS: Record<AppNavGroup, string> = {
+  operations: "Daily Operations",
+  finance: "Finance & Reports",
+  workspace: "Support & Settings",
+  platform: "Platform Administration",
+};
+
+export function getAppNavItems(params: {
+  isPlatformAdmin: boolean;
+  locale: string;
+  labels: {
+    home: string;
+    members: string;
+    seats: string;
+    attendance: string;
+    money: string;
+    reports: string;
+    settings: string;
+  };
+  hasPermission: (perm: PermissionAction) => boolean;
+  expiringMembershipsCount: number;
+  leadsDueCount: number;
+  currentlyInsideCount: number;
+  duesOutstandingCount: number;
+}): AppNavItem[] {
+  const {
+    isPlatformAdmin,
+    locale,
+    labels,
+    hasPermission,
+    expiringMembershipsCount,
+    leadsDueCount,
+    currentlyInsideCount,
+    duesOutstandingCount,
+  } = params;
+
+  if (isPlatformAdmin) {
+    return [
+      {
+        name: "Platform Console",
+        description: "Manage library tenants, plans, and platform diagnostics",
+        href: "/admin",
+        icon: ShieldCheck,
+        group: "platform",
+        visible: true,
+      },
+      {
+        name: "Settings",
+        description: "Platform configuration and account preferences",
+        href: "/settings",
+        icon: Settings,
+        group: "platform",
+        visible: true,
+      },
+    ];
+  }
+
+  const all: AppNavItem[] = [
+    {
+      name: locale === "en" ? "Dashboard" : labels.home,
+      description: "Live occupancy, shift summary, and focus tasks",
+      href: "/dashboard",
+      icon: LayoutDashboard,
+      group: "operations",
+      visible: true,
+    },
+    {
+      name: locale === "en" ? "Students" : labels.members,
+      description: "Member registry, seat details, and dues overview",
+      href: "/students",
+      icon: Users,
+      group: "operations",
+      visible: true,
+      dotVariant: expiringMembershipsCount > 0 ? "amber" : undefined,
+      dotLabel:
+        expiringMembershipsCount > 0
+          ? `${expiringMembershipsCount} expiring`
+          : undefined,
+    },
+    {
+      name: "Admissions",
+      description: "Pending online approvals, UPI holds, and walk-in desk",
+      href: "/admissions",
+      icon: ClipboardCheck,
+      group: "operations",
+      visible: hasPermission("ADMISSION_CREATE"),
+    },
+    {
+      name: "Memberships",
+      description: "Active passes, renewals, pauses, and plan changes",
+      href: "/memberships",
+      icon: Receipt,
+      group: "operations",
+      visible: true,
+    },
+    {
+      name: "Leads",
+      description: "Walk-in enquiries, follow-up tasks, and conversions",
+      href: "/leads",
+      icon: UserPlus,
+      group: "operations",
+      visible: hasPermission("LEAD_VIEW"),
+      dotVariant: leadsDueCount > 0 ? "amber" : undefined,
+      dotLabel:
+        leadsDueCount > 0 ? `${leadsDueCount} follow-ups due` : undefined,
+    },
+    {
+      name: locale === "en" ? "Seat Map" : labels.seats,
+      description: "Floor grid, seat allocation, and maintenance holds",
+      href: "/seats",
+      icon: Grid3X3,
+      group: "operations",
+      visible: true,
+    },
+    {
+      name: "Lockers",
+      description: "Floor-wise storage lockers, rents, and key handovers",
+      href: "/lockers",
+      icon: Lock,
+      group: "operations",
+      visible: true,
+    },
+    {
+      name: "Waitlist",
+      description: "Shift waitlist queue and WhatsApp seat offers",
+      href: "/waitlist",
+      icon: Clock,
+      group: "operations",
+      visible: true,
+    },
+    {
+      name: locale === "en" ? "Attendance" : labels.attendance,
+      description: "Gate check-ins, check-outs, QR terminal, and overstays",
+      href: "/attendance",
+      icon: CheckSquare,
+      group: "operations",
+      visible: true,
+      dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
+      dotLabel:
+        currentlyInsideCount > 0
+          ? `${currentlyInsideCount} currently inside`
+          : undefined,
+    },
+    {
+      name: locale === "en" ? "Payments & Ledger" : labels.money,
+      description: "Fee collections, receipts, refunds, and daily cash closing",
+      href: "/payments",
+      icon: CreditCard,
+      group: "finance",
+      visible: true,
+      dotVariant: duesOutstandingCount > 0 ? "red" : undefined,
+      dotLabel:
+        duesOutstandingCount > 0
+          ? `${duesOutstandingCount} pending dues`
+          : undefined,
+    },
+    {
+      name: "Dues & Reminders",
+      description: "Overdue ageing buckets and one-tap WhatsApp reminders",
+      href: "/payments/dues",
+      icon: MessageCircle,
+      group: "finance",
+      visible:
+        hasPermission("PAYMENT_COLLECT") ||
+        hasPermission("REPORTS_FINANCIAL_VIEW") ||
+        hasPermission("STUDENT_APP_VIEW"),
+    },
+    {
+      name: "Finance Controls",
+      description: "UPI UTR verify, bank settlements, handovers, coupons & lock",
+      href: "/payments/controls",
+      icon: SlidersHorizontal,
+      group: "finance",
+      visible:
+        hasPermission("PAYMENT_COLLECT") || hasPermission("SETTINGS_MODIFY"),
+    },
+    {
+      name: "Expenses",
+      description: "Operating expenses, utility bills, and petty cash entries",
+      href: "/expenses",
+      icon: Wallet,
+      group: "finance",
+      visible:
+        hasPermission("EXPENSE_CREATE") ||
+        hasPermission("REPORTS_FINANCIAL_VIEW"),
+    },
+    {
+      name: locale === "en" ? "Reports & Exports" : labels.reports,
+      description: "P&L margins, occupancy analytics, and CSV exports",
+      href: "/reports",
+      icon: BarChart3,
+      group: "finance",
+      visible:
+        hasPermission("REPORTS_FINANCIAL_VIEW") || hasPermission("CSV_EXPORT"),
+    },
+    {
+      name: "Student Requests",
+      description: "Pause, seat change, shift requests, and DPDP erasure queue",
+      href: "/requests",
+      icon: Inbox,
+      group: "workspace",
+      visible:
+        hasPermission("STUDENT_APP_VIEW") ||
+        hasPermission("SETTINGS_MODIFY") ||
+        hasPermission("STUDENT_APP_SETTINGS"),
+    },
+    {
+      name: "Notices & Broadcasts",
+      description: "Student portal announcements and WhatsApp cohort broadcasts",
+      href: "/notices",
+      icon: Megaphone,
+      group: "workspace",
+      visible:
+        hasPermission("STUDENT_APP_VIEW") ||
+        hasPermission("STUDENT_BROADCAST") ||
+        hasPermission("SETTINGS_MODIFY"),
+    },
+    {
+      name: "Helpdesk",
+      description: "Facility tickets, Wi-Fi and desk maintenance issues",
+      href: "/helpdesk",
+      icon: LifeBuoy,
+      group: "workspace",
+      visible: true,
+    },
+    {
+      name: locale === "en" ? "Settings" : labels.settings,
+      description: "Branches, shifts, plans, staff access, and public showcase",
+      href: "/settings",
+      icon: Settings,
+      group: "workspace",
+      visible: true,
+    },
+  ];
+
+  return all.filter((item) => item.visible !== false);
+}

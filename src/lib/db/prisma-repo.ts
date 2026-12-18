@@ -341,6 +341,49 @@ function buildBranchPayload(b: Branch) {
       ...(b.focusRulesConfig ?? {}),
       ...(b.renewalStartPolicy ? { _renewalStartPolicy: b.renewalStartPolicy } : {}),
       ...(b.pauseSeatPolicy ? { _pauseSeatPolicy: b.pauseSeatPolicy } : {}),
+      ...((b.slug ||
+        b.previousSlugs?.length ||
+        b.publicStatus ||
+        b.reopeningDate ||
+        b.selfAdmissionMode ||
+        b.availabilityDisplay ||
+        typeof b.pendingAdmissionHours === "number" ||
+        b.ownerPhoneVerified ||
+        b.mapPinConfirmed ||
+        b.safetyAccuracyConfirmedAt ||
+        (b.safetyProofs && Object.keys(b.safetyProofs).length > 0) ||
+        b.publicBio ||
+        b.safetyBadges?.length ||
+        b.acousticZones?.length ||
+        b.publicRules?.length ||
+        b.photos?.length)
+        ? {
+            _publicConfig: {
+              ...(b.slug ? { slug: b.slug } : {}),
+              ...(b.previousSlugs?.length ? { previousSlugs: b.previousSlugs } : {}),
+              ...(b.publicStatus ? { publicStatus: b.publicStatus } : {}),
+              ...(b.reopeningDate ? { reopeningDate: b.reopeningDate } : {}),
+              ...(b.selfAdmissionMode ? { selfAdmissionMode: b.selfAdmissionMode } : {}),
+              ...(b.availabilityDisplay ? { availabilityDisplay: b.availabilityDisplay } : {}),
+              ...(typeof b.pendingAdmissionHours === "number"
+                ? { pendingAdmissionHours: b.pendingAdmissionHours }
+                : {}),
+              ...(b.ownerPhoneVerified ? { ownerPhoneVerified: true } : {}),
+              ...(b.mapPinConfirmed ? { mapPinConfirmed: true } : {}),
+              ...(b.safetyAccuracyConfirmedAt
+                ? { safetyAccuracyConfirmedAt: b.safetyAccuracyConfirmedAt }
+                : {}),
+              ...(b.safetyProofs && Object.keys(b.safetyProofs).length > 0
+                ? { safetyProofs: b.safetyProofs }
+                : {}),
+              ...(b.publicBio ? { publicBio: b.publicBio } : {}),
+              ...(b.safetyBadges?.length ? { safetyBadges: b.safetyBadges } : {}),
+              ...(b.acousticZones?.length ? { acousticZones: b.acousticZones } : {}),
+              ...(b.publicRules?.length ? { publicRules: b.publicRules } : {}),
+              ...(b.photos?.length ? { photos: b.photos } : {}),
+            },
+          }
+        : {}),
     }),
     refundPolicy: b.refundPolicy || "",
     isDefault: Boolean(b.isDefault),
@@ -1176,12 +1219,34 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     );
     const rawRenewalPolicy = rawFocusRules?._renewalStartPolicy;
     const rawPausePolicy = rawFocusRules?._pauseSeatPolicy;
+    const rawPublicConfig =
+      rawFocusRules?._publicConfig && typeof rawFocusRules._publicConfig === "object"
+        ? (rawFocusRules._publicConfig as {
+            slug?: string;
+            previousSlugs?: Branch["previousSlugs"];
+            publicStatus?: Branch["publicStatus"];
+            reopeningDate?: string;
+            selfAdmissionMode?: Branch["selfAdmissionMode"];
+            availabilityDisplay?: Branch["availabilityDisplay"];
+            pendingAdmissionHours?: number;
+            ownerPhoneVerified?: boolean;
+            mapPinConfirmed?: boolean;
+            safetyAccuracyConfirmedAt?: string;
+            safetyProofs?: Branch["safetyProofs"];
+            publicBio?: string;
+            safetyBadges?: string[];
+            acousticZones?: Branch["acousticZones"];
+            publicRules?: string[];
+            photos?: Branch["photos"];
+          })
+        : undefined;
     const cleanFocusRules = rawFocusRules
       ? (Object.fromEntries(
           Object.entries(rawFocusRules).filter(
             ([k]) =>
               k !== "_renewalStartPolicy" &&
               k !== "_pauseSeatPolicy" &&
+              k !== "_publicConfig" &&
               k !== "_planMeta" &&
               k !== "_leadsConfig" &&
               k !== "_leadsData"
@@ -1193,10 +1258,44 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       tenantId: row.tenantId,
       name: row.name,
       code: row.code,
+      ...(rawPublicConfig?.slug ? { slug: rawPublicConfig.slug } : {}),
+      ...(Array.isArray(rawPublicConfig?.previousSlugs) && rawPublicConfig.previousSlugs.length > 0
+        ? { previousSlugs: rawPublicConfig.previousSlugs }
+        : {}),
+      ...(rawPublicConfig?.publicStatus ? { publicStatus: rawPublicConfig.publicStatus } : {}),
+      ...(rawPublicConfig?.reopeningDate ? { reopeningDate: rawPublicConfig.reopeningDate } : {}),
+      ...(rawPublicConfig?.selfAdmissionMode
+        ? { selfAdmissionMode: rawPublicConfig.selfAdmissionMode }
+        : {}),
+      ...(rawPublicConfig?.availabilityDisplay
+        ? { availabilityDisplay: rawPublicConfig.availabilityDisplay }
+        : {}),
+      ...(typeof rawPublicConfig?.pendingAdmissionHours === "number"
+        ? { pendingAdmissionHours: rawPublicConfig.pendingAdmissionHours }
+        : {}),
+      ...(rawPublicConfig?.ownerPhoneVerified ? { ownerPhoneVerified: true } : {}),
+      ...(rawPublicConfig?.mapPinConfirmed ? { mapPinConfirmed: true } : {}),
+      ...(rawPublicConfig?.safetyAccuracyConfirmedAt
+        ? { safetyAccuracyConfirmedAt: rawPublicConfig.safetyAccuracyConfirmedAt }
+        : {}),
+      ...(rawPublicConfig?.safetyProofs ? { safetyProofs: rawPublicConfig.safetyProofs } : {}),
+      ...(rawPublicConfig?.publicBio ? { publicBio: rawPublicConfig.publicBio } : {}),
       ...(row.address ? { address: row.address } : {}),
       ...(row.phone ? { phone: row.phone } : {}),
       ...(row.mapUrl ? { mapUrl: row.mapUrl } : {}),
       ...(amenities.length > 0 ? { amenities } : {}),
+      ...(Array.isArray(rawPublicConfig?.safetyBadges) && rawPublicConfig.safetyBadges.length > 0
+        ? { safetyBadges: rawPublicConfig.safetyBadges }
+        : {}),
+      ...(Array.isArray(rawPublicConfig?.acousticZones) && rawPublicConfig.acousticZones.length > 0
+        ? { acousticZones: rawPublicConfig.acousticZones }
+        : {}),
+      ...(Array.isArray(rawPublicConfig?.publicRules) && rawPublicConfig.publicRules.length > 0
+        ? { publicRules: rawPublicConfig.publicRules }
+        : {}),
+      ...(Array.isArray(rawPublicConfig?.photos) && rawPublicConfig.photos.length > 0
+        ? { photos: rawPublicConfig.photos }
+        : {}),
       openingHours: row.openingHours,
       receiptPrefix: row.receiptPrefix,
       ...(row.receiptFooter ? { receiptFooter: row.receiptFooter } : {}),
@@ -2266,6 +2365,9 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     if (typeof stu.guardianCanView === "boolean") extra.guardianCanView = stu.guardianCanView;
     if (stu.lastActivatedAt) extra.lastActivatedAt = stu.lastActivatedAt;
     if (stu.lastSignedInAt) extra.lastSignedInAt = stu.lastSignedInAt;
+    if (stu.pendingExpiresAt) extra.pendingExpiresAt = stu.pendingExpiresAt;
+    if (stu.pendingPaymentOption) extra.pendingPaymentOption = stu.pendingPaymentOption;
+    if (stu.pendingSubmittedAt) extra.pendingSubmittedAt = stu.pendingSubmittedAt;
     if (Array.isArray(stu.documents) && stu.documents.length > 0) extra.documents = stu.documents;
     if (Object.keys(extra).length > 0) {
       const m = studentExtraByTenant.get(tid) ?? {};

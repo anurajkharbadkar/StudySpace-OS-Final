@@ -155,15 +155,65 @@ export interface Tenant {
   createdAt: string;
 }
 
+export type PublicBranchStatus = 'PUBLISHED' | 'PAUSED' | 'DRAFT';
+export type SelfAdmissionMode = 'ENQUIRY_ONLY' | 'PAY_AT_DESK' | 'ONLINE_PAYMENT';
+export type AcousticZoneMode = 'SILENT' | 'AUDIO_EARPHONES' | 'DISCUSSION';
+export type AvailabilityDisplayMode = 'BANDS' | 'EXACT' | 'HIDDEN';
+export type SafetyProofLevel = 'OWNER_SAYS' | 'PHOTO_SHOWN' | 'CHECKED';
+
+export interface BranchSafetyProof {
+  level: SafetyProofLevel;
+  note?: string;
+  photoUrl?: string;
+  certNumber?: string;
+  issuer?: string;
+  expiresAt?: string;
+  verifiedAt?: string;
+  reportCount?: number;
+  hidden?: boolean;
+}
+
+export interface PreviousBranchSlug {
+  slug: string;
+  changedAt: string;
+}
+
+export interface BranchAcousticZone {
+  name: string;
+  mode: AcousticZoneMode;
+}
+
+export interface BranchPhoto {
+  url: string;
+  caption?: string;
+  altText?: string;
+}
+
 export interface Branch {
   id: string;
   tenantId: string;
   name: string;
   code: string;
+  slug?: string;
+  previousSlugs?: PreviousBranchSlug[];
+  publicStatus?: PublicBranchStatus;
+  reopeningDate?: string;
+  selfAdmissionMode?: SelfAdmissionMode;
+  availabilityDisplay?: AvailabilityDisplayMode;
+  pendingAdmissionHours?: number;
+  ownerPhoneVerified?: boolean;
+  mapPinConfirmed?: boolean;
+  safetyAccuracyConfirmedAt?: string;
+  safetyProofs?: Record<string, BranchSafetyProof>;
+  publicBio?: string;
   address?: string;
   phone?: string;
   mapUrl?: string;
   amenities?: string[];
+  safetyBadges?: string[];
+  acousticZones?: BranchAcousticZone[];
+  publicRules?: string[];
+  photos?: BranchPhoto[];
   openingHours?: string;
   receiptPrefix: string;
   receiptFooter?: string;
@@ -407,6 +457,9 @@ export interface Student {
   guardianCanView?: boolean;
   lastActivatedAt?: string;
   lastSignedInAt?: string;
+  pendingExpiresAt?: string;
+  pendingPaymentOption?: 'PAY_AT_DESK' | 'UPI_DIRECT' | 'ONLINE_SANDBOX';
+  pendingSubmittedAt?: string;
   documents?: StudentDocument[];
 }
 

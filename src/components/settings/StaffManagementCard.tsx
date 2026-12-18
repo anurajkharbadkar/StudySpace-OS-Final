@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Drawer } from "@/components/ui/Drawer";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Section } from "@/components/ui/Section";
 import { SelectDropdown } from "@/components/ui/Dropdown";
@@ -672,42 +673,16 @@ export function StaffManagementCard({
         </Section>
       )}
 
-      {/* Manage Access, Branch Lock & Custom Permission Overrides Modal */}
-      {editingStaff && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="manage-access-title"
-          onClick={() => setEditingStaff(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-overlay"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-surface rounded-container border border-line elevation-2 overflow-hidden"
-          >
-            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
-              <div className="min-w-0">
-                <h3
-                  id="manage-access-title"
-                  className="text-sheet-title font-semibold text-fg truncate"
-                >
-                  Manage Access: {editingStaff.fullName}
-                </h3>
-                <p className="text-caption text-fg-3 truncate">
-                  {editingStaff.email}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close modal"
-                onClick={() => setEditingStaff(null)}
-                className="min-w-11 min-h-11 flex items-center justify-center rounded-control text-fg-3 hover:bg-sunken hover:text-fg cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto flex-1 space-y-5 text-caption">
+      {/* Manage Access, Branch Lock & Custom Permission Overrides Drawer */}
+      <Drawer
+        isOpen={Boolean(editingStaff)}
+        onClose={() => setEditingStaff(null)}
+        title={editingStaff ? `Manage Access: ${editingStaff.fullName}` : "Manage Access"}
+        subtitle={editingStaff?.email}
+        width="max-w-[560px]"
+      >
+        {editingStaff && (
+          <div className="space-y-5 text-caption">
               {/* Role & Branch Scope Controls */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -867,9 +842,8 @@ export function StaffManagementCard({
                   <span>Reset Temp Password</span>
                 </Button>
               </div>
-            </div>
 
-            <div className="px-5 py-3.5 border-t border-line bg-sunken flex items-center justify-end gap-2.5 shrink-0">
+            <div className="pt-4 border-t border-line flex items-center justify-end gap-2.5">
               <Button variant="secondary" onClick={() => setEditingStaff(null)}>
                 Cancel
               </Button>
@@ -878,8 +852,8 @@ export function StaffManagementCard({
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
     </div>
   );
 }

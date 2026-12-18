@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Seat } from "@/types";
 import { Button } from "@/components/ui/Button";
+import { Drawer } from "@/components/ui/Drawer";
 import { Wrench, CheckCircle2, X, AlertTriangle } from "lucide-react";
 
 interface SeatMaintenanceModalProps {
@@ -29,32 +30,14 @@ export function SeatMaintenanceModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay">
-      <div className="bg-surface rounded-container max-w-md w-full p-5 sm:p-6 elevation-2 border border-line space-y-5">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-line">
-          <div className="flex items-center gap-2.5">
-            <div className={`p-2 rounded-control ${isCurrentlyBlocked ? "bg-ok-tint text-ok" : "bg-warn-tint text-warn"}`}>
-              {isCurrentlyBlocked ? <CheckCircle2 className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
-            </div>
-            <div>
-              <h3 className="text-sheet-title font-semibold text-fg">
-                {isCurrentlyBlocked ? "Unblock Desk from Maintenance" : "Hold Desk for Maintenance"}
-              </h3>
-              <p className="text-caption text-fg-3">
-                Seat <span className="font-mono">{seat.seatCode}</span> | Floor {seat.floor}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-control hover:bg-sunken text-fg-3 hover:text-fg transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isCurrentlyBlocked ? "Unblock Desk from Maintenance" : "Hold Desk for Maintenance"}
+      subtitle={`Seat ${seat.seatCode} | Floor ${seat.floor}`}
+      width="max-w-[480px]"
+    >
+      <div className="space-y-5">
 
         {isCurrentlyBlocked ? (
           <div className="space-y-4">
@@ -118,6 +101,6 @@ export function SeatMaintenanceModal({
           </Button>
         </div>
       </div>
-    </div>
+    </Drawer>
   );
 }

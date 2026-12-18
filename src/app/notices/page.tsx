@@ -1,0 +1,463 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Inbox, Megaphone, RefreshCw, Send } from "lucide-react";
+import { useStudySpace } from "@/context/StudySpaceContext";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { Badge } from "@/components/ui/Badge";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import { Dropdown } from "@/components/ui/Dropdown";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Section } from "@/components/ui/Section";
+import { SummaryStrip } from "@/components/ui/SummaryStrip";
+import type { Notice } from "@/types";
+
+interface BroadcastPreview {
+  totalMatched: number;
+  eligibleCount: number;
+  skippedNoConsentCount: number;
+  inQuietHoursNow: boolean;
+}
+
+export default function NoticesAndBroadcastsPage() {
+  const {
+    sessionUser,
+    isAuthReady,
+    hasUserPermission,
+    branches,
+    currentBranchId,
+    shifts,
+    showToast,
+  } = useStudySpace();
+
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const canViewNotices =
+    hasUserPermission("STUDENT_APP_VIEW") ||
+    hasUserPermission("STUDENT_BROADCAST") ||
+    hasUserPermission("SETTINGS_MODIFY");
+  const canPublish =
+    hasUserPermission("STUDENT_BROADCAST") ||
+    hasUserPermission("STUDENT_APP_SETTINGS");
+
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeBody, setNoticeBody] = useState("");
+  const [noticeCategory, setNoticeCategory] = useState<NonNullable<Notice["category"]>>("GENERAL");
+  const [audienceBranchId, setAudienceBranchId] = useState<string>(
+    currentBranchId !== "ALL" ? currentBranchId : "ALL"
+  );
+  const [audienceShiftId, setAudienceShiftId] = useState<string>("ALL");
+  const [broadcastAudience, setBroadcastAudience] = useState<
+    "ALL" | "EXPIRING" | "OVERDUE" | "DUES"
+  >("ALL");
+  const [broadcastChannel, setBroadcastChannel] = useState<"IN_APP" | "WHATSAPP">(
+    "IN_APP"
+  );
+  const [preview, setPreview] = useState<BroadcastPreview | null>(null);
+  const [publishing, setPublishing] = useState(false);
+
+  const fetchNotices = useCallback(async () => {
+    if (!canViewNotices) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/notices", { cache: "no-store" });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        notices?: Notice[];
+      } | null;
+      if (res.ok && json?.success) {
+        setNotices(json.notices || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [canViewNotices]);
+
+  const fetchPreview = useCallback(async () => {
+    if (!canPublish) return;
+    try {
+      const res = await fetch("/api/students/broadcast", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filter: broadcastAudience,
+          channel: broadcastChannel,
+          previewOnly: true,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        preview?: BroadcastPreview;
+      } | null;
+      if (res.ok && json?.success && json.preview) {
+        setPreview(json.preview);
+      }
+    } catch {
+      // Ignore silent preview error
+    }
+  }, [broadcastAudience, broadcastChannel, canPublish]);
+
+  useEffect(() => {
+    void fetchNotices();
+  }, [fetchNotices]);
+
+  useEffect(() => {
+    void fetchPreview();
+  }, [fetchPreview]);
+
+  if (isPlatformAdmin) {
+    return (
+      <AccessRestrictedCard
+        title="Platform Admin Console Scope"
+        description="Student notices and broadcasts belong to individual library tenants."
+        backHref="/admin"
+        backLabel="Open Platform Console"
+      />
+    );
+  }
+
+  if (authReady && !canViewNotices) {
+    return (
+      <AccessRestrictedCard
+        title="Notices Access Restricted"
+        description="You need Student App or Broadcast permission to manage library notices."
+      />
+    );
+  }
+
+  const handlePublish = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noticeTitle.trim() || !noticeBody.trim() || !canPublish) return;
+    setPublishing(true);
+    try {
+      const noticeRes = await fetch("/api/notices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: noticeTitle.trim(),
+          body: noticeBody.trim(),
+          category: noticeCategory,
+          audienceBranchId: audienceBranchId !== "ALL" ? audienceBranchId : undefined,
+          audienceShiftId: audienceShiftId !== "ALL" ? audienceShiftId : undefined,
+          notifyStudents: broadcastAudience === "ALL" && broadcastChannel === "IN_APP",
+        }),
+      });
+      const noticeJson = (await noticeRes.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+      } | null;
+      if (!noticeRes.ok || !noticeJson?.success) {
+        showToast(noticeJson?.error || "Could not publish notice.", "error");
+        return;
+      }
+
+      if (broadcastChannel === "WHATSAPP" || broadcastAudience !== "ALL") {
+        await fetch("/api/students/broadcast", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filter: broadcastAudience,
+            channel: broadcastChannel,
+            title: noticeTitle.trim(),
+            message: noticeBody.trim(),
+          }),
+        });
+      }
+
+      setNoticeTitle("");
+      setNoticeBody("");
+      showToast("Notice published to Student App.", "success");
+      await fetchNotices();
+      await fetchPreview();
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const activeBranches = branches.filter((b) => b.isActive);
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Notices & Broadcasts"
+        subtitle="Publish student portal announcements and consent-checked WhatsApp broadcasts."
+        actions={
+          <Link href="/requests" className={buttonClasses({ variant: "secondary" })}>
+            <Inbox className="w-4 h-4" />
+            <span>Student Requests</span>
+          </Link>
+        }
+      />
+
+      <SummaryStrip
+        mainValue={notices.length}
+        mainLabel="Published notices"
+        secondary={[
+          {
+            label: "eligible",
+            value: preview ? preview.eligibleCount : "—",
+            tone: "ok",
+          },
+          {
+            label: "quiet hours",
+            value: preview?.inQuietHoursNow ? "Active" : "Open",
+            tone: preview?.inQuietHoursNow ? "warn" : "default",
+          },
+        ]}
+        desktopItems={[
+          { label: "Published Notices", value: notices.length },
+          {
+            label: "Matched Cohort",
+            value: preview ? `${preview.eligibleCount} eligible` : "Checking",
+            tone: "ok",
+          },
+          {
+            label: "Quiet Hours",
+            value: preview?.inQuietHoursNow ? "Active (WA paused)" : "Open window",
+            tone: preview?.inQuietHoursNow ? "warn" : "default",
+          },
+        ]}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {canPublish && (
+          <Section variant="card" className="lg:col-span-5 space-y-4">
+            <div className="flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-accent" />
+              <h2 className="text-section font-semibold text-fg">
+                Compose Announcement
+              </h2>
+            </div>
+
+            <form onSubmit={handlePublish} className="space-y-3 text-secondary">
+              <div>
+                <label className="block text-caption font-semibold text-fg-2 mb-1">
+                  Notice Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={noticeTitle}
+                  onChange={(e) => setNoticeTitle(e.target.value)}
+                  placeholder="e.g. Sunday Deep Cleaning Schedule"
+                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-caption font-semibold text-fg-2 mb-1">
+                  Message
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={noticeBody}
+                  onChange={(e) => setNoticeBody(e.target.value)}
+                  placeholder="Share timing changes, holiday dates, or exam updates..."
+                  className="w-full p-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-caption font-semibold text-fg-2 mb-1">
+                    Category
+                  </label>
+                  <Dropdown
+                    triggerVariant="field"
+                    ariaLabel="Notice category"
+                    fullWidth
+                    value={noticeCategory}
+                    onChange={(v) => setNoticeCategory(v as NonNullable<Notice["category"]>)}
+                    options={[
+                      { value: "GENERAL", label: "General" },
+                      { value: "HOLIDAY", label: "Holiday" },
+                      { value: "EXAM", label: "Exam Update" },
+                      { value: "MAINTENANCE", label: "Maintenance" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label className="block text-caption font-semibold text-fg-2 mb-1">
+                    Cohort Filter
+                  </label>
+                  <Dropdown
+                    triggerVariant="field"
+                    ariaLabel="Broadcast audience"
+                    fullWidth
+                    value={broadcastAudience}
+                    onChange={(v) =>
+                      setBroadcastAudience(v as typeof broadcastAudience)
+                    }
+                    options={[
+                      { value: "ALL", label: "All Active Students" },
+                      { value: "EXPIRING", label: "Expiring Soon" },
+                      { value: "OVERDUE", label: "Overdue" },
+                      { value: "DUES", label: "Pending Dues" },
+                    ]}
+                  />
+                </div>
+                {activeBranches.length > 1 && (
+                  <div>
+                    <label className="block text-caption font-semibold text-fg-2 mb-1">
+                      Branch Scope
+                    </label>
+                    <Dropdown
+                      triggerVariant="field"
+                      ariaLabel="Branch audience"
+                      fullWidth
+                      value={audienceBranchId}
+                      onChange={setAudienceBranchId}
+                      options={[
+                        { value: "ALL", label: "All Branches" },
+                        ...activeBranches.map((b) => ({
+                          value: b.id,
+                          label: b.name,
+                        })),
+                      ]}
+                    />
+                  </div>
+                )}
+                {shifts.length > 0 && (
+                  <div>
+                    <label className="block text-caption font-semibold text-fg-2 mb-1">
+                      Shift Scope
+                    </label>
+                    <Dropdown
+                      triggerVariant="field"
+                      ariaLabel="Shift audience"
+                      fullWidth
+                      value={audienceShiftId}
+                      onChange={setAudienceShiftId}
+                      options={[
+                        { value: "ALL", label: "All Shifts" },
+                        ...shifts.map((s) => ({ value: s.id, label: s.name })),
+                      ]}
+                    />
+                  </div>
+                )}
+                <div className="sm:col-span-2">
+                  <label className="block text-caption font-semibold text-fg-2 mb-1">
+                    Delivery Channel
+                  </label>
+                  <Dropdown
+                    triggerVariant="field"
+                    ariaLabel="Delivery channel"
+                    fullWidth
+                    value={broadcastChannel}
+                    onChange={(v) =>
+                      setBroadcastChannel(v as typeof broadcastChannel)
+                    }
+                    options={[
+                      { value: "IN_APP", label: "In-App Noticeboard" },
+                      { value: "WHATSAPP", label: "In-App + WhatsApp" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {preview && (
+                <div className="p-3 rounded-control bg-sunken border border-line text-caption text-fg-2 space-y-1 tabular-nums">
+                  <p>
+                    Matched: <strong className="text-fg">{preview.totalMatched}</strong> | Eligible:{" "}
+                    <strong className="text-ok">{preview.eligibleCount}</strong> | Opted out:{" "}
+                    <strong className="text-warn">{preview.skippedNoConsentCount}</strong>
+                  </p>
+                  {preview.inQuietHoursNow && (
+                    <p className="text-warn">
+                      Quiet hours active right now (WhatsApp dispatches pause until morning; In-App stays live).
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void fetchPreview()}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh Audience</span>
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={publishing || !noticeTitle.trim() || !noticeBody.trim()}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{publishing ? "Publishing..." : "Publish to Portal"}</span>
+                </Button>
+              </div>
+            </form>
+          </Section>
+        )}
+
+        <div className={canPublish ? "lg:col-span-7 space-y-3" : "lg:col-span-12 space-y-3"}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-section font-semibold text-fg">
+              Published Noticeboard
+            </h2>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void fetchNotices()}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </Button>
+          </div>
+
+          {loading ? (
+            <div className="space-y-2 animate-pulse">
+              <div className="h-24 bg-sunken rounded-container" />
+              <div className="h-24 bg-sunken rounded-container" />
+            </div>
+          ) : notices.length === 0 ? (
+            <Section variant="card" className="text-center py-10 space-y-2">
+              <p className="text-sm font-semibold text-fg">No notices published yet</p>
+              <p className="text-caption text-fg-3">
+                Publish a holiday notice, maintenance window, or exam schedule to alert active members.
+              </p>
+            </Section>
+          ) : (
+            <Section variant="list" className="divide-y divide-line overflow-hidden">
+              {notices.map((notice) => (
+                <div key={notice.id} className="p-4 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-fg">{notice.title}</p>
+                      <p className="text-caption text-fg-3 tabular-nums">
+                        {new Date(notice.createdAt).toLocaleString("en-IN")} | By{" "}
+                        {notice.createdBy}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge variant={notice.category === "MAINTENANCE" ? "expiring" : "neutral"}>
+                        {notice.category}
+                      </Badge>
+                      <span className="text-caption text-fg-3 tabular-nums">
+                        {notice.readByStudentIds?.length || 0} read
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-secondary text-fg-2 whitespace-pre-line">
+                    {notice.body}
+                  </p>
+                </div>
+              ))}
+            </Section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { MobileDetailSheet, type DetailSheetAction } from "@/components/ui/MobileDetailSheet";
+import { Drawer } from "@/components/ui/Drawer";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import {
   getPassGroup,
@@ -905,37 +906,21 @@ export default function MembershipsPage() {
         </div>
       </Section>
 
-      {/* Pause / Freeze Modal */}
-      {pauseModalStudent && (
-        <div
-          onClick={() => setPauseModalStudent(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 backdrop-blur-xs p-4"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Pause membership for ${pauseModalStudent.studentName}`}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-surface text-fg border border-line rounded-container max-w-[480px] w-full p-5 space-y-4 elevation-2"
-          >
-            <div className="flex items-center justify-between text-fg">
-              <div className="flex items-center gap-2">
-                <PauseCircle className="w-5 h-5 text-warn" strokeWidth={1.75} />
-                <h3 className="font-semibold text-base">
-                  {isFrontDesk && !isOwner
-                    ? `Request Pause for ${pauseModalStudent.studentName}`
-                    : `Pause Membership for ${pauseModalStudent.studentName}`}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPauseModalStudent(null)}
-                aria-label="Close"
-                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
+      {/* Pause / Freeze Drawer */}
+      <Drawer
+        isOpen={Boolean(pauseModalStudent)}
+        onClose={() => setPauseModalStudent(null)}
+        title={
+          pauseModalStudent
+            ? isFrontDesk && !isOwner
+              ? `Request Pause for ${pauseModalStudent.studentName}`
+              : `Pause Membership for ${pauseModalStudent.studentName}`
+            : "Pause Membership"
+        }
+        width="max-w-[480px]"
+      >
+        {pauseModalStudent && (
+          <div className="space-y-4">
             <p className="text-secondary text-fg-3">
               Freezing pauses remaining validity days (up to plan pause limit) and extends the end date automatically on resume.
             </p>
@@ -998,8 +983,8 @@ export default function MembershipsPage() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
 
       {/* Details Bottom Sheet */}
       <MobileDetailSheet

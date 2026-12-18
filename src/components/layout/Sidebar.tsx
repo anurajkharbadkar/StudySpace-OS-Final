@@ -4,26 +4,16 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  Users,
-  UserPlus,
-  Grid3X3,
-  CheckSquare,
-  CreditCard,
   BookOpen,
   ChevronRight,
   ShieldCheck,
-  Receipt,
-  Wallet,
-  BarChart3,
-  Settings,
   LogOut,
   X,
-  LifeBuoy,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { getAppNavItems } from "@/lib/domain/app-nav";
 import { sortShiftsChronologically } from "@/lib/domain/overstay";
 
 export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: () => void }) {
@@ -113,121 +103,16 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     sessionUser?.branchAccessMode === "LOCKED" &&
     Boolean(sessionUser?.defaultBranchId);
 
-  type SidebarNavItem = {
-    name: string;
-    href: string;
-    icon: React.ComponentType<{ className?: string }>;
-    visible?: boolean;
-    dotVariant?: "teal" | "amber" | "red";
-    dotLabel?: string;
-  };
-
-  const rawNavItems: SidebarNavItem[] = isPlatformAdmin
-    ? [
-        {
-          name: "Platform Console",
-          href: "/admin",
-          icon: ShieldCheck,
-          visible: true,
-        },
-        {
-          name: "Settings",
-          href: "/settings",
-          icon: Settings,
-          visible: true,
-        },
-      ]
-    : [
-        {
-          name: locale === "en" ? "Dashboard" : t.nav.home,
-          href: "/dashboard",
-          icon: LayoutDashboard,
-          visible: true,
-        },
-        {
-          name: locale === "en" ? "Students" : t.nav.members,
-          href: "/students",
-          icon: Users,
-          visible: true,
-          dotVariant: expiringMembershipsCount > 0 ? "amber" : undefined,
-          dotLabel:
-            expiringMembershipsCount > 0
-              ? `${expiringMembershipsCount} expiring`
-              : undefined,
-        },
-        {
-          name: "Memberships",
-          href: "/memberships",
-          icon: Receipt,
-          visible: true,
-        },
-        {
-          name: "Leads",
-          href: "/leads",
-          icon: UserPlus,
-          visible: hasUserPermission("LEAD_VIEW"),
-          dotVariant: leadsDueCount > 0 ? "amber" : undefined,
-          dotLabel:
-            leadsDueCount > 0 ? `${leadsDueCount} follow-ups due` : undefined,
-        },
-        {
-          name: locale === "en" ? "Seat Map" : t.nav.seats,
-          href: "/seats",
-          icon: Grid3X3,
-          visible: true,
-        },
-        {
-          name: locale === "en" ? "Attendance" : t.nav.attendance,
-          href: "/attendance",
-          icon: CheckSquare,
-          visible: true,
-          dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
-          dotLabel:
-            currentlyInsideCount > 0
-              ? `${currentlyInsideCount} currently inside`
-              : undefined,
-        },
-        {
-          name: locale === "en" ? "Payments & Ledger" : t.nav.money,
-          href: "/payments",
-          icon: CreditCard,
-          visible: true,
-          dotVariant: duesOutstandingCount > 0 ? "red" : undefined,
-          dotLabel:
-            duesOutstandingCount > 0
-              ? `${duesOutstandingCount} pending dues`
-              : undefined,
-        },
-        {
-          name: "Expenses",
-          href: "/expenses",
-          icon: Wallet,
-          visible:
-            hasUserPermission("EXPENSE_CREATE") ||
-            hasUserPermission("REPORTS_FINANCIAL_VIEW"),
-        },
-        {
-          name: locale === "en" ? "Reports & Exports" : t.nav.reports,
-          href: "/reports",
-          icon: BarChart3,
-          visible:
-            hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
-            hasUserPermission("CSV_EXPORT"),
-        },
-        {
-          name: "Helpdesk",
-          href: "/helpdesk",
-          icon: LifeBuoy,
-          visible: true,
-        },
-        {
-          name: locale === "en" ? "Settings" : t.nav.settings,
-          href: "/settings",
-          icon: Settings,
-          visible: true,
-        },
-  ];
-  const navItems = rawNavItems.filter((item) => item.visible !== false);
+  const navItems = getAppNavItems({
+    isPlatformAdmin,
+    locale,
+    labels: t.nav,
+    hasPermission: hasUserPermission,
+    expiringMembershipsCount,
+    leadsDueCount,
+    currentlyInsideCount,
+    duesOutstandingCount,
+  });
 
   return (
     <>
@@ -362,9 +247,17 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             </div>
           ) : (
             navItems.map((item) => {
+              const hasMoreSpecificMatch = navItems.some(
+                (other) =>
+                  other.href !== item.href &&
+                  other.href.startsWith(`${item.href}/`) &&
+                  (pathname === other.href || pathname.startsWith(`${other.href}/`))
+              );
               const isActive =
-                pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+                !hasMoreSpecificMatch &&
+                (pathname === item.href ||
+                  (item.href !== "/dashboard" &&
+                    pathname.startsWith(`${item.href}/`)));
               const Icon = item.icon;
 
               return (

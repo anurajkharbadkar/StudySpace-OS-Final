@@ -30,6 +30,7 @@ export function LockersAndWaitlistPanel({
   students,
   onNotify,
   initialTab = "lockers",
+  mode = "both",
 }: {
   tenantId: string;
   userRole: string;
@@ -39,6 +40,7 @@ export function LockersAndWaitlistPanel({
   students: Student[];
   onNotify: (msg: string, type?: "success" | "error" | "info" | "warning") => void;
   initialTab?: "lockers" | "waitlist";
+  mode?: "both" | "lockers" | "waitlist";
 }) {
   const studySpace = useOptionalStudySpace();
   const canManageLockers = studySpace
@@ -63,10 +65,12 @@ export function LockersAndWaitlistPanel({
     moduleKey: "waitlist",
     userId: userSortId,
   });
-  const [activeTab, setActiveTab] = useState<"lockers" | "waitlist">(initialTab);
+  const [activeTab, setActiveTab] = useState<"lockers" | "waitlist">(
+    mode === "both" ? initialTab : mode
+  );
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    setActiveTab(mode === "both" ? initialTab : mode);
+  }, [initialTab, mode]);
   const [lockers, setLockers] = useState<Locker[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [assignStudentId, setAssignStudentId] = useState<string>(students[0]?.id || "");
@@ -248,37 +252,57 @@ export function LockersAndWaitlistPanel({
     return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
   });
 
+  const effectiveTab = mode === "both" ? activeTab : mode;
+
   return (
     <div className="bg-surface rounded-container border border-line p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-line pb-3">
-        <div className="flex items-center gap-2 text-caption font-semibold">
-          <button
-            type="button"
-            onClick={() => setActiveTab("lockers")}
-            className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control cursor-pointer transition-colors ${
-              activeTab === "lockers"
-                ? "bg-chip-active text-chip-active-fg"
-                : "text-fg-2 hover:bg-sunken hover:text-fg"
-            }`}
-          >
-            <Lock className="w-3.5 h-3.5" />
-            <span>Lockers ({floorLockers.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("waitlist")}
-            className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control cursor-pointer transition-colors ${
-              activeTab === "waitlist"
-                ? "bg-chip-active text-chip-active-fg"
-                : "text-fg-2 hover:bg-sunken hover:text-fg"
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>
-              Waitlist ({waitlist.filter((w) => w.status === "WAITING").length})
-            </span>
-          </button>
-        </div>
+        {mode === "both" ? (
+          <div className="flex items-center gap-2 text-caption font-semibold">
+            <button
+              type="button"
+              onClick={() => setActiveTab("lockers")}
+              className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control cursor-pointer transition-colors ${
+                effectiveTab === "lockers"
+                  ? "bg-chip-active text-chip-active-fg"
+                  : "text-fg-2 hover:bg-sunken hover:text-fg"
+              }`}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Lockers ({floorLockers.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("waitlist")}
+              className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control cursor-pointer transition-colors ${
+                effectiveTab === "waitlist"
+                  ? "bg-chip-active text-chip-active-fg"
+                  : "text-fg-2 hover:bg-sunken hover:text-fg"
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>
+                Waitlist ({waitlist.filter((w) => w.status === "WAITING").length})
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-section font-semibold text-fg">
+            {mode === "lockers" ? (
+              <>
+                <Lock className="w-4 h-4 text-accent" />
+                <span>Floor {floor} Lockers ({floorLockers.length})</span>
+              </>
+            ) : (
+              <>
+                <Clock className="w-4 h-4 text-accent" />
+                <span>
+                  Shift Waitlist ({waitlist.filter((w) => w.status === "WAITING").length} waiting)
+                </span>
+              </>
+            )}
+          </div>
+        )}
 
         <div className="text-caption tabular-nums text-fg-2 bg-sunken px-3 py-1.5 rounded-control border border-line">
           Floating Pool ({shift.name}):{" "}
@@ -288,7 +312,7 @@ export function LockersAndWaitlistPanel({
         </div>
       </div>
 
-      {activeTab === "lockers" ? (
+      {effectiveTab === "lockers" ? (
         <div className="space-y-4 text-caption">
           {canManageLockers && (
             <div className="flex flex-wrap items-center justify-between gap-2">

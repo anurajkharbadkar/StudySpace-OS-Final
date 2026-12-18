@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Seat, Student } from "@/types";
 import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { ArrowRight, CheckCircle2, AlertCircle, X } from "lucide-react";
 
@@ -88,25 +89,14 @@ export function SeatReassignModal({
   const selectedTargetSeat = availableSeats.find((s) => s.id === targetSeatId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay">
-      <div className="bg-surface rounded-container max-w-md w-full p-5 sm:p-6 elevation-2 border border-line space-y-5">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-line">
-          <div>
-            <h3 className="text-sheet-title font-semibold text-fg">Reassign Student Seat</h3>
-            <p className="text-caption text-fg-3">
-              Move student to another vacant desk atomically.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-control hover:bg-sunken text-fg-3 hover:text-fg transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Reassign Student Seat"
+      subtitle="Move student to another vacant desk atomically."
+      width="max-w-[480px]"
+    >
+      <div className="space-y-5">
 
         {errorMsg && (
           <div className="p-3 rounded-control bg-bad-tint border border-line text-bad text-caption font-medium flex items-center gap-2">
@@ -232,6 +222,6 @@ export function SeatReassignModal({
           </Button>
         </div>
       </div>
-    </div>
+    </Drawer>
   );
 }

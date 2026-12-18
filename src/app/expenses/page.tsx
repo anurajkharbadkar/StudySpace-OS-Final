@@ -24,6 +24,7 @@ import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
+import { Drawer } from "@/components/ui/Drawer";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortExpenses, type ExpenseSortKey } from "@/lib/domain/sorting";
@@ -459,35 +460,14 @@ export default function ExpensesPage() {
         </div>
       </Section>
 
-      {/* Record Expense Modal */}
-      {showAddModal && (
-        <div
-          onClick={() => setShowAddModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 backdrop-blur-xs p-4"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Record Operating Expense"
-            onClick={(e) => e.stopPropagation()}
-            className="bg-surface text-fg border border-line rounded-container max-w-[480px] w-full max-h-[88dvh] overflow-y-auto p-5 space-y-4 elevation-2"
-          >
-            <div className="flex items-center justify-between text-fg">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-accent" strokeWidth={1.75} />
-                <h3 className="font-semibold text-base">Record Operating Expense</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                aria-label="Close"
-                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateExpense} className="space-y-4">
+      {/* Record Expense Drawer */}
+      <Drawer
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="Record Operating Expense"
+        width="max-w-[480px]"
+      >
+        <form onSubmit={handleCreateExpense} className="space-y-4">
               <div>
                 <label className="block text-secondary font-medium text-fg mb-1.5">
                   Category
@@ -584,9 +564,7 @@ export default function ExpensesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Drawer>
 
       {/* Read-only Expense Voucher Detail Sheet */}
       <MobileDetailSheet

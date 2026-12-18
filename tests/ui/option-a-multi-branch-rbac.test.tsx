@@ -4,6 +4,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => "/settings",
   useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ id: "stu-refund-demo" }),
 }));
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
@@ -15,6 +16,7 @@ import DashboardPage from "@/app/dashboard/page";
 import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
 import StudentsDirectoryPage from "@/app/students/page";
+import StudentDetailPage from "@/app/students/[id]/page";
 import { GET as branchesGetHandler, POST as branchesPostHandler, PATCH as branchesPatchHandler } from "@/app/api/branches/route";
 import { resetDatabase } from "@/lib/db";
 
@@ -149,15 +151,11 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
       { timeout: 4000 }
     );
 
-    // Verify Receptionist (no REFUND_ISSUE) cannot see Refund Deposit
-    const viewButtons = await screen.findAllByRole("button", { name: /^View$/i });
-    fireEvent.click(viewButtons[0]);
-    const ledgerTabs = screen.getAllByRole("button", { name: /Ledger & Dues/i });
-    fireEvent.click(ledgerTabs[0]);
+    // Verify Receptionist (no REFUND_ISSUE) has no inline Refund control
     expect(screen.queryByRole("button", { name: /Refund Deposit/i })).toBeNull();
   });
 
-  it("opens OwnerPinPromptModal live when a Manager with REFUND_ISSUE submits a deposit refund", async () => {
+  it("opens OwnerPinPromptModal live when a Manager with REFUND_ISSUE triggers a deposit refund on StudentDetailPage", async () => {
     function ManagerRefundHarness() {
       const { setCurrentRole, currentRole } = useStudySpace();
       return (
@@ -169,7 +167,7 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
           >
             Role:{currentRole}
           </button>
-          <StudentsDirectoryPage />
+          <StudentDetailPage />
         </div>
       );
     }
@@ -177,6 +175,73 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
     const origFetch = globalThis.fetch;
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/students/stu-refund-demo")) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            isUnmasked: true,
+            canUnmaskPii: true,
+            canViewAudit: true,
+            student: {
+              id: "stu-refund-demo",
+              studentCode: "APX-900",
+              tenantId: "tenant-apex",
+              fullName: "Neha Kulkarni",
+              phone: "+91 98765 00111",
+              email: "neha@example.com",
+              joinDate: "2026-10-01",
+              status: "ACTIVE",
+              deposit: 500,
+              depositPaise: 50000,
+              activeMembership: {
+                id: "mem-refund-demo",
+                planId: "plan-monthly",
+                planName: "Monthly Pass",
+                shiftId: "shift-morning",
+                shiftName: "Morning",
+                seatId: "seat-1",
+                seatCode: "S-001",
+                startDate: "2026-10-01",
+                endDate: "2026-12-31",
+                fee: 1500,
+                feePaise: 150000,
+                paidAmount: 1500,
+                paidAmountPaise: 150000,
+                balanceDue: 0,
+                balanceDuePaise: 0,
+                status: "ACTIVE",
+              },
+            },
+            payments: [
+              {
+                id: "pay-ref-1",
+                tenantId: "tenant-apex",
+                receiptNo: "APX-901",
+                studentId: "stu-refund-demo",
+                studentName: "Neha Kulkarni",
+                studentPhone: "+91 98765 00111",
+                amount: 1500,
+                amountPaise: 150000,
+                balanceRemaining: 0,
+                balanceRemainingPaise: 0,
+                method: "CASH",
+                transactionType: "ADMISSION",
+                date: "2026-10-01 10:00 AM",
+                planName: "Monthly Pass",
+                seatCode: "S-001",
+              },
+            ],
+            attendances: [],
+            activeSessions: [],
+            locker: null,
+            waitlist: [],
+            consents: [],
+            auditLogs: [],
+            syncedAt: "2026-12-18T12:00:00.000Z",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
       if (url.includes("/api/data")) {
         return new Response(
           JSON.stringify({
@@ -251,24 +316,18 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
 
       fireEvent.click(screen.getByTestId("switch-manager"));
 
-      const viewButtons = await screen.findAllByRole("button", { name: /^View$/i });
-      fireEvent.click(viewButtons[0]);
-
-      const ledgerTabs = screen.getAllByRole("button", { name: /Ledger & Dues/i });
-      fireEvent.click(ledgerTabs[0]);
+      const moreActionsBtn = await screen.findByRole("button", {
+        name: /More actions/i,
+      });
+      fireEvent.click(moreActionsBtn);
 
       const refundBtn = await screen.findByRole("button", {
-        name: /Refund Deposit/i,
+        name: /Issue refund/i,
       });
       fireEvent.click(refundBtn);
 
-      const confirmBtn = screen.getByRole("button", {
-        name: /Confirm Refund & Release Seat/i,
-      });
-      fireEvent.click(confirmBtn);
-
       await waitFor(() => {
-        expect(screen.getByText(/Authorize Deposit Refund/i)).toBeDefined();
+        expect(screen.getByText(/Authorize Refund/i)).toBeDefined();
       });
     } finally {
       spy.mockRestore();

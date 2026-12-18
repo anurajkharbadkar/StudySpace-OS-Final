@@ -113,7 +113,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const isAllowedPlatformRoute =
     Boolean(pathname) &&
-    (pathname.startsWith("/admin") || pathname.startsWith("/settings"));
+    (pathname.startsWith("/admin") ||
+      pathname.startsWith("/settings") ||
+      pathname.startsWith("/more"));
 
   // Global Cmd+K / Ctrl+K keyboard shortcut listener
   useEffect(() => {
@@ -186,9 +188,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {!hideBottomChrome && <MobileFabSlot />}
 
       {/* Mobile 5-Tab Bottom Navigation */}
-      {!hideBottomChrome && (
-        <MobileBottomNav onMoreClick={() => setSidebarOpen(true)} />
-      )}
+      {!hideBottomChrome && <MobileBottomNav />}
 
       {/* Spotlight Command Palette */}
       <CommandPalette

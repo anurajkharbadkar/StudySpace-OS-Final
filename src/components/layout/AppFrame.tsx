@@ -19,6 +19,8 @@ function AppFrameInner({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/enquire/") ||
     pathname === "/b" ||
     pathname.startsWith("/b/") ||
+    pathname === "/c" ||
+    pathname.startsWith("/c/") ||
     pathname === "/dev/kit";
 
   if (isStandalone) {

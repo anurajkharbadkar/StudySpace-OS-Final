@@ -608,7 +608,7 @@ export function computeDashboardPayload(params: {
       id: "add_seats",
       label: "Add library seats",
       completed: scopedSeats.length > 0,
-      href: "/seats?setup=1",
+      href: "/seats/builder",
     },
     {
       id: "add_student",
@@ -848,7 +848,7 @@ export function computeDashboardPayload(params: {
           message: `${totalFreeMatching} free ${totalFreeMatching === 1 ? "seat" : "seats"}, ${waitingEntries.length} waiting`,
           actionLabel: "Assign",
           actionKind: "navigate",
-          link: "/seats?tab=waitlist",
+          link: "/waitlist",
           dismissible: true,
           oldestTimestampMs: Math.min(
             ...waitingEntries.map((w) => Date.parse(w.createdAt) || now.getTime())

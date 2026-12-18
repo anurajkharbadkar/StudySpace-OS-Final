@@ -25,7 +25,7 @@ export interface StudentRecordDerivedState {
   needsRenewal: boolean;
   relEnd: ReturnType<typeof formatRelativeMembershipEnd>;
   statusTone: RecordRowTone;
-  statusLabel: "Archived" | "Paused" | "Overdue" | "Expiring" | "Active";
+  statusLabel: "Archived" | "Paused" | "Pending" | "Overdue" | "Expiring" | "Active";
   rowAction: { kind: StudentRowActionKind; label: string } | null;
   sheetFocusedAction: { kind: StudentSheetFocusedKind; label: string };
   menuFlags: {
@@ -63,27 +63,31 @@ export function deriveStudentRecordState(
     !isArchived &&
     (student.status === "FROZEN" ||
       student.activeMembership?.status === "PAUSED");
+  const isPending = !isArchived && !isPaused && student.status === "PENDING";
   const isOverdueOrExpired =
     !isArchived &&
     !isPaused &&
+    !isPending &&
     (student.status === "OVERDUE" ||
       student.status === "EXPIRED" ||
       relEnd.isExpired);
   const isExpiring =
     !isArchived &&
     !isPaused &&
+    !isPending &&
     !isOverdueOrExpired &&
     (student.status === "EXPIRING" || relEnd.isExpiringSoon);
   const needsRenewal =
     !isArchived &&
     !isPaused &&
+    !isPending &&
     (isOverdueOrExpired || isExpiring || !student.activeMembership);
 
   const statusTone: RecordRowTone = isArchived || isPaused
     ? "neutral"
     : isOverdueOrExpired
     ? "bad"
-    : isExpiring
+    : isPending || isExpiring
     ? "warn"
     : "ok";
 
@@ -91,6 +95,8 @@ export function deriveStudentRecordState(
     ? "Archived"
     : isPaused
     ? "Paused"
+    : isPending
+    ? "Pending"
     : isOverdueOrExpired
     ? "Overdue"
     : isExpiring

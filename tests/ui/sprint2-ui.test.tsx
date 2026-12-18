@@ -234,17 +234,13 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     );
     fireEvent.click(stuMoreBtn);
     expect(screen.getByRole("menuitem", { name: /Export Students CSV/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Pending Admissions/i })).toBeTruthy();
     fireEvent.click(stuMoreBtn);
 
     const viewButtons = await waitFor(() =>
       screen.getAllByRole("button", { name: /^View$/i })
     );
-    fireEvent.click(viewButtons[0]);
-    const closeBtn = await waitFor(() => screen.getByRole("button", { name: "Close" }));
-    expect(closeBtn.getAttribute("aria-label")).toBe("Close");
-
-    fireEvent.click(screen.getByRole("button", { name: /Send Reminder/i }));
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(viewButtons.length).toBeGreaterThan(0);
     expect(FORBIDDEN_GLYPHS_REGEX.test(stuContainer.textContent || "")).toBe(false);
     cleanup();
 
@@ -276,7 +272,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     );
     expect(screen.getByRole("button", { name: "Close" }).getAttribute("aria-label")).toBe("Close");
     fireEvent.click(screen.getByRole("button", { name: /Send via WhatsApp/i }));
-    expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(openSpy).toHaveBeenCalledTimes(1);
     expect(FORBIDDEN_GLYPHS_REGEX.test(rcContainer.textContent || "")).toBe(false);
   });
 });

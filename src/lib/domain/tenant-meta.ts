@@ -1,7 +1,15 @@
 import type { StudentAppSettings, StudySpaceDatabase } from "@/types";
 
+export interface HoldAbuseCounter {
+  dateIst: string;
+  count: number;
+  abandonedCount: number;
+  blockedUntil?: string;
+}
+
 export interface TenantExtensionMeta {
   seatHolds?: import("./seat-holds").SeatHoldRecord[];
+  holdAbuseCounters?: Record<string, HoldAbuseCounter>;
   coupons?: import("./coupons").PromoCoupon[];
   periodLockDate?: string; // YYYY-MM-DD
   settlements?: Array<{

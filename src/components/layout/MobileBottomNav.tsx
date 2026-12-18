@@ -18,7 +18,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 export function MobileBottomNav({
   onMoreClick,
 }: {
-  onMoreClick: () => void;
+  onMoreClick?: () => void;
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
@@ -39,6 +39,10 @@ export function MobileBottomNav({
         { label: t.nav.seats, href: "/seats", icon: Grid3X3 },
         { label: t.nav.money, href: "/payments", icon: CreditCard },
       ];
+
+  const isMoreActive =
+    pathname.startsWith("/more") ||
+    (authReady && !tabs.some((tab) => pathname.startsWith(tab.href)));
 
   return (
     <nav
@@ -83,15 +87,24 @@ export function MobileBottomNav({
             );
           })}
 
-      <button
-        type="button"
-        onClick={onMoreClick}
+      <Link
+        href="/more"
+        onClick={() => onMoreClick?.()}
         aria-label="More navigation options"
-        className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-control text-caption font-medium text-fg-3 hover:text-fg transition-colors duration-[120ms] cursor-pointer"
+        aria-current={isMoreActive ? "page" : undefined}
+        className={`relative min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-control text-caption font-medium transition-colors duration-[120ms] ${
+          isMoreActive ? "text-accent font-semibold" : "text-fg-3 hover:text-fg"
+        }`}
       >
+        {isMoreActive && (
+          <span
+            aria-hidden="true"
+            className="absolute top-0 inset-x-4 h-0.5 bg-accent rounded-full"
+          />
+        )}
         <Menu className="w-5 h-5 shrink-0" strokeWidth={1.75} />
         <span className="truncate max-w-full">{t.nav.more}</span>
-      </button>
+      </Link>
     </nav>
   );
 }

@@ -18,6 +18,7 @@ export const STUDENT_OTP_COOKIE_NAME = "studyspace_student_otp";
 export const STUDENT_CHOOSER_COOKIE_NAME = "studyspace_student_chooser";
 export const STUDENT_DEVICE_COOKIE_NAME = "studyspace_student_device";
 export const STUDENT_DEVICE_PREF_COOKIE_NAME = "studyspace_student_profile_pref";
+export const STUDENT_JOIN_VERIFIED_COOKIE_NAME = "studyspace_join_verified";
 
 const STUDENT_SESSION_DEFAULT_DAYS = 30;
 const STUDENT_SESSION_SHARED_SECONDS = 60 * 60 * 12; // 12 hours on shared/public devices
@@ -374,6 +375,39 @@ export function createChooserToken(payload: Omit<StudentChooserTokenPayload, "ex
 export function verifyChooserToken(token: string): StudentChooserTokenPayload | null {
   const parsed = verifyWithSecrets<StudentChooserTokenPayload>(token, getStudentOtpSecrets());
   if (!parsed || parsed.exp < Math.floor(Date.now() / 1000)) return null;
+  return parsed;
+}
+
+export interface JoinVerifiedTokenPayload {
+  phone: string;
+  branchCode: string;
+  exp: number;
+  kid?: string;
+}
+
+export function createJoinVerifiedToken(phone: string, branchCode: string): string {
+  const full: JoinVerifiedTokenPayload = {
+    phone: normalizeIndianPhone(phone),
+    branchCode: branchCode.trim().toUpperCase(),
+    exp: Math.floor(Date.now() / 1000) + 60 * 30,
+  };
+  return signWithKey(full, getStudentOtpSecrets());
+}
+
+export function verifyJoinVerifiedToken(
+  request: Request,
+  expectedBranchCode?: string
+): JoinVerifiedTokenPayload | null {
+  const raw = parseCookieFromRequest(request, STUDENT_JOIN_VERIFIED_COOKIE_NAME);
+  if (!raw) return null;
+  const parsed = verifyWithSecrets<JoinVerifiedTokenPayload>(raw, getStudentOtpSecrets());
+  if (!parsed || parsed.exp < Math.floor(Date.now() / 1000)) return null;
+  if (
+    expectedBranchCode &&
+    parsed.branchCode.toUpperCase() !== expectedBranchCode.trim().toUpperCase()
+  ) {
+    return null;
+  }
   return parsed;
 }
 

@@ -590,7 +590,7 @@ export default function DashboardPage() {
                   | Active 7d: <strong className="text-fg">{appSummary.signedIn7dCount}</strong>
                 </span>
                 <Link
-                  href="/students?requests=1"
+                  href="/requests"
                   className={`font-semibold hover:underline ${
                     appSummary.pendingRequestsCount > 0 ? "text-warn" : "text-accent"
                   }`}

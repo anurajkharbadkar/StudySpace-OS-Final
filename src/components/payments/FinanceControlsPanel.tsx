@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ShieldCheck, Lock, Landmark, HandCoins, Tag, QrCode } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Section } from "@/components/ui/Section";
@@ -9,11 +9,28 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
-export function FinanceControlsPanel() {
+export type FinanceControlsTab =
+  | "utr"
+  | "settlements"
+  | "handover"
+  | "coupons"
+  | "lock";
+
+export function FinanceControlsPanel({
+  defaultTab = "utr",
+  collapsible = false,
+}: {
+  defaultTab?: FinanceControlsTab;
+  collapsible?: boolean;
+}) {
   const { students, showToast, retryHydration, hasUserPermission } = useStudySpace();
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"utr" | "settlements" | "handover" | "coupons" | "lock">("utr");
+  const [open, setOpen] = useState(!collapsible);
+  const [tab, setTab] = useState<FinanceControlsTab>(defaultTab);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setTab(defaultTab);
+  }, [defaultTab]);
 
   // UTR verification state
   const [utrStudentId, setUtrStudentId] = useState("");
@@ -148,25 +165,32 @@ export function FinanceControlsPanel() {
 
   return (
     <Section variant="card" className="p-0 overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="w-full min-h-12 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <ShieldCheck className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
-          <span className="text-secondary font-semibold text-fg truncate">
-            Finance Controls: UTR Verify, Settlements, Handover, Coupons &amp; Period Lock
+      {collapsible && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="w-full min-h-12 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
+            <span className="text-secondary font-semibold text-fg truncate">
+              Finance Controls: UTR Verify, Settlements, Handover, Coupons &amp; Period Lock
+            </span>
+          </div>
+          <span className="text-secondary font-semibold text-accent shrink-0">
+            {open ? "Hide" : "Open"}
           </span>
-        </div>
-        <span className="text-secondary font-semibold text-accent shrink-0">
-          {open ? "Hide" : "Open"}
-        </span>
-      </button>
+        </button>
+      )}
 
       {open && (
-        <div className="border-t border-line p-4 sm:p-6 space-y-4 text-secondary">
+        <div
+          className={`${
+            collapsible ? "border-t border-line " : ""
+          }p-4 sm:p-6 space-y-4 text-secondary`}
+        >
           <SegmentedControl
+            variant="underline"
             ariaLabel="Finance controls sections"
             value={tab}
             onChange={(val) => setTab(val)}

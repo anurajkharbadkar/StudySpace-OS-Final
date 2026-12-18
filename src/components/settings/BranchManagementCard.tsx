@@ -4,9 +4,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building,
+  Copy,
+  ExternalLink,
   Grid3X3,
   Plus,
   Pencil,
+  Printer,
+  QrCode,
   CheckCircle2,
   MapPin,
   Clock,
@@ -18,17 +22,50 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { Drawer } from "@/components/ui/Drawer";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { Section } from "@/components/ui/Section";
-import type { Branch } from "@/types";
+import { renderQrSvg } from "@/lib/domain/qr-svg";
+import {
+  AVAILABILITY_DISPLAY_OPTIONS,
+  BRANCH_AMENITIES,
+  BRANCH_SAFETY_BADGES,
+  PUBLIC_BRANCH_STATUS_OPTIONS,
+  SELF_ADMISSION_MODE_OPTIONS,
+} from "@/lib/domain/public-branch-catalog";
+import type {
+  AvailabilityDisplayMode,
+  Branch,
+  PublicBranchStatus,
+  SelfAdmissionMode,
+} from "@/types";
 
 interface BranchFormState {
   name: string;
   code: string;
+  slug: string;
+  publicStatus: PublicBranchStatus;
+  reopeningDate: string;
+  selfAdmissionMode: SelfAdmissionMode;
+  availabilityDisplay: AvailabilityDisplayMode;
+  pendingAdmissionHours: string;
+  ownerPhoneVerified: boolean;
+  mapPinConfirmed: boolean;
+  safetyAccuracyConfirmed: boolean;
+  fireCertNumber: string;
+  fireCertExpiry: string;
+  publicBio: string;
   address: string;
   phone: string;
+  mapUrl: string;
   openingHours: string;
   receiptPrefix: string;
   gstin: string;
+  refundPolicy: string;
+  amenities: string[];
+  safetyBadges: string[];
+  publicRulesText: string;
+  photoUrlsText: string;
   gracePeriodDays: string;
   expiringWindowDays: string;
   seatHoldMinutes: string;
@@ -37,11 +74,29 @@ interface BranchFormState {
 const EMPTY_FORM: BranchFormState = {
   name: "",
   code: "",
+  slug: "",
+  publicStatus: "PUBLISHED",
+  reopeningDate: "",
+  selfAdmissionMode: "ONLINE_PAYMENT",
+  availabilityDisplay: "BANDS",
+  pendingAdmissionHours: "24",
+  ownerPhoneVerified: false,
+  mapPinConfirmed: false,
+  safetyAccuracyConfirmed: false,
+  fireCertNumber: "",
+  fireCertExpiry: "",
+  publicBio: "",
   address: "",
   phone: "",
+  mapUrl: "",
   openingHours: "06:00 AM - 11:00 PM",
   receiptPrefix: "",
   gstin: "",
+  refundPolicy: "",
+  amenities: ["High-Speed Wi-Fi", "AC Study Hall", "Desk Power Socket", "RO Drinking Water"],
+  safetyBadges: [],
+  publicRulesText: "",
+  photoUrlsText: "",
   gracePeriodDays: "3",
   expiringWindowDays: "7",
   seatHoldMinutes: "10",
@@ -68,6 +123,9 @@ export function BranchManagementCard() {
   const [form, setForm] = useState<BranchFormState>(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [qrBranch, setQrBranch] = useState<Branch | null>(null);
+  const [qrTarget, setQrTarget] = useState<"SHOWCASE" | "ENQUIRE">("SHOWCASE");
+  const [qrSvg, setQrSvg] = useState<string>("");
 
   const loadBranches = useCallback(async () => {
     setIsLoading(true);
@@ -105,6 +163,30 @@ export function BranchManagementCard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalMode]);
 
+  useEffect(() => {
+    if (!qrBranch) {
+      setQrSvg("");
+      return;
+    }
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const slugOrCode = qrBranch.slug || qrBranch.code.toLowerCase();
+    const url =
+      qrTarget === "ENQUIRE"
+        ? `${origin}/b/${encodeURIComponent(slugOrCode)}/enquire?source=qr_gate`
+        : `${origin}/b/${encodeURIComponent(slugOrCode)}?source=qr_poster`;
+    let active = true;
+    renderQrSvg(url, { width: 220 })
+      .then((svg) => {
+        if (active) setQrSvg(svg);
+      })
+      .catch(() => {
+        if (active) setQrSvg("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [qrBranch, qrTarget]);
+
   const openCreateModal = () => {
     setForm(EMPTY_FORM);
     setFormError(null);
@@ -114,14 +196,33 @@ export function BranchManagementCard() {
 
   const openEditModal = (branch: Branch) => {
     setEditingBranch(branch);
+    const fireProof = branch.safetyProofs?.FIRE_SAFETY;
     setForm({
       name: branch.name,
       code: branch.code,
+      slug: branch.slug || branch.code.toLowerCase(),
+      publicStatus: branch.publicStatus || "PUBLISHED",
+      reopeningDate: branch.reopeningDate || "",
+      selfAdmissionMode: branch.selfAdmissionMode || "ONLINE_PAYMENT",
+      availabilityDisplay: branch.availabilityDisplay || "BANDS",
+      pendingAdmissionHours: String(branch.pendingAdmissionHours ?? 24),
+      ownerPhoneVerified: Boolean(branch.ownerPhoneVerified),
+      mapPinConfirmed: Boolean(branch.mapPinConfirmed),
+      safetyAccuracyConfirmed: Boolean(branch.safetyAccuracyConfirmedAt),
+      fireCertNumber: fireProof?.certNumber || "",
+      fireCertExpiry: fireProof?.expiresAt || "",
+      publicBio: branch.publicBio || "",
       address: branch.address || "",
       phone: branch.phone || "",
+      mapUrl: branch.mapUrl || "",
       openingHours: branch.openingHours || "06:00 AM - 11:00 PM",
       receiptPrefix: branch.receiptPrefix || branch.code,
       gstin: branch.gstin || "",
+      refundPolicy: branch.refundPolicy || "",
+      amenities: branch.amenities || [],
+      safetyBadges: (branch.safetyBadges || []).filter((id) => id !== "SAFE_WALK"),
+      publicRulesText: (branch.publicRules || []).join("\n"),
+      photoUrlsText: (branch.photos || []).map((p) => p.url).join("\n"),
       gracePeriodDays: String(branch.gracePeriodDays ?? 3),
       expiringWindowDays: String(branch.expiringWindowDays ?? 7),
       seatHoldMinutes: String(branch.seatHoldMinutes ?? 10),
@@ -140,6 +241,10 @@ export function BranchManagementCard() {
       setFormError("Branch name and branch code are required.");
       return;
     }
+    if (form.safetyBadges.length > 0 && !form.safetyAccuracyConfirmed) {
+      setFormError("Please confirm the safety accuracy statement before saving safety claims.");
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -148,15 +253,60 @@ export function BranchManagementCard() {
         "x-tenant-id": currentTenantId,
         "x-user-role": currentRole,
       };
+      const parsedRules = form.publicRulesText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const parsedPhotos = form.photoUrlsText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 6)
+        .map((url) => ({ url }));
+
+      const nextProofs: Branch["safetyProofs"] = { ...(editingBranch?.safetyProofs || {}) };
+      for (const id of form.safetyBadges) {
+        const existing = nextProofs[id];
+        if (id === "FIRE_SAFETY" && form.fireCertNumber.trim()) {
+          nextProofs[id] = {
+            ...existing,
+            level: existing?.level || "CHECKED",
+            certNumber: form.fireCertNumber.trim(),
+            expiresAt: form.fireCertExpiry.trim() || undefined,
+          };
+        } else if (!existing) {
+          nextProofs[id] = { level: "OWNER_SAYS" };
+        }
+      }
+
       const payload = {
         ...(modalMode === "edit" && editingBranch ? { id: editingBranch.id } : {}),
         name,
         code,
+        slug: form.slug.trim() || code.toLowerCase(),
+        publicStatus: form.publicStatus,
+        reopeningDate: form.publicStatus === "PAUSED" ? form.reopeningDate.trim() || undefined : undefined,
+        selfAdmissionMode: form.selfAdmissionMode,
+        availabilityDisplay: form.availabilityDisplay,
+        pendingAdmissionHours: Number(form.pendingAdmissionHours || 24),
+        ownerPhoneVerified: form.ownerPhoneVerified,
+        mapPinConfirmed: form.mapPinConfirmed,
+        safetyAccuracyConfirmedAt: form.safetyAccuracyConfirmed
+          ? editingBranch?.safetyAccuracyConfirmedAt || new Date().toISOString()
+          : undefined,
+        safetyProofs: nextProofs,
+        publicBio: form.publicBio.trim(),
         address: form.address.trim(),
         phone: form.phone.trim(),
+        mapUrl: form.mapUrl.trim(),
         openingHours: form.openingHours.trim() || "06:00 AM - 11:00 PM",
         receiptPrefix: (form.receiptPrefix.trim() || code).toUpperCase(),
         gstin: form.gstin.trim(),
+        refundPolicy: form.refundPolicy.trim(),
+        amenities: form.amenities,
+        safetyBadges: form.safetyBadges,
+        publicRules: parsedRules,
+        photos: parsedPhotos,
         gracePeriodDays: Number(form.gracePeriodDays || 3),
         expiringWindowDays: Number(form.expiringWindowDays || 7),
         seatHoldMinutes: Number(form.seatHoldMinutes || 10),
@@ -375,7 +525,7 @@ export function BranchManagementCard() {
                   {canManageBranches && (
                     <>
                       <Link
-                        href={`/seats?branchId=${encodeURIComponent(branch.id)}&setup=1`}
+                        href={`/seats/builder?branchId=${encodeURIComponent(branch.id)}`}
                         className={buttonClasses({ variant: "secondary" })}
                       >
                         <Grid3X3 className="w-3.5 h-3.5 text-accent" />
@@ -385,6 +535,17 @@ export function BranchManagementCard() {
                       <Button variant="secondary" onClick={() => openEditModal(branch)}>
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Edit</span>
+                      </Button>
+
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setQrTarget("SHOWCASE");
+                          setQrBranch(branch);
+                        }}
+                      >
+                        <QrCode className="w-3.5 h-3.5 text-accent" />
+                        <span>Gate QR &amp; Page</span>
                       </Button>
 
                       {!branch.isDefault && (
@@ -407,46 +568,31 @@ export function BranchManagementCard() {
         </div>
       )}
 
-      {/* Create / Edit Branch Modal */}
-      {modalMode && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={modalMode === "create" ? "Add Branch" : "Edit Branch"}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay"
-        >
-          <div className="w-full max-w-lg max-h-[90dvh] bg-surface rounded-container border border-line elevation-2 flex flex-col overflow-hidden">
-            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3 shrink-0">
-              <h3 className="text-sheet-title font-semibold text-fg">
-                {modalMode === "create"
-                  ? "Add Reading Room Branch"
-                  : `Edit ${editingBranch?.name || "Branch"}`}
-              </h3>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => {
-                  setModalMode(null);
-                  setEditingBranch(null);
-                }}
-                className="min-w-11 min-h-11 flex items-center justify-center rounded-control text-fg-3 hover:bg-sunken hover:text-fg cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      {/* Create / Edit Branch Drawer */}
+      <Drawer
+        isOpen={Boolean(modalMode)}
+        onClose={() => {
+          setModalMode(null);
+          setEditingBranch(null);
+        }}
+        title={
+          modalMode === "create"
+            ? "Add Branch"
+            : `Edit ${editingBranch?.name || "Branch"}`
+        }
+        subtitle={
+          editingBranch?.code ? `Branch Code: ${editingBranch.code}` : undefined
+        }
+        width="max-w-[600px]"
+      >
+        <form onSubmit={handleSave} className="space-y-4 text-caption">
+          {formError && (
+            <div className="p-3 rounded-control bg-bad-tint border border-line text-bad font-medium">
+              {formError}
             </div>
+          )}
 
-            <form
-              onSubmit={handleSave}
-              className="flex-1 min-h-0 flex flex-col text-caption"
-            >
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {formError && (
-                <div className="p-3 rounded-control bg-bad-tint border border-line text-bad font-medium">
-                  {formError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-semibold text-fg-2 mb-1">
                     Branch Name *
@@ -601,30 +747,422 @@ export function BranchManagementCard() {
                   />
                 </div>
               </div>
+
+              {/* Public Branch Showcase & Safety Settings */}
+              <div className="pt-4 border-t border-line space-y-3.5">
+                <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                  Public Showcase &amp; Self-Admission (/b/...)
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Public URL Slug
+                    </label>
+                    <input
+                      type="text"
+                      value={form.slug}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+                        }))
+                      }
+                      placeholder="e.g. apx-01 or main-hall"
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface font-mono lowercase text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Page Visibility
+                    </label>
+                    <Dropdown
+                      triggerVariant="field"
+                      value={form.publicStatus}
+                      onChange={(v) =>
+                        setForm((p) => ({ ...p, publicStatus: v as PublicBranchStatus }))
+                      }
+                      options={PUBLIC_BRANCH_STATUS_OPTIONS}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Availability Display (C1)
+                    </label>
+                    <Dropdown
+                      triggerVariant="field"
+                      value={form.availabilityDisplay}
+                      onChange={(v) =>
+                        setForm((p) => ({
+                          ...p,
+                          availabilityDisplay: v as AvailabilityDisplayMode,
+                        }))
+                      }
+                      options={AVAILABILITY_DISPLAY_OPTIONS}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Pending Desk Hold Window (hrs)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={168}
+                      value={form.pendingAdmissionHours}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, pendingAdmissionHours: e.target.value }))
+                      }
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  {form.publicStatus === "PAUSED" && (
+                    <div className="sm:col-span-2">
+                      <label className="block font-semibold text-fg-2 mb-1">
+                        Expected Reopening Date (shown on paused banner)
+                      </label>
+                      <input
+                        type="date"
+                        value={form.reopeningDate}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, reopeningDate: e.target.value }))
+                        }
+                        className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface tabular-nums text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                      />
+                    </div>
+                  )}
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Self-Registration Mode
+                    </label>
+                    <Dropdown
+                      triggerVariant="field"
+                      value={form.selfAdmissionMode}
+                      onChange={(v) =>
+                        setForm((p) => ({ ...p, selfAdmissionMode: v as SelfAdmissionMode }))
+                      }
+                      options={SELF_ADMISSION_MODE_OPTIONS}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 p-3 rounded-control bg-sunken border border-line space-y-2">
+                    <p className="font-semibold text-fg-2">
+                      Verified Library Badge Checks (both required to show &ldquo;Verified&rdquo;)
+                    </p>
+                    <div className="flex flex-wrap gap-4">
+                      <label className="inline-flex items-center gap-2 cursor-pointer text-fg">
+                        <input
+                          type="checkbox"
+                          checked={form.ownerPhoneVerified}
+                          onChange={(e) =>
+                            setForm((p) => ({ ...p, ownerPhoneVerified: e.target.checked }))
+                          }
+                          className="w-4 h-4 accent-accent"
+                        />
+                        <span>Owner desk phone confirmed</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 cursor-pointer text-fg">
+                        <input
+                          type="checkbox"
+                          checked={form.mapPinConfirmed}
+                          onChange={(e) =>
+                            setForm((p) => ({ ...p, mapPinConfirmed: e.target.checked }))
+                          }
+                          className="w-4 h-4 accent-accent"
+                        />
+                        <span>Map pin confirmed within 100 m</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Google Maps Link
+                    </label>
+                    <input
+                      type="url"
+                      value={form.mapUrl}
+                      onChange={(e) => setForm((p) => ({ ...p, mapUrl: e.target.value }))}
+                      placeholder="https://maps.google.com/?q=..."
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Branch Intro / Bio
+                    </label>
+                    <input
+                      type="text"
+                      value={form.publicBio}
+                      onChange={(e) => setForm((p) => ({ ...p, publicBio: e.target.value }))}
+                      placeholder="Silent study hall near metro with dedicated AC cabins & lockers"
+                      className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-fg-2 mb-1.5">Facility Amenities</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BRANCH_AMENITIES.map((am) => {
+                      const active = form.amenities.includes(am.id);
+                      return (
+                        <button
+                          key={am.id}
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({
+                              ...p,
+                              amenities: active
+                                ? p.amenities.filter((x) => x !== am.id)
+                                : [...p.amenities, am.id],
+                            }))
+                          }
+                          className={`min-h-9 px-2.5 rounded-control border text-caption font-medium cursor-pointer ${
+                            active
+                              ? "bg-accent-soft border-accent/30 text-accent"
+                              : "bg-surface border-line text-fg-2"
+                          }`}
+                        >
+                          {am.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-fg-2 mb-1.5">
+                    Safety &amp; Parental Trust Signals (shown as &ldquo;Owner says&rdquo; unless backed by photo or StudySpace check)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BRANCH_SAFETY_BADGES.map((sb) => {
+                      const active = form.safetyBadges.includes(sb.id);
+                      return (
+                        <button
+                          key={sb.id}
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({
+                              ...p,
+                              safetyBadges: active
+                                ? p.safetyBadges.filter((x) => x !== sb.id)
+                                : [...p.safetyBadges, sb.id],
+                            }))
+                          }
+                          className={`min-h-9 px-2.5 rounded-control border text-caption font-medium cursor-pointer ${
+                            active
+                              ? "bg-ok-tint border-ok/30 text-ok"
+                              : "bg-surface border-line text-fg-2"
+                          }`}
+                        >
+                          {sb.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {form.safetyBadges.includes("FIRE_SAFETY") && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2.5">
+                      <input
+                        type="text"
+                        value={form.fireCertNumber}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, fireCertNumber: e.target.value }))
+                        }
+                        placeholder="Fire Safety Certificate No."
+                        className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-caption"
+                      />
+                      <input
+                        type="date"
+                        value={form.fireCertExpiry}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, fireCertExpiry: e.target.value }))
+                        }
+                        className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-caption"
+                      />
+                    </div>
+                  )}
+                  {form.safetyBadges.length > 0 && (
+                    <label className="mt-2.5 flex items-start gap-2 text-caption text-fg-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.safetyAccuracyConfirmed}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, safetyAccuracyConfirmed: e.target.checked }))
+                        }
+                        className="w-4 h-4 mt-0.5 accent-accent"
+                      />
+                      <span>
+                        I confirm these facility and safety statements are accurate at this branch today.
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      House Rules (one per line)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={form.publicRulesText}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, publicRulesText: e.target.value }))
+                      }
+                      placeholder={"Keep phone on silent\nCarry student ID card at entry"}
+                      className="w-full p-2.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-fg-2 mb-1">
+                      Refund &amp; Deposit Policy
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={form.refundPolicy}
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, refundPolicy: e.target.value }))
+                      }
+                      placeholder="Security deposit refunded in full upon key/locker return with 7-day exit notice."
+                      className="w-full p-2.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-fg-2 mb-1">
+                    Gallery Photo URLs (one per line, max 6)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.photoUrlsText}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, photoUrlsText: e.target.value }))
+                    }
+                    placeholder="https://example.com/study-hall.webp"
+                    className="w-full p-2.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg font-mono focus:outline-none focus:border-accent"
+                  />
+                </div>
               </div>
 
-              <div className="px-5 py-3.5 border-t border-line bg-surface flex items-center justify-end gap-2 shrink-0">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setModalMode(null);
-                    setEditingBranch(null);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSaving}>
-                  {isSaving
-                    ? "Saving..."
-                    : modalMode === "create"
-                    ? "Create Branch"
-                    : "Save Branch"}
-                </Button>
-              </div>
-            </form>
+          <div className="pt-4 border-t border-line flex items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setModalMode(null);
+                setEditingBranch(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving
+                ? "Saving..."
+                : modalMode === "create"
+                ? "Create Branch"
+                : "Save Branch"}
+            </Button>
           </div>
-        </div>
-      )}
+        </form>
+      </Drawer>
+
+      {/* Gate QR Poster & Public Link Drawer */}
+      <Drawer
+        isOpen={Boolean(qrBranch)}
+        onClose={() => setQrBranch(null)}
+        title="Gate QR & Public Page"
+        subtitle={qrBranch ? `${qrBranch.name} (${qrBranch.code})` : undefined}
+        width="max-w-[480px]"
+      >
+        {qrBranch && (
+          <div className="space-y-4 text-caption">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant={qrTarget === "SHOWCASE" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setQrTarget("SHOWCASE")}
+              >
+                Branch Showcase (/b)
+              </Button>
+              <Button
+                variant={qrTarget === "ENQUIRE" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setQrTarget("ENQUIRE")}
+              >
+                Quick Enquiry (/enquire)
+              </Button>
+            </div>
+
+            {(() => {
+              const origin = typeof window !== "undefined" ? window.location.origin : "";
+              const slugOrCode = qrBranch.slug || qrBranch.code.toLowerCase();
+              const path =
+                qrTarget === "ENQUIRE"
+                  ? `/b/${encodeURIComponent(slugOrCode)}/enquire?source=qr_gate`
+                  : `/b/${encodeURIComponent(slugOrCode)}?source=qr_poster`;
+              const fullUrl = `${origin}${path}`;
+              return (
+                <>
+                  <div className="p-5 rounded-container bg-sunken border border-line text-center space-y-3">
+                    {qrSvg && (
+                      <div
+                        className="inline-block p-3 bg-white rounded-control border border-line"
+                        dangerouslySetInnerHTML={{ __html: qrSvg }}
+                      />
+                    )}
+                    <div>
+                      <p className="text-sm font-semibold text-fg">{qrBranch.name}</p>
+                      <p className="text-fg-2">
+                        {qrTarget === "ENQUIRE"
+                          ? "Scan to send a quick seat enquiry or book a visit"
+                          : "Scan to view live shift seats, plans, rules & join online"}
+                      </p>
+                    </div>
+                    <p className="font-mono text-fg-3 break-all">{path}</p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(fullUrl);
+                        showToast("Public branch link copied.", "success");
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Link
+                    </Button>
+                    <Link
+                      href={path}
+                      target="_blank"
+                      className={buttonClasses({ variant: "secondary", size: "sm" })}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Preview Page
+                    </Link>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => window.print()}
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Print Poster
+                    </Button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

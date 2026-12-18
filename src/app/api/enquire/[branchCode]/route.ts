@@ -4,6 +4,10 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 import {
+  findBranchAndRedirectBySlugOrCode,
+  UNAVAILABLE_PUBLIC_PAGE_MESSAGE,
+} from "@/lib/domain/public-branch";
+import {
   allocateLeadCode,
   applyLeadCreationPlaybooks,
   createLeadEntityId,
@@ -21,24 +25,15 @@ export async function GET(
   const { branchCode } = await context.params;
   const code = decodeURIComponent(branchCode).trim().toUpperCase();
   const db = await getDatabase();
+  const branch = findBranchAndRedirectBySlugOrCode(db, code).branch;
+  const tenant = branch ? (db.tenants || []).find((t) => t.id === branch.tenantId) || null : null;
 
-  const branch =
-    (db.branches || []).find(
-      (b) => b.isActive !== false && (b.code.toUpperCase() === code || b.id.toUpperCase() === code)
-    ) ||
-    (db.branches || []).find(
-      (b) => b.isActive !== false && b.isDefault && b.receiptPrefix.toUpperCase() === code
-    ) ||
-    (db.branches || []).find((b) => b.isDefault && b.code.toUpperCase() === code);
-
-  if (!branch) {
+  if (!branch || (tenant && tenant.status === "SUSPENDED") || (branch.publicStatus || "PUBLISHED") === "DRAFT") {
     return NextResponse.json(
-      { success: false, error: "Study library branch not found." },
+      { success: false, error: UNAVAILABLE_PUBLIC_PAGE_MESSAGE },
       { status: 404 }
     );
   }
-
-  const tenant = (db.tenants || []).find((t) => t.id === branch.tenantId) || null;
   const config = resolveTenantLeadsConfig(tenant);
   const shifts = (db.shifts || [])
     .filter((s) => (!s.tenantId || s.tenantId === branch.tenantId) && (!s.branchId || s.branchId === branch.id))
@@ -122,7 +117,7 @@ export async function POST(
       request.headers.get("x-real-ip")?.trim() ||
       "public";
 
-    const ipRate = await checkDistributedRateLimit(`enquire:ip:${clientIp}`, 12, 15 * 60_000);
+    const ipRate = await checkDistributedRateLimit(`enquire:ip:${clientIp}`, 10, 60 * 60_000);
     if (!ipRate.allowed) {
       return NextResponse.json(
         {
@@ -130,6 +125,17 @@ export async function POST(
           error: `Too many requests. Please wait ${ipRate.retryAfterSeconds}s and try again.`,
         },
         { status: 429 }
+      );
+    }
+
+    const renderedAt = Number((body as { formRenderedAt?: unknown }).formRenderedAt);
+    if (Number.isFinite(renderedAt) && renderedAt > 0 && Date.now() - renderedAt < 1500) {
+      return NextResponse.json(
+        {
+          success: true,
+          message: "Thank you! Our desk team will contact you shortly.",
+        },
+        { status: 201 }
       );
     }
 
@@ -156,7 +162,7 @@ export async function POST(
       );
     }
 
-    const phoneRate = await checkDistributedRateLimit(`enquire:phone:${normPhone}`, 3, 60 * 60_000);
+    const phoneRate = await checkDistributedRateLimit(`enquire:phone:${normPhone}`, 3, 24 * 60 * 60_000);
     if (!phoneRate.allowed) {
       return NextResponse.json(
         {
@@ -168,23 +174,15 @@ export async function POST(
     }
 
     const db = await getDatabase();
-    const branch =
-      (db.branches || []).find(
-        (b) => b.isActive !== false && (b.code.toUpperCase() === code || b.id.toUpperCase() === code)
-      ) ||
-      (db.branches || []).find(
-        (b) => b.isActive !== false && b.isDefault && b.receiptPrefix.toUpperCase() === code
-      ) ||
-      (db.branches || []).find((b) => b.isDefault && b.code.toUpperCase() === code);
+    const branch = findBranchAndRedirectBySlugOrCode(db, code).branch;
+    const tenant = branch ? (db.tenants || []).find((t) => t.id === branch.tenantId) || null : null;
 
-    if (!branch) {
+    if (!branch || (tenant && tenant.status === "SUSPENDED") || (branch.publicStatus || "PUBLISHED") === "DRAFT") {
       return NextResponse.json(
-        { success: false, error: "Study library branch not found." },
+        { success: false, error: UNAVAILABLE_PUBLIC_PAGE_MESSAGE },
         { status: 404 }
       );
     }
-
-    const tenant = (db.tenants || []).find((t) => t.id === branch.tenantId) || null;
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 

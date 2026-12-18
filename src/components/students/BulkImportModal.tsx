@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Upload, FileSpreadsheet, AlertTriangle, CheckCircle2, X, Download } from "lucide-react";
 import { buttonClasses } from "@/components/ui/Button";
+import { Drawer } from "@/components/ui/Drawer";
 
 interface PreviewError {
   row: number;
@@ -144,39 +145,14 @@ export function BulkImportModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-navy/50 backdrop-blur-xs flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Bulk Student CSV Import"
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Bulk Student CSV Import"
+      subtitle="Validate rows before committing to the library register."
+      width="max-w-[560px]"
     >
-      <div className="w-full max-w-[560px] bg-surface text-fg rounded-container border border-line elevation-2 overflow-hidden">
-        <div className="px-5 py-4 border-b border-line flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-control bg-accent-soft text-accent flex items-center justify-center">
-              <FileSpreadsheet className="w-4 h-4" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-fg">
-                Bulk Student CSV Import
-              </h2>
-              <p className="text-caption text-fg-3">
-                Validate rows before committing to the library register.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" strokeWidth={1.75} />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4 text-sm max-h-[75dvh] overflow-y-auto">
+      <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className={buttonClasses({ variant: "secondary", size: "md" })}>
               <Upload className="w-4 h-4" strokeWidth={1.75} />
@@ -290,9 +266,8 @@ export function BulkImportModal({
               )}
             </div>
           )}
-        </div>
 
-        <div className="px-5 py-3.5 border-t border-line bg-surface flex items-center justify-end gap-2">
+        <div className="pt-4 border-t border-line flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -323,6 +298,6 @@ export function BulkImportModal({
           </button>
         </div>
       </div>
-    </div>
+    </Drawer>
   );
 }

@@ -120,6 +120,64 @@ export async function POST(request: Request) {
     const gracePeriodDays = studentBranch?.gracePeriodDays ?? 3;
 
     const rawStatus = String(m.status);
+
+    // C6: Auto-expire unpaid/unapproved PENDING self-admissions past pendingExpiresAt
+    if (rawStatus === "PENDING" && student.pendingExpiresAt) {
+      const expMs = Date.parse(student.pendingExpiresAt);
+      if (!Number.isNaN(expMs) && expMs <= Date.now()) {
+        m.status = "EXITED";
+        student.status = "EXITED";
+        transitioned++;
+        if (m.seatId) {
+          const seat = (db.seats ?? []).find(
+            (s) => s.id === m.seatId && s.tenantId === student.tenantId
+          );
+          if (seat && seat.status !== "BLOCKED") {
+            seat.status = "AVAILABLE";
+            seat.currentStudentId = undefined;
+            seatsReleased++;
+          }
+        }
+        for (const ord of db.paymentOrders ?? []) {
+          if (
+            ord.studentId === student.id &&
+            ord.tenantId === student.tenantId &&
+            (ord.status === "CREATED" || ord.status === "PENDING")
+          ) {
+            ord.status = "FAILED";
+            ord.updatedAt = new Date().toISOString();
+          }
+        }
+        await dispatchStudentNotification({
+          db,
+          tenantId: student.tenantId || "tenant-apex",
+          student,
+          event: "PENDING_ADMISSION_EXPIRED",
+          template: "PENDING_EXPIRED",
+          title: "Pending admission hold expired",
+          fields: {
+            body: `Your temporary seat hold for ${m.seatCode || "desk"} expired after the confirmation window. Contact the library desk to pick a seat again.`,
+          },
+          isServiceEvent: true,
+        });
+        newLogs.push({
+          id: `aud-cron-pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          tenantId: student.tenantId || "tenant-apex",
+          actorId: "system-lifecycle-cron",
+          actorName: "Lifecycle Scheduler",
+          actorRole: "PLATFORM_ADMIN",
+          action: "SETTINGS_UPDATE",
+          entityType: "STUDENT",
+          entityId: student.id,
+          details: `Released expired pending self-admission for ${student.fullName} (${student.studentCode}) on seat ${m.seatCode || "FLEX"}`,
+          beforeState: { status: "PENDING" },
+          afterState: { status: "EXITED", releasedSeat: Boolean(m.seatId) },
+          timestamp: new Date().toISOString(),
+        });
+        continue;
+      }
+    }
+
     const evaluation = evaluateMembershipLifecycle({
       endDate: m.endDate,
       referenceDate,

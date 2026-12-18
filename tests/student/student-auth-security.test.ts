@@ -223,7 +223,7 @@ describe("Student App Security, Check-in, Payments, Notifications & DPDP Accepta
       new Request(`http://localhost:3000/api/join/${branch.code}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName: "Handoff Student", phone: "9812345678", privacyAccepted: true }),
+        body: JSON.stringify({ fullName: "Handoff Student", phone: "9812399988", privacyAccepted: true }),
       }),
       { params: Promise.resolve({ branchCode: branch.code }) }
     );

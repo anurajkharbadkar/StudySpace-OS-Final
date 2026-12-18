@@ -149,6 +149,30 @@ export async function settlePaymentOrderInDb(params: {
         student.activeMembership.status = "ACTIVE";
         student.status = "ACTIVE";
       }
+      if (order.kind === "ADMISSION" && student.activeMembership.seatId) {
+        const sIdx = (db.seats || []).findIndex((st) => st.id === student.activeMembership!.seatId);
+        if (sIdx !== -1) {
+          db.seats[sIdx] = {
+            ...db.seats[sIdx],
+            status: "OCCUPIED",
+            currentStudentId: student.id,
+            currentStudentName: student.fullName,
+            currentStudentPhone: student.phone,
+            currentShiftId: student.activeMembership.shiftId,
+            expiryDate: student.activeMembership.endDate,
+          };
+        }
+        setTenantExtensionMeta(db, tenantId, (prev) => ({
+          ...prev,
+          seatHolds: (prev.seatHolds || []).filter(
+            (h) =>
+              !(
+                h.seatId === student.activeMembership!.seatId &&
+                h.shiftId === student.activeMembership!.shiftId
+              )
+          ),
+        }));
+      }
     }
   }
 

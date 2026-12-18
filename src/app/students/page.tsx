@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   UserPlus,
   Phone,
-  Mail,
   Download,
   MessageCircle,
   AlertTriangle,
@@ -17,6 +16,8 @@ import {
   Armchair,
   Pause,
   Inbox,
+  Megaphone,
+  ClipboardCheck,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
@@ -25,19 +26,15 @@ import {
 } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
-import { Drawer } from "@/components/ui/Drawer";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
-import { buttonClasses } from "@/components/ui/Button";
-import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
-import { StudentRequestsQueue } from "@/components/students/StudentRequestsQueue";
-import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
-import { Student, AttendanceRecord } from "@/types";
+import { Student } from "@/types";
 import {
   formatRelativeMembershipEnd,
   getTodayIstDateString,
@@ -52,10 +49,6 @@ export default function StudentsDirectoryPage() {
   const router = useRouter();
   const {
     students,
-    recordPayment,
-    refundDeposit,
-    payments,
-    attendance,
     currentTenantId,
     tenantMeta,
     sessionUser,
@@ -69,23 +62,17 @@ export default function StudentsDirectoryPage() {
   } = useStudySpace();
 
   const canCollectPayments = hasUserPermission("PAYMENT_COLLECT");
-  const canIssueRefunds = hasUserPermission("REFUND_ISSUE");
-  const canUnmaskPii = hasUserPermission("STUDENT_PII_UNMASK");
   const canTransferSeat = hasUserPermission("SEAT_ALLOCATE");
 
   const [showBulkImport, setShowBulkImport] = useState(false);
-  const [showRequestsDrawer, setShowRequestsDrawer] = useState(false);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const canViewAppRequests = hasUserPermission("STUDENT_APP_VIEW");
-  const canDecideAppRequests = hasUserPermission("STUDENT_REQUEST_DECIDE");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
-    "ALL" | "NEEDS_ACTION" | "ACTIVE" | "ENDED"
+    "ALL" | "NEEDS_ACTION" | "PENDING" | "ACTIVE" | "ENDED"
   >("ALL");
-  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [mobileActionStudent, setMobileActionStudent] = useState<Student | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "memberships" | "payments" | "attendance">("overview");
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [todayIso, setTodayIso] = useState("");
 
@@ -94,12 +81,6 @@ export default function StudentsDirectoryPage() {
     Promise.resolve().then(() => {
       if (active) {
         setTodayIso(getTodayIstDateString());
-        if (typeof window !== "undefined") {
-          const sp = new URLSearchParams(window.location.search);
-          if (sp.get("requests") === "1") {
-            setShowRequestsDrawer(true);
-          }
-        }
       }
     });
     return () => {
@@ -123,7 +104,7 @@ export default function StudentsDirectoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [canViewAppRequests, showRequestsDrawer]);
+  }, [canViewAppRequests]);
 
   const handleResumeMembership = async (student: Student) => {
     try {
@@ -174,18 +155,6 @@ export default function StudentsDirectoryPage() {
     }
   };
 
-  // Payment modal in drawer
-  const [showPaymentInput, setShowPaymentInput] = useState(false);
-  const [paymentAmount, setPaymentAmount] = useState<number>(0);
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI">("UPI");
-
-  // Deposit refund + Owner PIN step-up state
-  const [showRefundInput, setShowRefundInput] = useState(false);
-  const [refundMethod, setRefundMethod] = useState<"CASH" | "UPI">("CASH");
-  const [refundReason, setRefundReason] = useState("Security Deposit Refund & Seat Vacate");
-  const [isRefunding, setIsRefunding] = useState(false);
-  const [showOwnerPinModal, setShowOwnerPinModal] = useState(false);
-
   const {
     sortKey,
     defaultKey,
@@ -213,7 +182,7 @@ export default function StudentsDirectoryPage() {
       s.activeMembership?.balanceDuePaise ??
       rupeesToPaise(s.activeMembership?.balanceDue || 0);
     const needsAction =
-      s.status === "EXPIRING" || s.status === "OVERDUE" || balPaise > 0;
+      s.status === "PENDING" || s.status === "EXPIRING" || s.status === "OVERDUE" || balPaise > 0;
     const isEnded =
       s.status === "EXITED" ||
       s.status === "INACTIVE" ||
@@ -223,6 +192,8 @@ export default function StudentsDirectoryPage() {
     const matchesStatus =
       statusFilter === "ALL"
         ? true
+        : statusFilter === "PENDING"
+        ? s.status === "PENDING"
         : statusFilter === "NEEDS_ACTION"
         ? needsAction
         : statusFilter === "ACTIVE"
@@ -256,53 +227,22 @@ export default function StudentsDirectoryPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  const handleRecordPayment = async () => {
-    if (!selectedStudent || paymentAmount <= 0) return;
-    const res = await recordPayment(selectedStudent.id, paymentAmount, paymentMethod);
-    if (res.success) {
-      showToast(`Recorded payment of ${formatPaise(rupeesToPaise(paymentAmount))} for ${selectedStudent.fullName}`, "success");
-      setShowPaymentInput(false);
-      // Refresh local selected student
-      const updated = students.find((s) => s.id === selectedStudent.id);
-      if (updated) setSelectedStudent(updated);
-    } else if (res.message) {
-      showToast(res.message, "error");
-    }
-  };
-
-  const executeDepositRefund = async (ownerOverrideToken?: string) => {
-    if (!selectedStudent) return;
-    setIsRefunding(true);
-    try {
-      const res = await refundDeposit(selectedStudent.id, {
-        method: refundMethod,
-        reason: refundReason.trim() || "Security Deposit Refund & Seat Vacate",
-        vacateSeat: true,
-        ownerOverrideToken,
-      });
-      if (!res.success) {
-        if (res.requiresOwnerPin) {
-          setShowOwnerPinModal(true);
-          return;
-        }
-        showToast(res.message || "Unable to process deposit refund.", "error");
-        return;
-      }
-      showToast(
-        res.message || `Refunded deposit for ${selectedStudent.fullName}.`,
-        "success"
-      );
-      setShowRefundInput(false);
-      setSelectedStudent(null);
-    } finally {
-      setIsRefunding(false);
-    }
-  };
-
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
   const canExportCsv = hasUserPermission("CSV_EXPORT");
+  const pendingAdmissionsCount = students.filter((s) => s.status === "PENDING").length;
 
   const mobileMenuItems: TopbarMenuItem[] = [];
+  if (canAdmit) {
+    mobileMenuItems.push({
+      id: "pending-admissions",
+      label:
+        pendingAdmissionsCount > 0
+          ? `Admissions Queue (${pendingAdmissionsCount})`
+          : "Admissions Queue",
+      icon: ClipboardCheck,
+      onClick: () => router.push("/admissions"),
+    });
+  }
   if (canViewAppRequests) {
     mobileMenuItems.push({
       id: "student-requests",
@@ -311,7 +251,13 @@ export default function StudentsDirectoryPage() {
           ? `Student Requests (${pendingRequestsCount})`
           : "Student Requests",
       icon: Inbox,
-      onClick: () => setShowRequestsDrawer(true),
+      onClick: () => router.push("/requests"),
+    });
+    mobileMenuItems.push({
+      id: "notices",
+      label: "Notices & Broadcasts",
+      icon: Megaphone,
+      onClick: () => router.push("/notices"),
     });
   }
   if (canExportCsv && canAdmit) {
@@ -339,23 +285,50 @@ export default function StudentsDirectoryPage() {
         ? {
             label: "Admit",
             href: "/admissions/new",
-            hidden:
-              showBulkImport ||
-              Boolean(selectedStudent) ||
-              Boolean(mobileActionStudent),
+            hidden: showBulkImport || Boolean(mobileActionStudent),
           }
         : null,
     },
     [
       canAdmit,
+      canViewAppRequests,
       canExportCsv,
+      pendingAdmissionsCount,
+      pendingRequestsCount,
       showBulkImport,
-      Boolean(selectedStudent),
       Boolean(mobileActionStudent),
     ]
   );
 
   const desktopOverflowItems: PageHeaderOverflowItem[] = [];
+  if (canAdmit) {
+    desktopOverflowItems.push({
+      id: "pending-admissions",
+      label:
+        pendingAdmissionsCount > 0
+          ? `Pending Admissions (${pendingAdmissionsCount})`
+          : "Pending Admissions Queue",
+      icon: ClipboardCheck,
+      onClick: () => router.push("/admissions"),
+    });
+  }
+  if (canViewAppRequests) {
+    desktopOverflowItems.push({
+      id: "student-requests",
+      label:
+        pendingRequestsCount > 0
+          ? `Student Requests (${pendingRequestsCount})`
+          : "Student Requests",
+      icon: Inbox,
+      onClick: () => router.push("/requests"),
+    });
+    desktopOverflowItems.push({
+      id: "notices",
+      label: "Notices & Broadcasts",
+      icon: Megaphone,
+      onClick: () => router.push("/notices"),
+    });
+  }
   if (canExportCsv && canAdmit) {
     desktopOverflowItems.push({
       id: "import-csv",
@@ -382,17 +355,14 @@ export default function StudentsDirectoryPage() {
         overflowItems={desktopOverflowItems}
         actions={
           <div className="flex items-center gap-2">
-            {canViewAppRequests && (
-              <button
-                type="button"
-                onClick={() => setShowRequestsDrawer(true)}
+            {canViewAppRequests && pendingRequestsCount > 0 && (
+              <Link
+                href="/requests"
                 className={buttonClasses({ variant: "secondary" })}
               >
                 <Inbox className="w-3.5 h-3.5" />
-                <span>
-                  Requests{pendingRequestsCount > 0 ? ` (${pendingRequestsCount})` : ""}
-                </span>
-              </button>
+                <span>Requests ({pendingRequestsCount})</span>
+              </Link>
             )}
             {canAdmit && (
               <Link
@@ -406,6 +376,21 @@ export default function StudentsDirectoryPage() {
           </div>
         }
       />
+
+      {pendingAdmissionsCount > 0 && canAdmit && (
+        <div className="px-3.5 py-2.5 rounded-control bg-warn-tint border border-line flex flex-wrap items-center justify-between gap-2 text-caption">
+          <span className="font-medium text-fg">
+            <strong className="tabular-nums">{pendingAdmissionsCount}</strong> self-admission{" "}
+            {pendingAdmissionsCount === 1 ? "request awaits" : "requests await"} desk approval or payment check.
+          </span>
+          <Link
+            href="/admissions"
+            className="font-semibold text-accent hover:underline"
+          >
+            Review in Admissions
+          </Link>
+        </div>
+      )}
 
       {/* Hydration Error Banner */}
       {hydrationError && (
@@ -434,11 +419,12 @@ export default function StudentsDirectoryPage() {
           (s) => s.status === "ACTIVE" || s.status === "EXPIRING"
         ).length;
         const expiringCount = students.filter((s) => s.status === "EXPIRING").length;
+        const pendingCount = students.filter((s) => s.status === "PENDING").length;
         const needsActionCount = students.filter((s) => {
           const bal =
             s.activeMembership?.balanceDuePaise ??
             rupeesToPaise(s.activeMembership?.balanceDue || 0);
-          return s.status === "EXPIRING" || s.status === "OVERDUE" || bal > 0;
+          return s.status === "PENDING" || s.status === "EXPIRING" || s.status === "OVERDUE" || bal > 0;
         }).length;
         const activeClearCount = students.filter((s) => {
           const bal =
@@ -509,11 +495,24 @@ export default function StudentsDirectoryPage() {
               searchPlaceholder="Search name, mobile, ID, seat..."
               filterAriaLabel="Filter members"
               filterValue={statusFilter}
-              onFilterChange={(next) =>
-                setStatusFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
-              }
+              onFilterChange={(next) => {
+                const typedNext = next as "ALL" | "NEEDS_ACTION" | "PENDING" | "ACTIVE" | "ENDED";
+                setStatusFilter((prev) =>
+                  typedNext === "ALL" ? "ALL" : prev === typedNext ? "ALL" : typedNext
+                );
+              }}
               chips={[
                 { value: "ALL", label: "All", count: students.length },
+                ...(pendingCount > 0
+                  ? [
+                      {
+                        value: "PENDING",
+                        label: "Pending",
+                        count: pendingCount,
+                        dotTone: "amber" as const,
+                      },
+                    ]
+                  : []),
                 {
                   value: "NEEDS_ACTION",
                   label: "Needs action",
@@ -787,8 +786,7 @@ export default function StudentsDirectoryPage() {
                           showChevron
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedStudent(student);
-                            setActiveTab("memberships");
+                            router.push(`/students/${encodeURIComponent(student.id)}`);
                           }}
                         />
                       </td>
@@ -991,483 +989,6 @@ export default function StudentsDirectoryPage() {
         );
       })()}
 
-      {/* Student 360° Profile Drawer */}
-      <Drawer
-        isOpen={!!selectedStudent}
-        onClose={() => {
-          setSelectedStudent(null);
-          setShowPaymentInput(false);
-        }}
-        title={selectedStudent?.fullName || "Student Profile"}
-        subtitle={`${selectedStudent?.studentCode} — Enrolled ${selectedStudent?.joinDate}`}
-        width="max-w-[560px]"
-        mobileMode="fullscreen"
-      >
-        {selectedStudent && (
-          <div className="space-y-6">
-            {/* Header block with neutral avatar & quick facts */}
-            <div className="p-4 rounded-container bg-sunken/70 border border-line">
-              <div className="flex items-start gap-3.5">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0">
-                  {selectedStudent.fullName.slice(0, 2).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base sm:text-lg font-semibold text-fg truncate">
-                      {selectedStudent.fullName}
-                    </h3>
-                    <Badge variant={selectedStudent.status === "ACTIVE" ? "active" : "expiring"}>
-                      {selectedStudent.status}
-                    </Badge>
-                  </div>
-                  <div className="text-caption text-fg-3 flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
-                    <span className="inline-flex items-center gap-1 tabular-nums whitespace-nowrap">
-                      <Phone className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                      {selectedStudent.phone}
-                    </span>
-                    <span className="inline-flex items-center gap-1 min-w-0 break-all">
-                      <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                      <span>{selectedStudent.email}</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick stats strip */}
-              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-line text-center">
-                <div>
-                  <span className="text-fg-3 block text-caption">Seat</span>
-                  <span className="font-semibold text-sm text-fg font-mono">
-                    {selectedStudent.activeMembership?.seatCode || "FLEX"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-fg-3 block text-caption">Shift</span>
-                  <span className="font-semibold text-sm text-fg">
-                    {selectedStudent.activeMembership?.shiftName || "Morning"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-fg-3 block text-caption">Balance Due</span>
-                  <span
-                    className={`font-semibold text-sm tabular-nums ${
-                      (selectedStudent.activeMembership?.balanceDue || 0) > 0
-                        ? "text-bad"
-                        : "text-ok"
-                    }`}
-                  >
-                    {selectedStudent.activeMembership?.balanceDuePaise !== undefined
-                      ? formatPaise(selectedStudent.activeMembership.balanceDuePaise)
-                      : formatPaise(rupeesToPaise(selectedStudent.activeMembership?.balanceDue || 0))}
-                  </span>
-                </div>
-              </div>
-
-              {/* 360 Quick Actions */}
-              <div className="mt-3 pt-3 border-t border-line flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSendWhatsAppReminder(selectedStudent)}
-                  className={buttonClasses({ variant: "secondary", size: "sm" })}
-                >
-                  <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
-                  <span>Send Reminder</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Tab Navigation */}
-            <div className="flex items-center gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-line">
-              {(
-                [
-                  { id: "overview", label: "Overview" },
-                  { id: "memberships", label: "Memberships" },
-                  { id: "payments", label: "Ledger & Dues" },
-                  { id: "attendance", label: "Attendance" },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`min-h-11 py-2 text-sm font-semibold border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    activeTab === tab.id
-                      ? "border-accent text-fg"
-                      : "border-transparent text-fg-3 hover:text-fg"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Tab 1: Overview */}
-            {activeTab === "overview" && (
-              <div className="space-y-4 text-sm">
-                <div className="p-4 rounded-container border border-line space-y-2.5">
-                  <h4 className="font-semibold text-fg text-sm">KYC &amp; Contact Verification</h4>
-                  <div className="flex justify-between py-1.5 border-b border-line">
-                    <span className="text-fg-3 text-secondary">Document Type</span>
-                    <span className="font-medium text-fg text-secondary">
-                      {selectedStudent.kycDocType || "Aadhaar Card"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-line">
-                    <span className="text-fg-3 text-secondary">Emergency Contact</span>
-                    <span className="font-medium text-fg text-secondary tabular-nums">
-                      {canUnmaskPii
-                        ? selectedStudent.emergencyContact || "+91 98111 22334 (Guardian)"
-                        : "****** (Requires PII Unmask)"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-fg-3 text-secondary">Member Since</span>
-                    <span className="tabular-nums text-fg text-secondary">{selectedStudent.joinDate}</span>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-container border border-line space-y-2">
-                  <h4 className="font-semibold text-fg text-sm">Staff Operational Notes</h4>
-                  <p className="text-secondary text-fg-2 bg-sunken p-3 rounded-control">
-                    {selectedStudent.notes || "Quiet regular member. Prepares for competitive exams."}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Tab 2: Memberships */}
-            {activeTab === "memberships" && (
-              <div className="space-y-4 text-sm">
-                {selectedStudent.activeMembership ? (
-                  <div className="p-4 rounded-container bg-ok-tint border border-line space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-fg text-sm">Active Plan</span>
-                      <Badge variant="active">Active</Badge>
-                    </div>
-                    <div className="flex justify-between text-secondary">
-                      <span className="text-fg-2">Plan</span>
-                      <span className="font-semibold text-fg">
-                        {selectedStudent.activeMembership.planName}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-secondary">
-                      <span className="text-fg-2">Period</span>
-                      <span className="tabular-nums text-fg">
-                        {selectedStudent.activeMembership.startDate} to{" "}
-                        {selectedStudent.activeMembership.endDate}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-secondary">
-                      <span className="text-fg-2">Fee Charged</span>
-                      <span className="tabular-nums font-semibold text-fg">
-                        {selectedStudent.activeMembership.feePaise !== undefined
-                          ? formatPaise(selectedStudent.activeMembership.feePaise)
-                          : formatPaise(rupeesToPaise(selectedStudent.activeMembership.fee))}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-secondary text-fg-3">No active membership period.</p>
-                )}
-
-                <div>
-                  <h4 className="font-semibold text-fg text-sm mb-2">Past Membership Periods</h4>
-                  <div className="border border-line rounded-container overflow-hidden divide-y divide-line">
-                    <div className="p-3 bg-sunken text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 flex justify-between">
-                      <span>Plan &amp; Period</span>
-                      <span>Status</span>
-                    </div>
-                    {(selectedStudent.pastMemberships || [
-                      {
-                        id: "p-0",
-                        planName: "Monthly Pass (Morning)",
-                        period: "21 Aug – 20 Sep 2026",
-                        status: "COMPLETED",
-                      },
-                    ]).map((pm, idx) => (
-                      <div key={idx} className="p-3 flex justify-between items-center text-secondary">
-                        <div>
-                          <p className="font-medium text-fg">{pm.planName}</p>
-                          <p className="text-caption text-fg-3 tabular-nums">{pm.period}</p>
-                        </div>
-                        <Badge variant="neutral">Completed</Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Tab 3: Payments & Ledger */}
-            {activeTab === "payments" && (
-              <div className="space-y-4 text-sm">
-                <div className="p-4 rounded-container bg-sunken border border-line flex justify-between items-center gap-3">
-                  <div>
-                    <span className="text-fg-3 text-overline uppercase font-semibold tracking-[0.06em]">
-                      Current Outstanding Balance
-                    </span>
-                    <p
-                      className={`text-xl font-semibold tabular-nums mt-0.5 ${
-                        (selectedStudent.activeMembership?.balanceDue || 0) > 0
-                          ? "text-bad"
-                          : "text-ok"
-                      }`}
-                    >
-                      {selectedStudent.activeMembership?.balanceDuePaise !== undefined
-                        ? formatPaise(selectedStudent.activeMembership.balanceDuePaise)
-                        : formatPaise(rupeesToPaise(selectedStudent.activeMembership?.balanceDue || 0))}
-                    </p>
-                  </div>
-                  {canCollectPayments &&
-                    (selectedStudent.activeMembership?.balanceDue || 0) > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentAmount(selectedStudent.activeMembership?.balanceDue || 0);
-                          setShowPaymentInput(true);
-                        }}
-                        className={buttonClasses({ variant: "primary", size: "md" })}
-                      >
-                        Clear Dues
-                      </button>
-                    )}
-                </div>
-
-                {canCollectPayments && showPaymentInput && (
-                  <div className="p-4 rounded-container border border-accent bg-accent-soft space-y-3">
-                    <h4 className="font-semibold text-fg">Record Dues Payment</h4>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={paymentAmount}
-                        onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                        placeholder="Amount to collect..."
-                        className="flex-1 min-h-11 lg:min-h-10 px-3 py-2 bg-surface text-fg rounded-control border border-line-strong text-base lg:text-sm font-semibold tabular-nums focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
-                      />
-                      <SelectDropdown
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI")}
-                        aria-label="Payment method"
-                      >
-                        <option value="UPI">UPI</option>
-                        <option value="CASH">Cash</option>
-                      </SelectDropdown>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={handleRecordPayment}
-                        className={buttonClasses({
-                          variant: "primary",
-                          size: "md",
-                          className: "flex-1",
-                        })}
-                      >
-                        Commit &amp; Issue Receipt
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowPaymentInput(false)}
-                        className={buttonClasses({ variant: "secondary", size: "md" })}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {canIssueRefunds &&
-                  (selectedStudent.depositPaise ?? rupeesToPaise(selectedStudent.deposit || 0)) > 0 && (
-                    <div className="p-4 rounded-container border border-bad/25 bg-bad-tint space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span className="text-bad text-overline uppercase font-semibold tracking-[0.06em]">
-                            Refundable Security Deposit
-                          </span>
-                          <p className="text-base font-semibold tabular-nums text-fg">
-                            {formatPaise(
-                              selectedStudent.depositPaise ??
-                                rupeesToPaise(selectedStudent.deposit || 0)
-                            )}
-                          </p>
-                        </div>
-                        {!showRefundInput && (
-                          <button
-                            type="button"
-                            onClick={() => setShowRefundInput(true)}
-                            className={buttonClasses({ variant: "danger-outline", size: "md" })}
-                          >
-                            Refund Deposit &amp; Vacate
-                          </button>
-                        )}
-                      </div>
-
-                      {showRefundInput && (
-                        <div className="space-y-2.5 pt-2 border-t border-line">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <SelectDropdown
-                              fullWidth
-                              aria-label="Refund method"
-                              value={refundMethod}
-                              onChange={(e) =>
-                                setRefundMethod(e.target.value as "CASH" | "UPI")
-                              }
-                            >
-                              <option value="CASH">Cash Payout</option>
-                              <option value="UPI">UPI Refund</option>
-                            </SelectDropdown>
-                            <input
-                              type="text"
-                              value={refundReason}
-                              onChange={(e) => setRefundReason(e.target.value)}
-                              placeholder="Reason for deposit refund..."
-                              className="min-h-11 lg:min-h-10 px-3 py-2 bg-surface text-fg rounded-control border border-line-strong text-base lg:text-sm focus:outline-none focus:border-accent"
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isRefunding}
-                              onClick={() => void executeDepositRefund()}
-                              className={buttonClasses({
-                                variant: "danger",
-                                size: "md",
-                                className: "flex-1",
-                              })}
-                            >
-                              {isRefunding
-                                ? "Processing..."
-                                : "Confirm Refund & Release Seat"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShowRefundInput(false)}
-                              className={buttonClasses({ variant: "secondary", size: "md" })}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                <div>
-                  <h4 className="font-semibold text-fg text-sm mb-2">Transaction History</h4>
-                  {(() => {
-                    const studentPayments = payments.filter((p) => p.studentId === selectedStudent.id);
-                    if (studentPayments.length === 0) {
-                      return (
-                        <div className="p-4 text-center rounded-container bg-sunken border border-line text-secondary text-fg-3">
-                          No payment transactions recorded for this student.
-                        </div>
-                      );
-                    }
-                    return (
-                      <div className="border border-line rounded-container overflow-hidden divide-y divide-line">
-                        {studentPayments.map((p) => (
-                          <div key={p.id} className="p-3 flex justify-between items-center text-secondary">
-                            <div>
-                              <p className="font-semibold text-fg tabular-nums">
-                                {formatPaise(p.amountPaise ?? rupeesToPaise(p.amount))} ({p.method})
-                              </p>
-                              <p className="text-caption text-fg-3">
-                                <span className="font-mono">{p.receiptNo}</span>
-                              </p>
-                            </div>
-                            <Badge variant="neutral">
-                              {p.method === "CASH" ? "Cash Receipt" : "UPI Verified"}
-                            </Badge>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-            )}
-
-            {/* Tab 4: Attendance History */}
-            {activeTab === "attendance" && (() => {
-              const studentAttendance = attendance.filter(
-                (a: AttendanceRecord) => a.studentId === selectedStudent.id
-              );
-              const totalCheckIns = studentAttendance.filter((a: AttendanceRecord) => a.type === "CHECK_IN").length;
-
-              return (
-                <div className="space-y-4">
-                  <div className="p-4 rounded-container bg-sunken border border-line">
-                    <div className="flex justify-between items-center mb-3">
-                      <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
-                        Attendance Logs
-                      </h4>
-                      <Badge variant="neutral">
-                        {totalCheckIns} Check-in{totalCheckIns === 1 ? "" : "s"}
-                      </Badge>
-                    </div>
-
-                    {studentAttendance.length === 0 ? (
-                      <div className="p-6 text-center text-secondary text-fg-3 bg-surface rounded-control border border-line">
-                        No attendance records logged for this student.
-                      </div>
-                    ) : (
-                      <div className="border border-line rounded-container overflow-hidden divide-y divide-line bg-surface max-h-60 overflow-y-auto">
-                        {studentAttendance.map((rec: AttendanceRecord) => (
-                          <div key={rec.id} className="p-3 flex justify-between items-center text-secondary">
-                            <div className="flex items-center gap-2">
-                              <span
-                                aria-hidden="true"
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  rec.type === "CHECK_IN" ? "bg-ok-dot" : "bg-neutral-dot"
-                                }`}
-                              />
-                              <div>
-                                <p className="font-semibold text-fg">
-                                  {rec.type === "CHECK_IN" ? "Checked In" : "Checked Out"}{" "}
-                                  <span className="font-mono">{rec.seatCode}</span>
-                                </p>
-                                <p className="text-caption text-fg-3 tabular-nums">
-                                  {rec.date}, {rec.timestamp} — {rec.shiftName}
-                                </p>
-                              </div>
-                            </div>
-                            <Badge variant={rec.type === "CHECK_IN" ? "active" : "neutral"}>
-                              {rec.type === "CHECK_IN" ? "Checked in" : "Checked out"}
-                            </Badge>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="flex justify-between items-center text-caption text-fg-3 mt-3 pt-2 border-t border-line">
-                      <span className="font-semibold text-fg tabular-nums">
-                        {totalCheckIns} Session{totalCheckIns === 1 ? "" : "s"} Recorded
-                      </span>
-                      <span className="font-medium text-accent">
-                        Verified Member
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        )}
-      </Drawer>
-
-      <Drawer
-        isOpen={showRequestsDrawer}
-        onClose={() => setShowRequestsDrawer(false)}
-        title="Student App Requests"
-        subtitle="Approve or reply to pause, seat, shift, and facility requests."
-      >
-        <StudentRequestsQueue
-          canDecide={canDecideAppRequests}
-          showToast={showToast}
-          onUpdated={() => void retryHydration()}
-        />
-      </Drawer>
 
       <BulkImportModal
         isOpen={showBulkImport}
@@ -1480,23 +1001,6 @@ export default function StudentsDirectoryPage() {
         }}
       />
 
-      <OwnerPinPromptModal
-        isOpen={showOwnerPinModal}
-        tenantId={currentTenantId}
-        userRole={currentRole}
-        scope="REFUND_OVERRIDE"
-        title="Authorize Deposit Refund"
-        description={
-          selectedStudent
-            ? `Deposit refund & seat release for ${selectedStudent.fullName} requires Owner Security PIN verification.`
-            : "This refund requires Owner Security PIN verification."
-        }
-        onClose={() => setShowOwnerPinModal(false)}
-        onApproved={(token: string) => {
-          setShowOwnerPinModal(false);
-          void executeDepositRefund(token);
-        }}
-      />
     </div>
   );
 }

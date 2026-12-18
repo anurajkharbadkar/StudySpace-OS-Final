@@ -37,7 +37,7 @@ export interface DropdownProps<T extends string = string> {
   menuPlacement?: "bottom" | "top";
   menuWidthClassName?: string;
   triggerVariant?: "tab" | "field" | "ghost" | "dark";
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   surface?: "light" | "dark";
   fullWidth?: boolean;
   disabled?: boolean;
@@ -121,7 +121,9 @@ export function Dropdown<T extends string = string>({
   const displayLabel = triggerLabel ?? selected?.label ?? "";
 
   const isSmall = size === "sm";
+  const isLarge = size === "lg";
   const iconSizeClass = isSmall ? "w-3.5 h-3.5" : "w-4 h-4";
+  const fieldHeightClass = isLarge ? "min-h-[44px] lg:min-h-[40px]" : "min-h-[40px] lg:min-h-[36px]";
 
   const triggerClasses =
     triggerVariant === "tab"
@@ -144,7 +146,7 @@ export function Dropdown<T extends string = string>({
       ? `min-h-[32px] px-2.5 py-1 rounded-control border border-line bg-surface text-secondary font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active ? "border-accent" : ""
         }`
-      : `min-h-[40px] lg:min-h-[36px] px-3.5 py-1.5 rounded-control border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+      : `${fieldHeightClass} px-3.5 py-1.5 rounded-control border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active ? "border-accent" : ""
         }`;
 

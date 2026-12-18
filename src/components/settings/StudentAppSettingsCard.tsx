@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   MapPin,
   QrCode,
@@ -11,8 +12,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { Section } from "@/components/ui/Section";
-import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import type { ErasureRequest, StudentAppFeatureToggles, StudentAppSettings } from "@/types";
 
@@ -77,7 +78,6 @@ export function StudentAppSettingsCard({
   const [webhookSecretDraft, setWebhookSecretDraft] = useState("");
   const [posterCode, setPosterCode] = useState<{ token: string; svg: string; label: string } | null>(null);
   const [erasureRequests, setErasureRequests] = useState<ErasureRequest[]>([]);
-  const [erasureBusyId, setErasureBusyId] = useState<string | null>(null);
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -939,82 +939,21 @@ export function StudentAppSettingsCard({
       </Section>
 
       {erasureRequests.length > 0 && (
-        <Section variant="card">
-          <div className="mb-3">
-            <h3 className="text-section font-semibold text-fg">DPDP Data Erasure Requests</h3>
+        <Section variant="card" className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-section font-semibold text-fg">
+              DPDP Data Erasure Queue ({erasureRequests.filter((r) => r.status === "PENDING").length} pending)
+            </h3>
             <p className="text-caption text-fg-3">
-              Student self-service erasure queue. Tax receipts stay archived after PII anonymization.
+              Student erasure requests are reviewed in the dedicated Student Requests queue.
             </p>
           </div>
-          <div className="divide-y divide-line border border-line rounded-control">
-            {erasureRequests.slice(0, 10).map((req) => (
-              <div key={req.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-caption">
-                <div>
-                  <p className="font-semibold text-fg">
-                    <span className="font-mono">{req.studentCode}</span> — {req.reason}
-                  </p>
-                  <p className="text-fg-3 tabular-nums">
-                    Requested {req.createdAt.slice(0, 10)} | Status: {req.status}
-                  </p>
-                </div>
-                {req.status === "PENDING" ? (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={erasureBusyId === req.id}
-                      onClick={async () => {
-                        setErasureBusyId(req.id);
-                        try {
-                          await fetch("/api/students/erasure-requests", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ requestId: req.id, action: "DECLINE" }),
-                          });
-                          await fetchSettings();
-                          showToast("Erasure request declined.", "info");
-                        } finally {
-                          setErasureBusyId(null);
-                        }
-                      }}
-                    >
-                      Decline
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={erasureBusyId === req.id}
-                      onClick={async () => {
-                        setErasureBusyId(req.id);
-                        try {
-                          const r = await fetch("/api/students/erasure-requests", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ requestId: req.id, action: "APPROVE" }),
-                          });
-                          const j = (await r.json().catch(() => ({}))) as { error?: string };
-                          if (!r.ok) {
-                            showToast(j.error || "Could not process erasure.", "error");
-                          } else {
-                            showToast("Student PII erased (receipts archived).", "success");
-                          }
-                          await fetchSettings();
-                        } finally {
-                          setErasureBusyId(null);
-                        }
-                      }}
-                    >
-                      Approve &amp; Erase PII
-                    </Button>
-                  </div>
-                ) : (
-                  <Badge variant={req.status === "COMPLETED" ? "active" : "neutral"}>
-                    {req.status}
-                  </Badge>
-                )}
-              </div>
-            ))}
-          </div>
+          <Link
+            href="/requests?tab=erasure"
+            className={buttonClasses({ variant: "secondary", size: "sm" })}
+          >
+            Review Erasure Queue
+          </Link>
         </Section>
       )}
     </div>

@@ -2,7 +2,131 @@ import { NextResponse } from "next/server";
 import { authorizeRequest, requireRole } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import type { AuditLog, Branch } from "@/types";
+import type {
+  AcousticZoneMode,
+  AuditLog,
+  AvailabilityDisplayMode,
+  Branch,
+  BranchAcousticZone,
+  BranchPhoto,
+  BranchSafetyProof,
+  PublicBranchStatus,
+  SafetyProofLevel,
+  SelfAdmissionMode,
+} from "@/types";
+import {
+  isPreviousSlugActive,
+  validatePublicBranchSlug,
+} from "@/lib/domain/public-branch-catalog";
+
+const VALID_PUBLIC_STATUSES = new Set<PublicBranchStatus>(["PUBLISHED", "PAUSED", "DRAFT"]);
+const VALID_AVAILABILITY_MODES = new Set<AvailabilityDisplayMode>(["BANDS", "EXACT", "HIDDEN"]);
+const VALID_SAFETY_LEVELS = new Set<SafetyProofLevel>(["OWNER_SAYS", "PHOTO_SHOWN", "CHECKED"]);
+const VALID_SELF_ADMISSION_MODES = new Set<SelfAdmissionMode>([
+  "ENQUIRY_ONLY",
+  "PAY_AT_DESK",
+  "ONLINE_PAYMENT",
+]);
+const VALID_ACOUSTIC_MODES = new Set<AcousticZoneMode>([
+  "SILENT",
+  "AUDIO_EARPHONES",
+  "DISCUSSION",
+]);
+
+function checkSlugCollision(
+  branches: Branch[],
+  candidateSlug: string,
+  ignoreBranchId?: string
+): Branch | undefined {
+  const lower = candidateSlug.toLowerCase();
+  return branches.find((b) => {
+    if (b.id === ignoreBranchId) return false;
+    if ((b.slug || "").toLowerCase() === lower) return true;
+    return (b.previousSlugs || []).some(
+      (p) => p.slug.toLowerCase() === lower && isPreviousSlugActive(p.changedAt)
+    );
+  });
+}
+
+function sanitizeSafetyProofs(input: unknown): Record<string, BranchSafetyProof> | undefined {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return undefined;
+  const out: Record<string, BranchSafetyProof> = {};
+  for (const [key, val] of Object.entries(input)) {
+    if (!key || !val || typeof val !== "object") continue;
+    const raw = val as Partial<BranchSafetyProof>;
+    const level: SafetyProofLevel = VALID_SAFETY_LEVELS.has(raw.level as SafetyProofLevel)
+      ? (raw.level as SafetyProofLevel)
+      : "OWNER_SAYS";
+    out[key.slice(0, 48)] = {
+      level,
+      ...(raw.note ? { note: String(raw.note).trim().slice(0, 140) } : {}),
+      ...(raw.photoUrl ? { photoUrl: sanitizeSafeUrl(String(raw.photoUrl)) } : {}),
+      ...(raw.certNumber ? { certNumber: String(raw.certNumber).trim().slice(0, 64) } : {}),
+      ...(raw.issuer ? { issuer: String(raw.issuer).trim().slice(0, 80) } : {}),
+      ...(raw.expiresAt && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiresAt) ? { expiresAt: raw.expiresAt } : {}),
+      ...(raw.verifiedAt ? { verifiedAt: String(raw.verifiedAt).slice(0, 40) } : {}),
+      ...(typeof raw.reportCount === "number" ? { reportCount: Math.max(0, Math.round(raw.reportCount)) } : {}),
+      ...(raw.hidden ? { hidden: true } : {}),
+    };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeSafeUrl(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return trimmed.slice(0, 500);
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function sanitizeStringList(input: unknown, maxItems = 20, maxLen = 140): string[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const out = input
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim().slice(0, maxLen))
+    .filter(Boolean);
+  return Array.from(new Set(out)).slice(0, maxItems);
+}
+
+function sanitizeAcousticZones(input: unknown): BranchAcousticZone[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  return input
+    .filter((z): z is { name?: string; mode?: string } => Boolean(z && typeof z === "object"))
+    .map((z) => ({
+      name: String(z.name || "").trim().slice(0, 60),
+      mode: (VALID_ACOUSTIC_MODES.has(z.mode as AcousticZoneMode)
+        ? z.mode
+        : "SILENT") as AcousticZoneMode,
+    }))
+    .filter((z) => z.name.length > 0)
+    .slice(0, 8);
+}
+
+function sanitizePhotos(input: unknown): BranchPhoto[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const clean: BranchPhoto[] = [];
+  for (const item of input) {
+    if (!item || typeof item !== "object") continue;
+    const rawUrl = String((item as { url?: unknown }).url || "").trim();
+    const caption = String((item as { caption?: unknown }).caption || "").trim().slice(0, 80);
+    const validHttps = sanitizeSafeUrl(rawUrl);
+    const isSmallRelative = rawUrl.startsWith("/") && !rawUrl.startsWith("//") ? rawUrl.slice(0, 240) : "";
+    const url = validHttps || isSmallRelative;
+    if (url) {
+      clean.push({ url, ...(caption ? { caption } : {}) });
+    }
+    if (clean.length >= 6) break;
+  }
+  return clean;
+}
 
 export async function GET(request: Request) {
   const auth = await authorizeRequest(request);
@@ -52,6 +176,17 @@ export async function POST(request: Request) {
       expiringWindowDays?: number;
       seatHoldMinutes?: number;
       gstin?: string;
+      slug?: string;
+      mapUrl?: string;
+      publicStatus?: PublicBranchStatus;
+      selfAdmissionMode?: SelfAdmissionMode;
+      publicBio?: string;
+      amenities?: string[];
+      safetyBadges?: string[];
+      acousticZones?: BranchAcousticZone[];
+      publicRules?: string[];
+      photos?: BranchPhoto[];
+      refundPolicy?: string;
     } | null;
 
     const name = body?.name?.trim();
@@ -76,16 +211,85 @@ export async function POST(request: Request) {
       );
     }
 
+    const slugCheck = validatePublicBranchSlug(body?.slug || code);
+    if (!slugCheck.ok) {
+      return NextResponse.json({ error: slugCheck.error }, { status: 400 });
+    }
+    const nextSlug = slugCheck.slug;
+    if (nextSlug && checkSlugCollision(branches, nextSlug)) {
+      return NextResponse.json(
+        { error: `Public slug '${nextSlug}' is already in use by another branch.` },
+        { status: 409 }
+      );
+    }
+
+    const reopeningDate =
+      typeof (body as { reopeningDate?: string })?.reopeningDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test((body as { reopeningDate?: string }).reopeningDate!)
+        ? (body as { reopeningDate?: string }).reopeningDate
+        : undefined;
+    const availabilityDisplayRaw = (body as { availabilityDisplay?: AvailabilityDisplayMode })
+      ?.availabilityDisplay;
+    const availabilityDisplay: AvailabilityDisplayMode = VALID_AVAILABILITY_MODES.has(
+      availabilityDisplayRaw as AvailabilityDisplayMode
+    )
+      ? (availabilityDisplayRaw as AvailabilityDisplayMode)
+      : "BANDS";
+    const pendingHoursRaw = Number(
+      (body as { pendingAdmissionHours?: number })?.pendingAdmissionHours ?? 24
+    );
+    const pendingAdmissionHours =
+      Number.isFinite(pendingHoursRaw) && pendingHoursRaw >= 1 && pendingHoursRaw <= 168
+        ? Math.round(pendingHoursRaw)
+        : 24;
+    const safetyProofs = sanitizeSafetyProofs((body as { safetyProofs?: unknown })?.safetyProofs);
+    const ownerPhoneVerified = Boolean((body as { ownerPhoneVerified?: boolean })?.ownerPhoneVerified);
+    const mapPinConfirmed =
+      Boolean((body as { mapPinConfirmed?: boolean })?.mapPinConfirmed) ||
+      Boolean(body?.mapUrl && sanitizeSafeUrl(body.mapUrl));
+    const safetyAccuracyConfirmedAt =
+      typeof (body as { safetyAccuracyConfirmedAt?: string })?.safetyAccuracyConfirmedAt === "string"
+        ? (body as { safetyAccuracyConfirmedAt?: string }).safetyAccuracyConfirmedAt
+        : undefined;
+
     const created: Branch = {
       id: `branch-${sec.tenantId}-${Date.now()}`,
       tenantId: sec.tenantId,
       name,
       code,
+      ...(nextSlug ? { slug: nextSlug } : {}),
+      publicStatus: VALID_PUBLIC_STATUSES.has(body?.publicStatus as PublicBranchStatus)
+        ? body!.publicStatus
+        : "PUBLISHED",
+      ...(reopeningDate ? { reopeningDate } : {}),
+      selfAdmissionMode: VALID_SELF_ADMISSION_MODES.has(body?.selfAdmissionMode as SelfAdmissionMode)
+        ? body!.selfAdmissionMode
+        : "PAY_AT_DESK",
+      availabilityDisplay,
+      pendingAdmissionHours,
+      ...(ownerPhoneVerified ? { ownerPhoneVerified } : {}),
+      ...(mapPinConfirmed ? { mapPinConfirmed } : {}),
+      ...(safetyAccuracyConfirmedAt ? { safetyAccuracyConfirmedAt } : {}),
+      ...(safetyProofs ? { safetyProofs } : {}),
+      ...(body?.publicBio?.trim() ? { publicBio: body.publicBio.trim().slice(0, 320) } : {}),
       address: body?.address?.trim() || "",
       phone: body?.phone?.trim() || "",
+      ...(body?.mapUrl ? { mapUrl: sanitizeSafeUrl(body.mapUrl) } : {}),
+      ...(sanitizeStringList(body?.amenities)?.length ? { amenities: sanitizeStringList(body?.amenities) } : {}),
+      ...(sanitizeStringList(body?.safetyBadges)?.length
+        ? { safetyBadges: sanitizeStringList(body?.safetyBadges) }
+        : {}),
+      ...(sanitizeAcousticZones(body?.acousticZones)?.length
+        ? { acousticZones: sanitizeAcousticZones(body?.acousticZones) }
+        : {}),
+      ...(sanitizeStringList(body?.publicRules, 15, 220)?.length
+        ? { publicRules: sanitizeStringList(body?.publicRules, 15, 220) }
+        : {}),
+      ...(sanitizePhotos(body?.photos)?.length ? { photos: sanitizePhotos(body?.photos) } : {}),
       openingHours: body?.openingHours?.trim() || "06:00 AM - 11:00 PM",
       receiptPrefix: body?.receiptPrefix?.trim().toUpperCase() || code,
       gstin: body?.gstin?.trim() || "",
+      ...(body?.refundPolicy?.trim() ? { refundPolicy: body.refundPolicy.trim().slice(0, 500) } : {}),
       gracePeriodDays: Number(body?.gracePeriodDays ?? 3),
       expiringWindowDays: Number(body?.expiringWindowDays ?? 7),
       seatHoldMinutes: Number(body?.seatHoldMinutes ?? 10),
@@ -185,14 +389,104 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const nextAmenities = body.amenities !== undefined ? sanitizeStringList(body.amenities) : before.amenities;
+    const nextSafety = body.safetyBadges !== undefined ? sanitizeStringList(body.safetyBadges) : before.safetyBadges;
+    const nextAcoustic = body.acousticZones !== undefined ? sanitizeAcousticZones(body.acousticZones) : before.acousticZones;
+    const nextRules = body.publicRules !== undefined ? sanitizeStringList(body.publicRules, 15, 220) : before.publicRules;
+    const nextPhotos = body.photos !== undefined ? sanitizePhotos(body.photos) : before.photos;
+
+    let nextSlug = before.slug;
+    if (body.slug !== undefined) {
+      const slugCheck = validatePublicBranchSlug(body.slug || before.code);
+      if (!slugCheck.ok) {
+        return NextResponse.json({ error: slugCheck.error }, { status: 400 });
+      }
+      nextSlug = slugCheck.slug;
+    } else if (!nextSlug) {
+      const fallbackCheck = validatePublicBranchSlug(before.code);
+      nextSlug = fallbackCheck.ok ? fallbackCheck.slug : undefined;
+    }
+
+    if (nextSlug && checkSlugCollision(branches, nextSlug, before.id)) {
+      return NextResponse.json(
+        { error: `Public slug '${nextSlug}' is already in use by another branch.` },
+        { status: 409 }
+      );
+    }
+
+    // Track old slug for 12-month redirect when renamed (C10)
+    const activePrevSlugs = (before.previousSlugs || []).filter((p) =>
+      isPreviousSlugActive(p.changedAt)
+    );
+    const nextPreviousSlugs =
+      before.slug && nextSlug && before.slug.toLowerCase() !== nextSlug.toLowerCase()
+        ? [
+            { slug: before.slug.toLowerCase(), changedAt: new Date().toISOString() },
+            ...activePrevSlugs.filter((p) => p.slug.toLowerCase() !== nextSlug!.toLowerCase()),
+          ].slice(0, 5)
+        : activePrevSlugs;
+
+    const nextPendingHours =
+      body.pendingAdmissionHours !== undefined
+        ? Math.min(168, Math.max(1, Math.round(Number(body.pendingAdmissionHours) || 24)))
+        : before.pendingAdmissionHours;
+    const nextReopeningDate =
+      body.reopeningDate !== undefined
+        ? /^\d{4}-\d{2}-\d{2}$/.test(body.reopeningDate)
+          ? body.reopeningDate
+          : undefined
+        : before.reopeningDate;
+    const nextAvailabilityDisplay: AvailabilityDisplayMode | undefined =
+      body.availabilityDisplay && VALID_AVAILABILITY_MODES.has(body.availabilityDisplay)
+        ? body.availabilityDisplay
+        : before.availabilityDisplay;
+    const nextSafetyProofs =
+      body.safetyProofs !== undefined
+        ? sanitizeSafetyProofs(body.safetyProofs)
+        : before.safetyProofs;
+
     const updated: Branch = {
       ...before,
       name: body.name?.trim() || before.name,
+      ...(nextSlug ? { slug: nextSlug } : { slug: undefined }),
+      previousSlugs: nextPreviousSlugs.length > 0 ? nextPreviousSlugs : undefined,
+      publicStatus:
+        body.publicStatus && VALID_PUBLIC_STATUSES.has(body.publicStatus)
+          ? body.publicStatus
+          : before.publicStatus,
+      reopeningDate: nextReopeningDate,
+      selfAdmissionMode:
+        body.selfAdmissionMode && VALID_SELF_ADMISSION_MODES.has(body.selfAdmissionMode)
+          ? body.selfAdmissionMode
+          : before.selfAdmissionMode,
+      availabilityDisplay: nextAvailabilityDisplay,
+      pendingAdmissionHours: nextPendingHours,
+      ownerPhoneVerified:
+        body.ownerPhoneVerified !== undefined
+          ? Boolean(body.ownerPhoneVerified)
+          : before.ownerPhoneVerified,
+      mapPinConfirmed:
+        body.mapPinConfirmed !== undefined
+          ? Boolean(body.mapPinConfirmed)
+          : before.mapPinConfirmed,
+      safetyAccuracyConfirmedAt:
+        body.safetyAccuracyConfirmedAt !== undefined
+          ? body.safetyAccuracyConfirmedAt
+          : before.safetyAccuracyConfirmedAt,
+      safetyProofs: nextSafetyProofs,
+      publicBio: body.publicBio !== undefined ? body.publicBio.trim().slice(0, 320) : before.publicBio,
       address: body.address !== undefined ? body.address.trim() : before.address,
       phone: body.phone !== undefined ? body.phone.trim() : before.phone,
+      mapUrl: body.mapUrl !== undefined ? sanitizeSafeUrl(body.mapUrl) : before.mapUrl,
+      amenities: nextAmenities,
+      safetyBadges: nextSafety,
+      acousticZones: nextAcoustic,
+      publicRules: nextRules,
+      photos: nextPhotos,
       openingHours: body.openingHours ?? before.openingHours,
       receiptPrefix: body.receiptPrefix?.trim().toUpperCase() || before.receiptPrefix,
       receiptFooter: body.receiptFooter ?? before.receiptFooter,
+      refundPolicy: body.refundPolicy !== undefined ? body.refundPolicy.trim().slice(0, 500) : before.refundPolicy,
       gstin: body.gstin ?? before.gstin,
       gracePeriodDays,
       expiringWindowDays,

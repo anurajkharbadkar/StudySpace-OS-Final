@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
-  BarChart3,
   Download,
   FileSpreadsheet,
   IndianRupee,
@@ -11,26 +11,17 @@ import {
   AlertTriangle,
   RefreshCw,
   MessageCircle,
-  Clock,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
-import { useLanguage } from "@/context/LanguageContext";
 import { Section } from "@/components/ui/Section";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SummaryBar } from "@/components/ui/SummaryBar";
-import { RecordRow } from "@/components/ui/RecordRow";
-import { SortControl } from "@/components/ui/SortControl";
-import { useModuleSort } from "@/hooks/useModuleSort";
-import {
-  compareNames,
-  compareNullableNumber,
-  type DuesReportSortKey,
-} from "@/lib/domain/sorting";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
-import { computeDuesAgeing, buildDuesReminderWhatsAppUrl } from "@/lib/domain/dues-ageing";
+import { computeDuesAgeing } from "@/lib/domain/dues-ageing";
 import { computeMembershipMetrics } from "@/lib/domain/membership-metrics";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { downloadXlsx } from "@/lib/domain/xlsx-export";
@@ -47,20 +38,18 @@ export default function ReportsPage() {
     plans,
     branches,
     attendance,
-    currentTenantId,
     sessionUser,
     isAuthReady,
     isHydrating,
     hydrationError,
     hasUserPermission,
     retryHydration,
-    showToast,
   } = useStudySpace();
+  const [reportTab, setReportTab] = useState<"exports" | "financial" | "analytics">("exports");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [planFilter, setPlanFilter] = useState("");
-  const [isQueuingReminders, setIsQueuingReminders] = useState(false);
   const [analytics, setAnalytics] = useState<{
     attendanceHeatmap: Array<{ hour: string; checkIns: number }>;
     cohortRetention: Array<{ month: string; totalJoined: number; stillActive: number; retentionPercent: number }>;
@@ -69,17 +58,6 @@ export default function ReportsPage() {
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
-  const { locale } = useLanguage();
-  const {
-    sortKey: duesSortKey,
-    defaultKey: duesDefaultKey,
-    setSortKey: setDuesSortKey,
-    resetSort: resetDuesSort,
-    stabilizeOrder: stabilizeDuesOrder,
-  } = useModuleSort<DuesReportSortKey | "highest_amount">({
-    moduleKey: "reports_dues",
-    userId: sessionUser?.id || currentTenantId,
-  });
   const [todayIso, setTodayIso] = useState("2026-12-02");
   useEffect(() => {
     setTodayIso(new Date().toISOString().slice(0, 10));
@@ -135,24 +113,6 @@ export default function ReportsPage() {
     plans,
     todayIso,
   });
-  const sortedDuesItems = stabilizeDuesOrder(
-    [...duesAgeing.items].sort((a, b) => {
-      let cmp = 0;
-      if (duesSortKey === "name_asc") {
-        cmp = compareNames(a.studentName, b.studentName);
-      } else if (duesSortKey === "highest_amount") {
-        cmp = compareNullableNumber(a.balanceDuePaise, b.balanceDuePaise, "desc");
-      } else {
-        cmp = compareNullableNumber(a.daysOverdue, b.daysOverdue, "desc");
-        if (cmp === 0) {
-          cmp = compareNullableNumber(a.balanceDuePaise, b.balanceDuePaise, "desc");
-        }
-      }
-      if (cmp !== 0) return cmp;
-      return compareNames(a.studentName, b.studentName) || a.studentId.localeCompare(b.studentId);
-    }),
-    (item) => item.studentId
-  );
 
   // Metrics calculation (filtered)
   let totalCollectionsPaise = 0;
@@ -260,44 +220,6 @@ export default function ReportsPage() {
     ]);
   };
 
-  const handleBulkQueueReminders = async () => {
-    if (sortedDuesItems.length === 0) return;
-    setIsQueuingReminders(true);
-    try {
-      const res = await fetch("/api/reminders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entries: sortedDuesItems.slice(0, 25).map((item) => ({
-            studentId: item.studentId,
-            studentName: item.studentName,
-            kind: "DUES" as const,
-            locale,
-          })),
-        }),
-      });
-      const data = (await res.json()) as {
-        success?: boolean;
-        count?: number;
-        skippedOptOutCount?: number;
-        error?: string;
-      };
-      if (!res.ok || !data.success) {
-        showToast(data.error || "Failed to queue reminders.", "error");
-        return;
-      }
-      const skipNote =
-        data.skippedOptOutCount && data.skippedOptOutCount > 0
-          ? ` (${data.skippedOptOutCount} opted out)`
-          : "";
-      showToast(`Logged ${data.count ?? 0} dues reminders${skipNote}.`, "success");
-    } catch {
-      showToast("Network error while logging reminders.", "error");
-    } finally {
-      setIsQueuingReminders(false);
-    }
-  };
-
   if (!authReady) {
     return (
       <div
@@ -363,10 +285,34 @@ export default function ReportsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Reports & Data Exports"
         subtitle="Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports."
+        actions={
+          <Link
+            href="/payments/dues"
+            className={buttonClasses({ variant: "secondary" })}
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>
+              Dues &amp; Reminders
+              {duesAgeing.items.length > 0 ? ` (${duesAgeing.items.length})` : ""}
+            </span>
+          </Link>
+        }
+      />
+
+      <SegmentedControl
+        variant="underline"
+        ariaLabel="Report categories"
+        value={reportTab}
+        onChange={setReportTab}
+        options={[
+          { value: "exports", label: "Collections & Exports" },
+          { value: "financial", label: "P&L & Retention" },
+          { value: "analytics", label: "Attendance & Funnel" },
+        ]}
       />
 
       {/* Report Filters (RPT-02) */}
@@ -488,7 +434,8 @@ export default function ReportsPage() {
         ]}
       />
 
-      {/* Detailed Collections Breakdown & CSV Data Exports */}
+      {/* Tab 1: Collections & CSV/XLSX Exports */}
+      {reportTab === "exports" && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Payment Methods Split */}
         <Section variant="card" className="space-y-4">
@@ -619,8 +566,11 @@ export default function ReportsPage() {
           </div>
         </Section>
       </div>
+      )}
 
-      {/* Membership Lifecycle Metrics & Shift Occupancy */}
+      {/* Tab 2: Membership Lifecycle Metrics, Shift Occupancy & Branch P&L */}
+      {reportTab === "financial" && (
+      <div className="space-y-6">
       <Section variant="bleed">
         <div className="px-4 sm:px-6 py-4 border-b border-line">
           <h2 className="text-sm font-semibold text-fg">
@@ -736,141 +686,12 @@ export default function ReportsPage() {
           </div>
         </Section>
       )}
+      </div>
+      )}
 
-      {/* Dues Ageing & One-Tap Multilingual WhatsApp Reminders */}
-      <Section variant="bleed">
-        <div className="px-4 sm:px-6 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-fg flex items-center gap-2">
-              <Clock className="w-4 h-4 text-warn" />
-              Dues Ageing &amp; One-Tap Reminders ({locale.toUpperCase()})
-            </h2>
-            <p className="text-caption text-fg-3 mt-0.5">
-              Sorted oldest due first. Tap WhatsApp to send a pre-filled reminder in the selected language.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
-            <SortControl
-              value={duesSortKey}
-              defaultValue={duesDefaultKey}
-              onChange={setDuesSortKey}
-              onReset={resetDuesSort}
-              options={[
-                { key: "default", label: "Oldest & largest", description: "90+ days first, then amount high to low" },
-                { key: "highest_amount", label: "Highest amount" },
-                { key: "name_asc", label: "Student name" },
-              ]}
-            />
-            <span className="tabular-nums text-caption font-semibold text-bad bg-bad-tint px-3 py-1 rounded-full">
-              Total Dues: {formatPaise(duesAgeing.totalDuesPaise)}
-            </span>
-            {sortedDuesItems.length > 0 && (
-              <Button
-                size="sm"
-                disabled={isQueuingReminders}
-                onClick={() => void handleBulkQueueReminders()}
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Hairline-divided ageing buckets (no nested card borders) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-line border-b border-line bg-sunken">
-          {(["0-7d", "8-15d", "16-30d", "30+d"] as const).map((bucket) => (
-            <div key={bucket} className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
-              <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
-                {bucket}
-              </span>
-              <span className="tabular-nums text-sm font-semibold text-fg">
-                {formatPaise(duesAgeing.buckets[bucket].totalPaise)}
-              </span>
-              <span className="text-overline text-fg-3 tabular-nums">
-                {duesAgeing.buckets[bucket].count} member(s)
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {duesAgeing.items.length === 0 ? (
-          <p className="px-4 sm:px-6 py-8 text-caption text-fg-3 text-center">
-            No pending dues right now.
-          </p>
-        ) : (
-          <>
-            {/* Mobile & Tablet Rows */}
-            <div className="lg:hidden">
-              {sortedDuesItems.slice(0, 10).map((item, idx) => (
-                <RecordRow
-                  key={item.studentId}
-                  title={item.studentName}
-                  avatarText=""
-                  status={{ tone: "bad", label: `Overdue ${item.bucket}` }}
-                  context={[item.seatCode]}
-                  keyMetric={formatPaise(item.balanceDuePaise)}
-                  keyUnit="due"
-                  keyTone="bad"
-                  primaryAction={{
-                    label: `Remind (${locale.toUpperCase()})`,
-                    tone: "soft",
-                    onClick: () =>
-                      window.open(
-                        buildDuesReminderWhatsAppUrl(item, locale),
-                        "_blank",
-                        "noopener,noreferrer"
-                      ),
-                  }}
-                  showDivider={idx > 0}
-                />
-              ))}
-            </div>
-
-            {/* Desktop Rows */}
-            <div className="hidden lg:block divide-y divide-line">
-              {sortedDuesItems.slice(0, 10).map((item) => (
-                <div
-                  key={item.studentId}
-                  className="px-6 py-3.5 flex items-center justify-between gap-4 text-caption hover:bg-sunken transition-colors"
-                >
-                  <div className="min-w-0 flex items-center gap-3">
-                    <span className="font-semibold text-fg truncate">
-                      {item.studentName}
-                    </span>
-                    <span className="font-mono text-fg-3">
-                      {item.seatCode}
-                    </span>
-                    <span className="inline-flex items-center text-bad font-medium">
-                      Overdue {item.bucket}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <span className="tabular-nums text-bad font-semibold">
-                      {formatPaise(item.balanceDuePaise)} due
-                    </span>
-                    <a
-                      href={buildDuesReminderWhatsAppUrl(item, locale)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={buttonClasses({
-                        variant: "secondary",
-                        size: "sm",
-                        className: "bg-ok-tint text-ok border-transparent hover:brightness-95",
-                      })}
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>Remind ({locale.toUpperCase()})</span>
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </Section>
-
-      {/* Lead Conversion & Source Funnel (LEAD_REPORTS) */}
+      {/* Tab 3: Lead Conversion Funnel & Peak Attendance Analytics */}
+      {reportTab === "analytics" && (
+      <div className="space-y-6">
       {leadReport && (
         <Section variant="bleed">
           <div className="px-4 sm:px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
@@ -1000,6 +821,15 @@ export default function ReportsPage() {
             )}
           </div>
         </Section>
+      )}
+      {!leadReport && !analytics && (
+        <Section variant="card" className="text-center py-8">
+          <p className="text-caption text-fg-3">
+            Analytics and lead funnel insights will appear once attendance and enquiry records are available.
+          </p>
+        </Section>
+      )}
+      </div>
       )}
     </div>
   );

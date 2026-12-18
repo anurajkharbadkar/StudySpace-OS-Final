@@ -1,112 +1,128 @@
-"use client";
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
+import { getDatabase } from "@/lib/db";
+import { resolvePublicBranchShowcase } from "@/lib/domain/public-branch";
+import { formatPaise } from "@/lib/money";
+import { PublicBranchShowcaseClient } from "@/components/public/PublicBranchShowcaseClient";
 
-import React, { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
-import Link from "next/link";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
-import { buttonClasses } from "@/components/ui/Button";
-import type { MembershipPlan } from "@/types";
-
-interface ShowcasePayload {
-  libraryName: string;
-  branch: {
-    id: string;
-    name: string;
-    code: string;
-    address: string;
-    openingHours: string;
-    availableSeats: number;
-    totalSeats: number;
-  };
-  plans: MembershipPlan[];
+async function safeLoadShowcase(slug: string) {
+  try {
+    const db = await getDatabase();
+    return resolvePublicBranchShowcase({
+      db,
+      slugOrCode: slug,
+      includeAvailability: false,
+      includeSeatMapForOtp: false,
+    });
+  } catch {
+    return null;
+  }
 }
 
-export default function PublicBranchShowcasePage() {
-  const params = useParams();
-  const slug = String(params?.slug || "");
-  const [data, setData] = useState<ShowcasePayload | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/join/${encodeURIComponent(slug)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (active && j?.success) setData(j);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const resolved = await safeLoadShowcase(slug);
+  if (!resolved || !resolved.ok) {
+    return {
+      title: "Study Library Showcase | StudySpace OS",
+      description: "Study library information, plans, and admissions.",
+      robots: { index: false, follow: false },
     };
-  }, [slug]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-page p-4 max-w-2xl mx-auto">
-        <div className="h-44 rounded-container bg-sunken animate-pulse" />
-      </div>
-    );
   }
 
-  if (!data) {
-    return (
-      <div className="min-h-screen bg-page flex items-center justify-center p-4">
-        <div className="bg-surface rounded-container border border-line p-6 text-center space-y-3">
-          <h1 className="text-section font-semibold text-fg">Branch Showcase Unavailable</h1>
-          <Link href="/" className={buttonClasses({ variant: "link", size: "md" })}>
-            Return Home
-          </Link>
-        </div>
-      </div>
-    );
+  const showcase = resolved.showcase;
+  const lowestPlan =
+    showcase.plans.length > 0
+      ? showcase.plans.reduce((min, p) => (p.feePaise < min.feePaise ? p : min), showcase.plans[0])
+      : null;
+  const feeText = lowestPlan ? `Plans from ${formatPaise(lowestPlan.feePaise)}` : "Flexible study plans";
+  const cityLabel = showcase.branch.address
+    ? showcase.branch.address.split(",").slice(-2).join(",").trim()
+    : "";
+
+  // C2 + PP-O01 + PP-O04: Never place volatile seat counts inside cached Open Graph tags.
+  const title = cityLabel
+    ? `Study library in ${cityLabel} — ${showcase.libraryName}`
+    : `${showcase.libraryName} - ${showcase.branch.name}`;
+  const description = `${feeText}${
+    showcase.branch.amenities.length > 0
+      ? ` | ${showcase.branch.amenities.slice(0, 3).join(", ")}`
+      : ""
+  }${showcase.branch.address ? ` | ${showcase.branch.address}` : ""}`;
+  const firstPhoto = showcase.branch.photos[0]?.url;
+
+  return {
+    title,
+    description,
+    ...(showcase.branch.publicStatus !== "PUBLISHED"
+      ? { robots: { index: false, follow: false } }
+      : {}),
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      ...(firstPhoto ? { images: [{ url: firstPhoto, width: 1200, height: 630 }] } : {}),
+    },
+    twitter: {
+      card: firstPhoto ? "summary_large_image" : "summary",
+      title,
+      description,
+    },
+  };
+}
+
+async function PublicBranchShowcaseLoader({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const resolved = await safeLoadShowcase(slug);
+
+  if (resolved && !resolved.ok && resolved.redirectToSlug) {
+    permanentRedirect(`/b/${encodeURIComponent(resolved.redirectToSlug)}`);
   }
+
+  const showcase = resolved && resolved.ok ? resolved.showcase : null;
+
+  const jsonLd = showcase
+    ? {
+        "@context": "https://schema.org",
+        "@type": "EducationalOrganization",
+        name: `${showcase.libraryName} - ${showcase.branch.name}`,
+        description: showcase.branch.publicBio,
+        ...(showcase.branch.address ? { address: showcase.branch.address } : {}),
+        ...(showcase.branch.phone ? { telephone: showcase.branch.phone } : {}),
+        openingHours: showcase.branch.openingHours,
+      }
+    : null;
 
   return (
-    <div className="min-h-screen bg-page py-8 px-4">
-      <div className="max-w-2xl mx-auto space-y-5">
-        <div className="bg-surface rounded-container border border-line p-6 space-y-3">
-          <span className="inline-flex items-center px-2.5 h-5.5 rounded-pill text-overline font-mono font-semibold text-accent bg-accent-soft">
-            {data.branch.code}
-          </span>
-          <h1 className="text-page-title font-semibold text-fg">
-            {data.libraryName} - {data.branch.name}
-          </h1>
-          {data.branch.address && <p className="text-secondary text-fg-2">{data.branch.address}</p>}
-          <p className="text-secondary tabular-nums text-ok font-semibold">
-            {data.branch.availableSeats} of {data.branch.totalSeats} study seats currently available
-          </p>
-          <div className="pt-2">
-            <Link
-              href={`/join/${encodeURIComponent(data.branch.code)}`}
-              className={buttonClasses({ variant: "primary", size: "lg" })}
-            >
-              Join This Branch
-            </Link>
-          </div>
-        </div>
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
+      <PublicBranchShowcaseClient slug={slug} initialShowcase={showcase} />
+    </>
+  );
+}
 
-        <div className="bg-surface rounded-container border border-line p-6 space-y-3">
-          <h2 className="text-section font-semibold text-fg">Available Study Plans</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-secondary">
-            {data.plans.map((p) => (
-              <div
-                key={p.id}
-                className="p-3.5 rounded-container border border-line bg-surface flex justify-between items-center"
-              >
-                <div>
-                  <div className="font-semibold text-fg">{p.name}</div>
-                  <div className="text-fg-2 tabular-nums">{p.durationDays} Days</div>
-                </div>
-                <div className="tabular-nums font-semibold text-accent">
-                  {formatPaise(p.basePricePaise ?? rupeesToPaise(p.basePrice))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+export default function PublicBranchShowcasePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-page" />}>
+      <PublicBranchShowcaseLoader params={params} />
+    </Suspense>
   );
 }

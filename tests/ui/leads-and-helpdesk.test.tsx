@@ -8,7 +8,7 @@ import { TopbarActionsProvider } from "@/context/TopbarActionsContext";
 import Sidebar from "@/components/layout/Sidebar";
 import HelpdeskPage from "@/app/helpdesk/page";
 import LeadsPage from "@/app/leads/page";
-import EnquirePage from "@/app/enquire/[branchCode]/page";
+import { EnquireBranchClient } from "@/components/public/EnquireBranchClient";
 
 const pushMock = vi.fn();
 const routerMock = { push: pushMock, replace: vi.fn(), back: vi.fn() };
@@ -188,7 +188,7 @@ describe("Leads & Helpdesk Separation + UI Flows", () => {
       return new Response(JSON.stringify({ success: true }), { status: 200 });
     });
 
-    render(<EnquirePage />);
+    render(<EnquireBranchClient branchCodeOrSlug="APX" />);
 
     await waitFor(() => {
       expect(screen.getByText("Apex Study Library")).toBeTruthy();

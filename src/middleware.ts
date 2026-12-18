@@ -93,6 +93,9 @@ export async function evaluateMiddlewareAuth(
     pathname === "/api/enquire" ||
     pathname.startsWith("/api/enquire/") ||
     pathname.startsWith("/b/") ||
+    pathname === "/c" ||
+    pathname.startsWith("/c/") ||
+    pathname === "/sitemap.xml" ||
     pathname === "/student" ||
     pathname.startsWith("/student/") ||
     pathname === "/api/student" ||

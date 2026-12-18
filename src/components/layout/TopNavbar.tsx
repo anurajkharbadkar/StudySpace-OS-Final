@@ -86,19 +86,28 @@ export default function TopNavbar({
     if (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) {
       return libraryTitle;
     }
+    if (pathname.startsWith("/seats/builder")) return "Seat Map Builder";
     if (pathname.startsWith("/seats")) return "Seat Matrix";
+    if (pathname.startsWith("/lockers")) return "Lockers";
+    if (pathname.startsWith("/waitlist")) return "Seat Waitlist";
     if (pathname.startsWith("/students/")) return "Student Profile";
     if (pathname.startsWith("/students")) return "Student Registry";
-    if (pathname.startsWith("/admissions")) return "New Admission";
+    if (pathname.startsWith("/admissions/new")) return "New Admission";
+    if (pathname.startsWith("/admissions")) return "Admissions & Approvals";
+    if (pathname.startsWith("/requests")) return "Student Requests";
+    if (pathname.startsWith("/notices")) return "Notices & Broadcasts";
     if (pathname.startsWith("/leads/")) return "Lead Profile";
     if (pathname.startsWith("/leads")) return "Leads Pipeline";
     if (pathname.startsWith("/helpdesk")) return "Helpdesk";
     if (pathname.startsWith("/attendance")) return "Attendance Terminal";
+    if (pathname.startsWith("/payments/dues")) return "Dues & Reminders";
+    if (pathname.startsWith("/payments/controls")) return "Finance Controls";
     if (pathname.startsWith("/payments")) return "Payments & Daily Closing";
     if (pathname.startsWith("/memberships")) return "Membership Lifecycle";
     if (pathname.startsWith("/expenses")) return "Operating Expenses";
     if (pathname.startsWith("/reports")) return "Reports & Data Exports";
     if (pathname.startsWith("/settings")) return "Settings";
+    if (pathname.startsWith("/more")) return "More";
     if (pathname.startsWith("/admin")) return "Platform Admin Console";
     return libraryTitle;
   };
