@@ -116,26 +116,15 @@ export function Badge({
   variant,
   children,
   size = "sm",
-  dot,
   appearance = "pill",
 }: BadgeProps) {
   const current = STYLES[variant] ?? STYLES.neutral;
-  const showDot =
-    appearance === "inline"
-      ? true
-      : dot !== undefined
-      ? dot
-      : !PAYMENT_MODE_VARIANTS.has(variant);
 
   if (appearance === "inline") {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 text-caption font-medium ${current.inlineText} whitespace-nowrap`}
+        className={`inline-flex items-center text-caption font-medium ${current.inlineText} whitespace-nowrap`}
       >
-        <span
-          aria-hidden="true"
-          className={`w-1.5 h-1.5 rounded-full ${current.dotColor} shrink-0`}
-        />
         {children}
       </span>
     );
@@ -148,14 +137,8 @@ export function Badge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full ${sizeClasses} ${current.pill} whitespace-nowrap`}
+      className={`inline-flex items-center rounded-full ${sizeClasses} ${current.pill} whitespace-nowrap`}
     >
-      {showDot && (
-        <span
-          aria-hidden="true"
-          className={`w-1.5 h-1.5 rounded-full ${current.dotColor} shrink-0`}
-        />
-      )}
       {children}
     </span>
   );

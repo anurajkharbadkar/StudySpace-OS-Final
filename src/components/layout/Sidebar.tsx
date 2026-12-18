@@ -173,17 +173,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                 <p className="text-caption font-semibold text-white truncate">
                   {tenantName}
                 </p>
-                <p className="text-caption text-brand flex items-center gap-1.5 mt-0.5 truncate">
-                  <span className="w-1.5 h-1.5 rounded-full bg-ok-dot shrink-0" />
-                  <span className="truncate">
-                    {isPlatformAdmin
-                      ? "SaaS Operations Console"
-                      : activeBranchObj
-                      ? `${activeBranchObj.name} (${activeBranchObj.code})`
-                      : activeBranches.length > 1
-                      ? `All Branches (${activeBranches.length})`
-                      : "Main Branch"}
-                  </span>
+                <p className="text-caption text-brand mt-0.5 truncate">
+                  {isPlatformAdmin
+                    ? "SaaS Operations Console"
+                    : activeBranchObj
+                    ? `${activeBranchObj.name} (${activeBranchObj.code})`
+                    : activeBranches.length > 1
+                    ? `All Branches (${activeBranches.length})`
+                    : "Main Branch"}
                 </p>
               </div>
               {!isPlatformAdmin && (
@@ -287,36 +284,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                           isActive ? "text-white" : "text-white/70"
                         }`}
                       />
-                      {item.dotVariant && (
-                        <span
-                          title={item.dotLabel}
-                          aria-label={item.dotLabel}
-                          className={`xl:hidden lg:block hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ${
-                            item.dotVariant === "teal"
-                              ? "bg-brand"
-                              : item.dotVariant === "amber"
-                              ? "bg-warn-dot"
-                              : "bg-bad-dot"
-                          }`}
-                        />
-                      )}
                     </span>
                     <span className="relative inline-flex items-center lg:hidden xl:inline-flex">
-                      {item.dotVariant && (
-                        <span
-                          title={item.dotLabel}
-                          aria-label={item.dotLabel}
-                          className={`mr-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${
-                            isActive
-                              ? "bg-white"
-                              : item.dotVariant === "teal"
-                              ? "bg-brand"
-                              : item.dotVariant === "amber"
-                              ? "bg-warn-dot"
-                              : "bg-bad-dot"
-                          }`}
-                        />
-                      )}
                       <span>{item.name}</span>
                     </span>
                   </div>

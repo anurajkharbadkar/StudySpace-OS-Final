@@ -114,6 +114,7 @@ export async function POST(request: Request) {
         allowSharedFamilyPhone,
         privacyNoticeVersion,
         leadId: rawLeadId,
+        waitlistId: rawWaitlistId,
         acquisitionSource: rawAcquisitionSource,
       } = body;
 
@@ -560,6 +561,22 @@ export async function POST(request: Request) {
         actorUserId: context.userId,
         actorName: context.userName,
       });
+      const waitlistId =
+        typeof rawWaitlistId === "string" && rawWaitlistId.trim()
+          ? rawWaitlistId.trim()
+          : undefined;
+      if (waitlistId || targetPhoneNorm) {
+        db.waitlist = (db.waitlist || []).map((w) => {
+          if (w.tenantId !== context.tenantId) return w;
+          if (w.status !== "WAITING" && w.status !== "OFFERED") return w;
+          const matchesId = waitlistId && w.id === waitlistId;
+          const matchesPhoneAndShift =
+            normalizePhone(w.phone) === targetPhoneNorm &&
+            w.preferredShiftId === shift.id;
+          if (!matchesId && !matchesPhoneAndShift) return w;
+          return { ...w, status: "CONVERTED" as const };
+        });
+      }
       if (depositPaise > 0) {
         recordDepositLedgerEntry(db, {
           tenantId: context.tenantId,

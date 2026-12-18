@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Download,
   FileSpreadsheet,
@@ -13,8 +14,9 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Section } from "@/components/ui/Section";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SummaryBar } from "@/components/ui/SummaryBar";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
@@ -28,6 +30,7 @@ import { downloadXlsx } from "@/lib/domain/xlsx-export";
 import type { LeadFunnelReport } from "@/lib/domain/student-leads";
 
 export default function ReportsPage() {
+  const router = useRouter();
   const {
     exportCsv,
     payments,
@@ -105,6 +108,24 @@ export default function ReportsPage() {
     : seats;
 
   const duesAgeing = computeDuesAgeing(filteredStudents, todayIso);
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: [
+        {
+          id: "dues-reminders",
+          label:
+            duesAgeing.items.length > 0
+              ? `Dues & Reminders (${duesAgeing.items.length})`
+              : "Dues & Reminders",
+          icon: MessageCircle,
+          onClick: () => router.push("/payments/dues"),
+        },
+      ],
+    },
+    [duesAgeing.items.length]
+  );
+
   const membershipMetrics = computeMembershipMetrics({
     students: filteredStudents,
     payments: filteredPayments,
@@ -284,11 +305,25 @@ export default function ReportsPage() {
     },
   ];
 
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    {
+      id: "dues-reminders",
+      label:
+        duesAgeing.items.length > 0
+          ? `Dues & Reminders (${duesAgeing.items.length})`
+          : "Dues & Reminders",
+      icon: MessageCircle,
+      onClick: () => router.push("/payments/dues"),
+    },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Reports & Data Exports"
         subtitle="Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports."
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
         actions={
           <Link
             href="/payments/dues"

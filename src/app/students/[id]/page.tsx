@@ -2124,7 +2124,15 @@ export default function StudentDetailPage() {
         title="Authorize Refund"
         description={`Issue Refund (${formatPaise(
           student.depositPaise ?? rupeesToPaise(student.deposit || 0)
-        )}) for ${student.fullName}`}
+        )}) for ${student.fullName}${
+          detail.locker
+            ? `. Note: Locker ${detail.locker.lockerCode} (${
+                detail.locker.keyStatus === "WITH_STUDENT"
+                  ? "key with student"
+                  : detail.locker.keyStatus
+              }) will also be released.`
+            : ""
+        }`}
         onApproved={handleRefundWithPin}
       />
     </div>

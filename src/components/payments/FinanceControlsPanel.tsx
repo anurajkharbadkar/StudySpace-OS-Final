@@ -204,7 +204,7 @@ export function FinanceControlsPanel({
           />
 
           {tab === "utr" && (
-            <form onSubmit={handleVerifyUtr} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <form onSubmit={handleVerifyUtr} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
               <div>
                 <label className="block font-medium text-fg mb-1.5">Student</label>
                 <SelectDropdown

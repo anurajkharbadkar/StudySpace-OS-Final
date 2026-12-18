@@ -18,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { Section } from "@/components/ui/Section";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SortControl } from "@/components/ui/SortControl";
@@ -466,13 +466,7 @@ export function StaffManagementCard({
       </form>
 
       {/* Filter Strip */}
-      <div className="flex flex-col sm:flex-row gap-2.5">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search staff by name or email..."
-          className="flex-1"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <SelectDropdown
           variant="compact"
           aria-label="Filter staff by role"
@@ -484,6 +478,14 @@ export function StaffManagementCard({
           <option value="LIBRARY_MANAGER">Library Managers</option>
           <option value="FRONT_DESK_OPERATOR">Front-Desk Operators</option>
         </SelectDropdown>
+        <SearchBar
+          variant="minimal"
+          size="sm"
+          minimalLabel="Search staff"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search staff by name or email..."
+        />
       </div>
 
       <div className="flex justify-end">

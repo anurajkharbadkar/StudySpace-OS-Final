@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { SearchInput } from "./SearchInput";
+import React, { useState } from "react";
+import { SearchBar, type SearchBarVariant } from "./SearchBar";
 import { FilterChips, type FilterChipOption } from "./FilterChips";
 import { ResultLine } from "./ResultLine";
 import type { SortOption } from "./SortControl";
@@ -13,6 +13,7 @@ export interface ControlsRowProps<
   searchQuery: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder: string;
+  searchVariant?: SearchBarVariant;
   searchAutoFocus?: boolean;
   searchEndAdornment?: React.ReactNode;
   searchEndAdornmentMobileOnly?: boolean;
@@ -20,6 +21,7 @@ export interface ControlsRowProps<
   filterValue: F;
   onFilterChange: (value: F) => void;
   filterAriaLabel?: string;
+  extraControl?: React.ReactNode;
   resultCount: number;
   resultNoun: string;
   sortOptions: SortOption<K>[];
@@ -31,9 +33,9 @@ export interface ControlsRowProps<
 }
 
 /**
- * Shared borderless controls layer used by all 5 list modules:
- * - Phone (< lg): 44px Search -> 36px horizontally scrolling FilterChips -> 28px ResultLine
- * - Desktop (lg+): Search (left) -> FilterChips (middle) -> ResultLine (right) on one single row
+ * Shared borderless controls layer used by list modules:
+ * - Default search: Phone (< lg) Search -> FilterChips -> ResultLine; Desktop (lg+) single row
+ * - Minimal search (for lower-frequency search pages): collapses to a compact trigger inline beside FilterChips until opened or non-empty
  */
 export function ControlsRow<
   F extends string | number = string,
@@ -42,6 +44,7 @@ export function ControlsRow<
   searchQuery,
   onSearchChange,
   searchPlaceholder,
+  searchVariant = "default",
   searchAutoFocus = false,
   searchEndAdornment,
   searchEndAdornmentMobileOnly = false,
@@ -49,6 +52,7 @@ export function ControlsRow<
   filterValue,
   onFilterChange,
   filterAriaLabel,
+  extraControl,
   resultCount,
   resultNoun,
   sortOptions,
@@ -58,38 +62,71 @@ export function ControlsRow<
   onSortReset,
   className = "",
 }: ControlsRowProps<F, K>) {
+  const [minimalExpanded, setMinimalExpanded] = useState(false);
+  const isMinimal = searchVariant === "minimal";
+  const isMinimalOpen = isMinimal && (minimalExpanded || searchQuery.length > 0);
+
   return (
     <div
       className={`flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 ${className}`}
     >
-      <SearchInput
-        value={searchQuery}
-        onChange={onSearchChange}
-        placeholder={searchPlaceholder}
-        autoFocus={searchAutoFocus}
-        endAdornment={searchEndAdornment}
-        endAdornmentMobileOnly={searchEndAdornmentMobileOnly}
-        className="w-full lg:w-64 shrink-0"
-      />
+      {(!isMinimal || isMinimalOpen) && (
+        <SearchBar
+          variant={searchVariant}
+          value={searchQuery}
+          onChange={onSearchChange}
+          placeholder={searchPlaceholder}
+          autoFocus={searchAutoFocus}
+          expanded={isMinimal ? isMinimalOpen : undefined}
+          onExpandedChange={isMinimal ? setMinimalExpanded : undefined}
+          endAdornment={searchEndAdornment}
+          endAdornmentMobileOnly={searchEndAdornmentMobileOnly}
+          expandedClassName=""
+          className="w-full lg:w-64 shrink-0"
+        />
+      )}
 
-      <FilterChips
-        ariaLabel={filterAriaLabel}
-        value={filterValue}
-        onChange={onFilterChange}
-        options={chips}
-        className="w-full lg:w-auto lg:flex-1 min-w-0"
-      />
+      {isMinimal && !isMinimalOpen ? (
+        <div className="flex items-center gap-2 w-full lg:w-auto lg:flex-1 min-w-0">
+          <FilterChips
+            ariaLabel={filterAriaLabel}
+            value={filterValue}
+            onChange={onFilterChange}
+            options={chips}
+            className="flex-1 min-w-0"
+          />
+          <SearchBar
+            variant="minimal"
+            value={searchQuery}
+            onChange={onSearchChange}
+            placeholder={searchPlaceholder}
+            expanded={false}
+            onExpandedChange={setMinimalExpanded}
+          />
+        </div>
+      ) : (
+        <FilterChips
+          ariaLabel={filterAriaLabel}
+          value={filterValue}
+          onChange={onFilterChange}
+          options={chips}
+          className="w-full lg:w-auto lg:flex-1 min-w-0"
+        />
+      )}
 
-      <ResultLine
-        count={resultCount}
-        noun={resultNoun}
-        sortOptions={sortOptions}
-        sortValue={sortValue}
-        defaultSortValue={defaultSortValue}
-        onSortChange={onSortChange}
-        onSortReset={onSortReset}
-        className="shrink-0 lg:ml-auto"
-      />
+      <div className="flex items-center justify-between gap-2 shrink-0 lg:ml-auto">
+        {extraControl && <div className="shrink-0">{extraControl}</div>}
+        <ResultLine
+          count={resultCount}
+          noun={resultNoun}
+          sortOptions={sortOptions}
+          sortValue={sortValue}
+          defaultSortValue={defaultSortValue}
+          onSortChange={onSortChange}
+          onSortReset={onSortReset}
+          className="shrink-0 ml-auto"
+        />
+      </div>
     </div>
   );
 }

@@ -116,7 +116,6 @@ export function SeatFilterBar({
                     : "bg-sunken text-fg-2 border-line hover:text-fg"
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${tab.dotClass}`} />
                 <span>{tab.label}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded-tag text-overline font-semibold tabular-nums ${

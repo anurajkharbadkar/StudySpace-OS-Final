@@ -395,13 +395,12 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-6xl">
-      <div className={mobileDetailOpen ? "hidden lg:block" : "block"}>
-        <PageHeader
-          title="Settings"
-          subtitle="Manage your profile, library configuration, branches, staff access, and preferences."
-          icon={Settings}
-        />
-      </div>
+      <PageHeader
+        title="Settings"
+        subtitle="Manage your profile, library configuration, branches, staff access, and preferences."
+        icon={Settings}
+        hideOnMobile
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-6 items-start">
         {/* Left Pane: Stacked Library Identity + User Profile + Menu */}

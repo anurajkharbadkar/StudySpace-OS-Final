@@ -9,12 +9,6 @@ export interface FilterChipOption<T extends string | number = string> {
   dotTone?: "red" | "amber" | "teal";
 }
 
-const DOT_TONE_CLASSES: Record<"red" | "amber" | "teal", string> = {
-  red: "bg-bad-dot",
-  amber: "bg-warn-dot",
-  teal: "bg-brand",
-};
-
 export interface FilterChipsProps<T extends string | number = string> {
   options: Array<FilterChipOption<T>>;
   value: T;
@@ -57,22 +51,14 @@ export function FilterChips<T extends string | number = string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`relative shrink-0 min-h-[36px] lg:min-h-[32px] px-3 rounded-full text-caption font-medium inline-flex items-center gap-1.5 transition-[background-color,color] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1 after:inset-x-0 lg:after:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page ${
+            className={`relative shrink-0 min-h-[36px] lg:min-h-[32px] px-3 rounded-full border text-caption font-medium inline-flex items-center gap-1.5 transition-[background-color,color,border-color] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1 after:inset-x-0 lg:after:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page ${
               active
-                ? "bg-chip-active text-chip-active-fg"
+                ? "bg-chip-active text-chip-active-fg border-transparent"
                 : isAlertChip
-                ? "bg-bad-tint text-bad hover:opacity-90"
-                : "bg-sunken text-fg-2 hover:text-fg"
+                ? "bg-bad-tint text-bad border-bad/20 hover:opacity-90"
+                : "bg-sunken text-fg-2 border-line hover:text-fg hover:border-line-strong"
             }`}
           >
-            {opt.dotTone && (
-              <span
-                aria-hidden="true"
-                className={`w-[7px] h-[7px] rounded-full shrink-0 ${
-                  active ? "bg-current" : DOT_TONE_CLASSES[opt.dotTone]
-                }`}
-              />
-            )}
             <span>{opt.label}</span>
             {opt.count !== undefined && (
               <span className="text-caption tabular-nums opacity-70">

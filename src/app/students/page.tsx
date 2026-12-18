@@ -32,6 +32,7 @@ import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
+import { DismissibleBanner } from "@/components/ui/DismissibleBanner";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
 import { Student } from "@/types";
@@ -378,18 +379,24 @@ export default function StudentsDirectoryPage() {
       />
 
       {pendingAdmissionsCount > 0 && canAdmit && (
-        <div className="px-3.5 py-2.5 rounded-control bg-warn-tint border border-line flex flex-wrap items-center justify-between gap-2 text-caption">
-          <span className="font-medium text-fg">
+        <DismissibleBanner
+          tone="warn"
+          storageKey={`dismiss_pending_admissions_${currentTenantId}_${pendingAdmissionsCount}`}
+          dismissLabel="Dismiss pending admissions notice"
+          action={
+            <Link
+              href="/admissions"
+              className="font-semibold text-accent hover:underline"
+            >
+              Review in Admissions
+            </Link>
+          }
+        >
+          <span>
             <strong className="tabular-nums">{pendingAdmissionsCount}</strong> self-admission{" "}
             {pendingAdmissionsCount === 1 ? "request awaits" : "requests await"} desk approval or payment check.
           </span>
-          <Link
-            href="/admissions"
-            className="font-semibold text-accent hover:underline"
-          >
-            Review in Admissions
-          </Link>
-        </div>
+        </DismissibleBanner>
       )}
 
       {/* Hydration Error Banner */}

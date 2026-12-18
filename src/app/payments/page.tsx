@@ -440,12 +440,6 @@ export default function PaymentsPage() {
         className="min-h-7 flex items-center justify-between gap-3 py-0.5 text-secondary"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span
-            aria-hidden="true"
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              dailyClosingMeta?.alreadyClosed ? "bg-ok-dot" : "bg-warn-dot"
-            }`}
-          />
           <span className="truncate font-medium text-fg">
             {dailyClosingMeta?.alreadyClosed ? (
               <span className="text-ok">Today&apos;s closing: done</span>

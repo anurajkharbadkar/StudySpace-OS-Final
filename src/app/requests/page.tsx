@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Megaphone, RefreshCw, ShieldAlert } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Badge } from "@/components/ui/Badge";
-import { Button, buttonClasses } from "@/components/ui/Button";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
@@ -23,6 +25,7 @@ interface ErasureRequestItem {
 }
 
 export default function StudentRequestsPage() {
+  const router = useRouter();
   const { sessionUser, isAuthReady, hasUserPermission, retryHydration, showToast } =
     useStudySpace();
   const authReady = isAuthReady !== false;
@@ -133,22 +136,57 @@ export default function StudentRequestsPage() {
     }
   };
 
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: [
+        ...(canPublishNotices
+          ? [
+              {
+                id: "notices",
+                label: "Notices & Broadcasts",
+                icon: Megaphone,
+                onClick: () => router.push("/notices"),
+              },
+            ]
+          : []),
+        {
+          id: "refresh-requests",
+          label: "Refresh Erasure Queue",
+          icon: RefreshCw,
+          onClick: () => void fetchErasureRequests(),
+        },
+      ],
+    },
+    [canPublishNotices, fetchErasureRequests]
+  );
+
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    ...(canPublishNotices
+      ? [
+          {
+            id: "notices",
+            label: "Notices & Broadcasts",
+            icon: Megaphone,
+            onClick: () => router.push("/notices"),
+          },
+        ]
+      : []),
+    {
+      id: "refresh-requests",
+      label: "Refresh Erasure Queue",
+      icon: RefreshCw,
+      onClick: () => void fetchErasureRequests(),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 lg:space-y-4">
       <PageHeader
         title="Student Requests"
         subtitle="Review pause, seat change, shift change, and privacy erasure requests from the student portal."
-        actions={
-          canPublishNotices ? (
-            <Link
-              href="/notices"
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              <Megaphone className="w-4 h-4" />
-              <span>Notices &amp; Broadcasts</span>
-            </Link>
-          ) : undefined
-        }
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
       />
 
       <SummaryStrip

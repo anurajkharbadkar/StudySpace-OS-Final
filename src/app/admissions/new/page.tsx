@@ -32,6 +32,7 @@ function NewAdmissionContent() {
   const preselectSeatId = searchParams.get("preselectSeat");
   const preselectShiftId = searchParams.get("preselectShift");
   const preselectLeadId = searchParams.get("leadId");
+  const preselectWaitlistId = searchParams.get("waitlistId");
   const initialMode = searchParams.get("mode") === "quick" ? "quick" : "wizard";
 
   const {
@@ -194,6 +195,47 @@ function NewAdmissionContent() {
       cancelled = true;
     };
   }, [preselectLeadId, authReady]);
+
+  // Prefill admission intake when converting from a Waitlist entry (?waitlistId=...)
+  useEffect(() => {
+    if (!preselectWaitlistId || !authReady) return;
+    let cancelled = false;
+    fetch("/api/waitlist")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !Array.isArray(data?.waitlist)) return;
+        const entry = (data.waitlist as Array<{
+          id: string;
+          studentName: string;
+          phone: string;
+          preferredShiftId?: string;
+          preferredFloor?: number;
+          preferredZone?: string;
+          notes?: string;
+          leadId?: string;
+        }>).find((w) => w.id === preselectWaitlistId);
+        if (!entry) return;
+        setKycData((prev) => ({
+          ...prev,
+          fullName: prev.fullName || entry.studentName,
+          phone: prev.phone || entry.phone,
+          notes:
+            prev.notes ||
+            entry.notes ||
+            `Converted from waitlist${entry.preferredFloor ? ` (Floor ${entry.preferredFloor})` : ""}`,
+        }));
+        if (entry.preferredShiftId) {
+          setSelectedShiftId(entry.preferredShiftId);
+        }
+        if (entry.preferredFloor) {
+          setSeatFloor(entry.preferredFloor);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [preselectWaitlistId, authReady]);
 
   // Form State: Step 3 (Seat)
   const [roomLayouts, setRoomLayouts] = useState<RoomLayout[]>([]);
@@ -436,6 +478,7 @@ function NewAdmissionContent() {
               acquisitionSource: convertingLead.source,
             }
           : {}),
+        ...(preselectWaitlistId ? { waitlistId: preselectWaitlistId } : {}),
       });
 
       if (res.success) {

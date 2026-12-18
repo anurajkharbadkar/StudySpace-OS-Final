@@ -5,11 +5,13 @@ import {
   GET as getLockers,
   POST as postLockers,
   PATCH as patchLocker,
+  DELETE as deleteLocker,
 } from "@/app/api/lockers/route";
 import {
   GET as getWaitlist,
   POST as postWaitlist,
   PATCH as patchWaitlist,
+  DELETE as deleteWaitlist,
 } from "@/app/api/waitlist/route";
 import type { Seat, Student } from "@/types";
 
@@ -243,5 +245,173 @@ describe("Phase 2: Floating Pool Capacity, Lockers & Waitlist", () => {
       waitlist: Array<{ status: string }>;
     };
     expect(list.waitlist[0].status).toBe("OFFERED");
+
+    // Update preferences and verify status validation
+    const badStatusRes = await patchWaitlist(
+      new Request("http://localhost/api/waitlist", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "FRONT_DESK_OPERATOR",
+        },
+        body: JSON.stringify({ id: added.entry.id, status: "INVALID" }),
+      })
+    );
+    expect(badStatusRes.status).toBe(400);
+
+    const editPrefRes = await patchWaitlist(
+      new Request("http://localhost/api/waitlist", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "FRONT_DESK_OPERATOR",
+        },
+        body: JSON.stringify({
+          id: added.entry.id,
+          preferredFloor: 2,
+          preferredZone: "AC_SILENT",
+          notes: "Window preference",
+        }),
+      })
+    );
+    expect(editPrefRes.status).toBe(200);
+    const edited = (await editPrefRes.json()) as {
+      entry: { preferredFloor?: number; preferredZone?: string; notes?: string };
+    };
+    expect(edited.entry.preferredFloor).toBe(2);
+    expect(edited.entry.preferredZone).toBe("AC_SILENT");
+    expect(edited.entry.notes).toBe("Window preference");
+
+    const delRes = await deleteWaitlist(
+      new Request(`http://localhost/api/waitlist?id=${encodeURIComponent(added.entry.id)}`, {
+        method: "DELETE",
+        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "FRONT_DESK_OPERATOR" },
+      })
+    );
+    expect(delRes.status).toBe(200);
+  });
+
+  it("handles lost-key locker hold, key replacement, single-locker guard, pricing update, and delete", async () => {
+    const createRes = await postLockers(
+      new Request("http://localhost/api/lockers", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          floor: 1,
+          prefix: "CAB-",
+          startNumber: 1,
+          count: 2,
+          rentRupees: 200,
+          depositRupees: 300,
+        }),
+      })
+    );
+    expect(createRes.status).toBe(201);
+    const createdBody = (await createRes.json()) as {
+      lockers: Array<{ id: string; lockerCode: string }>;
+    };
+    expect(createdBody.lockers.map((l) => l.lockerCode)).toEqual(["CAB-01", "CAB-02"]);
+
+    const l1 = createdBody.lockers[0].id;
+    const l2 = createdBody.lockers[1].id;
+    const stuId = (await getDatabase()).students[0].id;
+
+    // Assign l1
+    const a1 = await patchLocker(
+      new Request("http://localhost/api/lockers", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({ lockerId: l1, action: "ASSIGN", studentId: stuId }),
+      })
+    );
+    expect(a1.status).toBe(200);
+
+    // Prevent assigning 2nd locker to same student
+    const a2 = await patchLocker(
+      new Request("http://localhost/api/lockers", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({ lockerId: l2, action: "ASSIGN", studentId: stuId }),
+      })
+    );
+    expect(a2.status).toBe(409);
+
+    // Release l1 with LOST key -> MAINTENANCE + LOST
+    const lostRes = await patchLocker(
+      new Request("http://localhost/api/lockers", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({ lockerId: l1, action: "RELEASE", keyStatus: "LOST" }),
+      })
+    );
+    expect(lostRes.status).toBe(200);
+    const lostBody = (await lostRes.json()) as { locker: { status: string; keyStatus: string } };
+    expect(lostBody.locker.status).toBe("MAINTENANCE");
+    expect(lostBody.locker.keyStatus).toBe("LOST");
+
+    // Replace lost key -> AVAILABLE + AT_DESK
+    const repRes = await patchLocker(
+      new Request("http://localhost/api/lockers", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({ lockerId: l1, action: "REPLACE_KEY" }),
+      })
+    );
+    expect(repRes.status).toBe(200);
+    const repBody = (await repRes.json()) as { locker: { status: string; keyStatus: string } };
+    expect(repBody.locker.status).toBe("AVAILABLE");
+    expect(repBody.locker.keyStatus).toBe("AT_DESK");
+
+    // Update pricing & delete l2
+    const priceRes = await patchLocker(
+      new Request("http://localhost/api/lockers", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          lockerId: l1,
+          action: "UPDATE_PRICING",
+          rentRupees: 250,
+          depositRupees: 350,
+        }),
+      })
+    );
+    expect(priceRes.status).toBe(200);
+    const priceBody = (await priceRes.json()) as { locker: { rentPaise: number; depositPaise: number } };
+    expect(priceBody.locker.rentPaise).toBe(25000);
+    expect(priceBody.locker.depositPaise).toBe(35000);
+
+    const delRes = await deleteLocker(
+      new Request(`http://localhost/api/lockers?lockerId=${encodeURIComponent(l2)}`, {
+        method: "DELETE",
+        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "LIBRARY_OWNER" },
+      })
+    );
+    expect(delRes.status).toBe(200);
   });
 });

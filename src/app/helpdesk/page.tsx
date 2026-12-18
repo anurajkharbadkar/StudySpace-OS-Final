@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { FilterChips } from "@/components/ui/FilterChips";
-import { SearchInput } from "@/components/ui/SearchInput";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Badge } from "@/components/ui/Badge";
 
@@ -208,13 +208,7 @@ export default function HelpdeskPage() {
         </form>
       </Section>
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 justify-between">
-        <SearchInput
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search tickets, members, categories..."
-          className="w-full sm:w-72"
-        />
+      <div className="flex flex-wrap items-center gap-2.5 justify-between">
         <FilterChips
           ariaLabel="Filter helpdesk tickets"
           value={statusFilter}
@@ -224,6 +218,15 @@ export default function HelpdeskPage() {
             { value: "OPEN", label: "Open", count: counts.open },
             { value: "RESOLVED", label: "Resolved", count: counts.resolved },
           ]}
+          className="flex-1 min-w-0"
+        />
+        <SearchBar
+          variant="minimal"
+          size="sm"
+          minimalLabel="Search tickets"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search tickets, members, categories..."
         />
       </div>
 

@@ -1,14 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Inbox, Megaphone, RefreshCw, Send } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Badge } from "@/components/ui/Badge";
-import { Button, buttonClasses } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import type { Notice } from "@/types";
@@ -21,6 +22,7 @@ interface BroadcastPreview {
 }
 
 export default function NoticesAndBroadcastsPage() {
+  const router = useRouter();
   const {
     sessionUser,
     isAuthReady,
@@ -183,17 +185,49 @@ export default function NoticesAndBroadcastsPage() {
 
   const activeBranches = branches.filter((b) => b.isActive);
 
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: [
+        {
+          id: "student-requests",
+          label: "Student Requests",
+          icon: Inbox,
+          onClick: () => router.push("/requests"),
+        },
+        {
+          id: "refresh-notices",
+          label: "Refresh Noticeboard",
+          icon: RefreshCw,
+          onClick: () => void fetchNotices(),
+        },
+      ],
+    },
+    [fetchNotices]
+  );
+
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    {
+      id: "student-requests",
+      label: "Student Requests",
+      icon: Inbox,
+      onClick: () => router.push("/requests"),
+    },
+    {
+      id: "refresh-notices",
+      label: "Refresh Noticeboard",
+      icon: RefreshCw,
+      onClick: () => void fetchNotices(),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 lg:space-y-4">
       <PageHeader
         title="Notices & Broadcasts"
         subtitle="Publish student portal announcements and consent-checked WhatsApp broadcasts."
-        actions={
-          <Link href="/requests" className={buttonClasses({ variant: "secondary" })}>
-            <Inbox className="w-4 h-4" />
-            <span>Student Requests</span>
-          </Link>
-        }
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
       />
 
       <SummaryStrip

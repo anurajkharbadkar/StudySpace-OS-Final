@@ -183,16 +183,10 @@ export function RecordRow({
           <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-fg-3 min-w-0 overflow-hidden">
             {status && (
               <span
-                className={`inline-flex items-center gap-1.5 text-caption font-medium whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center text-caption font-medium whitespace-nowrap shrink-0 ${
                   STATUS_DOT_STYLES[status.tone].text
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    STATUS_DOT_STYLES[status.tone].dot
-                  }`}
-                />
                 <span>{status.label}</span>
               </span>
             )}

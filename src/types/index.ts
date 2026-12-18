@@ -290,6 +290,7 @@ export type WaitlistStatus = 'WAITING' | 'OFFERED' | 'CONVERTED' | 'CANCELLED';
 export interface Locker {
   id: string;
   tenantId: string;
+  branchId?: string;
   lockerCode: string;
   floor: number;
   rentPaise: number;
@@ -304,6 +305,7 @@ export interface Locker {
 export interface WaitlistEntry {
   id: string;
   tenantId: string;
+  branchId?: string;
   studentName: string;
   phone: string;
   preferredShiftId: string;
@@ -561,6 +563,7 @@ export interface AdmissionFormData {
   paymentRef?: string;
   notes?: string;
   leadId?: string;
+  waitlistId?: string;
   acquisitionSource?: string;
 }
 

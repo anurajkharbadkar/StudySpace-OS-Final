@@ -269,6 +269,7 @@ export default function ExpensesPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search description, bill ref, staff..."
+        searchVariant="minimal"
         filterAriaLabel="Filter expense category"
         filterValue={categoryFilter}
         onFilterChange={(next) =>

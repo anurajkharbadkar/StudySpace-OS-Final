@@ -125,6 +125,7 @@ export default function MoreNavigationPage() {
       <PageHeader
         title="More"
         subtitle={`${tenantName}${activeBranchObj ? ` (${activeBranchObj.name})` : ""}`}
+        hideOnMobile
       />
 
       {/* Operator & Workspace Context Strip */}
@@ -150,7 +151,6 @@ export default function MoreNavigationPage() {
               href="/seats"
               className="min-h-11 lg:min-h-9 inline-flex items-center gap-2 px-3.5 py-2 rounded-control bg-sunken border border-line hover:border-line-strong transition-colors"
             >
-              <span className="w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden="true" />
               <span className="text-caption font-semibold text-fg tabular-nums">
                 {occupancyPct}% occupied ({occupiedSeatsCount}/{totalSeatsCount})
               </span>

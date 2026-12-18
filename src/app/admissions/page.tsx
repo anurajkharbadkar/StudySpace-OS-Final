@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Clock,
@@ -11,11 +12,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
@@ -41,6 +43,7 @@ interface PendingAdmissionItem {
 }
 
 export default function AdmissionsQueuePage() {
+  const router = useRouter();
   const {
     currentTenantId,
     currentBranchId,
@@ -175,39 +178,84 @@ export default function AdmissionsQueuePage() {
   ).length;
   const upiPendingCount = pending.filter((p) => p.paymentOption === "UPI_QR").length;
 
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: [
+        {
+          id: "quick-walkin",
+          label: "Quick Walk-In",
+          icon: UserPlus,
+          onClick: () => router.push("/admissions/new?mode=quick"),
+        },
+        ...(canExportCsv
+          ? [
+              {
+                id: "import-csv",
+                label: "Import Students CSV",
+                icon: Upload,
+                onClick: () => setShowBulkImport(true),
+              },
+            ]
+          : []),
+        {
+          id: "refresh-admissions",
+          label: "Refresh",
+          icon: RefreshCw,
+          onClick: () => void fetchPending(),
+        },
+      ],
+      fab: canAdmit
+        ? {
+            label: "New Admission",
+            href: "/admissions/new",
+            hidden: showBulkImport,
+          }
+        : null,
+    },
+    [canAdmit, canExportCsv, showBulkImport, fetchPending]
+  );
+
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    {
+      id: "quick-walkin",
+      label: "Quick Walk-In",
+      icon: UserPlus,
+      onClick: () => router.push("/admissions/new?mode=quick"),
+    },
+    ...(canExportCsv
+      ? [
+          {
+            id: "import-csv",
+            label: "Import Students CSV",
+            icon: Upload,
+            onClick: () => setShowBulkImport(true),
+          },
+        ]
+      : []),
+    {
+      id: "refresh-admissions",
+      label: "Refresh",
+      icon: RefreshCw,
+      onClick: () => void fetchPending(),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 lg:space-y-4">
       <PageHeader
         title="Admissions & Approvals"
         subtitle="Verify self-registration payments, release expired holds, or start a walk-in admission."
-        overflowItems={
-          canExportCsv
-            ? [
-                {
-                  id: "import-csv",
-                  label: "Import Students CSV",
-                  icon: Upload,
-                  onClick: () => setShowBulkImport(true),
-                },
-              ]
-            : undefined
-        }
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/admissions/new?mode=quick"
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              <span>Quick Walk-In</span>
-            </Link>
-            <Link
-              href="/admissions/new"
-              className={buttonClasses({ variant: "primary" })}
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>New Admission</span>
-            </Link>
-          </div>
+          <Link
+            href="/admissions/new"
+            className={buttonClasses({ variant: "primary" })}
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>New Admission</span>
+          </Link>
         }
       />
 

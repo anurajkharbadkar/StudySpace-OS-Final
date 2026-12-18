@@ -2,12 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SortControl } from "@/components/ui/SortControl";
@@ -26,6 +28,7 @@ import {
 import { formatPaise, formatWholeRupees } from "@/lib/money";
 
 export default function DuesAndRemindersPage() {
+  const router = useRouter();
   const {
     students,
     currentTenantId,
@@ -143,38 +146,60 @@ export default function DuesAndRemindersPage() {
     }
   };
 
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: [
+        {
+          id: "payments-ledger",
+          label: "Payments Ledger",
+          icon: ArrowLeft,
+          onClick: () => router.push("/payments"),
+        },
+        {
+          id: "verify-utr",
+          label: "Verify UPI UTR",
+          icon: ShieldCheck,
+          onClick: () => router.push("/payments/controls?tab=utr"),
+        },
+      ],
+    },
+    []
+  );
+
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    {
+      id: "payments-ledger",
+      label: "Payments Ledger",
+      icon: ArrowLeft,
+      onClick: () => router.push("/payments"),
+    },
+    {
+      id: "verify-utr",
+      label: "Verify UPI UTR",
+      icon: ShieldCheck,
+      onClick: () => router.push("/payments/controls?tab=utr"),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 lg:space-y-4">
       <PageHeader
         title="Dues & Reminders"
         subtitle="Track overdue balances by ageing bucket and send localized one-tap WhatsApp reminders."
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/payments"
-              className={buttonClasses({ variant: "secondary" })}
+          sortedDuesItems.length > 0 ? (
+            <Button
+              variant="primary"
+              disabled={isQueuingReminders}
+              onClick={() => void handleBulkQueueReminders()}
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Ledger</span>
-            </Link>
-            <Link
-              href="/payments/controls?tab=utr"
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Verify UTR</span>
-            </Link>
-            {sortedDuesItems.length > 0 && (
-              <Button
-                variant="primary"
-                disabled={isQueuingReminders}
-                onClick={() => void handleBulkQueueReminders()}
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
-              </Button>
-            )}
-          </div>
+              <MessageCircle className="w-4 h-4" />
+              <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
+            </Button>
+          ) : undefined
         }
       />
 

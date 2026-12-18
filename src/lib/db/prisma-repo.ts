@@ -610,7 +610,7 @@ function buildLockerPayload(l: Locker, fallbackTenantId: string) {
   return {
     id: l.id,
     tenantId: l.tenantId || fallbackTenantId,
-    branchId: null,
+    branchId: l.branchId ?? null,
     lockerCode: l.lockerCode,
     floor: l.floor ?? 1,
     rentPaise: l.rentPaise ?? 15000,
@@ -627,7 +627,7 @@ function buildWaitlistPayload(w: WaitlistEntry, fallbackTenantId: string) {
   return {
     id: w.id,
     tenantId: w.tenantId || fallbackTenantId,
-    branchId: null,
+    branchId: w.branchId ?? null,
     studentName: w.studentName,
     phone: w.phone,
     preferredShiftId: w.preferredShiftId,
@@ -636,6 +636,7 @@ function buildWaitlistPayload(w: WaitlistEntry, fallbackTenantId: string) {
     status: w.status || "WAITING",
     notes: w.notes || "",
     offeredAt: w.offeredAt ?? null,
+    leadId: w.leadId ?? null,
     createdAt: toDateOrNow(w.createdAt),
   };
 }
@@ -1775,6 +1776,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const l: Locker = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       lockerCode: row.lockerCode,
       floor: row.floor,
       rentPaise: row.rentPaise,
@@ -1793,6 +1795,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const w: WaitlistEntry = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       studentName: row.studentName,
       phone: row.phone,
       preferredShiftId: row.preferredShiftId,
@@ -1800,6 +1803,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...(row.preferredZone ? { preferredZone: row.preferredZone as SeatZone } : {}),
       status: (row.status as WaitlistStatus) || "WAITING",
       ...(row.notes ? { notes: row.notes } : {}),
+      ...(row.leadId ? { leadId: row.leadId } : {}),
       createdAt: toIsoString(row.createdAt),
       ...(row.offeredAt ? { offeredAt: row.offeredAt } : {}),
     };

@@ -177,6 +177,7 @@ export async function POST(request: Request) {
 
       let seatReleased = false;
       let releasedSeatCode: string | undefined;
+      let releasedLockerCode: string | undefined;
 
       if (vacateSeat) {
         if (student.activeMembership?.seatId) {
@@ -215,6 +216,22 @@ export async function POST(request: Request) {
           (s) => !(s.studentId === student.id && (s.tenantId || "tenant-apex") === effectiveTenantId)
         );
         student.status = "INACTIVE";
+
+        const forfeitLostKey = body.forfeitForLostKey === true;
+        db.lockers = (db.lockers || []).map((l) => {
+          if (l.tenantId === effectiveTenantId && l.assignedStudentId === student.id) {
+            releasedLockerCode = l.lockerCode;
+            return {
+              ...l,
+              status: forfeitLostKey ? ("MAINTENANCE" as const) : ("AVAILABLE" as const),
+              keyStatus: forfeitLostKey ? ("LOST" as const) : ("AT_DESK" as const),
+              assignedStudentId: undefined,
+              assignedStudentName: undefined,
+              assignedAt: undefined,
+            };
+          }
+          return l;
+        });
       }
 
       const remainingDepositPaise = Math.max(0, currentDepositPaise - requestedRefundPaise);
@@ -290,6 +307,7 @@ export async function POST(request: Request) {
         refundPayment,
         seatReleased,
         releasedSeatCode,
+        ...(releasedLockerCode ? { releasedLockerCode } : {}),
         remainingDepositPaise,
       };
 

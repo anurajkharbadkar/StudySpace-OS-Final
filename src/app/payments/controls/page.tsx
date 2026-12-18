@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
-import { buttonClasses } from "@/components/ui/Button";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import {
   FinanceControlsPanel,
   type FinanceControlsTab,
 } from "@/components/payments/FinanceControlsPanel";
 
 export default function FinanceControlsPage() {
+  const router = useRouter();
   const { sessionUser, isAuthReady, hasUserPermission } = useStudySpace();
   const [defaultTab, setDefaultTab] = useState<FinanceControlsTab>("utr");
 
@@ -37,6 +38,27 @@ export default function FinanceControlsPage() {
     hasUserPermission("PAYMENT_COLLECT") ||
     hasUserPermission("SETTINGS_MODIFY");
 
+  useRegisterMobileActions(
+    {
+      hideMobileSearch: true,
+      menuItems: [
+        {
+          id: "payments-ledger",
+          label: "Payments Ledger",
+          icon: ArrowLeft,
+          onClick: () => router.push("/payments"),
+        },
+        {
+          id: "dues-reminders",
+          label: "Dues & Reminders",
+          icon: MessageCircle,
+          onClick: () => router.push("/payments/dues"),
+        },
+      ],
+    },
+    []
+  );
+
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
@@ -57,29 +79,28 @@ export default function FinanceControlsPage() {
     );
   }
 
+  const desktopOverflowItems: PageHeaderOverflowItem[] = [
+    {
+      id: "payments-ledger",
+      label: "Payments Ledger",
+      icon: ArrowLeft,
+      onClick: () => router.push("/payments"),
+    },
+    {
+      id: "dues-reminders",
+      label: "Dues & Reminders",
+      icon: MessageCircle,
+      onClick: () => router.push("/payments/dues"),
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 lg:space-y-4">
       <PageHeader
         title="Reconciliation & Finance Controls"
         subtitle="Verify student UPI UTR submissions, log bank settlements and cash handovers, manage promo codes, and lock accounting periods."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/payments"
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Payments Ledger</span>
-            </Link>
-            <Link
-              href="/payments/dues"
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>Dues &amp; Reminders</span>
-            </Link>
-          </div>
-        }
+        hideOnMobile
+        overflowItems={desktopOverflowItems}
       />
 
       <FinanceControlsPanel defaultTab={defaultTab} collapsible={false} />

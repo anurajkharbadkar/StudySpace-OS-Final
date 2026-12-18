@@ -218,10 +218,7 @@ export default function TopNavbar({
               onClick={onOpenCommandPalette}
               className="hidden md:flex items-center gap-2.5 min-h-9 px-3.5 py-1 rounded-control bg-sunken hover:bg-sunken/80 border border-line text-fg-2 hover:text-fg text-caption transition-colors duration-[120ms] cursor-pointer group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <span className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-                <span className="font-medium">Quick Jump or Action...</span>
-              </span>
+              <span className="font-medium">Quick Jump or Action...</span>
               <kbd className="px-1.5 py-0.5 rounded-tag bg-surface border border-line font-mono text-overline text-fg-3 group-hover:text-fg">
                 ⌘K
               </kbd>
