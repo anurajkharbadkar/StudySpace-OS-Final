@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { validateStudentSessionInDb } from "@/lib/student-auth";
+import { authenticateStudentRequest, validateStudentSessionInDb } from "@/lib/student-auth";
 
 export async function GET(request: Request) {
-  const db = await getDatabase();
-  const auth = validateStudentSessionInDb(request, db);
-  if (!auth.valid || !auth.cookiePayload || !auth.student) {
-    return NextResponse.json(
-      { success: false, error: auth.error || "Unauthorized" },
-      { status: auth.statusCode }
-    );
-  }
+  const sessionCheck = await authenticateStudentRequest(request);
+  if (!sessionCheck.authorized) return sessionCheck.response;
+  const { db, auth } = sessionCheck;
 
   const ninetyDaysAgoMs = Date.now() - 90 * 86_400_000;
   const items = (db.notificationLogs || [])

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { appendAuditLog, getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { validateStudentSessionInDb } from "@/lib/student-auth";
+import { authenticateStudentRequest, validateStudentSessionInDb } from "@/lib/student-auth";
 import { createStudentRequestInDb } from "@/lib/domain/student-requests";
 import type { StudentRequestType } from "@/types";
 
@@ -20,14 +20,9 @@ const VALID_TYPES = new Set<StudentRequestType>([
 ]);
 
 export async function GET(request: Request) {
-  const fullDb = await getDatabase();
-  const auth = validateStudentSessionInDb(request, fullDb);
-  if (!auth.valid || !auth.cookiePayload || !auth.student) {
-    return NextResponse.json(
-      { success: false, error: auth.error || "Unauthorized" },
-      { status: auth.statusCode }
-    );
-  }
+  const sessionCheck = await authenticateStudentRequest(request);
+  if (!sessionCheck.authorized) return sessionCheck.response;
+  const { auth } = sessionCheck;
 
   const db = await getTenantDatabase(auth.cookiePayload.tenantId);
   const requests = (db.studentRequests || [])

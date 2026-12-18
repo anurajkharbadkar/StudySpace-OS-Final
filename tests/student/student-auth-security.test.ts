@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import crypto from "crypto";
 import { getDatabase, resetDatabase, saveDatabase } from "@/lib/db";
 import { getStudentAppSettings, upsertStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
@@ -33,6 +33,14 @@ import { POST as pinHandler } from "@/app/api/student/pin/route";
 import { POST as dataExportHandler } from "@/app/api/student/data-export/route";
 import { POST as erasureRequestHandler } from "@/app/api/student/erasure-request/route";
 import { POST as ownerErasureDecideHandler } from "@/app/api/students/erasure-requests/route";
+import { GET as passesGetHandler } from "@/app/api/student/passes/route";
+import { GET as paymentsGetHandler } from "@/app/api/student/payments/route";
+import { GET as attendanceGetHandler } from "@/app/api/student/attendance/route";
+import { GET as noticesGetHandler } from "@/app/api/student/notices/route";
+import { GET as notificationsGetHandler } from "@/app/api/student/notifications/route";
+import { GET as pinGetHandler } from "@/app/api/student/pin/route";
+import { GET as referralsGetHandler } from "@/app/api/student/referrals/route";
+import { GET as requestDetailGetHandler } from "@/app/api/student/requests/[id]/route";
 import { GET as seatViewHandler } from "@/app/api/student/seat-view/route";
 import { POST as joinPostHandler } from "@/app/api/join/[branchCode]/route";
 
@@ -69,8 +77,13 @@ async function loginStudentViaOtp(phone: string, studentId?: string): Promise<st
 
 describe("Student App Security, Check-in, Payments, Notifications & DPDP Acceptance Suite", () => {
   beforeEach(async () => {
+    vi.unstubAllEnvs();
     clearRateLimit();
     await resetDatabase();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("enforces uniform non-enumerating OTP responses and locks out after 5 wrong OTP attempts", async () => {
@@ -1055,5 +1068,42 @@ describe("Student App Security, Check-in, Payments, Notifications & DPDP Accepta
       appAccess: { registeredDevices: Array<{ id: string }> };
     };
     expect(afterResetJson.appAccess.registeredDevices.length).toBe(0);
+  });
+
+  it("rejects unauthenticated student GET routes before touching DB or secrets (Docker/Railway build safe)", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VITEST", "");
+    vi.stubEnv("DATABASE_URL", "");
+    vi.stubEnv("STUDENT_SESSION_SECRET", "");
+    vi.stubEnv("SESSION_SECRET", "");
+
+    const unauthHandlers: Array<() => Promise<Response>> = [
+      () => studentMeHandler(new Request("http://localhost:3000/api/student/me")),
+      () => passesGetHandler(new Request("http://localhost:3000/api/student/passes")),
+      () => attendanceGetHandler(new Request("http://localhost:3000/api/student/attendance")),
+      () => paymentsGetHandler(new Request("http://localhost:3000/api/student/payments")),
+      () =>
+        paymentOrderGetHandler(
+          new Request("http://localhost:3000/api/student/payments/ord-1"),
+          { params: Promise.resolve({ id: "ord-1" }) }
+        ),
+      () => pinGetHandler(new Request("http://localhost:3000/api/student/pin")),
+      () => referralsGetHandler(new Request("http://localhost:3000/api/student/referrals")),
+      () => seatViewHandler(new Request("http://localhost:3000/api/student/seat-view")),
+      () => noticesGetHandler(new Request("http://localhost:3000/api/student/notices")),
+      () => notificationsGetHandler(new Request("http://localhost:3000/api/student/notifications")),
+      () => requestsGetHandler(new Request("http://localhost:3000/api/student/requests")),
+      () =>
+        requestDetailGetHandler(
+          new Request("http://localhost:3000/api/student/requests/req-1"),
+          { params: Promise.resolve({ id: "req-1" }) }
+        ),
+      () => studentSessionsGetHandler(new Request("http://localhost:3000/api/student/sessions")),
+    ];
+
+    for (const run of unauthHandlers) {
+      const res = await run();
+      expect(res.status).toBe(401);
+    }
   });
 });

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { getDatabase } from "./db";
 import type {
   ActivationLink,
   GuardianLink,
@@ -823,6 +824,66 @@ export function validateStudentSessionInDb(
     isGuardian,
     guardianLink,
     shouldPersistTouch,
+  };
+}
+
+/**
+ * Verifies the signed student session cookie BEFORE calling `getDatabase()` so Next.js
+ * `cacheComponents` sees dynamic request header access during build prerendering and
+ * unauthenticated callers fail closed without database I/O.
+ */
+export async function authenticateStudentRequest(
+  request: Request,
+  options?: { allowWhenAppDisabled?: boolean; touchIntervalMs?: number; includeReason?: boolean }
+): Promise<
+  | {
+      authorized: true;
+      db: StudySpaceDatabase;
+      auth: ValidatedStudentSessionResult & {
+        cookiePayload: StudentSessionPayload;
+        student: Student;
+      };
+    }
+  | { authorized: false; response: NextResponse }
+> {
+  const cookiePayload = getStudentSession(request);
+  if (!cookiePayload) {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        {
+          success: false,
+          ...(options?.includeReason ? { reason: "UNAUTHENTICATED" as const } : {}),
+          error: "Sign in to continue.",
+        },
+        { status: 401 }
+      ),
+    };
+  }
+
+  const db = await getDatabase();
+  const auth = validateStudentSessionInDb(request, db, options);
+  if (!auth.valid || !auth.cookiePayload || !auth.student) {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        {
+          success: false,
+          ...(options?.includeReason && auth.reason ? { reason: auth.reason } : {}),
+          error: auth.error || "Unauthorized",
+        },
+        { status: auth.statusCode }
+      ),
+    };
+  }
+
+  return {
+    authorized: true,
+    db,
+    auth: auth as ValidatedStudentSessionResult & {
+      cookiePayload: StudentSessionPayload;
+      student: Student;
+    },
   };
 }
 

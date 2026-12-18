@@ -5,6 +5,7 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
 import { checkRateLimit } from "@/lib/domain/rate-limit";
 import {
+  authenticateStudentRequest,
   requiresFreshOtpStepUp,
   validateStudentSessionInDb,
 } from "@/lib/student-auth";
@@ -26,14 +27,9 @@ function verifyAppPinHash(pin: string, stored: string): boolean {
 }
 
 export async function GET(request: Request) {
-  const db = await getDatabase();
-  const auth = validateStudentSessionInDb(request, db);
-  if (!auth.valid || !auth.cookiePayload || !auth.student) {
-    return NextResponse.json(
-      { success: false, error: auth.error || "Unauthorized" },
-      { status: auth.statusCode }
-    );
-  }
+  const sessionCheck = await authenticateStudentRequest(request);
+  if (!sessionCheck.authorized) return sessionCheck.response;
+  const { db, auth } = sessionCheck;
 
   const settings = getStudentAppSettings(db, auth.cookiePayload.tenantId);
   const passkeys = (db.webAuthnCredentials || [])

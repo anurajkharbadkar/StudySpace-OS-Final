@@ -2,22 +2,17 @@ import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
-import { validateStudentSessionInDb } from "@/lib/student-auth";
+import { authenticateStudentRequest, validateStudentSessionInDb } from "@/lib/student-auth";
 import type { StudentRequest } from "@/types";
 
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const sessionCheck = await authenticateStudentRequest(request);
+  if (!sessionCheck.authorized) return sessionCheck.response;
+  const { db, auth } = sessionCheck;
   const { id } = await context.params;
-  const db = await getDatabase();
-  const auth = validateStudentSessionInDb(request, db);
-  if (!auth.valid || !auth.cookiePayload || !auth.student) {
-    return NextResponse.json(
-      { success: false, error: auth.error || "Unauthorized" },
-      { status: auth.statusCode }
-    );
-  }
 
   const order = (db.paymentOrders || []).find(
     (o) =>

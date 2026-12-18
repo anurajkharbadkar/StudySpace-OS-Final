@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
-import { validateStudentSessionInDb } from "@/lib/student-auth";
+import { getTenantDatabase, saveDatabase } from "@/lib/db";
+import { authenticateStudentRequest } from "@/lib/student-auth";
 import { generateQrToken } from "@/lib/domain/qr-token";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
 import { getStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
@@ -13,19 +13,12 @@ function maskPhone(phone: string): string {
 }
 
 export async function GET(request: Request) {
-  const fullDb = await getDatabase();
-  const auth = validateStudentSessionInDb(request, fullDb, { allowWhenAppDisabled: true });
-
-  if (!auth.valid || !auth.cookiePayload || !auth.student) {
-    return NextResponse.json(
-      {
-        success: false,
-        reason: auth.reason,
-        error: auth.error || "Unauthorized",
-      },
-      { status: auth.statusCode }
-    );
-  }
+  const sessionCheck = await authenticateStudentRequest(request, {
+    allowWhenAppDisabled: true,
+    includeReason: true,
+  });
+  if (!sessionCheck.authorized) return sessionCheck.response;
+  const { db: fullDb, auth } = sessionCheck;
 
   if (auth.shouldPersistTouch) {
     await saveDatabase(fullDb);

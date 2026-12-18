@@ -2,18 +2,13 @@ import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
-import { validateStudentSessionInDb } from "@/lib/student-auth";
+import { authenticateStudentRequest, validateStudentSessionInDb } from "@/lib/student-auth";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
 
 export async function GET(request: Request) {
-  const db = await getDatabase();
-  const auth = validateStudentSessionInDb(request, db);
-  if (!auth.valid || !auth.cookiePayload || !auth.student) {
-    return NextResponse.json(
-      { success: false, error: auth.error || "Unauthorized" },
-      { status: auth.statusCode }
-    );
-  }
+  const sessionCheck = await authenticateStudentRequest(request);
+  if (!sessionCheck.authorized) return sessionCheck.response;
+  const { db, auth } = sessionCheck;
 
   const tenantId = auth.cookiePayload.tenantId;
   const settings = getStudentAppSettings(db, tenantId);
