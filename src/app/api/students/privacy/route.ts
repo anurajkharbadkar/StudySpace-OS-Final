@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeRequest, requireRole } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { resetAllRegisteredStudentDevicesInDb, revokeAllStudentSessionsInDb } from "@/lib/student-auth";
 import type { AuditLog } from "@/types";
 
 export async function GET(request: Request) {
@@ -115,6 +116,12 @@ export async function PATCH(request: Request) {
           : before.emergencyContact,
     };
     db.students[idx] = updated;
+    if (body.phone && body.phone.trim() !== before.phone) {
+      revokeAllStudentSessionsInDb(db, updated.id, {
+        revokedBy: sec.userId,
+        reason: "DPDP_PHONE_CORRECTION",
+      });
+    }
 
     const auditEntry: AuditLog = {
       id: `aud-privacy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -204,8 +211,20 @@ export async function DELETE(request: Request) {
       guardianPhone: undefined,
       dateOfBirth: undefined,
       notes: "Personal data erased under DPDP request",
+      avatarUrl: undefined,
+      documents: [],
+      passwordHash: undefined,
+      passwordSetAt: undefined,
+      appPinHash: undefined,
+      maxDevicesAllowed: undefined,
       status: "EXITED",
     };
+    resetAllRegisteredStudentDevicesInDb(db, {
+      studentId: student.id,
+      tenantId: sec.tenantId,
+      revokedBy: sec.userId,
+      reason: "DPDP_ERASURE",
+    });
 
     for (const p of db.payments) {
       if (p.studentId === student.id && (p.tenantId || "tenant-apex") === sec.tenantId) {

@@ -2,33 +2,102 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { verifyGatewayWebhookSignature } from "@/lib/domain/payment-gateway";
+import { getPaymentGatewaySecret, verifyGatewayWebhookSignature } from "@/lib/domain/payment-gateway";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
+import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
+import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
 import { paiseToRupees } from "@/lib/money";
 import type { PaymentTransaction } from "@/types";
 
 export async function POST(request: Request) {
   return withRouteMutex(async () => {
     const rawBody = await request.text();
-    const signature = request.headers.get("x-razorpay-signature");
+    const signature =
+      request.headers.get("x-razorpay-signature") ||
+      request.headers.get("x-webhook-signature");
 
-    if (!verifyGatewayWebhookSignature(rawBody, signature)) {
+    let payload: {
+      event?: string;
+      tenantId?: string;
+      studentId?: string;
+      paymentId?: string;
+      orderId?: string;
+      gatewayOrderId?: string;
+      amountPaise?: number;
+      method?: "UPI" | "CARD" | "BANK_TRANSFER";
+    };
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid JSON payload." }, { status: 400 });
+    }
+
+    const db = await getDatabase();
+
+    // Locate linked PaymentOrder first if orderId/gatewayOrderId provided
+    const matchedOrder = (db.paymentOrders || []).find(
+      (o) =>
+        (payload.orderId && (o.id === payload.orderId || o.gatewayOrderId === payload.orderId)) ||
+        (payload.gatewayOrderId && o.gatewayOrderId === payload.gatewayOrderId)
+    );
+
+    const effectiveTenantId =
+      payload.tenantId ||
+      matchedOrder?.tenantId ||
+      db.students.find((s) => s.id === payload.studentId)?.tenantId ||
+      "tenant-apex";
+
+    // Resolve tenant-configured webhook secret first, falling back to platform secret
+    const settings = getStudentAppSettings(db, effectiveTenantId);
+    const tenantSecret = settings.paymentGateway.webhookSecretEnc
+      ? Buffer.from(settings.paymentGateway.webhookSecretEnc, "base64").toString("utf8")
+      : getPaymentGatewaySecret();
+
+    if (!verifyGatewayWebhookSignature(rawBody, signature, tenantSecret)) {
       return NextResponse.json(
         { success: false, error: "Invalid payment gateway webhook signature." },
         { status: 401 }
       );
     }
 
-    const payload = JSON.parse(rawBody) as {
-      event?: string;
-      tenantId?: string;
-      studentId?: string;
-      paymentId?: string;
-      orderId?: string;
-      amountPaise?: number;
-      method?: "UPI" | "CARD" | "BANK_TRANSFER";
-    };
+    const gatewayRef =
+      payload.paymentId || payload.orderId || payload.gatewayOrderId || `GW-${Date.now()}`;
 
+    // Preferred path: settle verified PaymentOrder atomically (reject tampered amounts)
+    if (matchedOrder) {
+      if (
+        typeof payload.amountPaise === "number" &&
+        Math.round(payload.amountPaise) !== matchedOrder.amountPaise
+      ) {
+        return NextResponse.json(
+          { success: false, error: "Webhook amount mismatch against signed order." },
+          { status: 400 }
+        );
+      }
+      const res = await settlePaymentOrderInDb({
+        db,
+        tenantId: matchedOrder.tenantId,
+        order: matchedOrder,
+        gatewayRef,
+        method: payload.method || "UPI",
+        actorId: "system-webhook",
+        actorName: "Payment Gateway",
+        actorRole: "PLATFORM_ADMIN",
+        notes: `Gateway webhook verified (${gatewayRef})`,
+      });
+      if (!res.ok) {
+        return NextResponse.json({ success: false, error: res.error }, { status: res.statusCode });
+      }
+      await saveDatabase(db);
+      return NextResponse.json({
+        success: true,
+        idempotentReplay: Boolean(res.idempotentReplay),
+        order: res.order,
+        payment: res.payment,
+      });
+    }
+
+    // Legacy direct student webhook path preserved for backwards compatibility
     if (!payload.studentId || !payload.amountPaise || payload.amountPaise <= 0) {
       return NextResponse.json(
         { success: false, error: "studentId and positive amountPaise required." },
@@ -36,16 +105,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = await getDatabase();
     const student = db.students.find((s) => s.id === payload.studentId);
     if (!student) {
       return NextResponse.json({ success: false, error: "Student not found." }, { status: 404 });
     }
 
-    const effectiveTenantId = payload.tenantId || student.tenantId || "tenant-apex";
-    const gatewayRef = payload.paymentId || payload.orderId || `GW-${Date.now()}`;
-
-    // Idempotent check by refId
     const existing = db.payments.find(
       (p) => p.tenantId === effectiveTenantId && p.refId === gatewayRef
     );
@@ -102,10 +166,10 @@ export async function POST(request: Request) {
       action: "PAYMENT",
       entityType: "PAYMENT",
       entityId: payment.id,
-      details: `Online webhook payment ${receiptNo} (${paiseToRupees(paidPaise)} INR) via ${payment.method}`,
+      details: `Online gateway payment ₹${paiseToRupees(paidPaise)} reconciled for ${student.fullName} (Receipt: ${receiptNo})`,
     });
-    await saveDatabase(db);
 
+    await saveDatabase(db);
     return NextResponse.json({ success: true, payment }, { status: 201 });
   });
 }

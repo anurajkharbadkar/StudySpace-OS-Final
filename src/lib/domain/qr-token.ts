@@ -1,13 +1,17 @@
 import crypto from "node:crypto";
 
 export const QR_WINDOW_SECONDS = 15;
+export const CHECKIN_CODE_WINDOW_SECONDS = 90;
 
 const DEFAULT_DEV_QR_SECRET = "studyspace-os-server-qr-hmac-secret-v1";
+const CHECKIN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // unambiguous chars (no 0/O/1/I)
 
 export type QrRejectionReason =
   | "MALFORMED"
   | "TENANT_MISMATCH"
+  | "BRANCH_MISMATCH"
   | "EXPIRED"
+  | "WRONG_DAY"
   | "FUTURE_WINDOW"
   | "INVALID_SIGNATURE";
 
@@ -34,9 +38,15 @@ export function getQrSigningSecret(explicitSecret?: string): string {
   if (typeof explicitSecret === "string" && explicitSecret.length > 0) {
     return explicitSecret;
   }
-  const envSecret = process.env.QR_TOKEN_SECRET;
-  if (typeof envSecret === "string" && envSecret.length > 0) {
+  const envSecret =
+    process.env.QR_TOKEN_SECRET ||
+    process.env.SESSION_SECRET ||
+    process.env.AUTH_SESSION_SECRET;
+  if (typeof envSecret === "string" && envSecret.trim().length > 0) {
     return envSecret;
+  }
+  if (process.env.NODE_ENV === "production" && !process.env.VITEST) {
+    throw new Error("QR_TOKEN_SECRET or SESSION_SECRET must be configured in production.");
   }
   return DEFAULT_DEV_QR_SECRET;
 }
@@ -154,5 +164,176 @@ export function verifyQrToken(
     valid: true,
     windowUsed: windowIndex,
     tenantId: tokenTenantId,
+  };
+}
+
+/**
+ * Generates a rotating 6-character alphanumeric reception check-in fallback code (90s window).
+ */
+export function generateReceptionCheckInCode(
+  tenantId: string,
+  branchId: string = "DEFAULT",
+  nowMs: number = Date.now(),
+  secret?: string
+): { code: string; windowIndex: number; expiresInSeconds: number } {
+  const unixSec = Math.floor(nowMs / 1000);
+  const windowIndex = Math.floor(unixSec / CHECKIN_CODE_WINDOW_SECONDS);
+  const elapsed =
+    ((unixSec % CHECKIN_CODE_WINDOW_SECONDS) + CHECKIN_CODE_WINDOW_SECONDS) %
+    CHECKIN_CODE_WINDOW_SECONDS;
+  const expiresInSeconds = CHECKIN_CODE_WINDOW_SECONDS - elapsed;
+
+  const digest = crypto
+    .createHmac("sha256", getQrSigningSecret(secret))
+    .update(`CODE:${tenantId.trim()}:${branchId.trim()}:${windowIndex}`)
+    .digest();
+
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += CHECKIN_ALPHABET[digest[i] % CHECKIN_ALPHABET.length];
+  }
+  return { code, windowIndex, expiresInSeconds };
+}
+
+export function verifyReceptionCheckInCode(
+  rawCode: string,
+  expectedTenantId: string,
+  expectedBranchId?: string,
+  nowMs: number = Date.now(),
+  secret?: string
+): { valid: boolean; reason?: QrRejectionReason } {
+  const normalized = typeof rawCode === "string" ? rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+  if (normalized.length !== 6) {
+    return { valid: false, reason: "MALFORMED" };
+  }
+  const branchCandidates = Array.from(
+    new Set([expectedBranchId?.trim(), "DEFAULT"].filter((b): b is string => Boolean(b)))
+  );
+  const unixSec = Math.floor(nowMs / 1000);
+  const currentWindow = Math.floor(unixSec / CHECKIN_CODE_WINDOW_SECONDS);
+  const candidateWindows = [currentWindow, currentWindow - 1];
+
+  for (const branchKey of branchCandidates) {
+    for (const w of candidateWindows) {
+      const digest = crypto
+        .createHmac("sha256", getQrSigningSecret(secret))
+        .update(`CODE:${expectedTenantId.trim()}:${branchKey}:${w}`)
+        .digest();
+      let candidate = "";
+      for (let i = 0; i < 6; i++) {
+        candidate += CHECKIN_ALPHABET[digest[i] % CHECKIN_ALPHABET.length];
+      }
+      if (crypto.timingSafeEqual(Buffer.from(normalized, "utf8"), Buffer.from(candidate, "utf8"))) {
+        return { valid: true };
+      }
+    }
+  }
+  return { valid: false, reason: "INVALID_SIGNATURE" };
+}
+
+/**
+ * Generates a daily signed reception/branch QR payload (`SSDAY:tenantId:branchId:YYYY-MM-DD:sig`).
+ */
+export function generateDailyBranchQrToken(
+  tenantId: string,
+  branchId: string,
+  istDate: string,
+  secret?: string
+): string {
+  const base = `SSDAY:${tenantId.trim()}:${branchId.trim()}:${istDate.trim()}`;
+  const sig = crypto
+    .createHmac("sha256", getQrSigningSecret(secret))
+    .update(base)
+    .digest("hex")
+    .slice(0, 32);
+  return `${base}:${sig}`;
+}
+
+export function verifyDailyBranchQrToken(
+  token: string,
+  expectedTenantId: string,
+  expectedIstDate: string,
+  expectedBranchId?: string,
+  secret?: string
+): { valid: boolean; reason?: QrRejectionReason; branchId?: string } {
+  const parts = token.trim().split(":");
+  if (parts.length !== 5 || parts[0] !== "SSDAY") {
+    return { valid: false, reason: "MALFORMED" };
+  }
+  const [, tokTenantId, tokBranchId, tokDate, tokSig] = parts;
+  if (!tokTenantId || !tokBranchId || !/^\d{4}-\d{2}-\d{2}$/.test(tokDate) || !/^[0-9a-f]{32}$/i.test(tokSig)) {
+    return { valid: false, reason: "MALFORMED" };
+  }
+  if (tokTenantId !== expectedTenantId.trim()) {
+    return { valid: false, reason: "TENANT_MISMATCH" };
+  }
+  if (expectedBranchId && tokBranchId !== expectedBranchId.trim()) {
+    return { valid: false, reason: "BRANCH_MISMATCH" };
+  }
+  const expectedSig = crypto
+    .createHmac("sha256", getQrSigningSecret(secret))
+    .update(`SSDAY:${tokTenantId}:${tokBranchId}:${tokDate}`)
+    .digest("hex")
+    .slice(0, 32);
+  if (!crypto.timingSafeEqual(Buffer.from(tokSig.toLowerCase()), Buffer.from(expectedSig))) {
+    return { valid: false, reason: "INVALID_SIGNATURE" };
+  }
+  if (tokDate !== expectedIstDate.trim()) {
+    return { valid: false, reason: "WRONG_DAY" };
+  }
+  return { valid: true, branchId: tokBranchId };
+}
+
+/**
+ * Generates a static signed branch/desk sticker token (`SSBR:tenantId:branchId:seatOrWildcard:sig`).
+ */
+export function generateStaticBranchQrToken(
+  tenantId: string,
+  branchId: string,
+  seatCode?: string,
+  secret?: string
+): string {
+  const seatPart = seatCode?.trim() || "*";
+  const base = `SSBR:${tenantId.trim()}:${branchId.trim()}:${seatPart}`;
+  const sig = crypto
+    .createHmac("sha256", getQrSigningSecret(secret))
+    .update(base)
+    .digest("hex")
+    .slice(0, 32);
+  return `${base}:${sig}`;
+}
+
+export function verifyStaticBranchQrToken(
+  token: string,
+  expectedTenantId: string,
+  expectedBranchId?: string,
+  secret?: string
+): { valid: boolean; reason?: QrRejectionReason; branchId?: string; seatCode?: string } {
+  const parts = token.trim().split(":");
+  if (parts.length !== 5 || parts[0] !== "SSBR") {
+    return { valid: false, reason: "MALFORMED" };
+  }
+  const [, tokTenantId, tokBranchId, tokSeat, tokSig] = parts;
+  if (!tokTenantId || !tokBranchId || !tokSeat || !/^[0-9a-f]{32}$/i.test(tokSig)) {
+    return { valid: false, reason: "MALFORMED" };
+  }
+  if (tokTenantId !== expectedTenantId.trim()) {
+    return { valid: false, reason: "TENANT_MISMATCH" };
+  }
+  if (expectedBranchId && tokBranchId !== expectedBranchId.trim()) {
+    return { valid: false, reason: "BRANCH_MISMATCH" };
+  }
+  const expectedSig = crypto
+    .createHmac("sha256", getQrSigningSecret(secret))
+    .update(`SSBR:${tokTenantId}:${tokBranchId}:${tokSeat}`)
+    .digest("hex")
+    .slice(0, 32);
+  if (!crypto.timingSafeEqual(Buffer.from(tokSig.toLowerCase()), Buffer.from(expectedSig))) {
+    return { valid: false, reason: "INVALID_SIGNATURE" };
+  }
+  return {
+    valid: true,
+    branchId: tokBranchId,
+    seatCode: tokSeat === "*" ? undefined : tokSeat,
   };
 }

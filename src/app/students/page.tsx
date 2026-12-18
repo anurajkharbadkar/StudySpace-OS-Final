@@ -16,6 +16,7 @@ import {
   Pencil,
   Armchair,
   Pause,
+  Inbox,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
@@ -34,6 +35,7 @@ import { ControlsRow } from "@/components/ui/ControlsRow";
 import { buttonClasses } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
+import { StudentRequestsQueue } from "@/components/students/StudentRequestsQueue";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { Student, AttendanceRecord } from "@/types";
 import {
@@ -72,6 +74,10 @@ export default function StudentsDirectoryPage() {
   const canTransferSeat = hasUserPermission("SEAT_ALLOCATE");
 
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [showRequestsDrawer, setShowRequestsDrawer] = useState(false);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const canViewAppRequests = hasUserPermission("STUDENT_APP_VIEW");
+  const canDecideAppRequests = hasUserPermission("STUDENT_REQUEST_DECIDE");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -86,12 +92,38 @@ export default function StudentsDirectoryPage() {
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active) setTodayIso(getTodayIstDateString());
+      if (active) {
+        setTodayIso(getTodayIstDateString());
+        if (typeof window !== "undefined") {
+          const sp = new URLSearchParams(window.location.search);
+          if (sp.get("requests") === "1") {
+            setShowRequestsDrawer(true);
+          }
+        }
+      }
     });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!canViewAppRequests) return;
+    let cancelled = false;
+    fetch("/api/student-requests", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { success?: boolean; requests?: Array<{ status: string }> } | null) => {
+        if (!cancelled && json?.success && Array.isArray(json.requests)) {
+          setPendingRequestsCount(
+            json.requests.filter((r) => r.status === "SENT" || r.status === "SEEN").length
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canViewAppRequests, showRequestsDrawer]);
 
   const handleResumeMembership = async (student: Student) => {
     try {
@@ -271,6 +303,17 @@ export default function StudentsDirectoryPage() {
   const canExportCsv = hasUserPermission("CSV_EXPORT");
 
   const mobileMenuItems: TopbarMenuItem[] = [];
+  if (canViewAppRequests) {
+    mobileMenuItems.push({
+      id: "student-requests",
+      label:
+        pendingRequestsCount > 0
+          ? `Student Requests (${pendingRequestsCount})`
+          : "Student Requests",
+      icon: Inbox,
+      onClick: () => setShowRequestsDrawer(true),
+    });
+  }
   if (canExportCsv && canAdmit) {
     mobileMenuItems.push({
       id: "import-csv",
@@ -338,15 +381,29 @@ export default function StudentsDirectoryPage() {
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
-          canAdmit ? (
-            <Link
-              href="/admissions/new"
-              className={buttonClasses({ variant: "primary" })}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>New Admission</span>
-            </Link>
-          ) : null
+          <div className="flex items-center gap-2">
+            {canViewAppRequests && (
+              <button
+                type="button"
+                onClick={() => setShowRequestsDrawer(true)}
+                className={buttonClasses({ variant: "secondary" })}
+              >
+                <Inbox className="w-3.5 h-3.5" />
+                <span>
+                  Requests{pendingRequestsCount > 0 ? ` (${pendingRequestsCount})` : ""}
+                </span>
+              </button>
+            )}
+            {canAdmit && (
+              <Link
+                href="/admissions/new"
+                className={buttonClasses({ variant: "primary" })}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>New Admission</span>
+              </Link>
+            )}
+          </div>
         }
       />
 
@@ -1397,6 +1454,19 @@ export default function StudentsDirectoryPage() {
             })()}
           </div>
         )}
+      </Drawer>
+
+      <Drawer
+        isOpen={showRequestsDrawer}
+        onClose={() => setShowRequestsDrawer(false)}
+        title="Student App Requests"
+        subtitle="Approve or reply to pause, seat, shift, and facility requests."
+      >
+        <StudentRequestsQueue
+          canDecide={canDecideAppRequests}
+          showToast={showToast}
+          onUpdated={() => void retryHydration()}
+        />
       </Drawer>
 
       <BulkImportModal

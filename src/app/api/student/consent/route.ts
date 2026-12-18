@@ -1,31 +1,50 @@
 import { NextResponse } from "next/server";
-import { getDatabase, saveDatabase } from "@/lib/db";
+import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { getStudentSession } from "@/lib/student-auth";
+import { validateStudentSessionInDb } from "@/lib/student-auth";
 import { createConsentRecord, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
+import type { ConsentRecord } from "@/types";
+
+const ALLOWED_PURPOSES = new Set<ConsentRecord["purpose"]>([
+  "WHATSAPP_SERVICE",
+  "WHATSAPP_MARKETING",
+  "PRIVACY_NOTICE",
+  "ATTENDANCE_LOCATION",
+  "PHOTO_DOCUMENTS",
+]);
 
 export async function POST(request: Request) {
-  const session = getStudentSession(request);
-  if (!session) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-  }
-
   return withRouteMutex(async () => {
+    const db = await getDatabase();
+    const auth = validateStudentSessionInDb(request, db);
+    if (!auth.valid || !auth.cookiePayload || !auth.student) {
+      return NextResponse.json(
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.statusCode }
+      );
+    }
+
     const body = (await request.json().catch(() => null)) as {
-      purpose?: "WHATSAPP_SERVICE" | "WHATSAPP_MARKETING";
+      purpose?: ConsentRecord["purpose"];
       optIn?: boolean;
     } | null;
 
-    const purpose =
-      body?.purpose === "WHATSAPP_MARKETING" ? "WHATSAPP_MARKETING" : "WHATSAPP_SERVICE";
+    const purpose: ConsentRecord["purpose"] =
+      body?.purpose && ALLOWED_PURPOSES.has(body.purpose)
+        ? body.purpose
+        : "WHATSAPP_SERVICE";
     const optIn = Boolean(body?.optIn);
 
-    const db = await getDatabase();
-    const student = db.students.find(
-      (s) => s.id === session.studentId && (s.tenantId || "tenant-apex") === session.tenantId
-    );
-    if (!student) {
-      return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
+    const student = auth.student;
+    // DPDP minor rule (ST-S02): promotional marketing messages cannot be turned on for minors
+    if (student.isMinor && purpose === "WHATSAPP_MARKETING" && optIn) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Promotional messages stay off for students under 18 under DPDP rules.",
+        },
+        { status: 403 }
+      );
     }
 
     const nowIso = new Date().toISOString();
@@ -34,18 +53,31 @@ export async function POST(request: Request) {
     );
 
     const nextRecord = createConsentRecord({
-      tenantId: session.tenantId,
+      tenantId: auth.cookiePayload.tenantId,
       studentId: student.id,
       purpose,
       noticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
-      givenBy: student.fullName,
-      isGuardian: false,
+      givenBy: auth.isGuardian ? auth.guardianLink?.name || "Guardian" : student.fullName,
+      isGuardian: Boolean(auth.isGuardian),
+      guardianPhone: auth.isGuardian ? auth.guardianLink?.phone : undefined,
     });
     if (!optIn) {
       nextRecord.withdrawnAt = nowIso;
     }
 
     db.consentRecords = [nextRecord, ...others];
+
+    appendAuditLog(db, {
+      tenantId: auth.cookiePayload.tenantId,
+      actorId: student.id,
+      actorName: student.fullName,
+      actorRole: "FRONT_DESK_OPERATOR",
+      action: "SETTINGS_UPDATE",
+      entityType: "STUDENT",
+      entityId: student.id,
+      details: `DPDP consent ${optIn ? "granted" : "withdrawn"} for ${purpose}`,
+    });
+
     await saveDatabase(db);
 
     return NextResponse.json({

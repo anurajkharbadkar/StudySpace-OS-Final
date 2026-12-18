@@ -26,6 +26,8 @@ interface QrTokenPayload {
   windowIndex: number;
   expiresInSeconds: number;
   windowSeconds: number;
+  checkInCode?: string;
+  checkInCodeExpiresInSeconds?: number;
   generatedAt: string;
 }
 
@@ -129,6 +131,10 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
         windowIndex: Number(data.windowIndex || 0),
         expiresInSeconds: boundedTtl,
         windowSeconds: Number(data.windowSeconds || 15),
+        checkInCode: data.checkInCode ? String(data.checkInCode) : undefined,
+        checkInCodeExpiresInSeconds: data.checkInCodeExpiresInSeconds
+          ? Number(data.checkInCodeExpiresInSeconds)
+          : undefined,
         generatedAt: String(data.generatedAt || new Date().toISOString()),
       });
       setSvgMarkup(svg);
@@ -337,6 +343,23 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                 viewBox="0 0 200 200"
                 className="bg-white rounded-container border border-line"
               />
+            )}
+
+            {tokenData.checkInCode && (
+              <div
+                data-testid="reception-checkin-code"
+                className="w-full p-3 rounded-control bg-surface border border-line text-center space-y-0.5"
+              >
+                <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                  Reception Backup Code (90s)
+                </p>
+                <p className="text-title font-mono font-bold tracking-[0.22em] tabular-nums text-fg">
+                  {tokenData.checkInCode}
+                </p>
+                <p className="text-caption text-fg-3">
+                  Students can type this code if camera scanning is unavailable.
+                </p>
+              </div>
             )}
 
             <div className="w-full p-2.5 rounded-control bg-surface border border-line flex items-center justify-between gap-2">

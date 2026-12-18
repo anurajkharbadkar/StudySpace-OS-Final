@@ -31,7 +31,14 @@ export type PermissionAction =
   | "LEAD_DELETE"
   | "LEAD_EXPORT"
   | "LEAD_REPORTS"
-  | "LEAD_SETUP";
+  | "LEAD_SETUP"
+  | "STUDENT_APP_VIEW"
+  | "STUDENT_APP_INVITE"
+  | "STUDENT_APP_RESET"
+  | "STUDENT_APP_BLOCK"
+  | "STUDENT_APP_SETTINGS"
+  | "STUDENT_REQUEST_DECIDE"
+  | "STUDENT_BROADCAST";
 
 export interface PermissionDefinition {
   action: PermissionAction;
@@ -242,6 +249,51 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     category: "Privacy & Governance",
     sensitive: true,
   },
+  {
+    action: "STUDENT_APP_VIEW",
+    label: "View Student App Activity & Devices",
+    description: "Inspect student activation state, device sign-in history, and app requests.",
+    category: "Operations",
+  },
+  {
+    action: "STUDENT_APP_INVITE",
+    label: "Send Student App Activation Links",
+    description: "Generate or resend single-use 30-day student portal activation links.",
+    category: "Operations",
+  },
+  {
+    action: "STUDENT_APP_RESET",
+    label: "Reset Student Sessions & Phone",
+    description: "Sign students out of all devices and update login phone after ID check.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "STUDENT_APP_BLOCK",
+    label: "Block or Enable Student App Access",
+    description: "Revoke or restore student portal access and toggle per-student app features.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "STUDENT_APP_SETTINGS",
+    label: "Configure Student App & Payment Gateway",
+    description: "Manage library-wide student app toggles, check-in modes, quiet hours, and gateway keys.",
+    category: "Privacy & Governance",
+    sensitive: true,
+  },
+  {
+    action: "STUDENT_REQUEST_DECIDE",
+    label: "Decide Student App Requests",
+    description: "Review, approve, or decline student pause, seat change, shift, and correction requests.",
+    category: "Operations",
+  },
+  {
+    action: "STUDENT_BROADCAST",
+    label: "Publish Notices & Student Broadcasts",
+    description: "Post library notices and send consent-filtered WhatsApp or in-app broadcasts.",
+    category: "Operations",
+  },
 ];
 
 export const ALL_PERMISSION_ACTIONS: PermissionAction[] = PERMISSION_CATALOG.map(
@@ -281,6 +333,12 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     "LEAD_CONVERT",
     "LEAD_EXPORT",
     "LEAD_REPORTS",
+    "STUDENT_APP_VIEW",
+    "STUDENT_APP_INVITE",
+    "STUDENT_APP_RESET",
+    "STUDENT_APP_BLOCK",
+    "STUDENT_REQUEST_DECIDE",
+    "STUDENT_BROADCAST",
   ]),
   FRONT_DESK_OPERATOR: new Set<PermissionAction>([
     "SEAT_ALLOCATE",
@@ -294,6 +352,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<
     "LEAD_CREATE",
     "LEAD_EDIT",
     "LEAD_CONVERT",
+    "STUDENT_APP_VIEW",
+    "STUDENT_APP_INVITE",
+    "STUDENT_APP_RESET",
+    "STUDENT_REQUEST_DECIDE",
   ]),
 };
 

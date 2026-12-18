@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
-import { generateQrToken } from "@/lib/domain/qr-token";
+import {
+  generateDailyBranchQrToken,
+  generateQrToken,
+  generateReceptionCheckInCode,
+  generateStaticBranchQrToken,
+} from "@/lib/domain/qr-token";
+import { getTodayIstDateString } from "@/lib/domain/formatters";
 
 export async function GET(request?: Request) {
   try {
@@ -12,8 +18,31 @@ export async function GET(request?: Request) {
       );
     }
     const context = auth.context;
+    const posterMode = request ? new URL(request.url).searchParams.get("poster") : null;
+    const branchId = context.defaultBranchId || "DEFAULT";
+
+    if (posterMode === "daily" || posterMode === "static") {
+      const posterToken =
+        posterMode === "daily"
+          ? generateDailyBranchQrToken(context.tenantId, branchId, getTodayIstDateString())
+          : generateStaticBranchQrToken(context.tenantId, branchId);
+      return NextResponse.json(
+        {
+          success: true,
+          posterMode,
+          posterToken,
+          tenantId: context.tenantId,
+          generatedAt: new Date().toISOString(),
+        },
+        { status: 200, headers: { "Cache-Control": "no-store" } }
+      );
+    }
 
     const issued = generateQrToken(context.tenantId);
+    const checkInCode = generateReceptionCheckInCode(
+      context.tenantId,
+      branchId
+    );
 
     return NextResponse.json(
       {
@@ -23,6 +52,8 @@ export async function GET(request?: Request) {
         windowIndex: issued.windowIndex,
         expiresInSeconds: issued.expiresInSeconds,
         windowSeconds: issued.windowSeconds,
+        checkInCode: checkInCode.code,
+        checkInCodeExpiresInSeconds: checkInCode.expiresInSeconds,
         generatedAt: new Date().toISOString(),
       },
       {

@@ -357,6 +357,16 @@ export interface PastMembership {
   status: 'COMPLETED' | 'CANCELLED';
 }
 
+export interface StudentDocument {
+  id: string;
+  kind: 'ID_PROOF' | 'PHOTO';
+  fileName: string;
+  mimeType: string;
+  dataUrl: string;
+  uploadedAt: string;
+  verified?: boolean;
+}
+
 export interface Student {
   id: string;
   tenantId?: string;
@@ -384,6 +394,20 @@ export interface Student {
   notes?: string;
   leadId?: string;
   acquisitionSource?: string;
+  preferredLocale?: 'en' | 'hi' | 'mr';
+  studentAppBlocked?: boolean;
+  studentAppBlockedReason?: string;
+  studentAppFeaturesOverride?: Partial<StudentAppFeatureToggles>;
+  maxDevicesAllowed?: number;
+  passwordHash?: string;
+  passwordSetAt?: string;
+  appPinHash?: string;
+  guardianVerifiedAt?: string;
+  guardianCanPay?: boolean;
+  guardianCanView?: boolean;
+  lastActivatedAt?: string;
+  lastSignedInAt?: string;
+  documents?: StudentDocument[];
 }
 
 export interface PaymentTransaction {
@@ -558,7 +582,22 @@ export type AuditAction =
   | 'LEAD_CONVERT'
   | 'LEAD_DELETE'
   | 'VIEW_LEAD_PII'
-  | 'LEAD_CONFIG_UPDATE';
+  | 'LEAD_CONFIG_UPDATE'
+  | 'STUDENT_OTP_REQUEST'
+  | 'STUDENT_OTP_VERIFY'
+  | 'STUDENT_OTP_LOCKOUT'
+  | 'STUDENT_PASSWORD_LOGIN'
+  | 'STUDENT_PASSWORD_SET'
+  | 'STUDENT_SESSION_REVOKED'
+  | 'SECURITY_DEVICE_LIMIT_BLOCKED'
+  | 'STUDENT_APP_ACCESS_UPDATE'
+  | 'STUDENT_APP_SETTINGS_UPDATE'
+  | 'STUDENT_REQUEST_CREATE'
+  | 'STUDENT_REQUEST_UPDATE'
+  | 'STUDENT_ONLINE_PAYMENT'
+  | 'STUDENT_NOTICE_PUBLISH'
+  | 'STUDENT_ERASURE_REQUEST'
+  | 'SECURITY_PROXY_CHECKIN_SUSPECTED';
 
 export interface DepositLedgerEntry {
   id: string;
@@ -653,7 +692,14 @@ export interface ConsentRecord {
   id: string;
   tenantId: string;
   studentId: string;
-  purpose: 'ADMISSION_RULES' | 'PRIVACY_NOTICE' | 'GUARDIAN_CONSENT' | 'WHATSAPP_SERVICE' | 'WHATSAPP_MARKETING';
+  purpose:
+    | 'ADMISSION_RULES'
+    | 'PRIVACY_NOTICE'
+    | 'GUARDIAN_CONSENT'
+    | 'WHATSAPP_SERVICE'
+    | 'WHATSAPP_MARKETING'
+    | 'ATTENDANCE_LOCATION'
+    | 'PHOTO_DOCUMENTS';
   noticeVersion: string;
   givenBy: string;
   isGuardian: boolean;
@@ -840,12 +886,317 @@ export interface LeadTask {
   updatedAt: string;
 }
 
+export type OtpChannel = 'WHATSAPP' | 'SMS';
+
+export interface OtpChallenge {
+  id: string;
+  phoneHash: string;
+  tenantId?: string;
+  codeHash: string;
+  channel: OtpChannel;
+  attempts: number;
+  maxAttempts: number;
+  sentAt: string;
+  expiresAt: string;
+  usedAt?: string;
+  ipHash?: string;
+  providerMessageId?: string;
+}
+
+export interface StudentSession {
+  id: string;
+  studentId: string;
+  tenantId: string;
+  phone: string;
+  role?: 'STUDENT' | 'GUARDIAN';
+  guardianLinkId?: string;
+  deviceId: string;
+  deviceLabel: string;
+  userAgentHash: string;
+  city?: string;
+  sharedDevice?: boolean;
+  lastOtpAt: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  revokedAt?: string;
+  revokedBy?: string;
+  revokeReason?: string;
+}
+
+export interface StudentDevice {
+  id: string;
+  studentId: string;
+  tenantId: string;
+  label: string;
+  userAgentHash: string;
+  trusted: boolean;
+  pushToken?: string;
+  city?: string;
+  lastSeenAt: string;
+  createdAt: string;
+}
+
+export interface ActivationLink {
+  id: string;
+  studentId: string;
+  tenantId: string;
+  kind?: 'STAFF_INVITE' | 'JOIN_HANDOFF';
+  tokenHash: string;
+  expiresAt: string;
+  usedAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export type StudentRequestType =
+  | 'PAUSE_PASS'
+  | 'RESUME_EARLY'
+  | 'SEAT_CHANGE'
+  | 'SHIFT_CHANGE'
+  | 'RENEW'
+  | 'LOCKER'
+  | 'UPDATE_DETAILS'
+  | 'ATTENDANCE_CORRECTION'
+  | 'REFUND'
+  | 'COMPLAINT'
+  | 'LEAVE_LIBRARY';
+
+export type StudentRequestStatus =
+  | 'SENT'
+  | 'SEEN'
+  | 'APPROVED'
+  | 'DECLINED'
+  | 'DONE'
+  | 'WITHDRAWN';
+
+export interface StudentRequestComment {
+  id: string;
+  requestId: string;
+  authorType: 'STUDENT' | 'STAFF' | 'SYSTEM';
+  authorId: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface StudentRequest {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  studentId: string;
+  studentCode?: string;
+  studentName?: string;
+  type: StudentRequestType;
+  status: StudentRequestStatus;
+  title: string;
+  payload: Record<string, unknown>;
+  comments: StudentRequestComment[];
+  decidedBy?: string;
+  decidedByName?: string;
+  decidedAt?: string;
+  reason?: string;
+  slaRemindedAt?: string;
+  linkedTicketId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentAppFeatureToggles {
+  onlinePayment: boolean;
+  upiQrFallback: boolean;
+  coupons: boolean;
+  referrals: boolean;
+  seatChange: boolean;
+  pausePass: boolean;
+  shiftChange: boolean;
+  lockerRequests: boolean;
+  documentsUpload: boolean;
+  studyTimer: boolean;
+  streaks: boolean;
+  seatView: boolean;
+  notices: boolean;
+}
+
+export interface StudentAppSettings {
+  tenantId: string;
+  enabled: boolean;
+  disabledMessage?: string;
+  allowedOtpChannels: OtpChannel[];
+  maxDevicesPerStudent?: number;
+  sessionDaysRemembered: number;
+  requirePinOrPasskey: boolean;
+  qrCheckInMode: 'LIVE_SCREEN' | 'STATIC_POSTER' | 'BOTH';
+  secondCheckMode: 'NONE' | 'WIFI' | 'LOCATION' | 'STAFF_CONFIRM';
+  allowedWifiSsids?: string[];
+  branchLatLng?: { lat: number; lng: number };
+  geofenceRadiusMeters: number;
+  autoCheckoutGraceMinutes: number;
+  features: StudentAppFeatureToggles;
+  approvalRules: {
+    pauseMaxAutoDays: number;
+    autoApprovePause: boolean;
+    autoApproveSeatChange: boolean;
+    frontDeskMaxRefundPaise: number;
+  };
+  requestSlaHours: number;
+  quietHours: {
+    startHourIst: number;
+    endHourIst: number;
+    weeklyNonServiceCap: number;
+    absentDaysTrigger: number | null;
+  };
+  branding: {
+    displayName?: string;
+    logoUrl?: string;
+    welcomeText?: string;
+    deskPhone?: string;
+    whatsappNumber?: string;
+  };
+  languages: {
+    defaultLocale: 'en' | 'hi' | 'mr';
+    enabled: Array<'en' | 'hi' | 'mr'>;
+  };
+  paymentGateway: {
+    enabled: boolean;
+    provider: 'RAZORPAY' | 'CASHFREE' | 'SANDBOX';
+    keyId?: string;
+    keySecretEnc?: string;
+    webhookSecretEnc?: string;
+    upiId?: string;
+    upiQrDirectEnabled: boolean;
+    allowPartPayment: boolean;
+    highValueStepUpPaise: number;
+    allowCouponStacking: boolean;
+  };
+  retention: {
+    idDocDeleteAfterDays: number;
+    dataFiduciaryName?: string;
+    grievanceContact?: string;
+    dpoName?: string;
+  };
+  updatedAt?: string;
+}
+
+export interface Notice {
+  id: string;
+  tenantId: string;
+  branchId?: string;
+  title: string;
+  body: string;
+  category?: 'GENERAL' | 'HOLIDAY' | 'EXAM' | 'MAINTENANCE';
+  audienceShiftId?: string;
+  audienceBranchId?: string;
+  publishAt: string;
+  expiresAt?: string;
+  createdBy: string;
+  readByStudentIds: string[];
+  createdAt: string;
+}
+
+export interface NotificationLog {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  recipientPhoneMasked: string;
+  event: string;
+  channel: 'WHATSAPP' | 'SMS' | 'IN_APP' | 'PUSH';
+  locale: 'en' | 'hi' | 'mr';
+  template: string;
+  title: string;
+  body: string;
+  status: 'QUEUED' | 'SENT' | 'DELIVERED' | 'FAILED' | 'SKIPPED_QUIET' | 'SKIPPED_CAP' | 'SKIPPED_CONSENT';
+  isServiceEvent?: boolean;
+  providerId?: string;
+  errorReason?: string;
+  readAt?: string;
+  sentAt: string;
+}
+
+export interface PaymentOrder {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  membershipId?: string;
+  kind: 'DUES' | 'RENEWAL' | 'ADMISSION';
+  planId?: string;
+  shiftId?: string;
+  couponCode?: string;
+  discountPaise: number;
+  baseFeePaise: number;
+  depositPaise?: number;
+  lockerPaise?: number;
+  lateFeePaise?: number;
+  amountPaise: number;
+  gatewayProvider: 'RAZORPAY' | 'CASHFREE' | 'SANDBOX' | 'UPI_DIRECT';
+  gatewayOrderId: string;
+  idempotencyKey: string;
+  status: 'CREATED' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  utrSubmitted?: string;
+  paidAt?: string;
+  failureReason?: string;
+  receiptNo?: string;
+  paymentId?: string;
+  reconciliationTaskCreated?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GuardianLink {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  name: string;
+  phone: string;
+  canPay: boolean;
+  canView: boolean;
+  verifiedAt?: string;
+  createdAt: string;
+}
+
+export interface WebAuthnCredential {
+  id: string;
+  studentId: string;
+  tenantId: string;
+  deviceId: string;
+  credentialId: string;
+  publicKeyPem: string;
+  label: string;
+  createdAt: string;
+}
+
+export interface ErasureRequest {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  studentCode: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'COMPLETED';
+  blockedDueAmountPaise: number;
+  decidedBy?: string;
+  decidedAt?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface StudySpaceDatabase {
   tenants?: Tenant[];
   leads?: LeadRequest[];
   studentLeads?: StudentLead[];
   leadActivities?: LeadActivity[];
   leadTasks?: LeadTask[];
+  otpChallenges?: OtpChallenge[];
+  studentSessions?: StudentSession[];
+  studentDevices?: StudentDevice[];
+  activationLinks?: ActivationLink[];
+  studentRequests?: StudentRequest[];
+  notices?: Notice[];
+  notificationLogs?: NotificationLog[];
+  paymentOrders?: PaymentOrder[];
+  guardianLinks?: GuardianLink[];
+  webAuthnCredentials?: WebAuthnCredential[];
+  erasureRequests?: ErasureRequest[];
+  studentAppSettings?: StudentAppSettings[];
   branches?: Branch[];
   users?: User[];
   consentRecords?: ConsentRecord[];

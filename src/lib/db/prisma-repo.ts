@@ -25,6 +25,18 @@ import type {
   LeadTaskKind,
   LeadTaskStatus,
   LeadsConfig,
+  OtpChallenge,
+  StudentSession,
+  StudentDevice,
+  ActivationLink,
+  StudentRequest,
+  Notice,
+  NotificationLog,
+  PaymentOrder,
+  GuardianLink,
+  WebAuthnCredential,
+  ErasureRequest,
+  StudentAppSettings,
   Locker,
   LockerKeyStatus,
   LockerStatus,
@@ -1257,6 +1269,20 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
 
   const planMetaById = new Map<string, Record<string, unknown>>();
   const shiftMetaById = new Map<string, Record<string, unknown>>();
+  const studentMetaById = new Map<string, Record<string, unknown>>();
+  const hydratedOtpChallenges: OtpChallenge[] = [];
+  const hydratedStudentSessions: StudentSession[] = [];
+  const hydratedStudentDevices: StudentDevice[] = [];
+  const hydratedActivationLinks: ActivationLink[] = [];
+  const hydratedStudentRequests: StudentRequest[] = [];
+  const hydratedNotices: Notice[] = [];
+  const hydratedNotificationLogs: NotificationLog[] = [];
+  const hydratedPaymentOrders: PaymentOrder[] = [];
+  const hydratedGuardianLinks: GuardianLink[] = [];
+  const hydratedWebAuthnCreds: WebAuthnCredential[] = [];
+  const hydratedErasureRequests: ErasureRequest[] = [];
+  const hydratedStudentAppSettings: StudentAppSettings[] = [];
+  const seenChallengeIds = new Set<string>();
   for (const row of branchRows) {
     const rawRules = safeParseJson<Record<string, unknown>>(
       (row as { focusRulesConfigJson?: string }).focusRulesConfigJson
@@ -1275,6 +1301,59 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         if (meta && typeof meta === "object" && !Array.isArray(meta)) {
           shiftMetaById.set(shiftId, meta as Record<string, unknown>);
         }
+      }
+    }
+    const stuMetaMap = rawRules?._studentMeta;
+    if (stuMetaMap && typeof stuMetaMap === "object" && !Array.isArray(stuMetaMap)) {
+      for (const [stuId, meta] of Object.entries(stuMetaMap as Record<string, unknown>)) {
+        if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+          studentMetaById.set(stuId, meta as Record<string, unknown>);
+        }
+      }
+    }
+    const appData = rawRules?._studentAppData;
+    if (appData && typeof appData === "object" && !Array.isArray(appData)) {
+      const d = appData as Record<string, unknown>;
+      if (Array.isArray(d.otpChallenges)) {
+        for (const ch of d.otpChallenges as OtpChallenge[]) {
+          if (ch?.id && !seenChallengeIds.has(ch.id)) {
+            seenChallengeIds.add(ch.id);
+            hydratedOtpChallenges.push(ch);
+          }
+        }
+      }
+      if (Array.isArray(d.studentSessions)) {
+        hydratedStudentSessions.push(...(d.studentSessions as StudentSession[]));
+      }
+      if (Array.isArray(d.studentDevices)) {
+        hydratedStudentDevices.push(...(d.studentDevices as StudentDevice[]));
+      }
+      if (Array.isArray(d.activationLinks)) {
+        hydratedActivationLinks.push(...(d.activationLinks as ActivationLink[]));
+      }
+      if (Array.isArray(d.studentRequests)) {
+        hydratedStudentRequests.push(...(d.studentRequests as StudentRequest[]));
+      }
+      if (Array.isArray(d.notices)) {
+        hydratedNotices.push(...(d.notices as Notice[]));
+      }
+      if (Array.isArray(d.notificationLogs)) {
+        hydratedNotificationLogs.push(...(d.notificationLogs as NotificationLog[]));
+      }
+      if (Array.isArray(d.paymentOrders)) {
+        hydratedPaymentOrders.push(...(d.paymentOrders as PaymentOrder[]));
+      }
+      if (Array.isArray(d.guardianLinks)) {
+        hydratedGuardianLinks.push(...(d.guardianLinks as GuardianLink[]));
+      }
+      if (Array.isArray(d.webAuthnCredentials)) {
+        hydratedWebAuthnCreds.push(...(d.webAuthnCredentials as WebAuthnCredential[]));
+      }
+      if (Array.isArray(d.erasureRequests)) {
+        hydratedErasureRequests.push(...(d.erasureRequests as ErasureRequest[]));
+      }
+      if (d.settings && typeof d.settings === "object") {
+        hydratedStudentAppSettings.push(d.settings as StudentAppSettings);
       }
     }
   }
@@ -1421,6 +1500,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       ...(row.guardianPhone ? { guardianPhone: row.guardianPhone } : {}),
       isMinor: row.isMinor,
       ...(row.notes ? { notes: row.notes } : {}),
+      ...(studentMetaById.get(row.id) ?? {}),
     };
     nextSnapshot.students.set(
       s.id,
@@ -2017,6 +2097,18 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     studentLeads,
     leadActivities,
     leadTasks,
+    otpChallenges: hydratedOtpChallenges,
+    studentSessions: hydratedStudentSessions,
+    studentDevices: hydratedStudentDevices,
+    activationLinks: hydratedActivationLinks,
+    studentRequests: hydratedStudentRequests,
+    notices: hydratedNotices,
+    notificationLogs: hydratedNotificationLogs,
+    paymentOrders: hydratedPaymentOrders,
+    guardianLinks: hydratedGuardianLinks,
+    webAuthnCredentials: hydratedWebAuthnCreds,
+    erasureRequests: hydratedErasureRequests,
+    studentAppSettings: hydratedStudentAppSettings,
     branches,
     users,
     consentRecords,
@@ -2157,6 +2249,32 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     if (t.leadsConfig) leadsConfigByTenant.set(t.id, t.leadsConfig);
   }
 
+  const studentExtraByTenant = new Map<string, Record<string, Record<string, unknown>>>();
+  for (const stu of data.students ?? []) {
+    const tid = stu.tenantId || fallbackTenantId;
+    const extra: Record<string, unknown> = {};
+    if (stu.preferredLocale) extra.preferredLocale = stu.preferredLocale;
+    if (stu.studentAppBlocked) extra.studentAppBlocked = true;
+    if (stu.studentAppBlockedReason) extra.studentAppBlockedReason = stu.studentAppBlockedReason;
+    if (stu.studentAppFeaturesOverride) extra.studentAppFeaturesOverride = stu.studentAppFeaturesOverride;
+    if (typeof stu.maxDevicesAllowed === "number") extra.maxDevicesAllowed = stu.maxDevicesAllowed;
+    if (stu.passwordHash) extra.passwordHash = stu.passwordHash;
+    if (stu.passwordSetAt) extra.passwordSetAt = stu.passwordSetAt;
+    if (stu.appPinHash) extra.appPinHash = stu.appPinHash;
+    if (stu.guardianVerifiedAt) extra.guardianVerifiedAt = stu.guardianVerifiedAt;
+    if (typeof stu.guardianCanPay === "boolean") extra.guardianCanPay = stu.guardianCanPay;
+    if (typeof stu.guardianCanView === "boolean") extra.guardianCanView = stu.guardianCanView;
+    if (stu.lastActivatedAt) extra.lastActivatedAt = stu.lastActivatedAt;
+    if (stu.lastSignedInAt) extra.lastSignedInAt = stu.lastSignedInAt;
+    if (Array.isArray(stu.documents) && stu.documents.length > 0) extra.documents = stu.documents;
+    if (Object.keys(extra).length > 0) {
+      const m = studentExtraByTenant.get(tid) ?? {};
+      m[stu.id] = extra;
+      studentExtraByTenant.set(tid, m);
+    }
+  }
+  const firstTenantId = tenants[0]?.id || fallbackTenantId;
+
   const branchPayloads = (data.branches ?? [])
     .filter((b) => validTenantIds.has(b.tenantId))
     .map((b) => {
@@ -2164,16 +2282,40 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
       if (b.isDefault) {
         const planMeta = planMetaByTenant.get(b.tenantId);
         const shiftMeta = shiftMetaByTenant.get(b.tenantId);
+        const stuMeta = studentExtraByTenant.get(b.tenantId);
         const leadsCfg = leadsConfigByTenant.get(b.tenantId);
         const existing = {
           ...(safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {}),
         };
         delete existing._planMeta;
         delete existing._shiftMeta;
+        delete existing._studentMeta;
+        delete existing._studentAppData;
         const extra: Record<string, unknown> = {};
         if (planMeta) extra._planMeta = planMeta;
         if (shiftMeta) extra._shiftMeta = shiftMeta;
+        if (stuMeta) extra._studentMeta = stuMeta;
         if (leadsCfg) extra._leadsConfig = leadsCfg;
+        const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+        const scopedChallenges = (data.otpChallenges ?? []).filter((ch) => {
+          const sentMs = Date.parse(ch.sentAt);
+          if (Number.isFinite(sentMs) && sentMs < cutoffMs) return false;
+          return ch.tenantId ? ch.tenantId === b.tenantId : b.tenantId === firstTenantId;
+        });
+        extra._studentAppData = {
+          otpChallenges: scopedChallenges,
+          studentSessions: (data.studentSessions ?? []).filter((s) => s.tenantId === b.tenantId).slice(0, 500),
+          studentDevices: (data.studentDevices ?? []).filter((d) => d.tenantId === b.tenantId).slice(0, 500),
+          activationLinks: (data.activationLinks ?? []).filter((a) => a.tenantId === b.tenantId).slice(0, 300),
+          studentRequests: (data.studentRequests ?? []).filter((r) => r.tenantId === b.tenantId).slice(0, 500),
+          notices: (data.notices ?? []).filter((n) => n.tenantId === b.tenantId).slice(0, 200),
+          notificationLogs: (data.notificationLogs ?? []).filter((nl) => nl.tenantId === b.tenantId).slice(0, 500),
+          paymentOrders: (data.paymentOrders ?? []).filter((po) => po.tenantId === b.tenantId).slice(0, 500),
+          guardianLinks: (data.guardianLinks ?? []).filter((gl) => gl.tenantId === b.tenantId),
+          webAuthnCredentials: (data.webAuthnCredentials ?? []).filter((wc) => wc.tenantId === b.tenantId),
+          erasureRequests: (data.erasureRequests ?? []).filter((er) => er.tenantId === b.tenantId),
+          settings: (data.studentAppSettings ?? []).find((sas) => sas.tenantId === b.tenantId) ?? null,
+        };
         if (!hasPostgresLeadTables) {
           extra._leadsData = {
             studentLeads: (data.studentLeads ?? []).filter((l) => l.tenantId === b.tenantId),

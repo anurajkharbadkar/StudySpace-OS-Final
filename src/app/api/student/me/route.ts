@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { getTenantDatabase } from "@/lib/db";
-import { getStudentSession } from "@/lib/student-auth";
+import { getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
+import { validateStudentSessionInDb } from "@/lib/student-auth";
 import { generateQrToken } from "@/lib/domain/qr-token";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
+import { getStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import { getIstTodayDateString } from "@/lib/domain/student-checkin";
 
 function maskPhone(phone: string): string {
   const d = phone.replace(/\D/g, "");
@@ -11,88 +13,235 @@ function maskPhone(phone: string): string {
 }
 
 export async function GET(request: Request) {
-  const session = getStudentSession(request);
-  if (!session) {
-    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  const fullDb = await getDatabase();
+  const auth = validateStudentSessionInDb(request, fullDb, { allowWhenAppDisabled: true });
+
+  if (!auth.valid || !auth.cookiePayload || !auth.student) {
+    return NextResponse.json(
+      {
+        success: false,
+        reason: auth.reason,
+        error: auth.error || "Unauthorized",
+      },
+      { status: auth.statusCode }
+    );
   }
 
-  const db = await getTenantDatabase(session.tenantId);
-  const student = db.students.find((s) => s.id === session.studentId);
+  if (auth.shouldPersistTouch) {
+    await saveDatabase(fullDb);
+  }
+
+  const tenantId = auth.cookiePayload.tenantId;
+  const db = await getTenantDatabase(tenantId);
+  const student = db.students.find((s) => s.id === auth.student!.id);
   if (!student) {
     return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
   }
 
-  const tenant = (db.tenants || []).find((t) => t.id === session.tenantId);
+  const settings = getStudentAppSettings(db, tenantId);
+  const tenant = (db.tenants || []).find((t) => t.id === tenantId);
   const branch =
     (db.branches || []).find((b) => b.id === student.branchId) ||
     (db.branches || []).find((b) => b.isDefault) ||
     db.branches?.[0];
 
-  const qrPayload = generateQrToken(session.tenantId);
+  if (!settings.enabled) {
+    return NextResponse.json({
+      success: true,
+      appDisabled: true,
+      disabledMessage:
+        settings.disabledMessage || "Student App is temporarily disabled by your library.",
+      library: {
+        name: settings.branding.displayName || tenant?.name || "StudySpace Library",
+        branchName: branch?.name || "Main Branch",
+        deskPhone: settings.branding.deskPhone || branch?.phone || tenant?.phone || "",
+      },
+    });
+  }
+
+  const effectiveFeatures = {
+    ...settings.features,
+    ...(student.studentAppFeaturesOverride || {}),
+  };
+
+  const qrPayload = generateQrToken(tenantId);
   const dailyQrToken = `${qrPayload.token}:${student.studentCode}`;
-  const dailyQrSvg = await renderQrSvg(dailyQrToken, { width: 140 });
+  const dailyQrSvg = await renderQrSvg(dailyQrToken, { width: 132 });
 
-  const payments = db.payments
-    .filter((p) => p.studentId === student.id)
-    .slice(0, 30);
+  const activeSession =
+    (db.activeSessions || []).find((a) => a.studentId === student.id) || null;
+  const locker =
+    (db.lockers || []).find((l) => l.assignedStudentId === student.id) || null;
 
-  const attendance = (db.attendance || [])
+  // Days left calculation using IST today
+  const istToday = getIstTodayDateString();
+  const activeMembership = student.activeMembership || null;
+  const daysLeft = activeMembership?.endDate
+    ? Math.ceil(
+        (Date.parse(`${activeMembership.endDate}T00:00:00Z`) -
+          Date.parse(`${istToday}T00:00:00Z`)) /
+          86_400_000
+      )
+    : null;
+
+  // Top 2 active notices matching branch/shift
+  const nowIso = new Date().toISOString();
+  const activeNotices = (db.notices || [])
+    .filter((n) => {
+      if (n.expiresAt && n.expiresAt < istToday) return false;
+      if (n.publishAt && n.publishAt > nowIso) return false;
+      if (n.audienceBranchId && student.branchId && n.audienceBranchId !== student.branchId) {
+        return false;
+      }
+      if (
+        n.audienceShiftId &&
+        activeMembership?.shiftId &&
+        n.audienceShiftId !== activeMembership.shiftId
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+  const unreadNoticeCount = activeNotices.filter(
+    (n) => !(n.readByStudentIds || []).includes(student.id)
+  ).length;
+
+  const unreadNotificationCount = (db.notificationLogs || []).filter(
+    (nl) => nl.studentId === student.id && nl.channel === "IN_APP" && !nl.readAt
+  ).length;
+
+  // Most recent attendance row today for 2-minute Undo affordance
+  const lastAttendanceRecord =
+    (db.attendance || [])
+      .filter((a) => a.studentId === student.id)
+      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0] || null;
+
+  // Next due summary (never sends full payment list on Home per G8)
+  const balanceDuePaise = activeMembership?.balanceDuePaise ?? 0;
+  const nextDue =
+    balanceDuePaise > 0
+      ? {
+          amountPaise: balanceDuePaise,
+          dueDate: activeMembership?.endDate || istToday,
+          planName: activeMembership?.planName || "Membership Dues",
+        }
+      : daysLeft !== null && daysLeft <= 7
+      ? {
+          amountPaise: 0,
+          dueDate: activeMembership?.endDate || istToday,
+          planName: activeMembership?.planName || "Pass Renewal",
+          renewalSoon: true,
+        }
+      : null;
+
+  // Latest requests count + pending status on Home
+  const openRequestsCount = (db.studentRequests || []).filter(
+    (r) => r.studentId === student.id && (r.status === "SENT" || r.status === "SEEN")
+  ).length;
+
+  const consentHas = (purpose: string) =>
+    (db.consentRecords || []).some(
+      (c) => c.studentId === student.id && c.purpose === purpose && !c.withdrawnAt
+    );
+
+  const extMeta = getTenantExtensionMeta(db, tenantId);
+  const studentReferrals = (extMeta.referrals || []).filter(
+    (ref) => ref.referrerStudentId === student.id
+  );
+
+  // Recent 5 attendance + recent 5 payments included only as tiny summary fallback if legacy caller inspects arrays
+  const recentAttendance = (db.attendance || [])
     .filter((a) => a.studentId === student.id)
-    .slice(0, 30);
-
-  const activeSession = (db.activeSessions || []).find(
-    (a) => a.studentId === student.id
-  ) || null;
-
-  const locker = (db.lockers || []).find(
-    (l) => l.assignedStudentId === student.id
-  ) || null;
-
-  const whatsappServiceOptOut = (db.consentRecords || []).some(
-    (c) =>
-      c.studentId === student.id &&
-      c.purpose === "WHATSAPP_SERVICE" &&
-      Boolean(c.withdrawnAt)
-  );
-  const whatsappMarketingOptOut = (db.consentRecords || []).some(
-    (c) =>
-      c.studentId === student.id &&
-      c.purpose === "WHATSAPP_MARKETING" &&
-      Boolean(c.withdrawnAt)
-  );
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+    .slice(0, 5);
+  const recentPayments = (db.payments || [])
+    .filter((p) => p.studentId === student.id)
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .slice(0, 5);
 
   return NextResponse.json({
     success: true,
+    role: auth.isGuardian ? "GUARDIAN" : "STUDENT",
+    guardianCanPay: auth.isGuardian ? Boolean(auth.guardianLink?.canPay) : true,
     library: {
-      name: tenant?.name || "StudySpace Library",
+      tenantId,
+      name: settings.branding.displayName || tenant?.name || "StudySpace Library",
+      branchId: branch?.id || "",
+      branchCode: branch?.code || "",
       branchName: branch?.name || "Main Branch",
       address: branch?.address || tenant?.address || "",
       openingHours: branch?.openingHours || "",
+      deskPhone: settings.branding.deskPhone || branch?.phone || tenant?.phone || "",
+      whatsappNumber: settings.branding.whatsappNumber || branch?.phone || "",
+      welcomeText: settings.branding.welcomeText || "",
+      gstin: branch?.gstin || "",
+    },
+    appConfig: {
+      qrCheckInMode: settings.qrCheckInMode,
+      secondCheckMode: settings.secondCheckMode,
+      features: effectiveFeatures,
+      languages: settings.languages,
+      paymentGateway: {
+        enabled: settings.paymentGateway.enabled,
+        provider: settings.paymentGateway.provider,
+        upiQrDirectEnabled: settings.paymentGateway.upiQrDirectEnabled,
+        upiId: settings.paymentGateway.upiId || "",
+        allowPartPayment: settings.paymentGateway.allowPartPayment,
+      },
+      retention: settings.retention,
+      requirePinOrPasskey: settings.requirePinOrPasskey,
+      hasAppPin: Boolean(student.appPinHash),
+      hasPassword: Boolean(student.passwordHash),
     },
     student: {
       id: student.id,
       studentCode: student.studentCode,
       fullName: student.fullName,
+      firstName: student.fullName.trim().split(/\s+/)[0] || student.fullName,
       maskedPhone: maskPhone(student.phone),
       email: student.email,
       status: student.status,
       joinDate: student.joinDate,
+      dateOfBirth: student.dateOfBirth || null,
+      isMinor: Boolean(student.isMinor),
       depositPaise: student.depositPaise ?? 0,
       kycDocType: student.kycDocType || null,
       examTarget: student.examTarget || null,
       avatarUrl: student.avatarUrl || null,
-      activeMembership: student.activeMembership || null,
-      pastMemberships: student.pastMemberships || [],
+      preferredLocale: student.preferredLocale || settings.languages.defaultLocale,
+      guardianName: student.guardianName || null,
+      guardianPhone: student.guardianPhone ? maskPhone(student.guardianPhone) : null,
+      documentsCount: (student.documents || []).length,
+      activeMembership,
+      daysLeft,
     },
     dailyQrToken,
     dailyQrSvg,
     activeSession,
     locker,
-    payments,
-    attendance,
+    nextDue,
+    openRequestsCount,
+    notices: activeNotices.slice(0, 2),
+    unreadNoticeCount,
+    unreadNotificationCount,
+    lastAttendanceRecord,
+    referralsCount: studentReferrals.length,
+    payments: recentPayments,
+    attendance: recentAttendance,
     preferences: {
-      whatsappServiceOptOut,
-      whatsappMarketingOptOut,
+      whatsappServiceOptOut: (db.consentRecords || []).some(
+        (c) => c.studentId === student.id && c.purpose === "WHATSAPP_SERVICE" && Boolean(c.withdrawnAt)
+      ),
+      whatsappMarketingOptOut:
+        student.isMinor ||
+        !(db.consentRecords || []).some(
+          (c) => c.studentId === student.id && c.purpose === "WHATSAPP_MARKETING" && !c.withdrawnAt
+        ),
+      privacyNoticeAccepted: consentHas("PRIVACY_NOTICE") || consentHas("ADMISSION_RULES"),
+      attendanceLocationConsent: consentHas("ATTENDANCE_LOCATION"),
+      photoDocumentsConsent: consentHas("PHOTO_DOCUMENTS"),
     },
   });
 }

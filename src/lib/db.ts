@@ -19,6 +19,18 @@ import type {
   StudentLead,
   LeadActivity,
   LeadTask,
+  OtpChallenge,
+  StudentSession,
+  StudentDevice,
+  ActivationLink,
+  StudentRequest,
+  Notice,
+  NotificationLog,
+  PaymentOrder,
+  GuardianLink,
+  WebAuthnCredential,
+  ErasureRequest,
+  StudentAppSettings,
   Tenant,
   User,
   AttendanceRecord,
@@ -262,6 +274,75 @@ export function normalizeDatabaseRecord(raw: unknown): StudySpaceDatabase {
       ? (input.leadTasks as LeadTask[]).map((t) => ({
           ...t,
           tenantId: t.tenantId || defaultTenantId,
+        }))
+      : [],
+    otpChallenges: Array.isArray(input.otpChallenges)
+      ? (input.otpChallenges as OtpChallenge[])
+      : [],
+    studentSessions: Array.isArray(input.studentSessions)
+      ? (input.studentSessions as StudentSession[]).map((ss) => ({
+          ...ss,
+          tenantId: ss.tenantId || defaultTenantId,
+        }))
+      : [],
+    studentDevices: Array.isArray(input.studentDevices)
+      ? (input.studentDevices as StudentDevice[]).map((sd) => ({
+          ...sd,
+          tenantId: sd.tenantId || defaultTenantId,
+        }))
+      : [],
+    activationLinks: Array.isArray(input.activationLinks)
+      ? (input.activationLinks as ActivationLink[]).map((al) => ({
+          ...al,
+          tenantId: al.tenantId || defaultTenantId,
+        }))
+      : [],
+    studentRequests: Array.isArray(input.studentRequests)
+      ? (input.studentRequests as StudentRequest[]).map((sr) => ({
+          ...sr,
+          tenantId: sr.tenantId || defaultTenantId,
+        }))
+      : [],
+    notices: Array.isArray(input.notices)
+      ? (input.notices as Notice[]).map((n) => ({
+          ...n,
+          tenantId: n.tenantId || defaultTenantId,
+        }))
+      : [],
+    notificationLogs: Array.isArray(input.notificationLogs)
+      ? (input.notificationLogs as NotificationLog[]).map((nl) => ({
+          ...nl,
+          tenantId: nl.tenantId || defaultTenantId,
+        }))
+      : [],
+    paymentOrders: Array.isArray(input.paymentOrders)
+      ? (input.paymentOrders as PaymentOrder[]).map((po) => ({
+          ...po,
+          tenantId: po.tenantId || defaultTenantId,
+        }))
+      : [],
+    guardianLinks: Array.isArray(input.guardianLinks)
+      ? (input.guardianLinks as GuardianLink[]).map((gl) => ({
+          ...gl,
+          tenantId: gl.tenantId || defaultTenantId,
+        }))
+      : [],
+    webAuthnCredentials: Array.isArray(input.webAuthnCredentials)
+      ? (input.webAuthnCredentials as WebAuthnCredential[]).map((wc) => ({
+          ...wc,
+          tenantId: wc.tenantId || defaultTenantId,
+        }))
+      : [],
+    erasureRequests: Array.isArray(input.erasureRequests)
+      ? (input.erasureRequests as ErasureRequest[]).map((er) => ({
+          ...er,
+          tenantId: er.tenantId || defaultTenantId,
+        }))
+      : [],
+    studentAppSettings: Array.isArray(input.studentAppSettings)
+      ? (input.studentAppSettings as StudentAppSettings[]).map((sas) => ({
+          ...sas,
+          tenantId: sas.tenantId || defaultTenantId,
         }))
       : [],
     branches: Array.isArray(input.branches) ? input.branches : [],
@@ -724,6 +805,20 @@ export function scopeDatabaseToTenant(
     studentLeads: (db.studentLeads || []).filter(matches),
     leadActivities: (db.leadActivities || []).filter(matches),
     leadTasks: (db.leadTasks || []).filter(matches),
+    otpChallenges: (db.otpChallenges || []).filter(
+      (c) => !c.tenantId || c.tenantId === effectiveTenantId
+    ),
+    studentSessions: (db.studentSessions || []).filter(matches),
+    studentDevices: (db.studentDevices || []).filter(matches),
+    activationLinks: (db.activationLinks || []).filter(matches),
+    studentRequests: (db.studentRequests || []).filter(matches),
+    notices: (db.notices || []).filter(matches),
+    notificationLogs: (db.notificationLogs || []).filter(matches),
+    paymentOrders: (db.paymentOrders || []).filter(matches),
+    guardianLinks: (db.guardianLinks || []).filter(matches),
+    webAuthnCredentials: (db.webAuthnCredentials || []).filter(matches),
+    erasureRequests: (db.erasureRequests || []).filter(matches),
+    studentAppSettings: (db.studentAppSettings || []).filter(matches),
     waitlist: (db.waitlist || []).filter(matches),
     lockers: (db.lockers || []).filter(matches),
     roomLayouts: (db.roomLayouts || []).filter(matches),

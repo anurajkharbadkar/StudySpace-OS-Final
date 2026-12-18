@@ -19,6 +19,7 @@ import {
   LogOut,
   FileText,
   Sparkles,
+  Smartphone,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -38,6 +39,7 @@ import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard
 import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
 import { LeadsSetupCard } from "@/components/settings/LeadsSetupCard";
 import { ShiftsAndPlansCard } from "@/components/settings/ShiftsAndPlansCard";
+import { StudentAppSettingsCard } from "@/components/settings/StudentAppSettingsCard";
 import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 
@@ -48,6 +50,7 @@ type SettingsSectionId =
   | "branches"
   | "plans"
   | "leads"
+  | "student-app"
   | "staff"
   | "roles"
   | "security";
@@ -159,6 +162,7 @@ export default function SettingsPage() {
     if (
       sec === "plans" ||
       sec === "leads" ||
+      sec === "student-app" ||
       sec === "library" ||
       sec === "branches" ||
       sec === "staff" ||
@@ -283,6 +287,14 @@ export default function SettingsPage() {
         icon: Sparkles,
         visible: canSetupLeads,
       },
+      {
+        id: "student-app",
+        label: "Student App",
+        subtitle: "Mobile portal, QR check-in, UPI/gateway & request rules",
+        icon: Smartphone,
+        visible:
+          hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings,
+      },
     ] satisfies SettingsMenuItem[]
   ).filter((item) => item.visible);
 
@@ -319,6 +331,7 @@ export default function SettingsPage() {
     branches: "Branches",
     plans: "Shifts & Plans",
     leads: "Leads Setup",
+    "student-app": "Student App",
     staff: "Staff Directory",
     roles: "Roles & Permissions",
     security: "Security & PIN",
@@ -953,6 +966,15 @@ export default function SettingsPage() {
 
           {activeSection === "leads" && (
             <LeadsSetupCard canConfigure={canSetupLeads} showToast={showToast} />
+          )}
+
+          {activeSection === "student-app" && (
+            <StudentAppSettingsCard
+              canConfigure={
+                hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings
+              }
+              showToast={showToast}
+            />
           )}
         </div>
       </div>

@@ -11,6 +11,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   AlertTriangle,
+  Smartphone,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -124,6 +125,13 @@ export default function DashboardPage() {
 
   const [selectedRange, setSelectedRange] = useState<DashboardRange | undefined>(undefined);
   const [trendMetric, setTrendMetric] = useState<"attendance" | "collection">("attendance");
+  const [appSummary, setAppSummary] = useState<{
+    enabled: boolean;
+    totalStudents: number;
+    activatedCount: number;
+    signedIn7dCount: number;
+    pendingRequestsCount: number;
+  } | null>(null);
 
   // Sheet / menu states
   const [openMenuRule, setOpenMenuRule] = useState<FocusRuleId | null>(null);
@@ -195,6 +203,32 @@ export default function DashboardPage() {
         const now = Date.now();
         setFetchedAtMs(now);
         setClockMs(now);
+
+        fetch("/api/settings/student-app", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(
+            (meta: {
+              success?: boolean;
+              settings?: { enabled?: boolean };
+              adoption?: {
+                totalStudents: number;
+                activatedCount: number;
+                signedIn7dCount: number;
+                pendingRequestsCount: number;
+              };
+            } | null) => {
+              if (mountedRef.current && meta?.success && meta.adoption) {
+                setAppSummary({
+                  enabled: Boolean(meta.settings?.enabled),
+                  totalStudents: meta.adoption.totalStudents,
+                  activatedCount: meta.adoption.activatedCount,
+                  signedIn7dCount: meta.adoption.signedIn7dCount,
+                  pendingRequestsCount: meta.adoption.pendingRequestsCount,
+                });
+              }
+            }
+          )
+          .catch(() => {});
       } catch (err) {
         if (!mountedRef.current || reqSeq !== requestSeqRef.current) return;
         setRefreshError((err as Error).message || "Could not refresh live data.");
@@ -525,8 +559,52 @@ export default function DashboardPage() {
 
       {/* Responsive Split: Mobile single column | Desktop 1024px+ two columns */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-        {/* LEFT COLUMN (Focus + Live now) */}
+        {/* LEFT COLUMN (Focus + Live now + Student App) */}
         <div className="lg:col-span-5 space-y-6">
+          {appSummary && (appSummary.enabled || appSummary.pendingRequestsCount > 0) && (
+            <section
+              aria-labelledby="student-app-overview-heading"
+              className="pb-4 border-b border-line space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="student-app-overview-heading"
+                  className="text-sm font-semibold text-fg tracking-tight flex items-center gap-1.5"
+                >
+                  <Smartphone className="w-4 h-4 text-accent" />
+                  Student App
+                </h2>
+                <Link
+                  href="/settings?section=student-app"
+                  className="text-caption font-semibold text-accent hover:underline"
+                >
+                  Settings
+                </Link>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-2 tabular-nums">
+                <span>
+                  Activated{" "}
+                  <strong className="text-fg">
+                    {appSummary.activatedCount}/{appSummary.totalStudents}
+                  </strong>{" "}
+                  | Active 7d: <strong className="text-fg">{appSummary.signedIn7dCount}</strong>
+                </span>
+                <Link
+                  href="/students?requests=1"
+                  className={`font-semibold hover:underline ${
+                    appSummary.pendingRequestsCount > 0 ? "text-warn" : "text-accent"
+                  }`}
+                >
+                  {appSummary.pendingRequestsCount > 0
+                    ? `${appSummary.pendingRequestsCount} pending request${
+                        appSummary.pendingRequestsCount === 1 ? "" : "s"
+                      }`
+                    : "Review requests"}
+                </Link>
+              </div>
+            </section>
+          )}
+
           {/* Block 2: Today's focus (Visual anchor) */}
           <section
             aria-labelledby="focus-heading"

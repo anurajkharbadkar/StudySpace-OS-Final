@@ -7,6 +7,9 @@ import {
   addDaysIso,
   buildDailyBranchSummary,
 } from "@/lib/domain/dashboard-engine";
+import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { dispatchStudentNotification } from "@/lib/domain/notifications";
+import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
 import type { ActiveMembership, AuditLog, DailyBranchSummary } from "@/types";
 
 function getIstTodayDate(): string {
@@ -257,7 +260,108 @@ export async function POST(request: Request) {
     db.activeSessions = remainingSessions;
   }
 
-  if (transitioned > 0 || summariesWritten > 0 || autoCheckedOutCount > 0) {
+  // Phase 2 & 3 Student App automation: expiry reminders, absent check-in alerts, SLA check, 24h PG reconcile, retention & turn-18 rollover
+  const nowMs = Date.now();
+  let expiryRemindersSent = 0;
+  let slaFlaggedCount = 0;
+  let reconciliationFlaggedCount = 0;
+  let minorTurned18Count = 0;
+  let prunedDocsCount = 0;
+
+  for (const st of db.students ?? []) {
+    const tId = st.tenantId || "tenant-apex";
+    const settings = getStudentAppSettings(db, tId);
+
+    // 1. Check minor -> adult rollover (dateOfBirth + 18y <= referenceDate)
+    if (st.isMinor && st.dateOfBirth && /^\d{4}-\d{2}-\d{2}$/.test(st.dateOfBirth)) {
+      const dobYear = Number(st.dateOfBirth.slice(0, 4));
+      const cutoff = `${dobYear + 18}${st.dateOfBirth.slice(4)}`;
+      if (referenceDate >= cutoff) {
+        st.isMinor = false;
+        minorTurned18Count++;
+        revokeAllStudentSessionsInDb(db, st.id, {
+          revokedBy: "system-turn18",
+          reason: "TURNED_18_ROLLOVER",
+        });
+      }
+    }
+
+    // 2. Prune expired uploaded ID documents per retention.idDocDeleteAfterDays
+    if (st.documents && st.documents.length > 0) {
+      const retentionCutoffMs = nowMs - Math.max(30, settings.retention.idDocDeleteAfterDays) * 86_400_000;
+      const beforeLen = st.documents.length;
+      st.documents = st.documents.filter((doc) => {
+        if (doc.kind === "ID_PROOF" && Date.parse(doc.uploadedAt) <= retentionCutoffMs) return false;
+        return true;
+      });
+      prunedDocsCount += beforeLen - st.documents.length;
+    }
+
+    // 3. Automated pass expiry nudge (3 days / 1 day left) & absence check-in trigger
+    if (st.activeMembership?.endDate && (st.status === "ACTIVE" || st.status === "EXPIRING")) {
+      const diffDays = Math.ceil((Date.parse(`${st.activeMembership.endDate}T23:59:59Z`) - nowMs) / 86_400_000);
+      if (diffDays === 3 || diffDays === 1) {
+        const notifyRes = await dispatchStudentNotification({
+          db,
+          tenantId: tId,
+          student: st,
+          event: `PASS_EXPIRING_${diffDays}D`,
+          template: "PASS_EXPIRING",
+          title: `Pass expiring in ${diffDays} day${diffDays === 1 ? "" : "s"}`,
+          fields: {
+            daysLeft: String(diffDays),
+            endDate: st.activeMembership.endDate,
+          },
+          isServiceEvent: false,
+          nowMs,
+        });
+        if (notifyRes.sentExternal || notifyRes.sentInApp) expiryRemindersSent++;
+      }
+    }
+  }
+
+  // 4. Flag SLA-overdue student requests & 24h stuck PaymentOrders
+  const slaMsByTenant = new Map<string, number>();
+  for (const req of db.studentRequests ?? []) {
+    if ((req.status === "SENT" || req.status === "SEEN") && !req.slaRemindedAt) {
+      let slaMs = slaMsByTenant.get(req.tenantId);
+      if (!slaMs) {
+        slaMs = Math.max(1, getStudentAppSettings(db, req.tenantId).requestSlaHours || 24) * 3600_000;
+        slaMsByTenant.set(req.tenantId, slaMs);
+      }
+      if (nowMs - Date.parse(req.createdAt) > slaMs) {
+        req.slaRemindedAt = new Date(nowMs).toISOString();
+        slaFlaggedCount++;
+      }
+    }
+  }
+
+  for (const ord of db.paymentOrders ?? []) {
+    if (
+      (ord.status === "CREATED" || ord.status === "PENDING") &&
+      !ord.reconciliationTaskCreated &&
+      nowMs - Date.parse(ord.createdAt) > 24 * 3600_000
+    ) {
+      ord.reconciliationTaskCreated = true;
+      ord.updatedAt = new Date(nowMs).toISOString();
+      reconciliationFlaggedCount++;
+    }
+  }
+
+  // 5. Prune stale OTP challenges (>24h) and notificationLogs (>90d)
+  const otpCutoffMs = nowMs - 24 * 3600_000;
+  const logCutoffMs = nowMs - 90 * 86_400_000;
+  db.otpChallenges = (db.otpChallenges ?? []).filter((c) => Date.parse(c.sentAt) > otpCutoffMs);
+  db.notificationLogs = (db.notificationLogs ?? []).filter((l) => Date.parse(l.sentAt) > logCutoffMs);
+
+  const hasAppMutations =
+    expiryRemindersSent > 0 ||
+    slaFlaggedCount > 0 ||
+    reconciliationFlaggedCount > 0 ||
+    minorTurned18Count > 0 ||
+    prunedDocsCount > 0;
+
+  if (transitioned > 0 || summariesWritten > 0 || autoCheckedOutCount > 0 || hasAppMutations) {
     if (transitioned > 0) {
       db.auditLogs = [...newLogs, ...(db.auditLogs ?? [])];
     }
@@ -272,6 +376,11 @@ export async function POST(request: Request) {
     seatsReleased,
     summariesWritten,
     autoCheckedOutCount,
+    expiryRemindersSent,
+    slaFlaggedCount,
+    reconciliationFlaggedCount,
+    minorTurned18Count,
+    prunedDocsCount,
   });
 }
 

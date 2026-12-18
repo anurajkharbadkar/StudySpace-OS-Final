@@ -32,6 +32,7 @@ import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
+import { StudentAppAccessCard } from "@/components/students/StudentAppAccessCard";
 import {
   AssignLockerModal,
   CollectDuesModal,
@@ -1167,6 +1168,17 @@ export default function StudentDetailPage() {
                 <div className="py-3 border-b border-line text-secondary text-fg">
                   {pendingNotesQueue ?? (student.notes || "No notes recorded.")}
                 </div>
+
+                {hasUserPermission("STUDENT_APP_VIEW") && (
+                  <StudentAppAccessCard
+                    studentId={student.id}
+                    studentName={student.fullName}
+                    canInvite={hasUserPermission("STUDENT_APP_INVITE")}
+                    canBlock={hasUserPermission("STUDENT_APP_BLOCK")}
+                    canResetSessions={hasUserPermission("STUDENT_APP_RESET")}
+                    showToast={showToast}
+                  />
+                )}
               </div>
             )}
 

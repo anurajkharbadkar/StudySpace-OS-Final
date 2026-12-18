@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
 import type { AuditLog, Student } from "@/types";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -296,6 +297,12 @@ export async function PATCH(
     };
 
     db.students[idx] = updated;
+    if (body.blockMember || (body.phone !== undefined && body.phone.trim() && body.phone.trim() !== before.phone)) {
+      revokeAllStudentSessionsInDb(db, updated.id, {
+        revokedBy: sec.userId,
+        reason: body.blockMember ? "STAFF_BLOCKED_MEMBER" : "STAFF_CHANGED_PHONE",
+      });
+    }
     if (nextMembership) {
       db.memberships = db.memberships.map((m) =>
         m.id === nextMembership.id ? nextMembership : m

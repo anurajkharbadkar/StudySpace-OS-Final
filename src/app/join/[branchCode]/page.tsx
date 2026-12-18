@@ -47,6 +47,7 @@ export default function PublicBranchJoinPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
+  const [submittedHandoffToken, setSubmittedHandoffToken] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -114,6 +115,7 @@ export default function PublicBranchJoinPage() {
       const json = (await res.json()) as {
         success?: boolean;
         studentCode?: string;
+        activationToken?: string;
         error?: string;
       };
       if (!res.ok || !json.success) {
@@ -121,6 +123,9 @@ export default function PublicBranchJoinPage() {
         return;
       }
       setSubmittedCode(json.studentCode || "PENDING");
+      if (json.activationToken) {
+        setSubmittedHandoffToken(json.activationToken);
+      }
     } catch {
       setSubmitError("Network error while submitting registration.");
     } finally {
@@ -195,10 +200,14 @@ export default function PublicBranchJoinPage() {
               reception desk to select your seat and complete fee payment.
             </p>
             <Link
-              href="/student/login"
+              href={
+                submittedHandoffToken
+                  ? `/student/login?handoff=${encodeURIComponent(submittedHandoffToken)}`
+                  : "/student/login"
+              }
               className={buttonClasses({ variant: "primary", size: "lg" })}
             >
-              Open Student Portal
+              Open my app
             </Link>
           </div>
         ) : (

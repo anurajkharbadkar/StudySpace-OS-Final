@@ -2,505 +2,525 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  QrCode,
-  Receipt,
-  Calendar,
-  PauseCircle,
-  ShieldCheck,
-  LogOut,
-  CheckCircle2,
-} from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { AlertCircle, Bell, KeyRound, Phone, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { formatPaise, rupeesToPaise } from "@/lib/money";
-import type { AttendanceRecord, PaymentTransaction } from "@/types";
+import { Section } from "@/components/ui/Section";
+import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { StudentShell } from "@/components/student/StudentShell";
+import { StudentHomeTab } from "@/components/student/StudentHomeTab";
+import { StudentAttendanceTab } from "@/components/student/StudentAttendanceTab";
+import { StudentPayTab } from "@/components/student/StudentPayTab";
+import { StudentRequestsTab } from "@/components/student/StudentRequestsTab";
+import { StudentMeTab } from "@/components/student/StudentMeTab";
+import { QrCheckInSheet } from "@/components/student/QrCheckInSheet";
+import {
+  STUDENT_PORTAL_COPY,
+  type StudentLocale,
+} from "@/lib/i18n/student-translations";
+import type { StudentPortalMeResponse, StudentTabId } from "@/components/student/types";
+import type { Notice, StudentRequestType } from "@/types";
 
-interface StudentPortalData {
-  library: {
-    name: string;
-    branchName: string;
-    address: string;
-    openingHours: string;
-  };
-  student: {
-    id: string;
-    studentCode: string;
-    fullName: string;
-    maskedPhone: string;
-    email: string;
-    status: string;
-    joinDate: string;
-    depositPaise: number;
-    activeMembership: {
-      id: string;
-      planName: string;
-      shiftName: string;
-      seatCode: string;
-      startDate: string;
-      endDate: string;
-      balanceDuePaise?: number;
-      balanceDue?: number;
-      status: string;
-    } | null;
-  };
-  dailyQrToken: string;
-  dailyQrSvg?: string;
-  activeSession: {
-    seatCode: string;
-    checkInTime: string;
-    shiftName: string;
-  } | null;
-  payments: PaymentTransaction[];
-  attendance: AttendanceRecord[];
-  preferences: {
-    whatsappServiceOptOut: boolean;
-    whatsappMarketingOptOut: boolean;
-  };
-}
+const OFFLINE_CACHE_KEY = "studyspace_student_me_cache_v1";
 
 export default function StudentPortalPage() {
   const router = useRouter();
-  const [data, setData] = useState<StudentPortalData | null>(null);
+  const routerRef = React.useRef(router);
+  routerRef.current = router;
+  const [data, setData] = useState<StudentPortalMeResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isOffline, setIsOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [qrInput, setQrInput] = useState("");
-  const [pauseFrom, setPauseFrom] = useState("");
-  const [pauseTo, setPauseTo] = useState("");
-  const [pauseReason, setPauseReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [timerSec, setTimerSec] = useState(25 * 60);
-  const [timerRunning, setTimerRunning] = useState(false);
-
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = setInterval(() => {
-      setTimerSec((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [timerRunning]);
+  const [activeTab, setActiveTab] = useState<StudentTabId>("home");
+  const [requestPreset, setRequestPreset] = useState<StudentRequestType | null>(null);
+  const [qrSheetOpen, setQrSheetOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [allNotices, setAllNotices] = useState<Notice[]>([]);
+  const [undoBanner, setUndoBanner] = useState<{
+    action: "CHECK_IN" | "CHECK_OUT";
+    time: string;
+    recordId: string;
+  } | null>(null);
+  const [localeOverride, setLocaleOverride] = useState<StudentLocale | null>(null);
+  const [pinLocked, setPinLocked] = useState(false);
+  const [pinUnlockInput, setPinUnlockInput] = useState("");
+  const [pinUnlockError, setPinUnlockError] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
 
   const loadMe = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/student/me", { cache: "no-store" });
       if (res.status === 401) {
-        router.replace("/student/login");
+        routerRef.current.replace("/student/login");
         return;
       }
-      const json = (await res.json()) as StudentPortalData & { error?: string };
+      const json = (await res.json()) as StudentPortalMeResponse & { error?: string };
       if (!res.ok) {
-        setError(json.error || "Failed to load student profile.");
+        setError(json.error || "Unable to load your student pass.");
         return;
       }
       setData(json);
+      if (json.appConfig?.hasAppPin && json.student?.id && typeof window !== "undefined") {
+        const unlocked = sessionStorage.getItem(`studyspace_pin_ok_${json.student.id}`) === "1";
+        setPinLocked(!unlocked);
+      } else {
+        setPinLocked(false);
+      }
+      setIsOffline(false);
+      try {
+        localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify(json));
+      } catch {
+        // ignore storage quota
+      }
     } catch {
-      setError("Network error while loading portal.");
+      try {
+        const cachedRaw = localStorage.getItem(OFFLINE_CACHE_KEY);
+        if (cachedRaw) {
+          setData(JSON.parse(cachedRaw) as StudentPortalMeResponse);
+          setIsOffline(true);
+          return;
+        }
+      } catch {
+        // ignore parse failure
+      }
+      setError("Network unavailable. Connect to the internet to load your pass.");
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     void loadMe();
   }, [loadMe]);
 
-  const handleSelfQrToggle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setStatusMsg(null);
-    setError(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOnline = () => {
+      setIsOffline(false);
+      void loadMe();
+    };
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [loadMe]);
+
+  const loadNotices = async () => {
+    setNoticesOpen(true);
+    try {
+      const res = await fetch("/api/student/notices", { cache: "no-store" });
+      if (res.ok) {
+        const j = (await res.json()) as { notices?: Notice[] };
+        setAllNotices(j.notices || data?.notices || []);
+      }
+    } catch {
+      setAllNotices(data?.notices || []);
+    }
+  };
+
+  const handleMarkNoticeRead = async (noticeId: string) => {
+    await fetch("/api/student/notices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ noticeId }),
+    }).catch(() => {});
+    await loadMe();
+  };
+
+  const handleScanCheckIn = async (payload: {
+    qrCode?: string;
+    manualCode?: string;
+    wifiSsid?: string;
+    location?: { lat: number; lng: number } | null;
+  }) => {
     try {
       const res = await fetch("/api/student/attendance/qr-scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ qrCode: qrInput }),
+        body: JSON.stringify(payload),
       });
       const json = (await res.json()) as {
         success?: boolean;
-        action?: string;
-        warning?: string | null;
         error?: string;
+        actionRequired?: string;
+        action?: "CHECK_IN" | "CHECK_OUT";
+        record?: { id: string; timestamp: string };
       };
       if (!res.ok || !json.success) {
-        setError(json.error || "Unable to record attendance.");
-        return;
+        return {
+          ok: false,
+          error: json.error || "Check-in failed.",
+          actionRequired: json.actionRequired,
+        };
       }
-      setQrInput("");
-      setStatusMsg(
-        json.action === "CHECK_IN"
-          ? `Checked in successfully${json.warning ? ` (${json.warning})` : ""}.`
-          : "Checked out successfully."
-      );
+      if (json.action && json.record) {
+        setUndoBanner({
+          action: json.action,
+          time: json.record.timestamp,
+          recordId: json.record.id,
+        });
+      }
       await loadMe();
+      return { ok: true };
     } catch {
-      setError("Network error during QR scan.");
-    } finally {
-      setBusy(false);
+      return { ok: false, error: "Network error while checking in. Connect and try again." };
     }
   };
 
-  const handlePauseRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setStatusMsg(null);
-    setError(null);
-    try {
-      const res = await fetch("/api/student/pause-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fromDate: pauseFrom,
-          toDate: pauseTo,
-          reason: pauseReason,
-        }),
-      });
-      const json = (await res.json()) as { success?: boolean; message?: string; error?: string };
-      if (!res.ok || !json.success) {
-        setError(json.error || "Pause request failed.");
-        return;
-      }
-      setStatusMsg(json.message || "Pause request submitted.");
-      setPauseFrom("");
-      setPauseTo("");
-      setPauseReason("");
-    } catch {
-      setError("Network error while submitting pause request.");
-    } finally {
-      setBusy(false);
-    }
+  const handleUndoScan = async () => {
+    if (!undoBanner) return;
+    await fetch("/api/student/attendance/qr-scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ undo: true, undoRecordId: undoBanner.recordId }),
+    });
+    setUndoBanner(null);
+    await loadMe();
   };
 
-  const handleToggleConsent = async (
-    purpose: "WHATSAPP_SERVICE" | "WHATSAPP_MARKETING",
-    nextOptIn: boolean
-  ) => {
-    setBusy(true);
-    try {
-      const res = await fetch("/api/student/consent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose, optIn: nextOptIn }),
-      });
-      if (res.ok) {
-        await loadMe();
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const locale: StudentLocale =
+    localeOverride ||
+    data?.student?.preferredLocale ||
+    data?.appConfig?.languages.defaultLocale ||
+    "en";
+  const copy = STUDENT_PORTAL_COPY[locale] || STUDENT_PORTAL_COPY.en;
 
-  const handleLogout = async () => {
-    await fetch("/api/student/auth/logout", { method: "POST" });
-    router.replace("/student/login");
-  };
-
-  if (loading) {
+  // Loading Skeleton (11.3)
+  if (loading && !data) {
     return (
-      <div className="min-h-screen bg-page p-4 max-w-2xl mx-auto space-y-4">
-        <div className="h-32 rounded-container bg-sunken animate-pulse" />
-        <div className="h-48 rounded-container bg-sunken animate-pulse" />
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className="min-h-screen bg-page p-4 flex items-center justify-center">
-        <div className="bg-surface rounded-container border border-line p-6 max-w-md w-full space-y-3 text-center">
-          <p className="text-section font-semibold text-fg">Unable to load Student Portal</p>
-          <p className="text-secondary text-fg-2">{error || "Please sign in again."}</p>
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            onClick={() => router.replace("/student/login")}
-          >
-            Go to Student Login
-          </Button>
+      <div className="min-h-dvh bg-page flex flex-col items-center">
+        <div className="w-full max-w-[480px] p-4 space-y-4">
+          <div className="h-12 rounded-container bg-sunken animate-pulse" />
+          <div className="h-24 rounded-container bg-sunken animate-pulse" />
+          <div className="h-12 rounded-control bg-sunken animate-pulse" />
+          <div className="h-32 rounded-container bg-sunken animate-pulse" />
         </div>
       </div>
     );
   }
 
-  const mem = data.student.activeMembership;
-  const duePaise = mem?.balanceDuePaise ?? rupeesToPaise(mem?.balanceDue || 0);
-
-  return (
-    <div className="min-h-screen bg-page pb-12">
-      <header className="h-14 bg-surface border-b border-line sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto h-full px-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-base font-semibold tracking-tight text-fg truncate">
-              {data.library.name}
-            </h1>
-            <p className="text-caption text-fg-3 truncate">
-              {data.library.branchName}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleLogout()}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </Button>
-        </div>
-      </header>
-
-      <main className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
-        {error && (
-          <div role="alert" className="p-3 rounded-container bg-bad-tint border border-bad/30 text-secondary text-bad font-medium">
-            {error}
-          </div>
-        )}
-        {statusMsg && (
-          <div className="p-3 rounded-container bg-ok-tint border border-ok/30 text-secondary text-ok font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{statusMsg}</span>
-          </div>
-        )}
-
-        {/* Digital ID Card */}
-        <section className="bg-surface rounded-container border border-line p-5 flex flex-col sm:flex-row items-center justify-between gap-5">
-          <div className="space-y-2 text-center sm:text-left">
-            <div className="flex items-center justify-center sm:justify-start gap-2">
-              <span className="font-mono text-overline font-semibold text-accent bg-accent-soft px-2.5 h-5.5 inline-flex items-center rounded-pill">
-                {data.student.studentCode}
-              </span>
-              <Badge variant={data.student.status === "ACTIVE" ? "active" : "expiring"} appearance="pill">
-                {data.student.status}
-              </Badge>
-            </div>
-            <h2 className="text-page-title font-semibold text-fg">{data.student.fullName}</h2>
-            <p className="text-secondary text-fg-2 tabular-nums">Phone: {data.student.maskedPhone}</p>
-            {mem ? (
-              <div className="text-secondary text-fg-2 space-y-0.5 pt-1">
-                <div>
-                  Seat <strong className="font-mono text-fg">{mem.seatCode}</strong> ({mem.shiftName})
-                </div>
-                <div className="tabular-nums text-overline text-fg-3">
-                  {mem.planName} ({mem.startDate} to {mem.endDate})
-                </div>
-                {duePaise > 0 && (
-                  <div className="text-bad font-semibold tabular-nums">
-                    Balance Due: {formatPaise(duePaise)}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-secondary text-warn font-medium">No active seat pass</p>
-            )}
-          </div>
-
-          <div className="p-3 rounded-container border border-line bg-white shrink-0 flex flex-col items-center gap-1.5">
-            {data.dailyQrSvg ? (
-              <div
-                className="w-34 h-34 flex items-center justify-center"
-                dangerouslySetInnerHTML={{ __html: data.dailyQrSvg }}
-              />
-            ) : (
-              <QrCode className="w-24 h-24 text-navy" />
-            )}
-            <span className="text-overline font-medium text-fg-3">Daily Gate Pass</span>
-          </div>
-        </section>
-
-        {/* Self QR Check-In / Check-Out */}
-        <section className="bg-surface rounded-container border border-line p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-section font-semibold text-fg flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-brand" />
-              <span>Desk / Gate QR Attendance</span>
-            </h3>
-            {data.activeSession && (
-              <span className="text-overline tabular-nums text-ok bg-ok-tint px-2.5 h-5.5 inline-flex items-center rounded-pill">
-                Checked in at {data.activeSession.checkInTime}
-              </span>
-            )}
-          </div>
-          <form onSubmit={handleSelfQrToggle} className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              placeholder="Optional branch QR code (leave blank to tap)"
-              value={qrInput}
-              onChange={(e) => setQrInput(e.target.value)}
-              className="flex-1 min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base sm:text-sm outline-none focus:border-accent"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              loading={busy}
-              className="shrink-0"
-            >
-              {data.activeSession ? "Check Out Now" : "Check In Now"}
+  // Error State (11.3)
+  if (error || !data) {
+    return (
+      <div className="min-h-dvh bg-page flex items-center justify-center p-4">
+        <Section className="max-w-sm w-full p-6 text-center space-y-3">
+          <AlertCircle className="w-6 h-6 text-bad mx-auto" />
+          <p className="text-sm font-semibold text-fg">{error || "Unable to open Student App"}</p>
+          <div className="flex flex-col gap-2">
+            <Button type="button" variant="primary" size="lg" onClick={() => void loadMe()}>
+              <RefreshCw className="w-4 h-4" />
+              <span>{copy.retry}</span>
             </Button>
-          </form>
-        </section>
-
-        {/* Receipts & Payments */}
-        <section className="bg-surface rounded-container border border-line overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-line flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-brand" />
-            <h3 className="text-section font-semibold text-fg">Payment Receipts</h3>
-          </div>
-          {data.payments.length === 0 ? (
-            <p className="p-5 text-secondary text-fg-3">No payments recorded yet.</p>
-          ) : (
-            <div className="divide-y divide-line">
-              {data.payments.map((p) => (
-                <div key={p.id} className="px-5 py-3 flex items-center justify-between gap-3 text-secondary">
-                  <div className="min-w-0">
-                    <div className="font-mono font-semibold text-fg">{p.receiptNo}</div>
-                    <div className="text-fg-2 truncate">
-                      {p.planName} ({p.method})
-                    </div>
-                  </div>
-                  <div className="text-right tabular-nums shrink-0">
-                    <div className="font-semibold text-fg">
-                      {formatPaise(p.amountPaise ?? rupeesToPaise(p.amount))}
-                    </div>
-                    <div className="text-overline text-fg-3">{p.date.slice(0, 10)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Recent Attendance */}
-        <section className="bg-surface rounded-container border border-line overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-line flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-brand" />
-            <h3 className="text-section font-semibold text-fg">Recent Attendance</h3>
-          </div>
-          {data.attendance.length === 0 ? (
-            <p className="p-5 text-secondary text-fg-3">No attendance logs yet.</p>
-          ) : (
-            <div className="divide-y divide-line">
-              {data.attendance.slice(0, 10).map((a) => (
-                <div key={a.id} className="px-5 py-2.5 flex items-center justify-between text-secondary">
-                  <div>
-                    <span className="font-semibold text-fg">{a.type}</span>
-                    <span className="text-fg-2 ml-2 font-mono">{a.seatCode}</span>
-                  </div>
-                  <span className="text-fg-2 tabular-nums">
-                    {a.date} {a.timestamp}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Request Pass Pause */}
-        {mem && (
-          <section className="bg-surface rounded-container border border-line p-5 space-y-3">
-            <h3 className="text-section font-semibold text-fg flex items-center gap-2">
-              <PauseCircle className="w-4 h-4 text-warn" />
-              <span>Request Pass Pause</span>
-            </h3>
-            <form onSubmit={handlePauseRequest} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-secondary items-end">
-              <div>
-                <label className="block font-semibold text-fg-2 mb-1">From</label>
-                <input
-                  type="date"
-                  required
-                  value={pauseFrom}
-                  onChange={(e) => setPauseFrom(e.target.value)}
-                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base sm:text-sm outline-none focus:border-accent"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-fg-2 mb-1">To</label>
-                <input
-                  type="date"
-                  required
-                  value={pauseTo}
-                  onChange={(e) => setPauseTo(e.target.value)}
-                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base sm:text-sm outline-none focus:border-accent"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-fg-2 mb-1">Reason</label>
-                <input
-                  type="text"
-                  placeholder="Exam / travel"
-                  value={pauseReason}
-                  onChange={(e) => setPauseReason(e.target.value)}
-                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm outline-none focus:border-accent"
-                />
-              </div>
-              <Button
-                type="submit"
-                variant="secondary"
-                size="lg"
-                disabled={busy}
-                className="border-accent text-accent hover:bg-accent-soft"
-              >
-                Submit Request
-              </Button>
-            </form>
-          </section>
-        )}
-
-        {/* Focus Study Timer (STU-08) */}
-        <section className="bg-surface rounded-container border border-line p-5 space-y-3 text-secondary">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-section font-semibold text-fg">Focus Study Timer</h3>
-            <span className="text-base font-semibold text-accent tabular-nums">
-              {String(Math.floor(timerSec / 60)).padStart(2, "0")}:
-              {String(timerSec % 60).padStart(2, "0")}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="secondary"
               size="lg"
-              onClick={() => setTimerRunning((r) => !r)}
-              className={timerRunning ? "" : "border-accent text-accent bg-accent-soft"}
+              onClick={() => router.replace("/student/login")}
             >
-              {timerRunning ? "Pause" : "Start 25m Focus"}
+              Back to Sign In
             </Button>
+          </div>
+        </Section>
+      </div>
+    );
+  }
+
+  // Library switched Student App off (12.1)
+  if (data.appDisabled) {
+    return (
+      <div className="min-h-dvh bg-page flex items-center justify-center p-4">
+        <Section className="max-w-sm w-full p-6 text-center space-y-3">
+          <ShieldAlert className="w-6 h-6 text-warn mx-auto" />
+          <h1 className="text-base font-semibold text-fg">{data.library.name}</h1>
+          <p className="text-caption text-fg-2">{data.disabledMessage}</p>
+          {data.library.deskPhone && (
+            <a
+              href={`tel:${data.library.deskPhone}`}
+              className="inline-flex items-center gap-1.5 text-caption font-semibold text-accent underline"
+            >
+              <Phone className="w-4 h-4" />
+              <span>{data.library.deskPhone}</span>
+            </a>
+          )}
+        </Section>
+      </div>
+    );
+  }
+
+  const student = data.student!;
+  const unreadBell = (data.unreadNoticeCount || 0) + (data.unreadNotificationCount || 0);
+
+  if (pinLocked && data.appConfig?.hasAppPin) {
+    return (
+      <div className="min-h-dvh bg-page flex items-center justify-center p-4" data-testid="student-pin-lock">
+        <Section className="max-w-sm w-full p-6 space-y-4">
+          <div className="text-center space-y-1">
+            <KeyRound className="w-7 h-7 text-accent mx-auto" />
+            <h1 className="text-base font-semibold text-fg">{data.library.name}</h1>
+            <p className="text-caption text-fg-2">
+              Enter your 4-digit App PIN to unlock {student.firstName}&apos;s pass.
+            </p>
+          </div>
+          {pinUnlockError && (
+            <div role="alert" className="p-2.5 rounded-control bg-bad-tint border border-bad/30 text-caption text-bad">
+              {pinUnlockError}
+            </div>
+          )}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setPinBusy(true);
+              setPinUnlockError(null);
+              try {
+                const res = await fetch("/api/student/pin", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "VERIFY_PIN", pin: pinUnlockInput }),
+                });
+                const json = (await res.json()) as { success?: boolean; error?: string };
+                if (!res.ok || !json.success) {
+                  setPinUnlockError(json.error || "Incorrect PIN.");
+                  return;
+                }
+                sessionStorage.setItem(`studyspace_pin_ok_${student.id}`, "1");
+                setPinLocked(false);
+                setPinUnlockInput("");
+              } finally {
+                setPinBusy(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              required
+              autoFocus
+              value={pinUnlockInput}
+              onChange={(e) => setPinUnlockInput(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              placeholder="0000"
+              className="w-full min-h-12 px-3 rounded-control border border-line-strong bg-surface text-fg text-center font-mono tracking-[0.4em] text-lg outline-none focus:border-accent"
+            />
+            <Button type="submit" variant="primary" size="lg" loading={pinBusy} className="w-full justify-center">
+              Unlock Pass
+            </Button>
+          </form>
+          <button
+            type="button"
+            onClick={async () => {
+              await fetch("/api/student/auth/logout", { method: "POST" }).catch(() => {});
+              router.replace("/student/login");
+            }}
+            className="w-full text-center text-caption font-semibold text-accent hover:underline cursor-pointer"
+          >
+            Forgot PIN? Sign out &amp; use OTP
+          </button>
+        </Section>
+      </div>
+    );
+  }
+
+  return (
+    <StudentShell
+      libraryName={data.library.name}
+      activeTab={activeTab}
+      onChangeTab={(tab) => {
+        setActiveTab(tab);
+        if (tab !== "requests") setRequestPreset(null);
+      }}
+      unreadBellCount={unreadBell}
+      onOpenNotifications={() => void loadNotices()}
+      onOpenHelp={() => setHelpOpen(true)}
+      isOffline={isOffline}
+      copy={copy}
+    >
+      {/* First-sign-in Privacy Notice Confirmation Card (ST-S01) */}
+      {data.preferences?.privacyNoticeAccepted === false && (
+        <Section className="p-4 space-y-2.5 border-accent bg-accent-soft">
+          <p className="text-sm font-semibold text-fg">Privacy &amp; Data Notice</p>
+          <p className="text-caption text-fg-2">
+            {data.appConfig?.retention.dataFiduciaryName || data.library.name} keeps your pass,
+            payment receipts, and scan attendance to run your seat and desk reminders.
+          </p>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={async () => {
+              await fetch("/api/student/consent", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ purpose: "PRIVACY_NOTICE", optIn: true }),
+              });
+              await loadMe();
+            }}
+          >
+            Accept &amp; Continue
+          </Button>
+        </Section>
+      )}
+
+      {activeTab === "home" && (
+        <StudentHomeTab
+          data={data}
+          copy={copy}
+          undoBanner={undoBanner}
+          onUndoCheckIn={() => void handleUndoScan()}
+          onOpenCheckInSheet={() => setQrSheetOpen(true)}
+          onJumpTab={(tab, preset) => {
+            if (preset) setRequestPreset(preset);
+            setActiveTab(tab);
+          }}
+          onOpenAllNotices={() => void loadNotices()}
+        />
+      )}
+
+      {activeTab === "attendance" && (
+        <StudentAttendanceTab
+          streaksEnabled={Boolean(data.appConfig?.features.streaks)}
+          copy={copy}
+          onReportCorrection={() => {
+            setRequestPreset("ATTENDANCE_CORRECTION");
+            setActiveTab("requests");
+          }}
+        />
+      )}
+
+      {activeTab === "pay" && (
+        <StudentPayTab me={data} copy={copy} onRefreshMe={loadMe} />
+      )}
+
+      {activeTab === "requests" && (
+        <StudentRequestsTab
+          me={data}
+          copy={copy}
+          initialPreset={requestPreset}
+          onClearPreset={() => setRequestPreset(null)}
+          onRefreshMe={loadMe}
+        />
+      )}
+
+      {activeTab === "me" && (
+        <StudentMeTab
+          me={data}
+          locale={locale}
+          onChangeLocale={(loc) => setLocaleOverride(loc)}
+          copy={copy}
+          onRefreshMe={loadMe}
+          onSignedOut={() => {
+            if (typeof window !== "undefined") {
+              window.location.assign("/student/login");
+            } else {
+              router.replace("/student/login");
+            }
+          }}
+        />
+      )}
+
+      <QrCheckInSheet
+        isOpen={qrSheetOpen}
+        onClose={() => setQrSheetOpen(false)}
+        isCheckedIn={Boolean(data.activeSession)}
+        qrCheckInMode={data.appConfig?.qrCheckInMode || "BOTH"}
+        secondCheckMode={data.appConfig?.secondCheckMode || "NONE"}
+        dailyQrSvg={data.dailyQrSvg}
+        studentCode={student.studentCode}
+        copy={copy}
+        onSubmitScan={handleScanCheckIn}
+        onJumpToPay={() => setActiveTab("pay")}
+      />
+
+      {/* Notices Drawer Sheet */}
+      <MobileDetailSheet
+        isOpen={noticesOpen}
+        onClose={() => setNoticesOpen(false)}
+        title={copy.notices}
+        subtitle={data.library.name}
+        fields={[]}
+      >
+        <div className="space-y-3 text-caption">
+          {allNotices.length === 0 ? (
+            <p className="text-fg-3 py-4 text-center">{copy.noNotices}</p>
+          ) : (
+            <div className="divide-y divide-line border border-line rounded-container overflow-hidden">
+              {allNotices.map((n) => {
+                const isRead = (n.readByStudentIds || []).includes(student.id);
+                return (
+                  <div key={n.id} className="p-3.5 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-sm text-fg flex items-center gap-1.5">
+                        <Bell className="w-3.5 h-3.5 text-accent shrink-0" />
+                        <span>{n.title}</span>
+                      </p>
+                      {!isRead && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkNoticeRead(n.id)}
+                          className="text-overline font-semibold text-accent hover:underline cursor-pointer shrink-0"
+                        >
+                          Mark read
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-fg-2">{n.body}</p>
+                    <p className="text-overline text-fg-3 tabular-nums">{n.publishAt.slice(0, 10)}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </MobileDetailSheet>
+
+      {/* Help & FAQs Sheet */}
+      <MobileDetailSheet
+        isOpen={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        title={copy.shortcuts.help}
+        subtitle={data.library.branchName}
+        fields={[]}
+      >
+        <div className="space-y-4 text-caption">
+          <div className="p-3.5 rounded-container bg-sunken border border-line space-y-2">
+            <p className="font-semibold text-fg">Frequently Asked Questions</p>
+            <div className="space-y-1.5 text-fg-2">
+              <p><strong>Check-in not scanning?</strong> Enter the 6-character code shown on the reception screen.</p>
+              <p><strong>Changed phone number?</strong> Visit the front desk with ID proof to update your login number.</p>
+              <p><strong>Need a pause or seat swap?</strong> Open the Requests tab to send a request to the desk.</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {data.library.deskPhone && (
+              <a
+                href={`tel:${data.library.deskPhone}`}
+                className="w-full min-h-11 px-4 rounded-control bg-accent text-on-accent font-semibold inline-flex items-center justify-center gap-2"
+              >
+                <Phone className="w-4 h-4" />
+                <span>{copy.callDesk}: {data.library.deskPhone}</span>
+              </a>
+            )}
             <Button
               type="button"
               variant="secondary"
               size="lg"
               onClick={() => {
-                setTimerRunning(false);
-                setTimerSec(25 * 60);
+                setHelpOpen(false);
+                setRequestPreset("COMPLAINT");
+                setActiveTab("requests");
               }}
+              className="w-full justify-center"
             >
-              Reset
+              Open a Helpdesk Ticket
             </Button>
           </div>
-        </section>
-
-        {/* DPDP & WhatsApp Preferences */}
-        <section className="bg-surface rounded-container border border-line p-5 space-y-3 text-secondary">
-          <h3 className="text-section font-semibold text-fg flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-brand" />
-            <span>Communication &amp; DPDP Consent</span>
-          </h3>
-          <label className="min-h-11 flex items-center justify-between gap-3 cursor-pointer">
-            <span className="text-fg font-medium">
-              WhatsApp renewal &amp; fee reminders
-            </span>
-            <input
-              type="checkbox"
-              checked={!data.preferences.whatsappServiceOptOut}
-              onChange={(e) => void handleToggleConsent("WHATSAPP_SERVICE", e.target.checked)}
-              className="w-4 h-4 accent-accent"
-            />
-          </label>
-        </section>
-      </main>
-    </div>
+        </div>
+      </MobileDetailSheet>
+    </StudentShell>
   );
 }

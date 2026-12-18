@@ -7,6 +7,7 @@ import { POST as studentQrScanHandler } from "@/app/api/student/attendance/qr-sc
 import { POST as studentPauseHandler } from "@/app/api/student/pause-request/route";
 import { POST as studentConsentHandler } from "@/app/api/student/consent/route";
 import { GET as joinGetHandler, POST as joinPostHandler } from "@/app/api/join/[branchCode]/route";
+import { generateQrToken } from "@/lib/domain/qr-token";
 
 function extractCookieValue(setCookieHeader: string | null, name: string): string {
   if (!setCookieHeader) return "";
@@ -71,12 +72,23 @@ describe("Phase 3: Student Self-Service PWA & Public Branch Self-Registration", 
     expect(meJson.student.maskedPhone).toContain("******");
     expect(meJson.dailyQrToken.length).toBeGreaterThan(10);
 
-    // Self QR Check-In / Check-Out toggle
-    const qrIn = await studentQrScanHandler(
+    // Reject empty QR / manual check-in code
+    const badQr = await studentQrScanHandler(
       new Request("http://localhost:3000/api/student/attendance/qr-scan", {
         method: "POST",
         headers: { "Content-Type": "application/json", cookie: sessionCookie },
         body: JSON.stringify({ qrCode: "" }),
+      })
+    );
+    expect(badQr.status).toBe(400);
+
+    // Valid signed Reception QR Check-In / Check-Out toggle
+    const validQrToken = generateQrToken(targetStudent!.tenantId || "tenant-apex").token;
+    const qrIn = await studentQrScanHandler(
+      new Request("http://localhost:3000/api/student/attendance/qr-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: sessionCookie },
+        body: JSON.stringify({ qrCode: validQrToken }),
       })
     );
     expect(qrIn.status).toBe(200);

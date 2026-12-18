@@ -8,7 +8,7 @@ import {
   validateMinorGuardianConsent,
 } from "@/lib/domain/dpdp";
 import { allocateStudentCodeInDb } from "@/lib/domain/receipt-sequence";
-import { normalizeIndianPhone } from "@/lib/student-auth";
+import { createActivationLinkInDb, normalizeIndianPhone } from "@/lib/student-auth";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
@@ -211,6 +211,13 @@ export async function POST(
       student,
       actorName: "Self-Registration (/join)",
     });
+    const handoff = createActivationLinkInDb(db, {
+      studentId,
+      tenantId: branch.tenantId,
+      createdBy: "join-handoff",
+      kind: "JOIN_HANDOFF",
+      ttlHours: 24,
+    });
     await saveDatabase(db);
 
     return NextResponse.json(
@@ -218,6 +225,7 @@ export async function POST(
         success: true,
         studentCode,
         status: "PENDING",
+        activationToken: handoff.rawToken,
         message: "Registration submitted! Visit the branch front desk to complete payment and seat selection.",
       },
       { status: 201 }
