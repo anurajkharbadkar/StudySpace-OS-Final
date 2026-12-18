@@ -44,7 +44,7 @@ export function ControlsRow<
   searchQuery,
   onSearchChange,
   searchPlaceholder,
-  searchVariant = "default",
+  searchVariant = "minimal",
   searchAutoFocus = false,
   searchEndAdornment,
   searchEndAdornmentMobileOnly = false,
@@ -95,6 +95,11 @@ export function ControlsRow<
             options={chips}
             className="flex-1 min-w-0"
           />
+          {searchEndAdornment && (
+            <div className={`shrink-0 ${searchEndAdornmentMobileOnly ? "lg:hidden" : ""}`}>
+              {searchEndAdornment}
+            </div>
+          )}
           <SearchBar
             variant="minimal"
             value={searchQuery}

@@ -49,7 +49,7 @@ export function SearchBar({
   onChange,
   placeholder = "Search...",
   ariaLabel,
-  variant = "default",
+  variant = "minimal",
   size = "md",
   surface = "outline",
   minimalLabel = "Search",

@@ -810,6 +810,7 @@ export default function LockersPage() {
                   Assign to Member
                 </p>
                 <SearchBar
+                  variant="default"
                   size="sm"
                   surface="outline"
                   value={studentSearch}
