@@ -549,14 +549,14 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="space-y-5 lg:space-y-7">
+    <div className="space-y-4 lg:space-y-7">
       {/* Tier 1: Calm Editorial Header */}
-      <header className="flex items-start sm:items-center justify-between gap-3 pt-0.5">
+      <header className="flex items-start sm:items-center justify-between gap-2.5 pt-0.5">
         <div className="min-w-0">
-          <h1 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-ink truncate">
+          <h1 className="font-display text-price sm:text-figure-lg font-bold tracking-tight text-ink truncate">
             {greeting}
           </h1>
-          <div className="text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+          <div className="text-caption sm:text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 sm:mt-1">
             <span>{headerDate}</span>
             <span className="inline-flex items-center gap-2 min-w-0">
               <DotDivider />
@@ -569,7 +569,7 @@ export default function DashboardPage() {
               <span>{updatedText}</span>
             </span>
           </div>
-          <p className="sm:hidden text-caption text-ink-3 tabular-nums mt-0.5">
+          <p className="sm:hidden text-overline text-ink-3 tabular-nums mt-0.5">
             {updatedText}
           </p>
         </div>
@@ -767,18 +767,18 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={item.rule}
-                        className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-surface"
+                        className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 bg-surface"
                       >
-                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <span
                             aria-hidden="true"
-                            className={`w-2 h-2 rounded-full ${dotColor} shrink-0 mt-2`}
+                            className={`w-2 h-2 rounded-full ${dotColor} shrink-0 mt-1.5 sm:mt-2`}
                           />
                           <div className="min-w-0">
-                            <p className="text-row font-semibold text-fg leading-snug">
+                            <p className="text-secondary sm:text-row font-semibold text-fg leading-snug">
                               {item.message}
                             </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-fg-3">
+                            <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-1.5 sm:gap-2 text-caption text-fg-3">
                               <Badge variant={priorityVariant} appearance="inline">
                                 {priorityWord}
                               </Badge>
@@ -897,13 +897,13 @@ export default function DashboardPage() {
               <div className="flex items-center gap-3 text-caption">
                 <Link
                   href="/attendance"
-                  className="min-h-10 inline-flex items-center font-semibold text-accent hover:underline"
+                  className="min-h-8 sm:min-h-10 inline-flex items-center font-semibold text-accent hover:underline"
                 >
                   Attendance
                 </Link>
                 <Link
                   href="/seats"
-                  className="min-h-10 inline-flex items-center font-semibold text-fg-2 hover:text-fg hover:underline"
+                  className="min-h-8 sm:min-h-10 inline-flex items-center font-semibold text-fg-2 hover:text-fg hover:underline"
                 >
                   Seat matrix
                 </Link>
@@ -911,11 +911,11 @@ export default function DashboardPage() {
             </div>
 
             <Section variant="bleed">
-              <div className="px-4 sm:px-5 py-4 space-y-3">
+              <div className="px-3.5 sm:px-5 py-3 sm:py-4 space-y-2.5 sm:space-y-3">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-figure-xl font-semibold tabular-nums tracking-tight text-fg">
+                  <p className="text-figure-lg sm:text-figure-xl font-semibold tabular-nums tracking-tight text-fg">
                     {dashboard.live.inside}
-                    <span className="text-sm font-normal text-fg-3 ml-1.5">
+                    <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
                       / {dashboard.live.capacity} inside
                     </span>
                   </p>
@@ -959,9 +959,9 @@ export default function DashboardPage() {
                           : "accent";
 
                     return (
-                      <div key={sh.shiftId} className="px-4 sm:px-5 py-3 space-y-2">
+                      <div key={sh.shiftId} className="px-3.5 sm:px-5 py-2.5 sm:py-3 space-y-1.5 sm:space-y-2">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-sm font-semibold text-fg truncate">
+                          <span className="text-secondary sm:text-sm font-semibold text-fg truncate">
                             {sh.shiftName}
                           </span>
                           <div className="flex items-center gap-2 text-caption tabular-nums shrink-0">
@@ -988,7 +988,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              <div className="px-4 sm:px-5 py-2.5 bg-sunken/40 border-t border-line flex items-center justify-between text-caption text-fg-3">
+              <div className="px-3.5 sm:px-5 py-2 sm:py-2.5 bg-sunken/40 border-t border-line flex items-center justify-between text-caption text-fg-3">
                 <span className="tabular-nums">{updatedText}</span>
                 {refreshError && (
                   <Button

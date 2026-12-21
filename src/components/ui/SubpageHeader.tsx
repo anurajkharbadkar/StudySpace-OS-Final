@@ -20,10 +20,10 @@ interface SubpageHeaderProps {
 }
 
 const BLEED_CLASSES: Record<SubpageHeaderBleed, string> = {
-  default: "-mx-4.5 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-8 lg:-mt-8 px-4.5 sm:px-6 lg:px-8",
-  fullscreen: "-mx-4.5 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-6 lg:-mt-6 px-4.5 sm:px-6 lg:px-6",
-  "mobile-only": "lg:hidden -mx-4.5 -mt-3 sm:-mx-6 sm:-mt-5 px-4.5 sm:px-6",
-  none: "px-4 sm:px-6",
+  default: "-mx-3.5 -mt-2.5 sm:-mx-6 sm:-mt-5 lg:-mx-8 lg:-mt-8 px-3.5 sm:px-6 lg:px-8",
+  fullscreen: "-mx-3.5 -mt-2.5 sm:-mx-6 sm:-mt-5 lg:-mx-6 lg:-mt-6 px-3.5 sm:px-6 lg:px-6",
+  "mobile-only": "lg:hidden -mx-3.5 -mt-2.5 sm:-mx-6 sm:-mt-5 px-3.5 sm:px-6",
+  none: "px-3.5 sm:px-6",
 };
 
 export function SubpageHeader({
@@ -51,7 +51,7 @@ export function SubpageHeader({
 
   return (
     <header
-      className={`min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-20 flex items-center justify-between gap-3 ${BLEED_CLASSES[bleed]}`}
+      className={`min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-20 flex items-center justify-between gap-2.5 ${BLEED_CLASSES[bleed]}`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         {backHref ? (
@@ -75,8 +75,8 @@ export function SubpageHeader({
           </Button>
         )}
 
-        <div className="min-w-0 flex items-center gap-2.5">
-          <h1 className="font-display text-page-title font-bold tracking-tight text-ink truncate">
+        <div className="min-w-0 flex items-center gap-2">
+          <h1 className="font-display text-section sm:text-page-title font-bold tracking-tight text-ink truncate">
             {title}
           </h1>
           {badge && <div className="shrink-0">{badge}</div>}

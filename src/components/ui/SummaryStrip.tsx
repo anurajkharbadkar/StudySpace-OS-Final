@@ -83,11 +83,11 @@ export function SummaryStrip({
         <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 truncate">
           {mainLabel}
         </p>
-        <p className="mt-0.5 font-display text-figure-lg font-bold tabular-nums tracking-tight text-ink truncate">
+        <p className="mt-0.5 font-display text-page-title sm:text-figure-lg font-bold tabular-nums tracking-tight text-ink truncate">
           {mainValue}
         </p>
         {visibleSecondary.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-secondary tabular-nums">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption sm:text-secondary tabular-nums">
             {visibleSecondary.map((item, idx) => (
               <span
                 key={`${item.label}-${idx}`}
@@ -121,7 +121,7 @@ export function SummaryStrip({
   return (
     <section
       aria-label={mainLabel}
-      className={`border-b border-line pb-3.5 lg:pb-4 ${className}`}
+      className={`border-b border-line pb-2.5 sm:pb-3.5 lg:pb-4 ${className}`}
     >
       {/* Phone Compact Strip (< lg) */}
       <div className="lg:hidden">

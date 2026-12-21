@@ -54,8 +54,8 @@ export function StudentShell({
     <div className="min-h-dvh bg-page flex flex-col items-center">
       <div className="w-full max-w-[480px] min-h-dvh flex flex-col bg-page sm:border-x sm:border-line relative">
         {/* Sticky Header (56px / h-14, Display title left, bell + help right) */}
-        <header className="sticky top-0 z-20 min-h-14 pt-[env(safe-area-inset-top)] px-4.5 bg-surface border-b border-line flex items-center justify-between gap-3">
-          <span className="font-display text-section font-bold text-ink truncate">
+        <header className="sticky top-0 z-20 min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] px-3.5 bg-surface border-b border-line flex items-center justify-between gap-2.5">
+          <span className="font-display text-section sm:text-page-title font-bold text-ink truncate">
             {libraryName}
           </span>
 
@@ -89,14 +89,14 @@ export function StudentShell({
         {isOffline && (
           <div
             role="status"
-            className="px-4.5 py-2.5 bg-warn-bg border-b border-line text-secondary text-warn font-medium flex items-center gap-2"
+            className="px-3.5 py-2 bg-warn-bg border-b border-line text-secondary text-warn font-medium flex items-center gap-2"
           >
             <WifiOff className="w-4 h-4 shrink-0" />
             <span>{copy.offlineBanner}</span>
           </div>
         )}
 
-        <main className="flex-1 px-4.5 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))] space-y-5">
+        <main className="flex-1 px-3.5 pt-3 pb-[calc(84px+env(safe-area-inset-bottom))] space-y-4">
           {children}
         </main>
 

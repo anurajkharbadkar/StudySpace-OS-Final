@@ -104,7 +104,7 @@ export default function DesignKitPage() {
   const copy = KIT_LOCALE_TEXT[locale];
 
   return (
-    <div className="min-h-screen bg-page text-ink py-6 px-4.5 sm:px-6 pb-20 overflow-x-clip">
+    <div className="min-h-screen bg-page text-ink py-6 px-3.5 sm:px-6 pb-20 overflow-x-clip">
       <div className="max-w-[1280px] mx-auto space-y-6">
         {/* Top Control Bar */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">

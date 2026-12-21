@@ -56,10 +56,10 @@ export function SortControl<K extends string = string>({
         size="sm"
         onClick={() => setOpen(true)}
         aria-label={`Sorted by: ${activeOption?.label || "Default"}`}
-        className={`!text-ink-3 hover:!text-ink !font-medium ${className}`}
+        className={`!text-ink-3 hover:!text-ink !font-medium max-w-full min-w-0 ${className}`}
       >
-        {showPrefix && <span>Sorted by:</span>}
-        <span className="font-semibold text-ink">{activeOption?.label}</span>
+        {showPrefix && <span className="shrink-0">Sorted by:</span>}
+        <span className="font-semibold text-ink truncate">{activeOption?.label}</span>
         <ChevronDown
           aria-hidden="true"
           strokeWidth={1.75}

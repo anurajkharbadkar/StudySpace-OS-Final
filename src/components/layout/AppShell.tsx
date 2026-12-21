@@ -72,7 +72,7 @@ function MobileFabSlot() {
       onClick={fab.onClick}
       aria-label={fab.label}
       title={fab.label}
-      className="lg:hidden fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 !w-12 !h-12 !rounded-full shadow-lift"
+      className="lg:hidden fixed right-3.5 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 !w-11 !h-11 !rounded-full shadow-lift"
     >
       <Plus className="w-5 h-5" />
     </Button>
@@ -168,10 +168,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <main
           className={`flex-1 min-w-0 w-full ${
             isFullscreen
-              ? "px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+              ? "px-3.5 pt-2.5 sm:px-6 sm:pt-5 lg:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
               : hideBottomChrome
-              ? "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-8"
-              : "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-8"
+              ? "mx-auto px-3.5 pt-2.5 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-8"
+              : "mx-auto px-3.5 pt-2.5 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(100px+env(safe-area-inset-bottom))] lg:pb-8"
           }`}
         >
           {!authReady ? (

@@ -48,17 +48,17 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-1"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line px-1.5 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-0.5"
     >
       {!authReady
         ? [0, 1].map((slot) => (
             <div
               key={slot}
               aria-hidden="true"
-              className="min-h-[44px] h-14 min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-1 px-1 py-1"
+              className="min-h-[44px] h-[50px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-1 px-1 py-1"
             >
-              <span className="w-5 h-5 rounded-tag bg-sunken animate-pulse" />
-              <span className="w-10 h-2.5 rounded-tag bg-sunken animate-pulse" />
+              <span className="w-4 h-4 rounded-tag bg-sunken animate-pulse" />
+              <span className="w-9 h-2 rounded-tag bg-sunken animate-pulse" />
             </div>
           ))
         : tabs.map((tab) => {
@@ -72,14 +72,14 @@ export function MobileBottomNav({
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative min-h-[44px] h-14 min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
+                className={`relative min-h-[44px] h-[50px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-0.5 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
                   isActive
                     ? "bg-accent-soft text-accent"
                     : "text-ink-3 hover:text-ink"
                 }`}
               >
                 <span className="relative inline-flex">
-                  <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
                   {showOverdueBadge && (
                     <span
                       aria-label={`${overdueMoneyCount} overdue`}
@@ -99,11 +99,11 @@ export function MobileBottomNav({
         onClick={() => onMoreClick?.()}
         aria-label="More navigation options"
         aria-current={isMoreActive ? "page" : undefined}
-        className={`relative min-h-[44px] h-14 min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
+        className={`relative min-h-[44px] h-[50px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-0.5 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
           isMoreActive ? "bg-accent-soft text-accent" : "text-ink-3 hover:text-ink"
         }`}
       >
-        <Menu className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+        <Menu className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
         <span className="truncate max-w-full">{t.nav.more}</span>
       </Link>
     </nav>

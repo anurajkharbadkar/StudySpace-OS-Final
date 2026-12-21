@@ -140,7 +140,7 @@ export default function TopNavbar({
   );
 
   return (
-    <header className="min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-4.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
+    <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
       {/* Left section: mobile hamburger + module/library title + branch selector */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <Button
@@ -155,7 +155,7 @@ export default function TopNavbar({
         </Button>
 
         {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
-        <h1 className="lg:hidden min-w-0 flex-1 truncate font-display text-page-title font-bold tracking-tight text-ink">
+        <h1 className="lg:hidden min-w-0 flex-1 truncate font-display text-section sm:text-page-title font-bold tracking-tight text-ink">
           {isLibraryLoading &&
           (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) ? (
             <span

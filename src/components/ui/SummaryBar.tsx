@@ -43,7 +43,7 @@ export function SummaryBar({
 
   return (
     <div
-      className={`-mx-4.5 sm:mx-0 bg-line border-y sm:border sm:rounded-card border-line grid ${gridColsClass} gap-px overflow-hidden ${className}`}
+      className={`-mx-3.5 sm:mx-0 bg-line border-y sm:border sm:rounded-card border-line grid ${gridColsClass} gap-px overflow-hidden ${className}`}
     >
       {items.map((item, idx) => {
         const tone = item.tone ?? "default";
@@ -65,12 +65,12 @@ export function SummaryBar({
               )}
             </div>
             <p
-              className={`mt-1.5 font-display text-figure-lg sm:text-figure-xl font-extrabold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
+              className={`mt-1 font-display text-price sm:text-figure-xl font-extrabold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
             >
               {item.value}
             </p>
             {item.subLabel && (
-              <p className="text-caption text-fg-3 mt-1 truncate">
+              <p className="text-overline sm:text-caption text-fg-3 mt-0.5 sm:mt-1 truncate">
                 {item.subLabel}
               </p>
             )}
@@ -82,7 +82,7 @@ export function SummaryBar({
             <Link
               key={item.label}
               href={item.href}
-              className={`group bg-surface hover:bg-sunken/70 transition-colors duration-[120ms] px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${spanClass}`}
+              className={`group bg-surface hover:bg-sunken/70 transition-colors duration-[120ms] px-3.5 py-2.5 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${spanClass}`}
             >
               {content}
             </Link>
@@ -92,7 +92,7 @@ export function SummaryBar({
         return (
           <div
             key={item.label}
-            className={`bg-surface px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between ${spanClass}`}
+            className={`bg-surface px-3.5 py-2.5 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between ${spanClass}`}
           >
             {content}
           </div>

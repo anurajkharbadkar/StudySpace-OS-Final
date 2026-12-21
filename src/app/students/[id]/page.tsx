@@ -841,7 +841,7 @@ export default function StudentDetailPage() {
         {/* Left Summary Header */}
         <section
           aria-label="Student summary"
-          className="-mx-4.5 sm:mx-0 bg-surface lg:border lg:rounded-card border-line px-4.5 pt-3 pb-4 sm:p-5 space-y-3.5"
+          className="-mx-3.5 sm:mx-0 bg-surface lg:border lg:rounded-card border-line px-3.5 pt-2.5 pb-3.5 sm:p-5 space-y-3"
         >
           {/* Who Row */}
           <div className="flex items-start gap-3.5">

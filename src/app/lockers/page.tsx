@@ -513,7 +513,7 @@ export default function LockersPage() {
         onSortChange={setSortKey}
         onSortReset={resetSort}
         sortOptions={[
-          { key: "default", label: "Locker # (urgent pinned)", description: "Lost keys and ending members first" },
+          { key: "default", label: "Locker #", description: "Lost keys and ending members first" },
           { key: "status", label: "Status" },
           { key: "student", label: "Member name" },
         ]}
@@ -562,8 +562,8 @@ export default function LockersPage() {
           )}
         </Section>
       ) : (
-        <Section variant="card" className="p-3 sm:p-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
+        <Section variant="card" className="p-2.5 sm:p-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-2.5">
             {sortedAndFiltered.map((lk) => {
               const isLost = lk.keyStatus === "LOST";
               const statusToneClass = isLost

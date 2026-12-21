@@ -31,9 +31,9 @@ export function ResultLine<K extends string = string>({
 }: ResultLineProps<K>) {
   return (
     <div
-      className={`min-h-7 flex items-center gap-2 text-caption text-fg-3 tabular-nums whitespace-nowrap ${className}`}
+      className={`min-h-6 flex items-center gap-1.5 sm:gap-2 text-caption text-fg-3 tabular-nums min-w-0 max-w-full ${className}`}
     >
-      <span>
+      <span className="whitespace-nowrap shrink-0">
         <span className="font-semibold text-fg">{count}</span> {noun}
       </span>
       <span
@@ -47,6 +47,7 @@ export function ResultLine<K extends string = string>({
         onReset={onSortReset}
         options={sortOptions}
         showPrefix={false}
+        className="min-w-0 max-w-full"
       />
     </div>
   );

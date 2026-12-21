@@ -119,8 +119,8 @@ export function ControlsRow<
         />
       )}
 
-      <div className="flex items-center justify-between gap-2 shrink-0 lg:ml-auto">
-        {extraControl && <div className="shrink-0">{extraControl}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 min-w-0 w-full lg:w-auto lg:ml-auto">
+        {extraControl && <div className="shrink-0 max-w-full">{extraControl}</div>}
         <ResultLine
           count={resultCount}
           noun={resultNoun}
@@ -129,7 +129,7 @@ export function ControlsRow<
           defaultSortValue={defaultSortValue}
           onSortChange={onSortChange}
           onSortReset={onSortReset}
-          className="shrink-0 ml-auto"
+          className="min-w-0 max-w-full ml-auto"
         />
       </div>
     </div>

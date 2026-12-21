@@ -35,7 +35,7 @@ export function SegmentedControl<T extends string | number>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none] flex-1 min-w-0 lg:flex-none ${className}`}
+        className={`flex items-center gap-4 sm:gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] lg:pr-0 lg:[mask-image:none] flex-1 min-w-0 lg:flex-none ${className}`}
       >
         {options.map((opt) => {
           const isActive = opt.value === value;
@@ -49,7 +49,7 @@ export function SegmentedControl<T extends string | number>({
               variant="link"
               size="md"
               onClick={() => onChange(opt.value)}
-              className={`relative !min-h-11 pb-2 pt-1 px-1.5 -mb-px !text-secondary !font-semibold whitespace-nowrap !no-underline ${
+              className={`relative !min-h-10 sm:!min-h-11 pb-2 pt-1 px-1 -mb-px !text-caption sm:!text-secondary !font-semibold whitespace-nowrap !no-underline ${
                 isActive ? "!text-ink" : "!text-ink-3 hover:!text-ink"
               }`}
             >
@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string | number>({
         fullWidthOnMobile
           ? "flex lg:inline-flex flex-1 lg:flex-none w-full lg:w-auto"
           : "inline-flex"
-      } items-center min-h-11 rounded-control bg-sunken p-1 text-secondary overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
+      } items-center min-h-9 sm:min-h-11 rounded-control bg-sunken p-0.5 sm:p-1 text-caption sm:text-secondary overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
     >
       {options.map((opt) => {
         const isActive = opt.value === value;
@@ -96,7 +96,7 @@ export function SegmentedControl<T extends string | number>({
             onClick={() => onChange(opt.value)}
             className={`${
               fullWidthOnMobile ? "flex-1 lg:flex-none justify-center" : ""
-            } !min-h-9 !px-3 !py-1 !rounded-tag whitespace-nowrap ${
+            } !min-h-8 sm:!min-h-9 !px-2.5 sm:!px-3 !py-0.5 sm:!py-1 !rounded-tag whitespace-nowrap ${
               isActive
                 ? "!bg-surface !text-ink !border !border-line-strong font-semibold"
                 : "!bg-transparent !text-ink-2 hover:!text-ink !border !border-transparent font-medium"

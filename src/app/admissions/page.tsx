@@ -290,12 +290,13 @@ export default function AdmissionsQueuePage() {
       />
 
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-section font-semibold text-fg">
+        <h2 className="text-row sm:text-section font-semibold text-fg min-w-0">
           Pending Online &amp; Pay-at-Desk Approvals
         </h2>
         <Button
           variant="secondary"
           size="sm"
+          className="shrink-0"
           onClick={() => void fetchPending()}
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -349,13 +350,13 @@ export default function AdmissionsQueuePage() {
                 : `${item.remainingMinutes}m left`;
 
             return (
-              <div key={item.studentId} className="p-4 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+              <div key={item.studentId} className="p-3 sm:p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <Link
                         href={`/students/${encodeURIComponent(item.studentId)}`}
-                        className="text-sm font-semibold text-fg hover:text-accent hover:underline"
+                        className="text-secondary sm:text-sm font-semibold text-fg hover:text-accent hover:underline"
                       >
                         {item.fullName}
                       </Link>
@@ -366,53 +367,59 @@ export default function AdmissionsQueuePage() {
                         {remainingLabel}
                       </Badge>
                     </div>
-                    <p className="text-caption text-fg-2">
-                      {item.planName} | {item.shiftName} | Seat{" "}
-                      <span className="font-mono font-semibold text-fg">
-                        {item.seatCode}
-                      </span>{" "}
-                      | {item.phoneMasked}
+                    <p className="text-caption text-fg-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span>{item.planName}</span>
+                      <span aria-hidden="true" className="text-fg-3">/</span>
+                      <span>{item.shiftName}</span>
+                      <span aria-hidden="true" className="text-fg-3">/</span>
+                      <span>
+                        Seat{" "}
+                        <span className="font-mono font-semibold text-fg">
+                          {item.seatCode}
+                        </span>
+                      </span>
+                      <span aria-hidden="true" className="text-fg-3">/</span>
+                      <span className="tabular-nums">{item.phoneMasked}</span>
                     </p>
                   </div>
 
                   <div className="text-right tabular-nums shrink-0">
-                    <p className="text-sm font-semibold text-fg">
+                    <p className="text-secondary sm:text-sm font-semibold text-fg">
                       {formatPaise(item.feePaise)}
                     </p>
-                    <p className="text-caption text-fg-3">
+                    <p className="text-overline sm:text-caption text-fg-3">
                       {item.paymentOption.replace(/_/g, " ")}
                     </p>
                   </div>
                 </div>
 
                 {item.utrSubmitted && (
-                  <p className="text-caption text-fg-2 bg-sunken border border-line rounded-control px-3 py-1.5 inline-block">
+                  <p className="text-caption text-fg-2 bg-sunken border border-line rounded-control px-2.5 py-1 inline-block max-w-full truncate">
                     Submitted UTR: <span className="font-mono font-semibold text-fg">{item.utrSubmitted}</span>
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <div className="w-36">
-                    <Dropdown
-                      triggerVariant="field"
-                      size="sm"
-                      ariaLabel={`Payment mode for ${item.fullName}`}
-                      fullWidth
-                      value={methodValue}
-                      onChange={(next) =>
-                        setPaymentMethodByStudent((prev) => ({
-                          ...prev,
-                          [item.studentId]: next as PaymentMethod,
-                        }))
-                      }
-                      options={[
-                        { value: "CASH", label: "Cash" },
-                        { value: "UPI", label: "UPI" },
-                        { value: "CARD", label: "Card" },
-                        { value: "BANK_TRANSFER", label: "Bank Transfer" },
-                      ]}
-                    />
-                  </div>
+                <div className="grid grid-cols-[112px_minmax(0,1fr)] sm:flex sm:flex-wrap items-center gap-2 pt-0.5">
+                  <Dropdown
+                    triggerVariant="field"
+                    size="sm"
+                    ariaLabel={`Payment mode for ${item.fullName}`}
+                    fullWidth
+                    wrapperClassName="w-full sm:w-32"
+                    value={methodValue}
+                    onChange={(next) =>
+                      setPaymentMethodByStudent((prev) => ({
+                        ...prev,
+                        [item.studentId]: next as PaymentMethod,
+                      }))
+                    }
+                    options={[
+                      { value: "CASH", label: "Cash" },
+                      { value: "UPI", label: "UPI" },
+                      { value: "CARD", label: "Card" },
+                      { value: "BANK_TRANSFER", label: "Bank Transfer" },
+                    ]}
+                  />
                   <input
                     type="text"
                     value={refValue}
@@ -422,36 +429,39 @@ export default function AdmissionsQueuePage() {
                         [item.studentId]: e.target.value,
                       }))
                     }
-                    placeholder="UTR / Receipt Ref (optional)"
-                    className="min-h-8 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-caption outline-none focus:border-accent"
+                    placeholder="UTR / Receipt Ref"
+                    aria-label={`UTR or receipt reference for ${item.fullName}`}
+                    className="w-full sm:w-44 min-w-0 min-h-9 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-caption outline-none focus:border-accent"
                   />
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={busyId === item.studentId}
-                    onClick={() => void runAction(item, "APPROVE")}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Approve &amp; Collect</span>
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busyId === item.studentId}
-                    onClick={() => void runAction(item, "EXTEND")}
-                  >
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>+24h Hold</span>
-                  </Button>
-                  <Button
-                    variant="danger-outline"
-                    size="sm"
-                    disabled={busyId === item.studentId}
-                    onClick={() => void runAction(item, "REJECT")}
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Reject</span>
-                  </Button>
+                  <div className="col-span-2 flex flex-wrap items-center gap-1.5 sm:contents">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={busyId === item.studentId}
+                      onClick={() => void runAction(item, "APPROVE")}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve &amp; Collect</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busyId === item.studentId}
+                      onClick={() => void runAction(item, "EXTEND")}
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>+24h Hold</span>
+                    </Button>
+                    <Button
+                      variant="danger-outline"
+                      size="sm"
+                      disabled={busyId === item.studentId}
+                      onClick={() => void runAction(item, "REJECT")}
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Reject</span>
+                    </Button>
+                  </div>
                 </div>
               </div>
             );

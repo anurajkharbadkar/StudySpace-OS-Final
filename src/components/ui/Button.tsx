@@ -33,10 +33,10 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-11 px-3.5 py-1.5 text-secondary font-semibold rounded-control',
-  md: "min-h-12 px-4 py-2 text-row font-semibold rounded-control",
-  lg: "min-h-12 px-5 py-2.5 text-row font-semibold rounded-control",
-  icon: "w-11 h-11 p-0 rounded-control shrink-0",
+  sm: 'min-h-8 sm:min-h-9 px-2.5 sm:px-3 py-1 text-caption font-semibold rounded-control after:content-[""] after:absolute after:-inset-y-1.5 after:-inset-x-1 lg:after:hidden',
+  md: 'min-h-9 sm:min-h-10 px-3 sm:px-3.5 py-1.5 text-secondary font-semibold rounded-control after:content-[""] after:absolute after:-inset-y-1 after:-inset-x-0.5 lg:after:hidden',
+  lg: "min-h-10 sm:min-h-11 px-4 py-2 text-row font-semibold rounded-control",
+  icon: 'w-9 h-9 sm:w-10 sm:h-10 p-0 rounded-control shrink-0 after:content-[""] after:absolute after:-inset-1 lg:after:hidden',
 };
 
 export function buttonClasses({

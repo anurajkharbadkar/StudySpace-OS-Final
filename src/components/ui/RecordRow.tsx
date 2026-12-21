@@ -79,7 +79,10 @@ export function RecordRow({
   const initials =
     avatarText && avatarText.trim() ? avatarText : deriveInitials(title);
   const cleanContext = context.filter(
-    (item): item is string => typeof item === "string" && item.trim().length > 0
+    (item): item is string =>
+      typeof item === "string" &&
+      item.trim().length > 0 &&
+      !/^[\u2022\u00B7\-\u2013\u2014|]+$/.test(item.trim())
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -98,9 +101,9 @@ export function RecordRow({
       aria-label={onPress ? pressAriaLabel || title : undefined}
       onClick={onPress}
       onKeyDown={handleKeyDown}
-      className={`relative grid items-center gap-3 min-h-[64px] px-4 py-3.5 bg-surface transition-colors duration-[120ms] ease-out ${
+      className={`relative grid items-center gap-2.5 sm:gap-3 min-h-[54px] sm:min-h-[64px] px-3.5 sm:px-4 py-2.5 sm:py-3.5 bg-surface transition-colors duration-[120ms] ease-out ${
         hasAvatar
-          ? "grid-cols-[40px_minmax(0,1fr)_auto]"
+          ? "grid-cols-[36px_minmax(0,1fr)_auto] sm:grid-cols-[40px_minmax(0,1fr)_auto]"
           : "grid-cols-[minmax(0,1fr)_auto]"
       } ${
         onPress
@@ -112,7 +115,7 @@ export function RecordRow({
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute top-0 right-0 h-px bg-line ${
-            hasAvatar ? "left-17" : "left-4"
+            hasAvatar ? "left-14 sm:left-17" : "left-3.5 sm:left-4"
           }`}
         />
       )}
@@ -120,15 +123,15 @@ export function RecordRow({
       {hasAvatar && (
         <div
           aria-hidden="true"
-          className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-semibold text-secondary shrink-0"
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-semibold text-caption sm:text-secondary shrink-0"
         >
           {initials}
         </div>
       )}
 
-      <div className="min-w-0 flex flex-col gap-1">
+      <div className="min-w-0 flex flex-col gap-0.5 sm:gap-1">
         <p
-          className={`font-semibold text-row leading-snug text-ink ${
+          className={`font-semibold text-secondary sm:text-row leading-snug text-ink ${
             twoLineTitle ? "line-clamp-2" : "truncate"
           }`}
         >
@@ -136,7 +139,7 @@ export function RecordRow({
         </p>
 
         {(status || cleanContext.length > 0) && (
-          <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-ink-3 min-w-0 overflow-hidden">
+          <div className="flex flex-nowrap items-center gap-x-1.5 text-caption sm:text-secondary text-ink-3 min-w-0 overflow-hidden">
             {status && (
               <span
                 className={`inline-flex items-center text-caption font-semibold whitespace-nowrap shrink-0 ${
@@ -172,10 +175,10 @@ export function RecordRow({
         )}
       </div>
 
-      <div className="flex flex-col items-end justify-center gap-1 shrink-0">
+      <div className="flex flex-col items-end justify-center gap-0.5 sm:gap-1 shrink-0 max-w-[132px] sm:max-w-none">
         {(keyMetric !== "" && keyMetric !== null && keyMetric !== undefined) && (
           <div
-            className={`font-display font-bold text-base tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
+            className={`font-display font-bold text-secondary sm:text-base tabular-nums whitespace-nowrap max-w-full truncate ${KEY_TONE_STYLES[keyTone]}`}
           >
             {keyPrefix && (
               <span className="font-normal text-caption text-ink-3 mr-1">
@@ -203,8 +206,8 @@ export function RecordRow({
             }}
             className={
               primaryAction.tone === "outline"
-                ? `relative !min-h-9 lg:!min-h-8 !px-3 !py-1 !text-secondary !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
-                : `relative !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
+                ? `relative !min-h-8 !px-2.5 !py-0.5 !text-caption sm:!text-secondary !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
+                : `relative !font-semibold !text-caption sm:!text-secondary whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
             }
           >
             {primaryAction.label}

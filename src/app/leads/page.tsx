@@ -436,10 +436,11 @@ function LeadsContent() {
       />
 
       {/* Secondary Stage & Source Dropdowns */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <SelectDropdown
           aria-label="Filter by stage"
           variant="compact"
+          containerClassName="shrink-0"
           value={stageFilter}
           onChange={(e) => setStageFilter(e.target.value)}
           options={[
@@ -450,6 +451,7 @@ function LeadsContent() {
         <SelectDropdown
           aria-label="Filter by source"
           variant="compact"
+          containerClassName="shrink-0"
           value={sourceFilter}
           onChange={(e) => setSourceFilter(e.target.value)}
           options={[
@@ -461,6 +463,7 @@ function LeadsContent() {
           <Button
             variant="ghost"
             size="sm"
+            className="shrink-0"
             onClick={() => {
               setFilterKey("ALL");
               setStageFilter("ALL");
@@ -554,7 +557,10 @@ function LeadsContent() {
                         showDivider={idx > 0}
                         title={lead.fullName}
                         status={{ tone, label: stCfg?.label || lead.stage }}
-                        context={[lead.source, lead.preferredShiftName, lead.examGoal]}
+                        context={[lead.source, lead.preferredShiftName, lead.examGoal].filter(
+                          (v): v is string =>
+                            Boolean(v && v.trim() && !/^[\u2022\u00B7\-\u2013\u2014|]+$/.test(v.trim()))
+                        )}
                         keyMetric={
                           lead.outcome === "WON"
                             ? "Joined"

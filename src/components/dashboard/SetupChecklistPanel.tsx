@@ -430,27 +430,40 @@ export function SetupChecklistPanel({
           </div>
         </div>
       ) : (
-        <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white px-4 sm:px-5 py-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start sm:items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
-              <span className="font-display text-figure-xl font-extrabold text-white tabular-nums shrink-0">
+        <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white px-3.5 sm:px-5 py-3 sm:py-4 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
+              <span className="font-display text-figure-lg sm:text-figure-xl font-extrabold text-white tabular-nums shrink-0">
                 {checklist.percentComplete}%
               </span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="h-6 px-2.5 rounded-full inline-flex items-center text-chip font-semibold bg-warn-bg text-lamp-ink shrink-0">
-                    Setup
-                  </span>
-                  <h2
-                    id="setup-heading"
-                    className="font-display text-section font-bold text-white truncate"
+                <div className="flex items-center justify-between sm:justify-start gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="h-5 px-2 rounded-full inline-flex items-center text-overline font-semibold bg-warn-bg text-lamp-ink shrink-0">
+                      Setup
+                    </span>
+                    <h2
+                      id="setup-heading"
+                      className="font-display text-secondary sm:text-section font-bold text-white truncate"
+                    >
+                      {nextStep
+                        ? `Up next: ${nextStep.label}`
+                        : "Finish setting up"}
+                    </h2>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Hide setup checklist for 14 days"
+                    disabled={busyAction}
+                    onClick={() => void handleDismissChecklist()}
+                    className="sm:hidden !w-7 !h-7 !border-0 !text-white/75 hover:!text-white hover:!bg-white/12 shrink-0"
                   >
-                    {nextStep
-                      ? `Up next: ${nextStep.label}`
-                      : "Finish setting up"}
-                  </h2>
+                    <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </Button>
                 </div>
-                <p className="text-secondary text-white/80 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                <p className="text-caption sm:text-secondary text-white/80 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                   <span>
                     {remainingSteps.length} remaining
                     {remainingMinutes > 0
@@ -492,7 +505,7 @@ export function SetupChecklistPanel({
                   aria-label="Hide setup checklist for 14 days"
                   disabled={busyAction}
                   onClick={() => void handleDismissChecklist()}
-                  className="!text-white/75 hover:!text-white hover:!bg-white/12"
+                  className="hidden sm:inline-flex !text-white/75 hover:!text-white hover:!bg-white/12"
                 >
                   <X className="w-4 h-4" />
                 </Button>
