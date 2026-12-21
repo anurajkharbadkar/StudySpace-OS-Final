@@ -10,6 +10,9 @@ export type SubpageHeaderBleed = "default" | "fullscreen" | "mobile-only" | "non
 interface SubpageHeaderProps {
   title: string;
   subtitle?: string;
+  compactTitle?: string;
+  compactBadge?: React.ReactNode;
+  isScrolledPastHero?: boolean;
   badge?: React.ReactNode;
   backHref?: string;
   onBack?: () => void;
@@ -29,6 +32,9 @@ const BLEED_CLASSES: Record<SubpageHeaderBleed, string> = {
 export function SubpageHeader({
   title,
   subtitle,
+  compactTitle,
+  compactBadge,
+  isScrolledPastHero = false,
   badge,
   backHref,
   onBack,
@@ -37,6 +43,7 @@ export function SubpageHeader({
   rightActions,
   bleed = "default",
 }: SubpageHeaderProps) {
+  const showCompact = Boolean(isScrolledPastHero && compactTitle);
   const backLinkClasses =
     "min-w-11 min-h-11 -ml-2 px-2 rounded-control inline-flex items-center justify-center gap-1.5 text-ink-2 hover:bg-sunken hover:text-ink transition-colors duration-[120ms] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
@@ -76,11 +83,18 @@ export function SubpageHeader({
         )}
 
         <div className="min-w-0 flex items-center gap-2">
-          <h1 className="font-display text-section sm:text-page-title font-bold tracking-tight text-ink truncate">
-            {title}
+          <h1
+            key={showCompact ? "compact-title" : "base-title"}
+            className="font-display text-section sm:text-page-title font-bold tracking-tight text-ink truncate transition-opacity duration-200 ease-out"
+          >
+            {showCompact ? compactTitle : title}
           </h1>
-          {badge && <div className="shrink-0">{badge}</div>}
-          {subtitle && (
+          {(showCompact ? compactBadge : badge) && (
+            <div className="shrink-0 transition-opacity duration-200 ease-out">
+              {showCompact ? compactBadge : badge}
+            </div>
+          )}
+          {subtitle && !showCompact && (
             <span className="hidden md:inline text-caption text-ink-3 truncate">
               {subtitle}
             </span>

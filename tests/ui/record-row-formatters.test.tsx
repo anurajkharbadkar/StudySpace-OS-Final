@@ -28,6 +28,10 @@ describe("Domain Formatters & Shared Mobile Record Components", () => {
 
     const ref = new Date("2026-10-13T10:00:00+05:30");
     expect(formatShortDate("2026-10-20", ref)).toBe("20 Oct");
+    // Suppresses year across year boundary when within ~6 months
+    expect(formatShortDate("2027-01-06", new Date("2026-12-22T10:00:00+05:30"))).toBe("6 Jan");
+    // Preserves year when > 180 days away
+    expect(formatShortDate("2027-08-15", new Date("2026-12-22T10:00:00+05:30"))).toBe("15 Aug 2027");
     expect(formatShortDateTime("2026-09-21 11:20 AM", ref)).toBe("21 Sep, 11:20 AM");
     expect(formatDayGroupLabel("2026-10-13 09:00 AM", ref)).toBe("Today");
     expect(formatDayGroupLabel("2026-10-12 06:20 PM", ref)).toBe("Yesterday");
@@ -36,16 +40,19 @@ describe("Domain Formatters & Shared Mobile Record Components", () => {
     const expSoon = formatRelativeMembershipEnd("2026-10-16", ref);
     expect(expSoon.keyValue).toBe("3");
     expect(expSoon.keyUnit).toBe("days left");
+    expect(expSoon.compactLabel).toBe("3d left");
     expect(expSoon.summaryText).toBe("Expires in 3 days");
 
     const expFuture = formatRelativeMembershipEnd("2026-10-31", ref);
     expect(expFuture.keyValue).toBe("31 Oct");
     expect(expFuture.keyUnit).toBe("ends");
+    expect(expFuture.compactLabel).toBe("Ends 31 Oct");
 
     const expired = formatRelativeMembershipEnd("2026-10-11", ref);
     expect(expired.isExpired).toBe(true);
     expect(expired.keyValue).toBe("2");
     expect(expired.keyUnit).toBe("days over");
+    expect(expired.compactLabel).toBe("2d over");
 
     expect(formatPaymentMethodLabel("BANK_TRANSFER")).toBe("Bank transfer");
     expect(formatExpenseCategoryLabel("ELECTRICITY")).toBe("Electricity");
@@ -80,6 +87,21 @@ describe("Domain Formatters & Shared Mobile Record Components", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "सुनील पाटील" }));
     expect(onRowPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a quiet chevron affordance on Option A rows with empty keyMetric and no primaryAction", () => {
+    const { container } = render(
+      <RecordRow
+        title="Aarav Joshi"
+        status={{ tone: "ok", label: "Active" }}
+        context={["S-012", "Ends 6 Jan", "Monthly"]}
+        keyMetric=""
+        onPress={() => {}}
+      />
+    );
+
+    expect(container.querySelector("svg")).not.toBeNull();
+    expect(FORBIDDEN_GLYPHS_REGEX.test(container.textContent || "")).toBe(false);
   });
 
   it("switches FilterChips and handles MobileDetailSheet More actions + confirm step", () => {

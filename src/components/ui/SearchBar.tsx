@@ -78,11 +78,11 @@ export function SearchBar({
   };
 
   useEffect(() => {
-    if (isOpen && shouldFocusRef.current) {
+    if (isOpen && (shouldFocusRef.current || autoFocus)) {
       shouldFocusRef.current = false;
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     }
-  }, [isOpen]);
+  }, [isOpen, autoFocus]);
 
   const handleOpenMinimal = () => {
     shouldFocusRef.current = true;

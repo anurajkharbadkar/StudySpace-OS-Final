@@ -43,6 +43,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { FilterChips } from "@/components/ui/FilterChips";
+import { StickyScrollRail } from "@/components/ui/StickyScrollRail";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Drawer } from "@/components/ui/Drawer";
 import {
@@ -1592,8 +1593,9 @@ function SeatMapContent() {
         </div>
       )}
 
-      {/* Two-Tier Filter Bar (Hidden while customizing) */}
+      {/* Two-Tier Filter Bar (Hidden while customizing; stays pinned below TopNavbar) */}
       {!isEditing && (
+      <StickyScrollRail>
       <div data-guide="seats-controls" className="space-y-2">
         {/* Bar 1: Floor | Shift, Status, Room, Type, Zone */}
         <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1726,6 +1728,7 @@ function SeatMapContent() {
           ]}
         />
       </div>
+      </StickyScrollRail>
       )}
 
       {/* Floor Layout Studio Toolbar (Customize Mode Only — Cancel/Save live in SubpageHeader) */}

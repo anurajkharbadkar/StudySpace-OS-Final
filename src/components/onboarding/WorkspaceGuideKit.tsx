@@ -68,7 +68,7 @@ const QUICK_HELP_FAQS: Array<{ q: string; a: string }> = [
   },
   {
     q: "How do I remove sample data?",
-    a: "Click Remove sample data in the top amber strip or inside Help -> Explore with sample library.",
+    a: "Click Remove sample data in the top sample data bar or inside Help -> Explore with sample library.",
   },
 ];
 
@@ -521,34 +521,40 @@ export function WorkspaceGuideKit({
 
   return (
     <>
-      {/* Persistent Sample Library Indicator (warn-bg strip) */}
+      {/* Persistent Sample Library Indicator (accent-soft rounded card) */}
       {authReady && sampleBatch && (
-        <div
-          role="status"
-          className="bg-warn-bg border-b border-line px-3.5 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-caption"
-        >
-          <div className="flex items-center gap-2 text-ink">
-            <Database className="w-4 h-4 text-warn shrink-0" />
-            <span>
-              <strong>You are looking at sample data:</strong>{" "}
-              {sampleBatch.recordCounts.students} sample students &amp;{" "}
-              {sampleBatch.recordCounts.payments} sample receipts (excluded from real closings).
-            </span>
+        <div className="mx-auto w-full max-w-[1280px] px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-3">
+          <div
+            role="status"
+            className="rounded-card bg-accent-soft border border-line px-3.5 py-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-caption"
+          >
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-7 h-7 rounded-control bg-surface text-accent inline-flex items-center justify-center shrink-0"
+              >
+                <Database className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </span>
+              <span className="leading-snug text-ink-2">
+                <strong className="font-semibold text-ink">You are looking at sample data:</strong>{" "}
+                {sampleBatch.recordCounts.students} sample students &amp;{" "}
+                {sampleBatch.recordCounts.payments} sample receipts (excluded from real closings).
+              </span>
+            </div>
+            {isOwnerOrAdmin && (
+              <Button
+                size="sm"
+                variant="primary"
+                icon={Trash2}
+                disabled={busySample}
+                onClick={() => void handleRemoveSampleData()}
+              >
+                {busySample
+                  ? "Removing..."
+                  : `Remove sample data (${sampleBatch.recordCounts.students})`}
+              </Button>
+            )}
           </div>
-          {isOwnerOrAdmin && (
-            <Button
-              size="sm"
-              variant="link"
-              icon={Trash2}
-              disabled={busySample}
-              onClick={() => void handleRemoveSampleData()}
-              className="!text-bad"
-            >
-              {busySample
-                ? "Removing..."
-                : `Remove sample data (${sampleBatch.recordCounts.students})`}
-            </Button>
-          )}
         </div>
       )}
 

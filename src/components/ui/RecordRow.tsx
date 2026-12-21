@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "./Button";
 
 export type RecordRowTone = "ok" | "warn" | "bad" | "neutral" | "teal" | "violet";
@@ -207,15 +208,20 @@ export function RecordRow({
             className={
               primaryAction.tone === "outline"
                 ? `relative !min-h-8 !px-2.5 !py-0.5 !text-caption sm:!text-secondary !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
-                : `relative !font-semibold !text-caption sm:!text-secondary whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
+                : `relative !font-semibold !text-caption sm:!text-secondary whitespace-nowrap !gap-0.5 after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
             }
           >
-            {primaryAction.label}
+            <span>{primaryAction.label}</span>
+            {primaryAction.tone !== "outline" && (
+              <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 opacity-80 shrink-0" strokeWidth={2} />
+            )}
           </Button>
         ) : subNote ? (
           <span className="text-caption font-medium text-bad tabular-nums whitespace-nowrap">
             {subNote}
           </span>
+        ) : (keyMetric === "" || keyMetric === null || keyMetric === undefined) && onPress ? (
+          <ChevronRight aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
         ) : null}
       </div>
     </article>

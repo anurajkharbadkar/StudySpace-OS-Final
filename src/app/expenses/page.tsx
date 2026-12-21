@@ -379,7 +379,7 @@ export default function ExpensesPage() {
                 return (
                   <React.Fragment key={exp.id}>
                     {isNewGroup && (
-                      <div className="sticky top-0 z-10 bg-page px-4 py-1.5 text-overline font-semibold uppercase tracking-[0.06em] text-fg-3 border-y border-line first:border-t-0">
+                      <div className="sticky top-[var(--sticky-day-top)] lg:top-0 z-[5] transition-[top] duration-200 ease-out bg-page px-4 py-1.5 text-overline font-semibold uppercase tracking-[0.06em] text-fg-3 border-y border-line first:border-t-0">
                         {groupLabel}
                       </div>
                     )}

@@ -52,6 +52,25 @@
   --neutral-dot: var(--line-strong);
 
   --shadow-lift: 0 1px 2px rgba(13, 33, 55, 0.06), 0 10px 30px rgba(13, 33, 55, 0.10);
+
+  /* Sticky TopNavbar + reveal-on-scroll-up subheader offsets for nested group headers */
+  --sticky-day-top: 48px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --sticky-day-top: 56px;
+  }
+}
+
+[data-sticky-rail-open="true"] {
+  --sticky-day-top: 90px;
+}
+
+@media (min-width: 640px) {
+  [data-sticky-rail-open="true"] {
+    --sticky-day-top: 100px;
+  }
 }
 
 .dark {
@@ -274,6 +293,31 @@ html[lang="mr"] .text-section {
   }
   .print-only {
     display: block !important;
+  }
+}
+
+/* Smooth accordion slide-down for inline SearchBar reveal */
+@keyframes ss-search-reveal {
+  from {
+    opacity: 0;
+    max-height: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    max-height: 72px;
+    transform: translateY(0);
+  }
+}
+
+.animate-search-reveal {
+  animation: ss-search-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-search-reveal {
+    animation: none;
   }
 }
 

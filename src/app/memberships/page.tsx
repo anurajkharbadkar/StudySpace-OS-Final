@@ -632,8 +632,8 @@ export default function MembershipsPage() {
       />
 
       {/* Controls Row */}
-      <div data-guide="passes-controls">
       <ControlsRow
+        dataGuide="passes-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search name, code, phone, seat..."
@@ -677,7 +677,6 @@ export default function MembershipsPage() {
           { key: "name_asc", label: "Name (A to Z)" },
         ]}
       />
-      </div>
 
       <Section variant="list">
         {/* Mobile & Tablet Text-Led 2-Line Rows (no avatars on Passes) */}
@@ -733,26 +732,22 @@ export default function MembershipsPage() {
                     : "ok";
                   const statusLabel = isPaused
                     ? "Paused"
-                    : relEnd.isExpired
-                    ? "Ended"
+                    : relEnd.isExpired || item.studentStatus === "EXPIRING" || relEnd.isExpiringSoon
+                    ? relEnd.compactLabel
                     : balanceDuePaise > 0
                     ? "Dues"
-                    : item.studentStatus === "EXPIRING" || relEnd.isExpiringSoon
-                    ? "Expiring"
                     : "Active";
 
-                  const keyPrefix =
-                    !isPaused && m.endDate
-                      ? relEnd.isExpired
-                        ? "Ended"
-                        : "Ends"
-                      : undefined;
-
-                  const keyMetric = isPaused
-                    ? "Paused"
-                    : m.endDate
-                    ? formatShortDate(m.endDate)
-                    : "Active";
+                  const timelineContext =
+                    isPaused && m.endDate
+                      ? relEnd.compactLabel.replace(/^Ends\s+/i, "Until ")
+                      : !isPaused &&
+                        m.endDate &&
+                        !relEnd.isExpired &&
+                        !relEnd.isExpiringSoon &&
+                        relEnd.daysRemaining !== 0
+                      ? relEnd.compactLabel
+                      : null;
 
                   return (
                     <RecordRow
@@ -760,15 +755,14 @@ export default function MembershipsPage() {
                       showDivider={idx > 0}
                       title={item.studentName}
                       status={{ tone: statusTone, label: statusLabel }}
-                      context={[m.planName, m.shiftName, m.seatCode].filter(Boolean)}
-                      keyPrefix={keyPrefix}
-                      keyMetric={keyMetric}
+                      context={[
+                        timelineContext,
+                        m.planName,
+                        m.shiftName,
+                      ].filter(Boolean)}
+                      keyMetric={balanceDuePaise > 0 ? formatWholeRupees(balanceDuePaise) : ""}
+                      keyUnit={balanceDuePaise > 0 ? "due" : undefined}
                       keyTone={balanceDuePaise > 0 ? "bad" : "default"}
-                      subNote={
-                        balanceDuePaise > 0
-                          ? `${formatWholeRupees(balanceDuePaise)} due`
-                          : undefined
-                      }
                       onPress={() => setSelectedMembershipItem(item)}
                       primaryAction={null}
                     />

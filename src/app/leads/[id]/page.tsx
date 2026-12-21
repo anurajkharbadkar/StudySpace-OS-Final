@@ -14,6 +14,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Section } from "@/components/ui/Section";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
+import { useElementScrolledPast } from "@/components/ui/StickyScrollRail";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -45,6 +46,8 @@ export default function LeadDetailPage() {
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const { sentinelRef: heroSentinelRef, isPast: isHeroScrolled } =
+    useElementScrolledPast();
 
   const canConvert = hasUserPermission("LEAD_CONVERT");
   const canEdit = hasUserPermission("LEAD_EDIT");
@@ -167,7 +170,22 @@ export default function LeadDetailPage() {
         bleed="default"
         backHref="/leads"
         backAriaLabel="Back to Leads"
-        title={lead.fullName}
+        title="Enquiry"
+        compactTitle={lead.fullName}
+        compactBadge={
+          <Badge
+            variant={
+              lead.outcome === "WON"
+                ? "active"
+                : lead.outcome === "LOST"
+                ? "overdue"
+                : "neutral"
+            }
+          >
+            {stageCfg?.label || lead.stage}
+          </Badge>
+        }
+        isScrolledPastHero={isHeroScrolled}
         subtitle={lead.leadCode}
         badge={
           <Badge
@@ -274,18 +292,21 @@ export default function LeadDetailPage() {
             </Link>
           )}
         </Section>
+        <div ref={heroSentinelRef} aria-hidden="true" className="lg:hidden h-px -mt-px pointer-events-none" />
 
         {/* Right Tabs */}
         <div className="lg:col-span-8 space-y-4">
-          <SegmentedControl
-            value={tab}
-            onChange={(v) => setTab(v)}
-            options={[
-              { value: "overview", label: "Overview & Notes" },
-              { value: "activity", label: "Activity", count: activities.length },
-              { value: "tasks", label: "Tasks", count: tasks.filter((t) => t.status === "OPEN").length },
-            ]}
-          />
+          <div className="sticky top-12 sm:top-14 z-10 lg:static -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 py-1.5 lg:py-0 bg-surface/95 backdrop-blur-md lg:bg-transparent border-b border-line lg:border-0">
+            <SegmentedControl
+              value={tab}
+              onChange={(v) => setTab(v)}
+              options={[
+                { value: "overview", label: "Overview & Notes" },
+                { value: "activity", label: "Activity", count: activities.length },
+                { value: "tasks", label: "Tasks", count: tasks.filter((t) => t.status === "OPEN").length },
+              ]}
+            />
+          </div>
 
           {tab === "overview" && (
             <Section variant="card" className="space-y-4">

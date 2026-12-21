@@ -29,6 +29,7 @@ import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
+import { useElementScrolledPast } from "@/components/ui/StickyScrollRail";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
@@ -155,6 +156,8 @@ export default function StudentDetailPage() {
   const [showActionsSheet, setShowActionsSheet] = useState(false);
 
   const [isOffline, setIsOffline] = useState(false);
+  const { sentinelRef: heroSentinelRef, isPast: isHeroScrolled } =
+    useElementScrolledPast();
   const [pendingNotesQueue, setPendingNotesQueue] = useState<string | null>(null);
   const [availableLockers, setAvailableLockers] = useState<Locker[]>([]);
 
@@ -816,12 +819,21 @@ export default function StudentDetailPage() {
         </div>
       )}
 
-      {/* Independent Detail Page Header (Back button left, Student title, More menu right) */}
+      {/* Independent Detail Page Header (Back button left, Student title -> Name on scroll, More menu right) */}
       <SubpageHeader
         bleed="default"
         backHref="/students"
         backAriaLabel="Back to Student Registry"
         title="Student"
+        compactTitle={student.fullName}
+        compactBadge={
+          <span
+            className={`px-2 py-0.5 rounded-full text-overline font-semibold bg-sunken ${statusMeta.cls}`}
+          >
+            {statusMeta.label}
+          </span>
+        }
+        isScrolledPastHero={isHeroScrolled}
         rightActions={
           <Button
             type="button"
@@ -1009,10 +1021,11 @@ export default function StudentDetailPage() {
             )}
           </div>
         </section>
+        <div ref={heroSentinelRef} aria-hidden="true" className="lg:hidden h-px -mt-px pointer-events-none" />
 
         {/* Right Column: Sticky Underline Tabs + Plain Hairline Rows */}
-        <div className="-mx-4 sm:mx-0 bg-surface border-b lg:border lg:rounded-container border-line min-w-0">
-          <div className="sticky top-14 z-20 bg-surface px-2 sm:px-4">
+        <div className="-mx-3.5 sm:mx-0 bg-surface border-b lg:border lg:rounded-container border-line min-w-0">
+          <div className="sticky top-12 sm:top-14 z-10 bg-surface/95 backdrop-blur-md border-b border-line px-2 sm:px-4">
             <SegmentedControl
               variant="underline"
               ariaLabel="Student sections"

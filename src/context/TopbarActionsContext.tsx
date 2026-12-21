@@ -31,9 +31,18 @@ export interface MobilePageActionsConfig {
   chromeMode?: ChromeMode;
 }
 
+export interface StickyTopbarMeta {
+  subtitle?: string;
+  showSearch?: boolean;
+  onSearchClick?: () => void;
+  railVisible?: boolean;
+}
+
 interface TopbarActionsContextValue {
   config: MobilePageActionsConfig;
   setConfig: (next: MobilePageActionsConfig) => void;
+  stickyMeta: StickyTopbarMeta | null;
+  setStickyMeta: (next: StickyTopbarMeta | null) => void;
 }
 
 const TopbarActionsContext = createContext<TopbarActionsContextValue | null>(
@@ -46,13 +55,22 @@ export function TopbarActionsProvider({
   children: React.ReactNode;
 }) {
   const [config, setConfigState] = useState<MobilePageActionsConfig>({});
+  const [stickyMeta, setStickyMetaState] = useState<StickyTopbarMeta | null>(
+    null
+  );
 
   const setConfig = useCallback((next: MobilePageActionsConfig) => {
     setConfigState(next);
   }, []);
 
+  const setStickyMeta = useCallback((next: StickyTopbarMeta | null) => {
+    setStickyMetaState(next);
+  }, []);
+
   return (
-    <TopbarActionsContext.Provider value={{ config, setConfig }}>
+    <TopbarActionsContext.Provider
+      value={{ config, setConfig, stickyMeta, setStickyMeta }}
+    >
       {children}
     </TopbarActionsContext.Provider>
   );
@@ -79,4 +97,19 @@ export function useRegisterMobileActions(
     return () => setConfig({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setConfig, ...deps]);
+}
+
+/**
+ * Updates the transient scrolled TopNavbar micro-context (subtitle, promoted search)
+ * independently from page action setup so scroll transitions never thrash FAB/menus.
+ */
+export function useStickyTopbarSubtitle(subtitle?: string) {
+  const ctx = useOptionalTopbarActions();
+  const setStickyMeta = ctx?.setStickyMeta;
+
+  useEffect(() => {
+    if (!setStickyMeta) return;
+    setStickyMeta(subtitle ? { subtitle } : null);
+    return () => setStickyMeta(null);
+  }, [setStickyMeta, subtitle]);
 }

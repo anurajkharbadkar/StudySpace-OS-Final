@@ -531,12 +531,12 @@ export default function StudentsDirectoryPage() {
               ]}
             />
 
-            <div data-guide="students-controls">
-              <ControlsRow
-                searchQuery={searchQuery}
+            <ControlsRow
+              dataGuide="students-controls"
+              searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 searchPlaceholder="Search name, mobile, ID, seat..."
-              filterAriaLabel="Filter members"
+                filterAriaLabel="Filter members"
               filterValue={statusFilter}
               onFilterChange={(next) => {
                 const typedNext = next as "ALL" | "NEEDS_ACTION" | "PENDING" | "ACTIVE" | "ENDED";
@@ -582,8 +582,7 @@ export default function StudentsDirectoryPage() {
                 { key: "highest_dues", label: "Highest dues" },
                 { key: "seat_number", label: "Seat number" },
               ]}
-              />
-            </div>
+            />
           </>
         );
       })()}
@@ -673,24 +672,39 @@ export default function StudentsDirectoryPage() {
                 const { balancePaise, hasDues, relEnd, statusTone, statusLabel } =
                   derived;
 
-                const primaryAction = derived.rowAction
-                  ? {
-                      label: derived.rowAction.label,
-                      tone: "link" as const,
-                      onClick: () => {
-                        if (derived.rowAction?.kind === "RESUME") {
-                          void handleResumeMembership(student);
-                        } else if (derived.rowAction?.kind === "REMIND") {
-                          handleSendWhatsAppReminder(student);
-                        } else {
-                          router.push(
-                            `/students/${encodeURIComponent(student.id)}?action=renew`
-                          );
-                        }
-                      },
-                      ariaLabel: `${derived.rowAction.label} ${student.fullName}`,
-                    }
-                  : null;
+                const isUrgentTimeline =
+                  (statusLabel === "Overdue" || statusLabel === "Expiring") &&
+                  Boolean(student.activeMembership?.endDate);
+                const displayStatusLabel = isUrgentTimeline
+                  ? relEnd.compactLabel
+                  : statusLabel;
+                const endContextLabel =
+                  derived.isPaused && student.activeMembership?.endDate
+                    ? relEnd.compactLabel.replace(/^Ends\s+/i, "Until ")
+                    : !isUrgentTimeline &&
+                      !derived.isArchived &&
+                      statusLabel !== "Pending" &&
+                      student.activeMembership?.endDate
+                    ? relEnd.compactLabel
+                    : null;
+
+                const primaryAction =
+                  !hasDues && derived.rowAction
+                    ? {
+                        label: derived.rowAction.label,
+                        tone: "link" as const,
+                        onClick: () => {
+                          if (derived.rowAction?.kind === "RESUME") {
+                            void handleResumeMembership(student);
+                          } else {
+                            router.push(
+                              `/students/${encodeURIComponent(student.id)}?action=renew`
+                            );
+                          }
+                        },
+                        ariaLabel: `${derived.rowAction.label} ${student.fullName}`,
+                      }
+                    : null;
 
                 return (
                   <RecordRow
@@ -698,13 +712,13 @@ export default function StudentsDirectoryPage() {
                     showDivider={idx > 0}
                     avatarText=""
                     title={student.fullName}
-                    status={{ tone: statusTone, label: statusLabel }}
+                    status={{ tone: statusTone, label: displayStatusLabel }}
                     context={[
-                      student.activeMembership?.seatCode || "FLEX",
+                      endContextLabel,
                       student.activeMembership?.planName || "No active plan",
                     ]}
-                    keyMetric={hasDues ? formatWholeRupees(balancePaise) : relEnd.keyValue}
-                    keyUnit={hasDues ? "due" : relEnd.keyUnit}
+                    keyMetric={hasDues ? formatWholeRupees(balancePaise) : ""}
+                    keyUnit={hasDues ? "due" : undefined}
                     keyTone={hasDues ? "bad" : "default"}
                     onPress={() => {
                       setMobileActionStudent(student);

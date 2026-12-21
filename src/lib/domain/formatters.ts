@@ -86,7 +86,9 @@ export function diffCalendarDays(targetIso: string, referenceIso: string): numbe
 }
 
 /**
- * Formats YYYY-MM-DD (or timestamp starting with YYYY-MM-DD) as "20 Oct" (or "20 Oct 2025" if year differs from reference).
+ * Formats YYYY-MM-DD (or timestamp starting with YYYY-MM-DD) as "20 Oct".
+ * Appends the 4-digit year only when the date is more than ~6 months (180 days)
+ * away from `ref`, avoiding repeated year clutter across rolling renewals.
  */
 export function formatShortDate(input?: string | null, ref?: ReferencePoint): string {
   const iso = extractIsoDatePart(input);
@@ -95,8 +97,8 @@ export function formatShortDate(input?: string | null, ref?: ReferencePoint): st
   const monthLabel = MONTHS_SHORT[(m - 1) % 12] ?? String(m);
   const refIso = resolveReferenceIso(ref);
   if (!refIso) return `${d} ${monthLabel}`;
-  const refYear = Number(refIso.slice(0, 4));
-  return y !== refYear ? `${d} ${monthLabel} ${y}` : `${d} ${monthLabel}`;
+  const daysAway = Math.abs(diffCalendarDays(iso, refIso));
+  return daysAway > 180 ? `${d} ${monthLabel} ${y}` : `${d} ${monthLabel}`;
 }
 
 /**
@@ -149,6 +151,7 @@ export function formatRelativeMembershipEnd(
 ): {
   keyValue: string;
   keyUnit: string;
+  compactLabel: string;
   summaryText: string;
   daysRemaining: number | null;
   isExpired: boolean;
@@ -159,6 +162,7 @@ export function formatRelativeMembershipEnd(
     return {
       keyValue: "Active",
       keyUnit: "",
+      compactLabel: "No expiry",
       summaryText: "No end date",
       daysRemaining: null,
       isExpired: false,
@@ -172,6 +176,7 @@ export function formatRelativeMembershipEnd(
     return {
       keyValue: shortDate,
       keyUnit: "ends",
+      compactLabel: `Ends ${shortDate}`,
       summaryText: `Ends ${shortDate}`,
       daysRemaining: null,
       isExpired: false,
@@ -187,6 +192,7 @@ export function formatRelativeMembershipEnd(
       return {
         keyValue: shortDate,
         keyUnit: "ended",
+        compactLabel: `Ended ${shortDate}`,
         summaryText: `Ended ${shortDate}`,
         daysRemaining: days,
         isExpired: true,
@@ -196,6 +202,7 @@ export function formatRelativeMembershipEnd(
     return {
       keyValue: String(ago),
       keyUnit: ago === 1 ? "day over" : "days over",
+      compactLabel: `${ago}d over`,
       summaryText: `Ended ${ago} ${ago === 1 ? "day" : "days"} ago`,
       daysRemaining: days,
       isExpired: true,
@@ -207,6 +214,7 @@ export function formatRelativeMembershipEnd(
     return {
       keyValue: "Today",
       keyUnit: "ends",
+      compactLabel: "Ends today",
       summaryText: "Ends today",
       daysRemaining: 0,
       isExpired: false,
@@ -218,6 +226,7 @@ export function formatRelativeMembershipEnd(
     return {
       keyValue: String(days),
       keyUnit: days === 1 ? "day left" : "days left",
+      compactLabel: `${days}d left`,
       summaryText: `Expires in ${days} ${days === 1 ? "day" : "days"}`,
       daysRemaining: days,
       isExpired: false,
@@ -228,6 +237,7 @@ export function formatRelativeMembershipEnd(
   return {
     keyValue: shortDate,
     keyUnit: "ends",
+    compactLabel: `Ends ${shortDate}`,
     summaryText: `Ends ${shortDate}`,
     daysRemaining: days,
     isExpired: false,

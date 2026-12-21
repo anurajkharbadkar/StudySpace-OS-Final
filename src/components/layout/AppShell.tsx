@@ -102,6 +102,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const isFullscreen = chromeMode === "fullscreen";
   const isFocusedMobile = chromeMode === "focused-mobile";
   const hideBottomChrome = isFullscreen || isFocusedMobile || isDetailSubpage;
+  const stickyRailVisible = Boolean(topbarActions?.stickyMeta?.railVisible);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -135,7 +136,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-page">
+    <div
+      data-sticky-rail-open={stickyRailVisible ? "true" : "false"}
+      className="min-h-dvh flex flex-col bg-page"
+    >
       {/* Sidebar (256px desktop, 72px tablet landscape icon rail, slide-over drawer < lg) */}
       {!isFullscreen && (
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
@@ -148,7 +152,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         }`}
       >
         {!isFullscreen && !isDetailSubpage && (
-          <div className={isFocusedMobile ? "hidden lg:block" : undefined}>
+          <div
+            className={`sticky top-0 z-20 ${
+              isFocusedMobile ? "hidden lg:block" : ""
+            }`}
+          >
             <TopNavbar
               onMenuClick={() => setSidebarOpen(true)}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
