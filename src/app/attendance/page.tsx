@@ -392,11 +392,12 @@ export default function AttendanceTerminalPage() {
           canPunchAttendance ? (
             <Button
               type="button"
-              variant="link"
+              variant="secondary"
               size="sm"
               onClick={() => setShowQrModal(true)}
+              className="!min-h-11 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0"
             >
-              <QrCode className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <QrCode className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
               <span>Scan QR</span>
             </Button>
           ) : undefined

@@ -126,8 +126,8 @@ export function SearchBar({
         onClick={handleOpenMinimal}
         aria-label={ariaLabel || placeholder}
         title={placeholder}
-        className={`relative shrink-0 !min-h-8 lg:!min-h-8 ${
-          minimalLabel ? "!w-10 sm:!w-auto !px-2.5" : "!w-10"
+        className={`relative shrink-0 !min-h-11 lg:!min-h-9 ${
+          minimalLabel ? "!w-11 sm:!w-auto !px-2.5" : "!w-11 lg:!w-10"
         } !rounded-control !border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink hover:bg-sunken !text-caption !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-1.5 lg:after:hidden ${className}`}
       >
         <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

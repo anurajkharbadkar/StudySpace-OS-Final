@@ -346,29 +346,37 @@ export default function PaymentsPage() {
         ]}
       />
 
-      {/* Layer 2: Allowed Blocking Alert Line (plain text with dot + link, no box) */}
+      {/* Layer 2: Daily Closing Status Notice */}
       <div
         role="status"
-        className="min-h-7 flex items-center justify-between gap-3 py-0.5 text-secondary"
+        className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3.5 py-2.5 rounded-control border text-secondary ${
+          dailyClosingMeta?.alreadyClosed
+            ? "bg-ok-bg/60 border-ok/20"
+            : "bg-warn-bg/60 border-warn/25"
+        }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="truncate font-medium text-fg">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+          <span className="font-semibold text-fg whitespace-nowrap">
             {dailyClosingMeta?.alreadyClosed ? (
               <span className="text-ok">Today&apos;s closing: done</span>
             ) : (
               <span className="text-warn">Today&apos;s closing: not done</span>
             )}
-            {!dailyClosingMeta?.alreadyClosed && !isBlindMode && (
-              <span className="text-fg-3 tabular-nums ml-2">
-                {formatWholeRupees(expectedBreakdown.systemCashPaise)} expected
-              </span>
-            )}
           </span>
+          {!dailyClosingMeta?.alreadyClosed && !isBlindMode && (
+            <span className="text-caption text-ink-2 tabular-nums">
+              {formatWholeRupees(expectedBreakdown.systemCashPaise)} expected cash
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-3.5 shrink-0">
           <Link
             href="/payments/closings"
-            className={buttonClasses({ variant: "link", size: "sm" })}
+            className={buttonClasses({
+              variant: "link",
+              size: "sm",
+              className: "relative whitespace-nowrap !font-semibold after:content-[\"\"] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden",
+            })}
           >
             View closings
           </Link>
@@ -377,6 +385,7 @@ export default function PaymentsPage() {
             variant="link"
             size="sm"
             onClick={handleOpenClosingModal}
+            className={`relative whitespace-nowrap !font-semibold after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`}
           >
             {dailyClosingMeta?.alreadyClosed ? "View closing" : "Start closing"}
           </Button>

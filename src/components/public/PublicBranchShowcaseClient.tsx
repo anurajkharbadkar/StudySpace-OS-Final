@@ -1012,7 +1012,7 @@ export function PublicBranchShowcaseClient({
           <div
             role="group"
             aria-label="Filter plans by shift"
-            className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] sm:pr-0 sm:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <Button
               type="button"
@@ -1020,7 +1020,7 @@ export function PublicBranchShowcaseClient({
               size="sm"
               aria-pressed={selectedShiftId === "ALL"}
               onClick={() => setSelectedShiftId("ALL")}
-              className={`shrink-0 !min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
+              className={`shrink-0 !min-h-10 sm:!min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
                 selectedShiftId === "ALL"
                   ? "!bg-accent !text-on-accent !border-accent"
                   : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
@@ -1038,7 +1038,7 @@ export function PublicBranchShowcaseClient({
                   size="sm"
                   aria-pressed={active}
                   onClick={() => setSelectedShiftId(sh.id)}
-                  className={`shrink-0 !min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
+                  className={`shrink-0 !min-h-10 sm:!min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
                     active
                       ? "!bg-accent !text-on-accent !border-accent"
                       : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"

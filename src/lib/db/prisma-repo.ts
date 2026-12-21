@@ -322,7 +322,10 @@ function buildUserPayload(u: User) {
     permissionOverridesJson: JSON.stringify(u.permissionOverrides ?? {}),
     isActive: u.status !== "INACTIVE",
     tokenVersion: u.tokenVersion ?? 0,
-    dashboardPrefsJson: JSON.stringify(u.dashboardPrefs ?? {}),
+    dashboardPrefsJson: JSON.stringify({
+      ...(u.dashboardPrefs ?? {}),
+      ...(u.avatarUrl ? { _avatarUrl: u.avatarUrl } : {}),
+    }),
   };
 }
 
@@ -1259,6 +1262,18 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
   });
 
   const users: User[] = userRows.map((row) => {
+    const rawUserPrefs = safeParseJson<Record<string, unknown>>(
+      (row as { dashboardPrefsJson?: string }).dashboardPrefsJson
+    );
+    const hydratedAvatarUrl =
+      typeof rawUserPrefs?._avatarUrl === "string" && rawUserPrefs._avatarUrl.trim()
+        ? rawUserPrefs._avatarUrl.trim()
+        : undefined;
+    const cleanDashboardPrefs = rawUserPrefs
+      ? (Object.fromEntries(
+          Object.entries(rawUserPrefs).filter(([k]) => k !== "_avatarUrl")
+        ) as UserDashboardPrefs)
+      : undefined;
     const u: User = {
       id: row.id,
       email: row.email,
@@ -1274,13 +1289,10 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         : {}),
       ...(row.passwordHash ? { passwordHash: row.passwordHash } : {}),
       tokenVersion: row.tokenVersion ?? 0,
-      ...(safeParseJsonRecord((row as { dashboardPrefsJson?: string }).dashboardPrefsJson)
-        ? {
-            dashboardPrefs: safeParseJsonRecord(
-              (row as { dashboardPrefsJson?: string }).dashboardPrefsJson
-            ) as UserDashboardPrefs,
-          }
+      ...(cleanDashboardPrefs && Object.keys(cleanDashboardPrefs).length > 0
+        ? { dashboardPrefs: cleanDashboardPrefs }
         : {}),
+      ...(hydratedAvatarUrl ? { avatarUrl: hydratedAvatarUrl } : {}),
       status: row.isActive ? "ACTIVE" : "INACTIVE",
     };
     nextSnapshot.users.set(u.id, canonicalString(buildUserPayload(u)));
@@ -1326,7 +1338,8 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
               k !== "_publicConfig" &&
               k !== "_planMeta" &&
               k !== "_leadsConfig" &&
-              k !== "_leadsData"
+              k !== "_leadsData" &&
+              k !== "_tenantBrand"
           )
         ) as FocusRulesConfig)
       : undefined;
@@ -1418,6 +1431,21 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       const tObj = tenants.find((t) => t.id === row.tenantId);
       if (tObj && !tObj.leadsConfig) {
         tObj.leadsConfig = rawRules._leadsConfig as LeadsConfig;
+      }
+    }
+    if (rawRules?._tenantBrand && typeof rawRules._tenantBrand === "object") {
+      const tObj = tenants.find((t) => t.id === row.tenantId);
+      const brandMeta = rawRules._tenantBrand as {
+        bannerUrl?: unknown;
+        logoUrl?: unknown;
+      };
+      if (tObj) {
+        if (typeof brandMeta.bannerUrl === "string" && brandMeta.bannerUrl.trim() && !tObj.bannerUrl) {
+          tObj.bannerUrl = brandMeta.bannerUrl.trim();
+        }
+        if (typeof brandMeta.logoUrl === "string" && brandMeta.logoUrl.trim() && !tObj.logoUrl) {
+          tObj.logoUrl = brandMeta.logoUrl.trim();
+        }
       }
     }
     if (!hasPostgresLeadTables && rawRules?._leadsData && typeof rawRules._leadsData === "object") {
@@ -2424,8 +2452,15 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   }
 
   const leadsConfigByTenant = new Map<string, LeadsConfig>();
+  const tenantBrandByTenant = new Map<string, { bannerUrl?: string; logoUrl?: string }>();
   for (const t of tenants) {
     if (t.leadsConfig) leadsConfigByTenant.set(t.id, t.leadsConfig);
+    if (t.bannerUrl || t.logoUrl) {
+      tenantBrandByTenant.set(t.id, {
+        ...(t.bannerUrl ? { bannerUrl: t.bannerUrl } : {}),
+        ...(t.logoUrl ? { logoUrl: t.logoUrl } : {}),
+      });
+    }
   }
 
   const studentExtraByTenant = new Map<string, Record<string, Record<string, unknown>>>();
@@ -2466,6 +2501,7 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
         const shiftMeta = shiftMetaByTenant.get(b.tenantId);
         const stuMeta = studentExtraByTenant.get(b.tenantId);
         const leadsCfg = leadsConfigByTenant.get(b.tenantId);
+        const tenantBrand = tenantBrandByTenant.get(b.tenantId);
         const existing = {
           ...(safeParseJson<Record<string, unknown>>(payload.focusRulesConfigJson) ?? {}),
         };
@@ -2473,11 +2509,13 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
         delete existing._shiftMeta;
         delete existing._studentMeta;
         delete existing._studentAppData;
+        delete existing._tenantBrand;
         const extra: Record<string, unknown> = {};
         if (planMeta) extra._planMeta = planMeta;
         if (shiftMeta) extra._shiftMeta = shiftMeta;
         if (stuMeta) extra._studentMeta = stuMeta;
         if (leadsCfg) extra._leadsConfig = leadsCfg;
+        if (tenantBrand) extra._tenantBrand = tenantBrand;
         const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
         const scopedChallenges = (data.otpChallenges ?? []).filter((ch) => {
           const sentMs = Date.parse(ch.sentAt);

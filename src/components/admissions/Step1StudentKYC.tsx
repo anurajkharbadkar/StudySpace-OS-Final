@@ -3,7 +3,7 @@
 import React from "react";
 import { User, Mail, ShieldAlert, Calendar } from "lucide-react";
 import { SelectDropdown } from "@/components/ui/Dropdown";
-import { Button } from "@/components/ui/Button";
+import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { isMinorFromDob, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 
 export interface StudentKYCData {
@@ -12,6 +12,7 @@ export interface StudentKYCData {
   email: string;
   kycType: string;
   kycDocNumber?: string;
+  kycDocUrl?: string;
   emergencyContact: string;
   emergencyContactName?: string;
   academicGoal?: string;
@@ -56,28 +57,6 @@ export function Step1StudentKYC({
   allowSharedFamilyPhone,
   onToggleSharedFamily,
 }: Step1StudentKYCProps) {
-  const [photoError, setPhotoError] = React.useState<string | null>(null);
-
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPhotoError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setPhotoError("Only PNG, JPEG, or WebP images are supported.");
-      return;
-    }
-    if (file.size > 1.5 * 1024 * 1024) {
-      setPhotoError("Photo must be under 1.5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        onChange({ avatarUrl: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
-  };
   return (
     <div className="space-y-5 animate-in fade-in" data-testid="admissions-step-1">
       <div className="border-b border-line pb-3">
@@ -219,6 +198,17 @@ export function Step1StudentKYC({
           </div>
         </div>
 
+        <DriveMediaInput
+          id="admissions-kyc-doc-url"
+          label="ID Proof Document"
+          optionalTag="(Optional — Google Drive link, image, or PDF)"
+          value={formData.kycDocUrl || ""}
+          onChange={(next) => onChange({ kycDocUrl: next || undefined })}
+          acceptLocalFile
+          allowPdfLocalFile
+          previewShape="square"
+        />
+
         {/* Emergency Guardian Contact */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -317,38 +307,15 @@ export function Step1StudentKYC({
         </div>
 
         {/* Optional Member Photo (MEM-04) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          <div>
-            <label className="block font-semibold text-fg mb-1">
-              Member Photo <span className="text-fg-3 font-normal">(Optional, PNG/JPG/WebP)</span>
-            </label>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handlePhotoUpload}
-              className="block w-full text-secondary text-fg-2 file:mr-3 file:py-2 file:px-3 file:rounded-control file:border-0 file:bg-sunken file:text-fg file:font-semibold cursor-pointer"
-            />
-            {photoError && <p className="text-overline text-bad mt-1">{photoError}</p>}
-          </div>
-          {formData.avatarUrl && (
-            <div className="flex items-center gap-3">
-              <img
-                src={formData.avatarUrl}
-                alt="Member preview"
-                className="w-11 h-11 rounded-full object-cover border border-line"
-              />
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                onClick={() => onChange({ avatarUrl: undefined })}
-                className="text-bad hover:text-bad"
-              >
-                Remove photo
-              </Button>
-            </div>
-          )}
-        </div>
+        <DriveMediaInput
+          id="admissions-member-photo"
+          label="Member Photo"
+          optionalTag="(Optional — Google Drive link or PNG/JPG/WebP)"
+          value={formData.avatarUrl || ""}
+          onChange={(next) => onChange({ avatarUrl: next || undefined })}
+          acceptLocalFile
+          previewShape="circle"
+        />
 
         {/* Minor Guardian Consent Gate (MEM-06, DPDP 2025) */}
         {isMinorFromDob(formData.dateOfBirth) && (

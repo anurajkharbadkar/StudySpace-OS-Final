@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { StudySpaceProvider } from "@/context/StudySpaceContext";
 import TopNavbar from "@/components/layout/TopNavbar";
+import { buttonClasses } from "@/components/ui/Button";
 import SettingsPage from "@/app/settings/page";
 
 describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
@@ -83,5 +84,42 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
     expect(screen.queryByRole("group", { name: /Theme selector/i })).toBeNull();
     expect(screen.queryByRole("group", { name: /Language selector/i })).toBeNull();
     expect(screen.queryByText(/Mukherjee Nagar/i)).toBeNull();
+  });
+
+  it("omits base inline-flex in buttonClasses when caller supplies responsive display classes like hidden lg:inline-flex", () => {
+    const tokens = buttonClasses({ className: "hidden lg:inline-flex" }).split(/\s+/);
+    expect(tokens).toContain("hidden");
+    expect(tokens).toContain("lg:inline-flex");
+    expect(tokens).not.toContain("inline-flex");
+
+    const mdTokens = buttonClasses({ className: "hidden md:inline-flex" }).split(/\s+/);
+    expect(mdTokens).toContain("hidden");
+    expect(mdTokens).toContain("md:inline-flex");
+    expect(mdTokens).not.toContain("inline-flex");
+
+    const defaultTokens = buttonClasses({}).split(/\s+/);
+    expect(defaultTokens).toContain("inline-flex");
+  });
+
+  it("renders TopNavbar mobile action icons borderless and hides Quick Jump below lg", () => {
+    render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <StudySpaceProvider>
+            <TopNavbar
+              onMenuClick={() => {}}
+              onOpenCommandPalette={() => {}}
+              onOpenHelp={() => {}}
+            />
+          </StudySpaceProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+
+    const searchBtn = screen.getByRole("button", { name: /Open quick search/i });
+    const helpBtn = screen.getByRole("button", { name: /Open help & guides/i });
+    expect(searchBtn.className).toContain("!border-0");
+    expect(searchBtn.className).toContain("lg:hidden");
+    expect(helpBtn.className).toContain("!border-0");
   });
 });

@@ -72,6 +72,14 @@ export interface StudentPortalMeResponse {
     guardianName?: string | null;
     guardianPhone?: string | null;
     documentsCount?: number;
+    documents?: Array<{
+      id: string;
+      kind: "ID_PROOF" | "PHOTO";
+      fileName: string;
+      dataUrl: string;
+      uploadedAt: string;
+      verified?: boolean;
+    }>;
     activeMembership: {
       id: string;
       planId: string;

@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { formatPaise } from "@/lib/money";
 import type { StudentLocale, StudentPortalCopy } from "@/lib/i18n/student-translations";
 import type { StudentPortalMeResponse } from "./types";
@@ -60,6 +61,9 @@ export function StudentMeTab({
   const [editOpen, setEditOpen] = useState(false);
   const [emailInput, setEmailInput] = useState(student.email || "");
   const [examInput, setExamInput] = useState(student.examTarget || "");
+  const [avatarInput, setAvatarInput] = useState(student.avatarUrl || "");
+  const [docUploadUrl, setDocUploadUrl] = useState("");
+  const [avatarError, setAvatarError] = useState(false);
   const [erasureOpen, setErasureOpen] = useState(false);
   const [erasureReason, setErasureReason] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
@@ -240,6 +244,19 @@ export function StudentMeTab({
         body: JSON.stringify({
           email: emailInput.trim(),
           examTarget: examInput.trim(),
+          avatarUrl: avatarInput.trim(),
+          ...(docUploadUrl.trim()
+            ? {
+                uploadDocument: {
+                  kind: "ID_PROOF",
+                  fileName: "Student Document (Drive)",
+                  mimeType: docUploadUrl.startsWith("data:application/pdf")
+                    ? "application/pdf"
+                    : "image/jpeg",
+                  dataUrl: docUploadUrl.trim(),
+                },
+              }
+            : {}),
           preferredLocale: locale,
         }),
       });
@@ -249,6 +266,8 @@ export function StudentMeTab({
         return;
       }
       setEditOpen(false);
+      setDocUploadUrl("");
+      setAvatarError(false);
       setStatusNote("Profile updated.");
       await onRefreshMe();
     } finally {
@@ -359,22 +378,38 @@ export function StudentMeTab({
       {/* Identity & Read-only Pass Facts */}
       <Section className="p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-fg truncate">{student.fullName}</p>
-            <p className="text-caption text-fg-3 tabular-nums">
-              <span className="font-mono">{student.studentCode}</span> {student.maskedPhone}
-            </p>
-            {student.examTarget && (
-              <p className="text-caption text-fg-2 mt-0.5">
-                {student.examTarget.includes("_")
-                  ? student.examTarget
-                      .split("_")
-                      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-                      .join(" ")
-                      .replace(/\bUpsc\b/g, "UPSC")
-                  : student.examTarget}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-full bg-sunken text-fg-2 font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0">
+              {student.avatarUrl && !avatarError ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={student.avatarUrl}
+                  alt={student.fullName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                student.fullName.slice(0, 2).toUpperCase()
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg truncate">{student.fullName}</p>
+              <p className="text-caption text-fg-3 tabular-nums">
+                <span className="font-mono">{student.studentCode}</span> {student.maskedPhone}
               </p>
-            )}
+              {student.examTarget && (
+                <p className="text-caption text-fg-2 mt-0.5">
+                  {student.examTarget.includes("_")
+                    ? student.examTarget
+                        .split("_")
+                        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+                        .join(" ")
+                        .replace(/\bUpsc\b/g, "UPSC")
+                    : student.examTarget}
+                </p>
+              )}
+            </div>
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
             Edit
@@ -393,6 +428,24 @@ export function StudentMeTab({
             <span className="font-medium text-fg">{formatPaise(student.depositPaise)}</span>
           </div>
         </div>
+        {Array.isArray(student.documents) && student.documents.length > 0 && (
+          <div className="pt-2 border-t border-line text-caption space-y-1">
+            <span className="text-fg-3 block text-overline">Documents</span>
+            <div className="flex flex-wrap gap-2">
+              {student.documents.map((doc) => (
+                <a
+                  key={doc.id}
+                  href={doc.dataUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-tag bg-sunken border border-line text-accent font-medium hover:underline"
+                >
+                  <span>{doc.fileName}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </Section>
 
       {/* Language Switcher */}
@@ -682,6 +735,25 @@ export function StudentMeTab({
               className="w-full min-h-11 px-3 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm"
             />
           </div>
+          <DriveMediaInput
+            id="student-me-avatar-url"
+            label="Profile Photo (Google Drive link or image)"
+            value={avatarInput}
+            onChange={setAvatarInput}
+            acceptLocalFile
+            previewShape="circle"
+          />
+          {me.appConfig?.features.documentsUpload && (
+            <DriveMediaInput
+              id="student-me-doc-url"
+              label="Attach ID Proof / Document (Google Drive link, image, or PDF)"
+              value={docUploadUrl}
+              onChange={setDocUploadUrl}
+              acceptLocalFile
+              allowPdfLocalFile
+              previewShape="square"
+            />
+          )}
           <Button type="submit" variant="primary" size="lg" loading={busy} className="w-full justify-center">
             Save Changes
           </Button>

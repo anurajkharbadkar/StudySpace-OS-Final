@@ -60,6 +60,8 @@ export async function GET(request?: Request) {
             name: currentTenant.name,
             code: currentTenant.code,
             receiptPrefix: currentTenant.receiptPrefix,
+            bannerUrl: currentTenant.bannerUrl,
+            logoUrl: currentTenant.logoUrl,
             trialEndsAt: currentTenant.trialEndsAt,
           }
         : null,

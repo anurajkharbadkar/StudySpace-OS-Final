@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { parseWallClockToMinutes, sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import type { AuditLog, FocusRulesConfig } from "@/types";
 
@@ -73,6 +74,8 @@ export async function POST(request: Request) {
       address?: string;
       phone?: string;
       receiptPrefix?: string;
+      bannerUrl?: string;
+      logoUrl?: string;
       gracePeriodDays?: number;
       expiringWindowDays?: number;
       seatHoldMinutes?: number;
@@ -116,12 +119,54 @@ export async function POST(request: Request) {
     const nextPhone =
       body.phone !== undefined ? body.phone.trim() : before.phone;
 
+    let nextBannerUrl = before.bannerUrl;
+    if (body.bannerUrl !== undefined) {
+      const trimmedBanner = String(body.bannerUrl).trim();
+      if (!trimmedBanner) {
+        nextBannerUrl = undefined;
+      } else {
+        const normalizedBanner = normalizePublicImageUrl(trimmedBanner);
+        if (!normalizedBanner) {
+          return NextResponse.json(
+            {
+              error:
+                "Invalid Library Banner URL. Paste a Google Drive file share link or direct HTTPS image link.",
+            },
+            { status: 400 }
+          );
+        }
+        nextBannerUrl = normalizedBanner;
+      }
+    }
+
+    let nextLogoUrl = before.logoUrl;
+    if (body.logoUrl !== undefined) {
+      const trimmedLogo = String(body.logoUrl).trim();
+      if (!trimmedLogo) {
+        nextLogoUrl = undefined;
+      } else {
+        const normalizedLogo = normalizePublicImageUrl(trimmedLogo);
+        if (!normalizedLogo) {
+          return NextResponse.json(
+            {
+              error:
+                "Invalid Library Logo URL. Paste a Google Drive file share link or direct HTTPS image link.",
+            },
+            { status: 400 }
+          );
+        }
+        nextLogoUrl = normalizedLogo;
+      }
+    }
+
     const updatedTenant = {
       ...before,
       name: nextName,
       receiptPrefix: nextPrefix,
       address: nextAddress,
       phone: nextPhone,
+      bannerUrl: nextBannerUrl,
+      logoUrl: nextLogoUrl,
       renewalStartPolicy: body.renewalStartPolicy ?? before.renewalStartPolicy,
       pauseSeatPolicy: body.pauseSeatPolicy ?? before.pauseSeatPolicy,
       dailyClosingCutoffTime:

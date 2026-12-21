@@ -144,7 +144,7 @@ export function Dropdown<T extends string = string>({
             : "text-secondary font-semibold text-fg bg-transparent border-line-strong hover:bg-sunken/70"
         } ${active ? "border-accent" : ""}`
       : isSmall
-      ? `min-h-[32px] px-2.5 py-1 rounded-control border border-line bg-surface text-secondary font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+      ? `min-h-[38px] lg:min-h-[32px] px-2.5 py-1 rounded-control border border-line bg-surface text-secondary font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active ? "border-accent" : ""
         }`
       : `${fieldHeightClass} px-3.5 py-1.5 rounded-control border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
@@ -237,7 +237,7 @@ export function Dropdown<T extends string = string>({
           onTriggerClick?.(open);
           setOpen((prev) => !prev);
         }}
-        className={`!border !font-semibold !justify-between ${triggerClasses} ${fullWidth ? "w-full" : ""} ${className}`}
+        className={`!border !font-semibold !justify-between max-w-full overflow-hidden ${triggerClasses} ${fullWidth ? "w-full" : ""} ${className}`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {TriggerIcon && (

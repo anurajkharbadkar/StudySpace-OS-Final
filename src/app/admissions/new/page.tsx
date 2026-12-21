@@ -448,6 +448,7 @@ function NewAdmissionContent() {
         email: generatedEmail,
         kycType: kycData.kycType,
         kycDocNumber: kycData.kycDocNumber?.trim() || undefined,
+        kycDocUrl: kycData.kycDocUrl?.trim() || undefined,
         emergencyContact: kycData.emergencyContact,
         dateOfBirth: kycData.dateOfBirth || undefined,
         gender: kycData.gender || undefined,

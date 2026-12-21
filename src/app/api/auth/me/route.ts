@@ -12,7 +12,20 @@ import {
 } from "@/lib/auth/session";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import type { AuditLog, BranchAccessMode, User } from "@/types";
+
+function extractAvatarFromDashboardPrefsJson(raw?: string | null): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return typeof parsed?._avatarUrl === "string" && parsed._avatarUrl.trim()
+      ? parsed._avatarUrl.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function sanitizeUserProfile(user: User) {
   const canonicalRole = normalizeCanonicalRole(user.role);
@@ -31,6 +44,7 @@ function sanitizeUserProfile(user: User) {
     tenantId: user.tenantId,
     defaultBranchId: user.defaultBranchId ?? null,
     branchAccessMode,
+    avatarUrl: user.avatarUrl ?? null,
     status: user.status,
   };
 }
@@ -54,20 +68,25 @@ export async function GET(request: Request) {
 
   const { isPostgresConfigured } = await import("@/lib/db/adapter");
   if (isPostgresConfigured()) {
-    const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
-    const pgUser = await getPrismaClient().user.findFirst({
-      where: { id: sec.userId, tenantId: sec.tenantId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        tenantId: true,
-        defaultBranchId: true,
-        branchAccessMode: true,
-        isActive: true,
-      },
-    });
+    const { getPrismaClient, withPrismaRetry } = await import(
+      "@/lib/db/prisma-tenant"
+    );
+    const pgUser = await withPrismaRetry(() =>
+      getPrismaClient().user.findFirst({
+        where: { id: sec.userId, tenantId: sec.tenantId },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          tenantId: true,
+          defaultBranchId: true,
+          branchAccessMode: true,
+          dashboardPrefsJson: true,
+          isActive: true,
+        },
+      })
+    );
     if (!pgUser) {
       return NextResponse.json({ error: "User profile not found." }, { status: 404 });
     }
@@ -81,6 +100,7 @@ export async function GET(request: Request) {
         defaultBranchId: pgUser.defaultBranchId ?? null,
         branchAccessMode:
           pgUser.branchAccessMode === "MULTI_BRANCH" ? "MULTI_BRANCH" : "LOCKED",
+        avatarUrl: extractAvatarFromDashboardPrefsJson(pgUser.dashboardPrefsJson),
         status: pgUser.isActive ? "ACTIVE" : "INACTIVE",
       }),
     });
@@ -116,6 +136,7 @@ export async function PATCH(request: Request) {
 
   let body: {
     fullName?: string;
+    avatarUrl?: string;
     currentPassword?: string;
     newPassword?: string;
   };
@@ -155,6 +176,29 @@ export async function PATCH(request: Request) {
       nextFullName = trimmed;
     }
 
+    let nextAvatarUrl = existing.avatarUrl;
+    let avatarChanged = false;
+    if (typeof body.avatarUrl === "string") {
+      const trimmedAvatar = body.avatarUrl.trim();
+      if (!trimmedAvatar) {
+        if (existing.avatarUrl) avatarChanged = true;
+        nextAvatarUrl = undefined;
+      } else {
+        const normalizedAvatar = normalizePublicImageUrl(trimmedAvatar);
+        if (!normalizedAvatar) {
+          return NextResponse.json(
+            {
+              error:
+                "Invalid profile photo URL. Paste a Google Drive file share link or direct HTTPS image link.",
+            },
+            { status: 400 }
+          );
+        }
+        if (normalizedAvatar !== existing.avatarUrl) avatarChanged = true;
+        nextAvatarUrl = normalizedAvatar;
+      }
+    }
+
     let nextPasswordHash = existing.passwordHash;
     let passwordChanged = false;
     if (typeof body.newPassword === "string" && body.newPassword.length > 0) {
@@ -187,6 +231,7 @@ export async function PATCH(request: Request) {
     const updatedUser: User = {
       ...existing,
       fullName: nextFullName,
+      avatarUrl: nextAvatarUrl,
       passwordHash: nextPasswordHash,
     };
     users[idx] = updatedUser;
@@ -203,6 +248,8 @@ export async function PATCH(request: Request) {
       entityId: existing.id,
       details: passwordChanged
         ? `${nextFullName} updated their account password`
+        : avatarChanged
+        ? `${nextFullName} updated their profile photo and details`
         : `${nextFullName} updated their profile display name`,
       timestamp: new Date().toISOString(),
     };

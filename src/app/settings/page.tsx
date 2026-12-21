@@ -20,6 +20,7 @@ import {
   FileText,
   Sparkles,
   Smartphone,
+  Camera,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -34,6 +35,8 @@ import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Button } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { MyProfileCard } from "@/components/settings/MyProfileCard";
+import { BrandMediaDrawer } from "@/components/settings/BrandMediaDrawer";
+import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { StaffManagementCard } from "@/components/settings/StaffManagementCard";
 import { RolePermissionsMatrixCard } from "@/components/settings/RolePermissionsMatrixCard";
 import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard";
@@ -41,6 +44,7 @@ import { BranchManagementCard } from "@/components/settings/BranchManagementCard
 import { LeadsSetupCard } from "@/components/settings/LeadsSetupCard";
 import { ShiftsAndPlansCard } from "@/components/settings/ShiftsAndPlansCard";
 import { StudentAppSettingsCard } from "@/components/settings/StudentAppSettingsCard";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 
@@ -71,12 +75,14 @@ export default function SettingsPage() {
     currentRole,
     sessionUser,
     isAuthReady,
+    isHydrating,
     branches,
     currentBranchId,
     plans,
     shifts,
     students,
     retryHydration,
+    refreshSessionUser,
     showToast,
     hasUserPermission,
     logout,
@@ -86,6 +92,8 @@ export default function SettingsPage() {
 
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("profile");
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [mediaDrawerOpen, setMediaDrawerOpen] = useState(false);
+  const [failedMediaUrls, setFailedMediaUrls] = useState<Record<string, boolean>>({});
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -121,6 +129,8 @@ export default function SettingsPage() {
   const activeBranch = branches.find((b) => b.id === currentBranchId) || branches.find((b) => b.isDefault) || branches[0];
   const [libraryName, setLibraryName] = useState(tenantMeta?.name || "");
   const [receiptPrefix, setReceiptPrefix] = useState(tenantMeta?.receiptPrefix || "");
+  const [bannerUrl, setBannerUrl] = useState(tenantMeta?.bannerUrl || "");
+  const [logoUrl, setLogoUrl] = useState(tenantMeta?.logoUrl || "");
   const [address, setAddress] = useState(activeBranch?.address || "");
   const [phone, setPhone] = useState(activeBranch?.phone || "");
   const [renewalStartPolicy, setRenewalStartPolicy] = useState<"TODAY" | "OLD_END_DATE">(
@@ -152,6 +162,8 @@ export default function SettingsPage() {
   React.useEffect(() => {
     if (tenantMeta?.name && !libraryName) setLibraryName(tenantMeta.name);
     if (tenantMeta?.receiptPrefix && !receiptPrefix) setReceiptPrefix(tenantMeta.receiptPrefix);
+    if (tenantMeta?.bannerUrl !== undefined) setBannerUrl(tenantMeta.bannerUrl || "");
+    if (tenantMeta?.logoUrl !== undefined) setLogoUrl(tenantMeta.logoUrl || "");
   }, [tenantMeta, libraryName, receiptPrefix]);
 
   React.useEffect(() => {
@@ -222,6 +234,22 @@ export default function SettingsPage() {
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedBanner = bannerUrl.trim() ? normalizePublicImageUrl(bannerUrl) : "";
+    if (bannerUrl.trim() && !normalizedBanner) {
+      showToast(
+        "Invalid Library Banner link. Paste a Google Drive file share link or direct HTTPS image URL.",
+        "warning"
+      );
+      return;
+    }
+    const normalizedLogo = logoUrl.trim() ? normalizePublicImageUrl(logoUrl) : "";
+    if (logoUrl.trim() && !normalizedLogo) {
+      showToast(
+        "Invalid Library Logo link. Paste a Google Drive file share link or direct HTTPS image URL.",
+        "warning"
+      );
+      return;
+    }
     setIsSaving(true);
     try {
       const res = await fetch("/api/settings", {
@@ -234,6 +262,8 @@ export default function SettingsPage() {
         body: JSON.stringify({
           name: libraryName,
           receiptPrefix,
+          bannerUrl: normalizedBanner,
+          logoUrl: normalizedLogo,
           address,
           phone,
           renewalStartPolicy,
@@ -247,12 +277,72 @@ export default function SettingsPage() {
         showToast(data.error || "Failed to save library settings.", "error");
         return;
       }
+      setBannerUrl(normalizedBanner);
+      setLogoUrl(normalizedLogo);
+      setFailedMediaUrls({});
       await retryHydration();
       showToast("Library settings saved and audited successfully.", "success");
     } catch {
       showToast("Network error while saving settings.", "error");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSaveBrandMedia = async (payload: {
+    bannerUrl?: string;
+    logoUrl?: string;
+    avatarUrl: string;
+  }): Promise<boolean> => {
+    try {
+      let updatedAny = false;
+      if (canModifySettings && (payload.bannerUrl !== undefined || payload.logoUrl !== undefined)) {
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-tenant-id": currentTenantId,
+            "x-user-role": currentRole,
+          },
+          body: JSON.stringify({
+            bannerUrl: payload.bannerUrl ?? "",
+            logoUrl: payload.logoUrl ?? "",
+          }),
+        });
+        const data = (await res.json()) as { error?: string; success?: boolean };
+        if (!res.ok || !data.success) {
+          showToast(data.error || "Failed to save library banner or logo.", "error");
+          return false;
+        }
+        setBannerUrl(payload.bannerUrl ?? "");
+        setLogoUrl(payload.logoUrl ?? "");
+        await retryHydration();
+        updatedAny = true;
+      }
+
+      if ((payload.avatarUrl || "") !== (sessionUser?.avatarUrl || "")) {
+        const res = await fetch("/api/auth/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ avatarUrl: payload.avatarUrl }),
+        });
+        const data = (await res.json()) as { error?: string; success?: boolean };
+        if (!res.ok || !data.success) {
+          showToast(data.error || "Failed to update profile picture.", "error");
+          return false;
+        }
+        await refreshSessionUser();
+        updatedAny = true;
+      }
+
+      setFailedMediaUrls({});
+      if (updatedAny) {
+        showToast("Brand and profile media updated.", "success");
+      }
+      return true;
+    } catch {
+      showToast("Network error while saving media links.", "error");
+      return false;
     }
   };
 
@@ -420,61 +510,156 @@ export default function SettingsPage() {
           aria-label="Settings menu"
           className={`space-y-4 ${mobileDetailOpen ? "hidden lg:block" : "block"}`}
         >
-          {/* Hero: Library Banner Placeholder + Current User Profile Row */}
+          {/* Hero: Library Banner + Logo + Current User Profile Row */}
           <Section variant="bleed">
-            {/* Library Banner Placeholder (No upload) */}
-            <div className="relative h-24 bg-night px-4 pt-4 flex items-start justify-between">
-              <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-tag bg-white/15 text-overline font-mono font-semibold text-lamp">
-                  {isPlatformAdmin ? "HQ" : tenantMeta?.receiptPrefix || receiptPrefix}
-                </span>
-                <p className="mt-1.5 text-sm font-semibold text-white truncate">
-                  {isPlatformAdmin ? "StudySpace Platform HQ" : tenantMeta?.name || libraryName}
-                </p>
-                <p className="text-overline text-white/75 truncate">
-                  {isPlatformAdmin
-                    ? "SaaS Operations"
-                    : activeBranch
-                    ? activeBranch.name
-                    : "All Branches"}
-                </p>
-              </div>
-              <div className="w-9 h-9 rounded-control bg-white/10 border border-white/15 flex items-center justify-center text-white/80 shrink-0">
-                <Building2 className="w-4 h-4" />
-              </div>
-            </div>
+            {(() => {
+              const activeBannerUrl =
+                normalizePublicImageUrl(tenantMeta?.bannerUrl || bannerUrl);
+              const activeLogoUrl =
+                normalizePublicImageUrl(tenantMeta?.logoUrl || logoUrl);
+              const activeAvatarUrl = normalizePublicImageUrl(
+                sessionUser?.avatarUrl || ""
+              );
+              return (
+                <>
+                  <div className="relative min-h-[112px] bg-night px-4 py-3.5 flex flex-col justify-between gap-2 overflow-hidden">
+                    {activeBannerUrl && !failedMediaUrls[activeBannerUrl] && (
+                      <>
+                        <img
+                          src={activeBannerUrl}
+                          alt={`${
+                            isPlatformAdmin
+                              ? "StudySpace Platform HQ"
+                              : tenantMeta?.name || libraryName
+                          } banner`}
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedMediaUrls((prev) => ({
+                              ...prev,
+                              [activeBannerUrl]: true,
+                            }))
+                          }
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-b from-night/70 via-night/75 to-night/90"
+                        />
+                      </>
+                    )}
+                    <div className="relative z-10 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        {!isPlatformAdmin && isHydrating && !tenantMeta ? (
+                          <div className="space-y-2 py-0.5 animate-pulse">
+                            <div className="h-5 w-14 rounded-tag bg-white/15" />
+                            <div className="h-5 w-40 rounded-tag bg-white/15" />
+                            <div className="h-3.5 w-28 rounded-tag bg-white/10" />
+                          </div>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-tag bg-white/15 text-overline font-mono font-semibold text-lamp">
+                              {isPlatformAdmin
+                                ? "HQ"
+                                : tenantMeta?.receiptPrefix || receiptPrefix}
+                            </span>
+                            <p className="mt-1.5 text-sm font-semibold text-white truncate">
+                              {isPlatformAdmin
+                                ? "StudySpace Platform HQ"
+                                : tenantMeta?.name || libraryName || "StudySpace Library"}
+                            </p>
+                            <p className="text-overline text-white/80 truncate">
+                              {isPlatformAdmin
+                                ? "SaaS Operations"
+                                : activeBranch
+                                ? activeBranch.name
+                                : "All Branches"}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                      <div className="w-10 h-10 rounded-control bg-white/12 border border-white/15 flex items-center justify-center text-white/85 overflow-hidden shrink-0">
+                        {activeLogoUrl && !failedMediaUrls[activeLogoUrl] ? (
+                          <img
+                            src={activeLogoUrl}
+                            alt={`${tenantMeta?.name || libraryName} logo`}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedMediaUrls((prev) => ({
+                                ...prev,
+                                [activeLogoUrl]: true,
+                              }))
+                            }
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Building2 className="w-4 h-4" />
+                        )}
+                      </div>
+                    </div>
 
-            {/* Current User Profile Row (Click to open My Profile) */}
-            <Button
-              type="button"
-              variant="ghost"
-              role="tab"
-              aria-selected={activeSection === "profile"}
-              onClick={() => openSection("profile")}
-              className={`w-full !min-h-[68px] !px-4 !py-3 !rounded-none !border-0 !justify-between !text-left !font-normal ${
-                activeSection === "profile"
-                  ? "lg:!bg-accent-soft"
-                  : "hover:!bg-sunken"
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  aria-hidden="true"
-                  className="w-11 h-11 rounded-full bg-sunken text-fg-2 font-semibold text-sm flex items-center justify-center shrink-0"
-                >
-                  {userInitials}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-fg truncate">
-                    {userName}
-                  </p>
-                  <p className="text-caption text-fg-3 truncate">
-                    {roleLabel}
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
-            </Button>
+                    <div className="relative z-10 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Edit library banner, logo, and profile photo"
+                        onClick={() => setMediaDrawerOpen(true)}
+                        className="relative !min-h-9 lg:!min-h-8 !px-3 !py-1 !rounded-tag !bg-white/15 hover:!bg-white/25 !text-white !border !border-white/20 text-caption font-medium after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0 lg:after:hidden"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>
+                          {canModifySettings ? "Banner & Logo" : "Profile Photo"}
+                        </span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Current User Profile Row (Click to open My Profile) */}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    role="tab"
+                    aria-selected={activeSection === "profile"}
+                    onClick={() => openSection("profile")}
+                    className={`w-full !min-h-[68px] !px-4 !py-3 !rounded-none !border-0 !justify-between !text-left !font-normal ${
+                      activeSection === "profile"
+                        ? "lg:!bg-accent-soft"
+                        : "hover:!bg-sunken"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-full bg-sunken text-fg-2 font-semibold text-sm flex items-center justify-center overflow-hidden shrink-0">
+                        {activeAvatarUrl && !failedMediaUrls[activeAvatarUrl] ? (
+                          <img
+                            src={activeAvatarUrl}
+                            alt={userName}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedMediaUrls((prev) => ({
+                                ...prev,
+                                [activeAvatarUrl]: true,
+                              }))
+                            }
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          userInitials
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-fg truncate">
+                          {userName}
+                        </p>
+                        <p className="text-caption text-fg-3 truncate">
+                          {roleLabel}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
+                  </Button>
+                </>
+              );
+            })()}
           </Section>
 
           {/* Group 1: Preferences */}
@@ -753,6 +938,24 @@ export default function SettingsPage() {
                     value={timezone}
                     readOnly
                     className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-sunken text-fg-3 tabular-nums text-base lg:text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <DriveMediaInput
+                    id="settings-library-banner-url"
+                    label="Library Banner URL (Google Drive or HTTPS link)"
+                    value={bannerUrl}
+                    disabled={!canModifySettings}
+                    onChange={setBannerUrl}
+                    previewShape="banner"
+                  />
+                  <DriveMediaInput
+                    id="settings-library-logo-url"
+                    label="Library Logo URL (Google Drive or HTTPS link)"
+                    value={logoUrl}
+                    disabled={!canModifySettings}
+                    onChange={setLogoUrl}
+                    previewShape="square"
                   />
                 </div>
               </div>
@@ -1055,6 +1258,32 @@ export default function SettingsPage() {
             ))}
         </div>
       </div>
+
+      <BrandMediaDrawer
+        isOpen={mediaDrawerOpen}
+        onClose={() => setMediaDrawerOpen(false)}
+        canModifyLibraryBrand={canModifySettings}
+        libraryName={
+          isPlatformAdmin ? "StudySpace Platform HQ" : tenantMeta?.name || libraryName
+        }
+        receiptPrefix={
+          isPlatformAdmin ? "HQ" : tenantMeta?.receiptPrefix || receiptPrefix
+        }
+        branchName={
+          isPlatformAdmin
+            ? "SaaS Operations"
+            : activeBranch
+            ? activeBranch.name
+            : "All Branches"
+        }
+        userName={userName}
+        userInitials={userInitials}
+        roleLabel={roleLabel}
+        initialBannerUrl={tenantMeta?.bannerUrl || bannerUrl}
+        initialLogoUrl={tenantMeta?.logoUrl || logoUrl}
+        initialAvatarUrl={sessionUser?.avatarUrl}
+        onSave={handleSaveBrandMedia}
+      />
     </div>
   );
 }

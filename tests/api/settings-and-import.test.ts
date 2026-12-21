@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { getSecurityContext } from "@/lib/auth";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
 import { POST as postSettings, GET as getSettings } from "@/app/api/settings/route";
+import { PATCH as patchMe, GET as getMe } from "@/app/api/auth/me/route";
+import { GET as getSession } from "@/app/api/auth/session/route";
+import { GET as getData } from "@/app/api/data/route";
+import { POST as postAdmission } from "@/app/api/admissions/route";
+import { PATCH as patchStudent } from "@/app/api/students/[id]/route";
 import { POST as postStudentImport } from "@/app/api/students/import/route";
 import { resetDatabase, getDatabase } from "@/lib/db";
 
@@ -162,5 +167,239 @@ describe("Pilot Readiness: Cookie Auth, Persistent Settings & Bulk CSV Import", 
     const commitBody = (await commitRes.json()) as { importedCount: number };
     expect(commitBody.importedCount).toBe(2);
     expect((await getDatabase()).students.length).toBe(beforeCount + 2);
+  });
+
+  it("normalizes and persists Google Drive banner/logo URLs via /api/settings and avatarUrl via /api/auth/me", async () => {
+    const invalidBannerRes = await postSettings(
+      new Request("http://localhost/api/settings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          bannerUrl: "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp",
+        }),
+      })
+    );
+    expect(invalidBannerRes.status).toBe(400);
+
+    const saveBrandRes = await postSettings(
+      new Request("http://localhost/api/settings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          bannerUrl: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing",
+          logoUrl: "https://drive.google.com/open?id=1ZyXwVuTsRqPoNmLkJi",
+        }),
+      })
+    );
+    expect(saveBrandRes.status).toBe(200);
+    const savedBrand = (await saveBrandRes.json()) as {
+      tenant: { bannerUrl?: string; logoUrl?: string };
+    };
+    expect(savedBrand.tenant.bannerUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr&sz=w1600"
+    );
+    expect(savedBrand.tenant.logoUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1ZyXwVuTsRqPoNmLkJi&sz=w1600"
+    );
+
+    const dataRes = await getData(
+      new Request("http://localhost/api/data", {
+        headers: {
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+      })
+    );
+    expect(dataRes.status).toBe(200);
+    const dataBody = (await dataRes.json()) as {
+      tenantMeta: { bannerUrl?: string; logoUrl?: string };
+    };
+    expect(dataBody.tenantMeta.bannerUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr&sz=w1600"
+    );
+    expect(dataBody.tenantMeta.logoUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1ZyXwVuTsRqPoNmLkJi&sz=w1600"
+    );
+
+    const db = await getDatabase();
+    const owner = (db.users ?? []).find((u) => u.tenantId === "tenant-apex")!;
+    const ownerToken = signSessionToken({
+      userId: owner.id,
+      tenantId: owner.tenantId,
+      role: "LIBRARY_OWNER",
+      userName: owner.fullName,
+      tokenVersion: owner.tokenVersion ?? 0,
+    });
+
+    const badAvatarRes = await patchMe(
+      new Request("http://localhost/api/auth/me", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(ownerToken)}`,
+        },
+        body: JSON.stringify({ avatarUrl: "javascript:alert(1)" }),
+      })
+    );
+    expect(badAvatarRes.status).toBe(400);
+
+    const patchAvatarRes = await patchMe(
+      new Request("http://localhost/api/auth/me", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(ownerToken)}`,
+        },
+        body: JSON.stringify({
+          avatarUrl: "https://drive.google.com/file/d/1QwErTyUiOpAsDfGhJk/view",
+        }),
+      })
+    );
+    expect(patchAvatarRes.status).toBe(200);
+    const patchAvatarBody = (await patchAvatarRes.json()) as {
+      user: { avatarUrl?: string | null };
+    };
+    expect(patchAvatarBody.user.avatarUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1QwErTyUiOpAsDfGhJk&sz=w1600"
+    );
+
+    const meRes = await getMe(
+      new Request("http://localhost/api/auth/me", {
+        headers: {
+          cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(ownerToken)}`,
+        },
+      })
+    );
+    expect(meRes.status).toBe(200);
+    const meBody = (await meRes.json()) as { user: { avatarUrl?: string | null } };
+    expect(meBody.user.avatarUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1QwErTyUiOpAsDfGhJk&sz=w1600"
+    );
+
+    const sessionRes = await getSession(
+      new Request("http://localhost/api/auth/session", {
+        headers: {
+          cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(ownerToken)}`,
+        },
+      })
+    );
+    expect(sessionRes.status).toBe(200);
+    const sessionBody = (await sessionRes.json()) as {
+      user: { avatarUrl?: string | null };
+    };
+    expect(sessionBody.user.avatarUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1QwErTyUiOpAsDfGhJk&sz=w1600"
+    );
+  });
+
+  it("accepts Google Drive links for student avatar and ID proof document across admissions and student profile edits", async () => {
+    const db = await getDatabase();
+    const vacantSeat = db.seats.find(
+      (s) => s.tenantId === "tenant-apex" && s.status === "AVAILABLE"
+    )!;
+    const shift = db.shifts.find((s) => !s.tenantId || s.tenantId === "tenant-apex")!;
+    const plan = db.plans.find((p) => !p.tenantId || p.tenantId === "tenant-apex")!;
+
+    const planFee = plan.basePrice;
+    const planFeePaise = plan.basePricePaise ?? plan.basePrice * 100;
+    const admitRes = await postAdmission(
+      new Request("http://localhost/api/admissions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          fullName: "Neha Kulkarni",
+          phone: "9811223344",
+          email: "neha.drive@example.com",
+          emergencyContact: "9811223355",
+          kycType: "Aadhaar Card",
+          avatarUrl: "https://drive.google.com/file/d/1StUdEnTpHoToIdAbCd/view?usp=sharing",
+          kycDocUrl: "https://drive.google.com/open?id=1StUdEnTdOcIdEfGhIj",
+          privacyNoticeVersion: "2026-04-v1",
+          planId: plan.id,
+          shiftId: shift.id,
+          seatId: vacantSeat.id,
+          startDate: "2026-12-21",
+          fee: planFee,
+          feePaise: planFeePaise,
+          deposit: 0,
+          depositPaise: 0,
+          paidAmount: planFee,
+          paidAmountPaise: planFeePaise,
+          paymentMethod: "UPI",
+        }),
+      })
+    );
+    expect(admitRes.status).toBe(201);
+    const admitBody = (await admitRes.json()) as {
+      student: {
+        id: string;
+        avatarUrl?: string;
+        documents?: Array<{ kind: string; dataUrl: string }>;
+      };
+    };
+    expect(admitBody.student.avatarUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1StUdEnTpHoToIdAbCd&sz=w1600"
+    );
+    expect(admitBody.student.documents?.[0]?.kind).toBe("ID_PROOF");
+    expect(admitBody.student.documents?.[0]?.dataUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1StUdEnTdOcIdEfGhIj&sz=w1600"
+    );
+
+    const badPatchRes = await patchStudent(
+      new Request(`http://localhost/api/students/${admitBody.student.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          kycDocUrl: "https://drive.google.com/drive/folders/1BadFolderUrl",
+        }),
+      }),
+      { params: Promise.resolve({ id: admitBody.student.id }) }
+    );
+    expect(badPatchRes.status).toBe(400);
+
+    const patchRes = await patchStudent(
+      new Request(`http://localhost/api/students/${admitBody.student.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "LIBRARY_OWNER",
+        },
+        body: JSON.stringify({
+          avatarUrl: "https://drive.google.com/file/d/1UpDaTeDpHoToXyZ123/view",
+          kycDocUrl: "https://drive.google.com/file/d/1UpDaTeDdOcXyZ98765/view",
+        }),
+      }),
+      { params: Promise.resolve({ id: admitBody.student.id }) }
+    );
+    expect(patchRes.status).toBe(200);
+    const patchBody = (await patchRes.json()) as {
+      student: {
+        avatarUrl?: string;
+        documents?: Array<{ kind: string; dataUrl: string }>;
+      };
+    };
+    expect(patchBody.student.avatarUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1UpDaTeDpHoToXyZ123&sz=w1600"
+    );
+    expect(patchBody.student.documents?.[0]?.dataUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1UpDaTeDdOcXyZ98765&sz=w1600"
+    );
   });
 });

@@ -7,14 +7,10 @@ import {
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
+import { normalizeImageInputUrl } from "@/lib/domain/public-branch-catalog";
 import type { AuditLog, Student } from "@/types";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_IMAGE_PREFIXES = [
-  "data:image/png;base64,",
-  "data:image/jpeg;base64,",
-  "data:image/webp;base64,",
-];
 
 function maskPhone(phone?: string): string {
   if (!phone) return "";
@@ -187,6 +183,7 @@ export async function PATCH(
       guardianName?: string;
       guardianPhone?: string;
       avatarUrl?: string;
+      kycDocUrl?: string;
       restore?: boolean;
       blockMember?: boolean;
       blockReason?: string;
@@ -199,21 +196,52 @@ export async function PATCH(
       );
     }
 
-    if (body.avatarUrl !== undefined && body.avatarUrl !== "") {
-      const validType = ALLOWED_IMAGE_PREFIXES.some((p) =>
-        body.avatarUrl!.startsWith(p)
-      );
-      if (!validType) {
-        return NextResponse.json(
-          { error: "Avatar must be PNG, JPEG, or WebP." },
-          { status: 400 }
-        );
+    let nextAvatarUrl: string | undefined = undefined;
+    let shouldUpdateAvatar = false;
+    if (body.avatarUrl !== undefined) {
+      shouldUpdateAvatar = true;
+      const trimmedAvatar = String(body.avatarUrl).trim();
+      if (!trimmedAvatar) {
+        nextAvatarUrl = "";
+      } else {
+        const normalizedAvatar = normalizeImageInputUrl(trimmedAvatar, {
+          maxBytes: MAX_AVATAR_BYTES,
+        });
+        if (!normalizedAvatar) {
+          return NextResponse.json(
+            {
+              error:
+                "Avatar must be a Google Drive file link, HTTPS image URL, or PNG/JPEG/WebP under 2 MB.",
+            },
+            { status: 400 }
+          );
+        }
+        nextAvatarUrl = normalizedAvatar;
       }
-      if (Buffer.byteLength(body.avatarUrl, "utf8") > MAX_AVATAR_BYTES) {
-        return NextResponse.json(
-          { error: "Avatar image exceeds 2 MB limit." },
-          { status: 400 }
-        );
+    }
+
+    let nextKycDocUrl: string | undefined = undefined;
+    let shouldUpdateKycDoc = false;
+    if (body.kycDocUrl !== undefined) {
+      shouldUpdateKycDoc = true;
+      const trimmedDoc = String(body.kycDocUrl).trim();
+      if (!trimmedDoc) {
+        nextKycDocUrl = "";
+      } else {
+        const normalizedDoc = normalizeImageInputUrl(trimmedDoc, {
+          allowPdfDataUrl: true,
+          maxBytes: MAX_AVATAR_BYTES,
+        });
+        if (!normalizedDoc) {
+          return NextResponse.json(
+            {
+              error:
+                "Document must be a Google Drive file link, HTTPS link, or PNG/JPEG/WebP/PDF under 2 MB.",
+            },
+            { status: 400 }
+          );
+        }
+        nextKycDocUrl = normalizedDoc;
       }
     }
 
@@ -284,8 +312,31 @@ export async function PATCH(
         body.guardianPhone !== undefined
           ? body.guardianPhone.trim()
           : before.guardianPhone,
-      avatarUrl:
-        body.avatarUrl !== undefined ? body.avatarUrl : before.avatarUrl,
+      avatarUrl: shouldUpdateAvatar
+        ? nextAvatarUrl || undefined
+        : before.avatarUrl,
+      documents: shouldUpdateKycDoc
+        ? nextKycDocUrl
+          ? [
+              {
+                id: `sdoc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                kind: "ID_PROOF" as const,
+                fileName: `${
+                  (body.kycDocType !== undefined
+                    ? body.kycDocType.trim()
+                    : before.kycDocType) || "ID Proof"
+                } (Desk)`,
+                mimeType: nextKycDocUrl.startsWith("data:application/pdf")
+                  ? "application/pdf"
+                  : "image/jpeg",
+                dataUrl: nextKycDocUrl,
+                uploadedAt: new Date().toISOString(),
+                verified: true,
+              },
+              ...(before.documents ?? []).filter((d) => d.kind !== "ID_PROOF"),
+            ].slice(0, 6)
+          : (before.documents ?? []).filter((d) => d.kind !== "ID_PROOF")
+        : before.documents,
       activeMembership: nextMembership,
       status: body.blockMember
         ? "BLOCKED"

@@ -50,6 +50,28 @@ describe("Settings Users, Roles & Security UI", () => {
       ).toBeDefined();
     });
 
+    // Open Banner & Logo Google Drive media drawer from Settings Identity card
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Edit library banner, logo, and profile photo/i,
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Library & Profile Media/i)).toBeDefined();
+    });
+    const bannerInput = screen.getByLabelText(/Library Banner \(Google Drive/i) as HTMLInputElement;
+    fireEvent.click(screen.getAllByRole("button", { name: /Upload via Drive/i })[0]);
+    expect(screen.getByText(/Anyone with the link \(Viewer\)/i)).toBeDefined();
+    fireEvent.change(bannerInput, {
+      target: {
+        value: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing",
+      },
+    });
+    fireEvent.blur(bannerInput);
+    expect(bannerInput.value).toBe(
+      "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr&sz=w1600"
+    );
+
     expect(container.textContent).not.toMatch(/[·→]/);
   });
 });

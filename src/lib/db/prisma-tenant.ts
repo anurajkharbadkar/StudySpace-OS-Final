@@ -5,6 +5,22 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
+export async function withPrismaRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      /ConnectionClosed|ECONNRESET|ETIMEDOUT|terminating connection|Connection terminated|unexpectedly/i.test(
+        msg
+      )
+    ) {
+      return await fn();
+    }
+    throw err;
+  }
+}
+
 export function getPrismaClient(): PrismaClient {
   if (!globalForPrisma.prisma) {
     const rawConnectionString = process.env.DATABASE_URL;

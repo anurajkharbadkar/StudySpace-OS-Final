@@ -21,18 +21,44 @@ export async function GET(request: Request) {
   }
 
   let ownerPinConfigured = false;
+  let avatarUrl: string | null = null;
   const { isPostgresConfigured } = await import("@/lib/db/adapter");
   if (isPostgresConfigured()) {
-    const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
-    const tenant = await getPrismaClient().tenant.findUnique({
-      where: { id: sec.tenantId },
-      select: { ownerPinHash: true },
-    });
+    const { getPrismaClient, withPrismaRetry } = await import(
+      "@/lib/db/prisma-tenant"
+    );
+    const prisma = getPrismaClient();
+    const [tenant, pgUser] = await withPrismaRetry(() =>
+      Promise.all([
+        prisma.tenant.findUnique({
+          where: { id: sec.tenantId },
+          select: { ownerPinHash: true },
+        }),
+        prisma.user.findFirst({
+          where: { id: sec.userId, tenantId: sec.tenantId },
+          select: { dashboardPrefsJson: true },
+        }),
+      ])
+    );
     ownerPinConfigured = Boolean(tenant?.ownerPinHash);
+    if (pgUser?.dashboardPrefsJson) {
+      try {
+        const parsed = JSON.parse(pgUser.dashboardPrefsJson) as Record<string, unknown>;
+        if (typeof parsed?._avatarUrl === "string" && parsed._avatarUrl.trim()) {
+          avatarUrl = parsed._avatarUrl.trim();
+        }
+      } catch {
+        // Ignore malformed dashboardPrefsJson
+      }
+    }
   } else {
     const db = await getDatabase();
     const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
     ownerPinConfigured = Boolean(tenant?.ownerPinHash);
+    const dbUser = (db.users ?? []).find(
+      (u) => u.id === sec.userId && u.tenantId === sec.tenantId
+    );
+    avatarUrl = dbUser?.avatarUrl ?? null;
   }
 
   const permissions = resolveEffectivePermissions(
@@ -51,6 +77,7 @@ export async function GET(request: Request) {
       canonicalRole: sec.canonicalRole,
       defaultBranchId: sec.defaultBranchId ?? null,
       branchAccessMode: sec.branchAccessMode ?? (sec.isOwnerOrAdmin ? "MULTI_BRANCH" : "LOCKED"),
+      avatarUrl,
       permissionOverrides: sec.permissionOverrides ?? {},
       effectivePermissions: permissions,
       authenticatedByCookie: Boolean(sec.authenticatedByCookie),

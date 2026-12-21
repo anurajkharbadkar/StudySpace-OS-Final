@@ -171,7 +171,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               ? "px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
               : hideBottomChrome
               ? "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-8"
-              : "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(88px+env(safe-area-inset-bottom))] lg:pb-8"
+              : "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-8"
           }`}
         >
           {!authReady ? (

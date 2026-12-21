@@ -44,7 +44,7 @@ export function FilterChips<T extends string | number = string>({
           ? "flex flex-wrap items-center gap-2"
           : `scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-nowrap items-center gap-2 py-0.5 ${
               fadeEdge
-                ? "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:[mask-image:none]"
+                ? "pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none]"
                 : ""
             }`
       } ${className}`}
@@ -60,7 +60,7 @@ export function FilterChips<T extends string | number = string>({
             size="sm"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`relative shrink-0 !min-h-8 lg:!min-h-7 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold inline-flex items-center gap-1.5 whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden ${
+            className={`relative shrink-0 !min-h-10 lg:!min-h-7 !px-3.5 lg:!px-3 !py-1.5 lg:!py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold inline-flex items-center gap-1.5 whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1 after:inset-x-0 lg:after:hidden ${
               active
                 ? "!bg-accent-soft !text-accent !border-accent"
                 : isAlertChip

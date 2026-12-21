@@ -62,9 +62,14 @@ export function buttonClasses({
   const positionClass = /\b(?:absolute|fixed|sticky|static|relative)\b/.test(className)
     ? ""
     : "relative";
+  const displayClass = /(?:^|\s)(?:hidden|block|flex|inline-flex|grid|inline-block)(?:\s|$)/.test(
+    className
+  )
+    ? ""
+    : "inline-flex";
 
   return [
-    `${positionClass} inline-flex items-center justify-center gap-2 text-center leading-tight transition-[background-color,color,border-color,transform,filter,opacity] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page`,
+    `${positionClass} ${displayClass} items-center justify-center gap-2 text-center leading-tight transition-[background-color,color,border-color,transform,filter,opacity] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page`,
     effectiveVariant,
     effectiveSize,
     disabledClasses,

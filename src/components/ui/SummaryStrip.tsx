@@ -78,44 +78,42 @@ export function SummaryStrip({
   const visibleDesktop = desktopItems.slice(0, 4);
 
   const phoneContent = (
-    <div className="flex items-center justify-between gap-3 w-full">
-      <div className="min-w-0">
-        <div className="flex items-baseline gap-2 min-w-0">
-          <span className="text-2xl leading-7 font-semibold tabular-nums tracking-tight text-fg truncate">
-            {mainValue}
-          </span>
-          <span className="text-caption text-fg-3 truncate">{mainLabel}</span>
-        </div>
+    <div className="flex items-start justify-between gap-3 w-full">
+      <div className="min-w-0 flex-1">
+        <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 truncate">
+          {mainLabel}
+        </p>
+        <p className="mt-0.5 font-display text-figure-lg font-bold tabular-nums tracking-tight text-ink truncate">
+          {mainValue}
+        </p>
         {visibleSecondary.length > 0 && (
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-secondary tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-secondary tabular-nums">
             {visibleSecondary.map((item, idx) => (
-              <React.Fragment key={`${item.label}-${idx}`}>
-                {idx > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
-                  />
+              <span
+                key={`${item.label}-${idx}`}
+                className={`whitespace-nowrap ${SECONDARY_TONE_CLASSES[item.tone ?? "default"]}`}
+              >
+                {item.value !== undefined && item.value !== null ? (
+                  <>
+                    <span className="font-semibold">{item.value}</span>{" "}
+                    <span>{item.label}</span>
+                  </>
+                ) : (
+                  item.label
                 )}
-                <span className={SECONDARY_TONE_CLASSES[item.tone ?? "default"]}>
-                  {item.value !== undefined && item.value !== null ? (
-                    <>
-                      <span className="font-medium">{item.value}</span>{" "}
-                      <span>{item.label}</span>
-                    </>
-                  ) : (
-                    item.label
-                  )}
-                </span>
-              </React.Fragment>
+              </span>
             ))}
           </div>
         )}
       </div>
       {canOpenBreakdown && (
-        <ChevronRight
-          aria-hidden="true"
-          className="w-4 h-4 text-fg-3 shrink-0"
-        />
+        <span className="mt-0.5 inline-flex items-center gap-0.5 text-caption font-semibold text-accent shrink-0">
+          <span>Details</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="w-3.5 h-3.5 shrink-0"
+          />
+        </span>
       )}
     </div>
   );
@@ -123,7 +121,7 @@ export function SummaryStrip({
   return (
     <section
       aria-label={mainLabel}
-      className={`border-b border-line pb-3 lg:pb-3.5 ${className}`}
+      className={`border-b border-line pb-3.5 lg:pb-4 ${className}`}
     >
       {/* Phone Compact Strip (< lg) */}
       <div className="lg:hidden">

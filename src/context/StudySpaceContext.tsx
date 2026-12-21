@@ -197,6 +197,8 @@ export interface StudySpaceContextType {
     name: string;
     code: string;
     receiptPrefix: string;
+    bannerUrl?: string;
+    logoUrl?: string;
     trialEndsAt?: string;
   } | null;
   branches: Branch[];
@@ -214,6 +216,7 @@ export interface StudySpaceContextType {
     canonicalRole: CanonicalUserRole;
     defaultBranchId: string | null;
     branchAccessMode: BranchAccessMode;
+    avatarUrl?: string | null;
     permissionOverrides: Record<string, boolean>;
     effectivePermissions: PermissionAction[];
     authenticatedByCookie: boolean;

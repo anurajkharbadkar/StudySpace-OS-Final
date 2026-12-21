@@ -342,13 +342,7 @@ export default function DashboardPage() {
   const quickActions = dashboard?.quickActions ?? [];
   useRegisterMobileActions(
     {
-      fab:
-        quickActions.length > 0
-          ? {
-              label: "Quick actions",
-              onClick: () => setShowQuickActions(true),
-            }
-          : { hidden: true, label: "Quick actions" },
+      fab: { hidden: true, label: "Quick actions" },
     },
     [quickActions.length]
   );
@@ -616,15 +610,16 @@ export default function DashboardPage() {
           )}
 
           {quickActions.length > 0 && (
-            <div className="hidden lg:block">
-              <Button
-                variant="secondary"
-                onClick={() => setShowQuickActions(true)}
-              >
-                <Plus className="w-4 h-4 text-accent" strokeWidth={1.75} />
-                <span>Quick action</span>
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowQuickActions(true)}
+              className="whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4 text-accent" strokeWidth={1.75} />
+              <span className="sm:hidden">Action</span>
+              <span className="hidden sm:inline">Quick action</span>
+            </Button>
           )}
         </div>
       </header>

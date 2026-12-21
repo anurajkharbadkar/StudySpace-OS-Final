@@ -142,7 +142,7 @@ export function PublicBranchHeader({
                   size="sm"
                   aria-pressed={active}
                   onClick={() => onLocaleChange(opt.code)}
-                  className={`!min-h-8 !px-2.5 !py-1 !rounded-tag !border-transparent !text-caption !font-semibold ${
+                  className={`!min-h-10 sm:!min-h-8 !px-2.5 !py-1 !rounded-tag !border-transparent !text-caption !font-semibold ${
                     active
                       ? "!bg-surface !text-ink hover:!bg-surface"
                       : "!bg-transparent !text-white/80 hover:!text-white hover:!bg-white/10"
@@ -383,7 +383,7 @@ export function PublicBranchHeader({
                 <Link
                   key={sib.id}
                   href={`/b/${encodeURIComponent(sib.slug)}`}
-                  className={`min-h-9 px-3 py-1 rounded-control border text-caption font-medium inline-flex items-center gap-2 transition-colors ${
+                  className={`min-h-10 sm:min-h-9 px-3 py-1.5 rounded-control border text-caption font-medium inline-flex items-center gap-2 transition-colors ${
                     isCurrent
                       ? "bg-accent-soft border-accent/30 text-accent font-semibold"
                       : "bg-sunken border-line text-fg-2 hover:text-fg"

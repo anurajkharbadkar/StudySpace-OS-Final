@@ -850,6 +850,7 @@ export default function StudentDetailPage() {
                 <img
                   src={student.avatarUrl}
                   alt={student.fullName}
+                  referrerPolicy="no-referrer"
                   className="w-14 h-14 rounded-full object-cover border border-line shrink-0"
                 />
               ) : (
@@ -1048,6 +1049,26 @@ export default function StudentDetailPage() {
                 />
                 <KvRow label="Address" value={student.address || "—"} />
                 <KvRow label="ID proof" value={student.kycDocType || "—"} />
+                {Array.isArray(student.documents) && student.documents.length > 0 && (
+                  <KvRow
+                    label="Attached documents"
+                    value={
+                      <div className="flex flex-wrap gap-2 justify-end">
+                        {student.documents.map((doc) => (
+                          <a
+                            key={doc.id}
+                            href={doc.dataUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-accent font-medium hover:underline"
+                          >
+                            <span>{doc.fileName}</span>
+                          </a>
+                        ))}
+                      </div>
+                    }
+                  />
+                )}
 
                 {!detail.isUnmasked && (
                   <div className="pt-2 text-right">

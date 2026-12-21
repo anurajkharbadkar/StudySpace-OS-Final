@@ -17,6 +17,7 @@ import {
 } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
+import { normalizeImageInputUrl } from "@/lib/domain/public-branch-catalog";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import {
   validateMinorGuardianConsent,
@@ -95,6 +96,7 @@ export async function POST(request: Request) {
         email,
         kycType = "Aadhaar Card",
         kycDocNumber,
+        kycDocUrl,
         emergencyContact,
         notes,
         planId,
@@ -417,14 +419,24 @@ export async function POST(request: Request) {
       };
 
       const validatedAvatarUrl =
-        typeof avatarUrl === "string" &&
-        avatarUrl.trim() &&
-        ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"].some(
-          (prefix) => avatarUrl.startsWith(prefix)
-        ) &&
-        Buffer.byteLength(avatarUrl, "utf8") <= 2 * 1024 * 1024
-          ? avatarUrl
+        typeof avatarUrl === "string" && avatarUrl.trim()
+          ? normalizeImageInputUrl(avatarUrl) || undefined
           : undefined;
+
+      const validatedKycDocUrl =
+        typeof kycDocUrl === "string" && kycDocUrl.trim()
+          ? normalizeImageInputUrl(kycDocUrl, { allowPdfDataUrl: true }) || undefined
+          : undefined;
+      if (typeof kycDocUrl === "string" && kycDocUrl.trim() && !validatedKycDocUrl) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "Invalid ID proof document link. Paste a Google Drive file share link or direct HTTPS image link.",
+          },
+          { status: 400 }
+        );
+      }
 
       const docSuffix =
         typeof kycDocNumber === "string" && kycDocNumber.trim()
@@ -432,6 +444,22 @@ export async function POST(request: Request) {
           : "";
       const baseNotes = typeof notes === "string" ? notes.trim() : "";
       const combinedNotes = [baseNotes, docSuffix].filter(Boolean).join(" | ") || undefined;
+
+      const initialDocs = validatedKycDocUrl
+        ? [
+            {
+              id: `sdoc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              kind: "ID_PROOF" as const,
+              fileName: `${typeof kycType === "string" ? kycType : "ID Proof"} (Desk)`,
+              mimeType: validatedKycDocUrl.startsWith("data:application/pdf")
+                ? "application/pdf"
+                : "image/jpeg",
+              dataUrl: validatedKycDocUrl,
+              uploadedAt: new Date().toISOString(),
+              verified: true,
+            },
+          ]
+        : undefined;
 
       const student: Student = {
         id: studentId,
@@ -448,6 +476,7 @@ export async function POST(request: Request) {
         pastMemberships: [],
         kycDocType: typeof kycType === "string" ? kycType : "Aadhaar Card",
         ...(validatedAvatarUrl ? { avatarUrl: validatedAvatarUrl } : {}),
+        ...(initialDocs ? { documents: initialDocs } : {}),
         emergencyContact:
           typeof emergencyContact === "string" ? emergencyContact : undefined,
         dateOfBirth: typeof dateOfBirth === "string" ? dateOfBirth : undefined,

@@ -98,7 +98,7 @@ export function RecordRow({
       aria-label={onPress ? pressAriaLabel || title : undefined}
       onClick={onPress}
       onKeyDown={handleKeyDown}
-      className={`relative grid items-center gap-3 min-h-15 px-4 py-3 bg-surface transition-colors duration-[120ms] ease-out ${
+      className={`relative grid items-center gap-3 min-h-[64px] px-4 py-3.5 bg-surface transition-colors duration-[120ms] ease-out ${
         hasAvatar
           ? "grid-cols-[40px_minmax(0,1fr)_auto]"
           : "grid-cols-[minmax(0,1fr)_auto]"
@@ -126,9 +126,9 @@ export function RecordRow({
         </div>
       )}
 
-      <div className="min-w-0 flex flex-col gap-0.5">
+      <div className="min-w-0 flex flex-col gap-1">
         <p
-          className={`font-semibold text-row text-ink ${
+          className={`font-semibold text-row leading-snug text-ink ${
             twoLineTitle ? "line-clamp-2" : "truncate"
           }`}
         >
@@ -136,7 +136,7 @@ export function RecordRow({
         </p>
 
         {(status || cleanContext.length > 0) && (
-          <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-ink-2 min-w-0 overflow-hidden">
+          <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-ink-3 min-w-0 overflow-hidden">
             {status && (
               <span
                 className={`inline-flex items-center text-caption font-semibold whitespace-nowrap shrink-0 ${
@@ -175,7 +175,7 @@ export function RecordRow({
       <div className="flex flex-col items-end justify-center gap-1 shrink-0">
         {(keyMetric !== "" && keyMetric !== null && keyMetric !== undefined) && (
           <div
-            className={`font-semibold text-row tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
+            className={`font-display font-bold text-base tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
           >
             {keyPrefix && (
               <span className="font-normal text-caption text-ink-3 mr-1">
@@ -203,8 +203,8 @@ export function RecordRow({
             }}
             className={
               primaryAction.tone === "outline"
-                ? "!min-h-8 !px-2.5 !py-1 !text-secondary"
-                : ""
+                ? `relative !min-h-9 lg:!min-h-8 !px-3 !py-1 !text-secondary !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
+                : `relative !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
             }
           >
             {primaryAction.label}

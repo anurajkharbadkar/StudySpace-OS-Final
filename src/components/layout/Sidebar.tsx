@@ -62,6 +62,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
   const [leadsDueCount, setLeadsDueCount] = useState(0);
+  const [avatarLoadErrorUrl, setAvatarLoadErrorUrl] = useState<string | null>(null);
+  const [logoLoadErrorUrl, setLogoLoadErrorUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!canViewLeads) return;
@@ -178,19 +180,32 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2">
-              <div className="truncate">
-                <p className="text-caption font-semibold text-white truncate">
-                  {tenantName}
-                </p>
-                <p className="text-caption text-lamp mt-0.5 truncate">
-                  {isPlatformAdmin
-                    ? "SaaS Operations Console"
-                    : activeBranchObj
-                    ? `${activeBranchObj.name} (${activeBranchObj.code})`
-                    : activeBranches.length > 1
-                    ? `All Branches (${activeBranches.length})`
-                    : "Main Branch"}
-                </p>
+              <div className="flex items-center gap-2.5 min-w-0">
+                {!isPlatformAdmin &&
+                  tenantMeta?.logoUrl &&
+                  logoLoadErrorUrl !== tenantMeta.logoUrl && (
+                    <img
+                      src={tenantMeta.logoUrl}
+                      alt={`${tenantName} logo`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setLogoLoadErrorUrl(tenantMeta.logoUrl || null)}
+                      className="w-8 h-8 rounded-control object-cover border border-white/15 shrink-0"
+                    />
+                  )}
+                <div className="truncate">
+                  <p className="text-caption font-semibold text-white truncate">
+                    {tenantName}
+                  </p>
+                  <p className="text-caption text-lamp mt-0.5 truncate">
+                    {isPlatformAdmin
+                      ? "SaaS Operations Console"
+                      : activeBranchObj
+                      ? `${activeBranchObj.name} (${activeBranchObj.code})`
+                      : activeBranches.length > 1
+                      ? `All Branches (${activeBranches.length})`
+                      : "Main Branch"}
+                  </p>
+                </div>
               </div>
               {!isPlatformAdmin && (
                 <span className="text-caption text-white/85 tabular-nums bg-white/10 px-2 py-0.5 rounded-tag shrink-0">
@@ -334,16 +349,26 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             title={sessionUser?.fullName || "Settings"}
             className="flex lg:justify-center xl:justify-start items-center gap-3 min-w-0 flex-1 rounded-control p-1.5 hover:bg-white/10 transition-colors"
           >
-            <div className="w-8 h-8 rounded-full bg-white/12 flex items-center justify-center font-semibold text-caption text-white shrink-0">
-              {!authReady || (isHydrating && !sessionUser)
-                ? "--"
-                : (sessionUser?.fullName || "Desk")
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((p) => p[0] ?? "")
-                    .join("")
-                    .toUpperCase() || "D"}
+            <div className="w-8 h-8 rounded-full bg-white/12 flex items-center justify-center font-semibold text-caption text-white overflow-hidden shrink-0">
+              {!authReady || (isHydrating && !sessionUser) ? (
+                "--"
+              ) : sessionUser?.avatarUrl && avatarLoadErrorUrl !== sessionUser.avatarUrl ? (
+                <img
+                  src={sessionUser.avatarUrl}
+                  alt={sessionUser.fullName || "Profile photo"}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarLoadErrorUrl(sessionUser.avatarUrl || null)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                (sessionUser?.fullName || "Desk")
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0] ?? "")
+                  .join("")
+                  .toUpperCase() || "D"
+              )}
             </div>
             <div className="min-w-0 block lg:hidden xl:block">
               {!authReady || (isHydrating && !sessionUser) ? (

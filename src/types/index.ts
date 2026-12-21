@@ -145,6 +145,8 @@ export interface Tenant {
   subscriptionPlan: 'BASIC' | 'PRO' | 'ENTERPRISE';
   timezone: string;
   receiptPrefix: string;
+  bannerUrl?: string;
+  logoUrl?: string;
   ownerPinHash?: string;
   renewalStartPolicy?: 'TODAY' | 'OLD_END_DATE';
   pauseSeatPolicy?: 'HOLD_SEAT' | 'RELEASE_SEAT';
@@ -242,6 +244,7 @@ export interface User {
   branchAccessMode?: BranchAccessMode;
   permissionOverrides?: Record<string, boolean>;
   dashboardPrefs?: UserDashboardPrefs;
+  avatarUrl?: string;
   passwordHash?: string;
   tokenVersion?: number;
   status: 'ACTIVE' | 'INACTIVE';
@@ -543,6 +546,7 @@ export interface AdmissionFormData {
   email: string;
   kycType: string;
   kycDocNumber?: string;
+  kycDocUrl?: string;
   emergencyContact: string;
   dateOfBirth?: string;
   gender?: string;

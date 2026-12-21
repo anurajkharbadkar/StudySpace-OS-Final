@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/Button";
+import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { paiseToRupees, formatPaise } from "@/lib/money";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import type {
@@ -419,8 +420,10 @@ export function EditStudentModal({
     gender?: string;
     notes: string;
     avatarUrl?: string;
+    kycDocUrl?: string;
   }) => Promise<void>;
 }) {
+  const existingIdDoc = (student.documents ?? []).find((d) => d.kind === "ID_PROOF");
   const [fullName, setFullName] = useState(student.fullName);
   const [phone, setPhone] = useState(student.phone);
   const [email, setEmail] = useState(student.email || "");
@@ -436,27 +439,8 @@ export function EditStudentModal({
   const [gender, setGender] = useState(student.gender || "");
   const [notes, setNotes] = useState(student.notes || "");
   const [avatarUrl, setAvatarUrl] = useState(student.avatarUrl || "");
-  const [uploadErr, setUploadErr] = useState<string | null>(null);
+  const [kycDocUrl, setKycDocUrl] = useState(existingIdDoc?.dataUrl || "");
   const [busy, setBusy] = useState(false);
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setUploadErr(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setUploadErr("Only PNG, JPEG, or WebP images are allowed.");
-      return;
-    }
-    if (file.size > 1.5 * 1024 * 1024) {
-      setUploadErr("Photo must be under 1.5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setAvatarUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
 
   return (
     <Drawer
@@ -482,6 +466,7 @@ export function EditStudentModal({
               gender,
               notes,
               ...(avatarUrl !== (student.avatarUrl || "") ? { avatarUrl } : {}),
+              ...(kycDocUrl !== (existingIdDoc?.dataUrl || "") ? { kycDocUrl } : {}),
             });
             onClose();
           } finally {
@@ -490,18 +475,23 @@ export function EditStudentModal({
         }}
         className="space-y-3 text-xs"
       >
-        <div>
-          <label className="block font-medium text-fg mb-1.5">
-            Photo (PNG/JPEG/WebP, max 1.5 MB)
-          </label>
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={handlePhotoChange}
-            className="block w-full text-caption text-fg-2 file:mr-3 file:py-2 file:px-3 file:rounded-control file:border-0 file:bg-sunken file:text-fg file:font-semibold"
-          />
-          {uploadErr && <p className="text-bad mt-1 text-caption">{uploadErr}</p>}
-        </div>
+        <DriveMediaInput
+          id="edit-student-avatar"
+          label="Student Photo (Google Drive link or image)"
+          value={avatarUrl}
+          onChange={setAvatarUrl}
+          acceptLocalFile
+          previewShape="circle"
+        />
+        <DriveMediaInput
+          id="edit-student-kyc-doc"
+          label="ID Proof Document (Google Drive link, image, or PDF)"
+          value={kycDocUrl}
+          onChange={setKycDocUrl}
+          acceptLocalFile
+          allowPdfLocalFile
+          previewShape="square"
+        />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block font-medium text-fg mb-1.5">

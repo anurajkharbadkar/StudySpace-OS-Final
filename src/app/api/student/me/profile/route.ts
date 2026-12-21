@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { validateStudentSessionInDb } from "@/lib/student-auth";
+import { normalizeImageInputUrl } from "@/lib/domain/public-branch-catalog";
 import type { StudentDocument } from "@/types";
 
 const MAX_DOC_BYTES = 2 * 1024 * 1024; // 2 MB limit (Section 5.4)
@@ -59,15 +60,42 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, error: "Enter a valid email address." }, { status: 400 });
     }
 
-    if (body.avatarUrl && Buffer.byteLength(body.avatarUrl, "utf8") > MAX_DOC_BYTES) {
-      return NextResponse.json({ success: false, error: "Photo exceeds 2 MB limit." }, { status: 400 });
+    let validatedAvatarUrl = before.avatarUrl;
+    if (body.avatarUrl !== undefined) {
+      const trimmedAvatar = String(body.avatarUrl).trim();
+      if (!trimmedAvatar) {
+        validatedAvatarUrl = undefined;
+      } else {
+        const normalizedAvatar = normalizeImageInputUrl(trimmedAvatar, {
+          maxBytes: MAX_DOC_BYTES,
+        });
+        if (!normalizedAvatar) {
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                "Invalid profile photo. Paste a Google Drive file share link, direct HTTPS link, or PNG/JPEG/WebP under 2 MB.",
+            },
+            { status: 400 }
+          );
+        }
+        validatedAvatarUrl = normalizedAvatar;
+      }
     }
 
     let nextDocs = before.documents || [];
     if (body.uploadDocument?.dataUrl) {
-      if (Buffer.byteLength(body.uploadDocument.dataUrl, "utf8") > MAX_DOC_BYTES) {
+      const normalizedDocUrl = normalizeImageInputUrl(body.uploadDocument.dataUrl, {
+        allowPdfDataUrl: true,
+        maxBytes: MAX_DOC_BYTES,
+      });
+      if (!normalizedDocUrl) {
         return NextResponse.json(
-          { success: false, error: "Uploaded file must be under 2 MB." },
+          {
+            success: false,
+            error:
+              "Invalid document. Paste a Google Drive file share link, direct HTTPS link, or PNG/JPEG/WebP/PDF under 2 MB.",
+          },
           { status: 400 }
         );
       }
@@ -76,7 +104,7 @@ export async function PATCH(request: Request) {
         kind: body.uploadDocument.kind === "PHOTO" ? "PHOTO" : "ID_PROOF",
         fileName: (body.uploadDocument.fileName || "document").slice(0, 80),
         mimeType: (body.uploadDocument.mimeType || "image/jpeg").slice(0, 60),
-        dataUrl: body.uploadDocument.dataUrl,
+        dataUrl: normalizedDocUrl,
         uploadedAt: new Date().toISOString(),
         verified: false,
       };
@@ -92,7 +120,7 @@ export async function PATCH(request: Request) {
       ...before,
       email: body.email !== undefined ? body.email.trim().toLowerCase() : before.email,
       examTarget: body.examTarget !== undefined ? body.examTarget.trim().slice(0, 60) : before.examTarget,
-      avatarUrl: body.avatarUrl !== undefined ? body.avatarUrl : before.avatarUrl,
+      avatarUrl: validatedAvatarUrl,
       guardianName:
         body.guardianName !== undefined ? body.guardianName.trim().slice(0, 60) : before.guardianName,
       preferredLocale: nextLocale,

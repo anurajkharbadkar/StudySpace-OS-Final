@@ -8,7 +8,7 @@ import {
   Search,
   MapPin,
   Lock,
-  MoreHorizontal,
+  MoreVertical,
   HelpCircle,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -148,14 +148,14 @@ export default function TopNavbar({
           variant="ghost"
           size="icon"
           onClick={onMenuClick}
-          className="lg:hidden -ml-2"
+          className="lg:hidden relative !w-9 !h-9 !p-0 -ml-1.5 !border-0 !bg-transparent !text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1"
           aria-label="Toggle navigation menu"
         >
           <Menu className="w-5 h-5" strokeWidth={1.75} />
         </Button>
 
         {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
-        <h1 className="lg:hidden max-w-[220px] truncate font-display text-page-title font-bold tracking-tight text-ink">
+        <h1 className="lg:hidden min-w-0 flex-1 truncate font-display text-page-title font-bold tracking-tight text-ink">
           {isLibraryLoading &&
           (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) ? (
             <span
@@ -217,7 +217,7 @@ export default function TopNavbar({
       </div>
 
       {/* Right: Spotlight Command Palette Trigger + Help + Mobile Overflow Menu */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-0.5 lg:gap-1.5 shrink-0">
         {authReady && onOpenCommandPalette && (
           <>
             <OfflineSyncChip />
@@ -226,7 +226,7 @@ export default function TopNavbar({
               variant="secondary"
               size="sm"
               onClick={onOpenCommandPalette}
-              className="hidden md:inline-flex !min-h-10 !px-3.5 !border !border-line-strong !bg-surface hover:!bg-sunken !text-ink-2 hover:!text-ink !text-caption !font-medium group whitespace-nowrap shrink-0"
+              className="hidden lg:inline-flex !min-h-10 !px-3.5 !border !border-line-strong !bg-surface hover:!bg-sunken !text-ink-2 hover:!text-ink !text-caption !font-medium group whitespace-nowrap shrink-0"
             >
               <span>Quick Jump or Action...</span>
               <kbd className="px-1.5 py-0.5 rounded-tag bg-sunken border border-line font-mono text-overline text-ink-3 group-hover:text-ink">
@@ -241,9 +241,9 @@ export default function TopNavbar({
                 size="icon"
                 onClick={onOpenCommandPalette}
                 aria-label="Open quick search"
-                className="md:hidden !border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink"
+                className="lg:hidden relative !w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1"
               >
-                <Search className="w-4 h-4" strokeWidth={1.75} />
+                <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
               </Button>
             )}
           </>
@@ -257,9 +257,9 @@ export default function TopNavbar({
             onClick={onOpenHelp}
             aria-label="Open help & guides"
             title="Help & Guides"
-            className="!border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink"
+            className="relative !w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1 lg:after:hidden"
           >
-            <HelpCircle className="w-4 h-4" strokeWidth={1.75} />
+            <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </Button>
         )}
 
@@ -272,9 +272,9 @@ export default function TopNavbar({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="More actions"
               aria-expanded={menuOpen}
-              className="!border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink"
+              className="relative !w-9 !h-9 !p-0 -mr-1 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1"
             >
-              <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
+              <MoreVertical className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </Button>
 
             {menuOpen && (

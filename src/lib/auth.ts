@@ -334,20 +334,24 @@ export async function verifyActiveSession(
   const { isPostgresConfigured } = await import("@/lib/db/adapter");
   if (isPostgresConfigured()) {
     try {
-      const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
+      const { getPrismaClient, withPrismaRetry } = await import(
+        "@/lib/db/prisma-tenant"
+      );
       const prisma = getPrismaClient();
-      const user = await prisma.user.findFirst({
-        where: { id: context.userId, tenantId: context.tenantId },
-        select: {
-          id: true,
-          isActive: true,
-          tokenVersion: true,
-          role: true,
-          defaultBranchId: true,
-          branchAccessMode: true,
-          permissionOverridesJson: true,
-        },
-      });
+      const user = await withPrismaRetry(() =>
+        prisma.user.findFirst({
+          where: { id: context.userId, tenantId: context.tenantId },
+          select: {
+            id: true,
+            isActive: true,
+            tokenVersion: true,
+            role: true,
+            defaultBranchId: true,
+            branchAccessMode: true,
+            permissionOverridesJson: true,
+          },
+        })
+      );
       if (!user || !user.isActive) {
         return { active: false, error: "Account access has been revoked." };
       }
@@ -423,11 +427,15 @@ export async function verifyOwnerOverrideGrant(
 
   if (isPgDirect) {
     try {
-      const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
-      const tenantRow = await getPrismaClient().tenant.findUnique({
-        where: { id: context.tenantId },
-        select: { ownerPinHash: true },
-      });
+      const { getPrismaClient, withPrismaRetry } = await import(
+        "@/lib/db/prisma-tenant"
+      );
+      const tenantRow = await withPrismaRetry(() =>
+        getPrismaClient().tenant.findUnique({
+          where: { id: context.tenantId },
+          select: { ownerPinHash: true },
+        })
+      );
       ownerPinHash = tenantRow?.ownerPinHash;
     } catch {
       const { getDatabase } = await import("@/lib/db");

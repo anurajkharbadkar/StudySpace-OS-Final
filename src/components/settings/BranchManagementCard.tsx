@@ -27,6 +27,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Section } from "@/components/ui/Section";
+import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
 import {
   ACOUSTIC_MODE_OPTIONS,
@@ -1107,7 +1108,7 @@ export function BranchManagementCard() {
                             <p className="text-caption font-semibold text-fg">
                               {meta?.label || badgeId} — Optional note &amp; proof image link
                             </p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="space-y-2">
                               <input
                                 type="text"
                                 value={proof.note}
@@ -1123,20 +1124,20 @@ export function BranchManagementCard() {
                                 placeholder="Short note (e.g. Corridors only, lit till 11 PM)"
                                 className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm"
                               />
-                              <input
-                                type="url"
+                              <DriveMediaInput
+                                compact
                                 value={proof.photoUrl}
-                                onChange={(e) =>
+                                onChange={(next) =>
                                   setForm((p) => ({
                                     ...p,
                                     safetyProofInputs: {
                                       ...p.safetyProofInputs,
-                                      [badgeId]: { ...proof, photoUrl: e.target.value },
+                                      [badgeId]: { ...proof, photoUrl: next },
                                     },
                                   }))
                                 }
                                 placeholder="Google Drive / photo URL (sets Photo shown)"
-                                className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm"
+                                previewShape="square"
                               />
                             </div>
                           </div>
@@ -1321,6 +1322,7 @@ export function BranchManagementCard() {
                                 <img
                                   src={previewUrl}
                                   alt={photo.caption || `Preview ${idx + 1}`}
+                                  referrerPolicy="no-referrer"
                                   onError={() =>
                                     setFailedPreviewUrls((prev) => ({
                                       ...prev,
@@ -1335,31 +1337,18 @@ export function BranchManagementCard() {
                             </div>
 
                             <div className="flex-1 min-w-0 space-y-2">
-                              <input
-                                type="url"
+                              <DriveMediaInput
+                                compact
                                 value={photo.url}
-                                onChange={(e) => {
-                                  const val = e.target.value;
+                                onChange={(next) =>
                                   setForm((p) => ({
                                     ...p,
                                     photos: p.photos.map((item, i) =>
-                                      i === idx ? { ...item, url: val } : item
+                                      i === idx ? { ...item, url: next } : item
                                     ),
-                                  }));
-                                }}
-                                onBlur={(e) => {
-                                  const normalized = normalizePublicImageUrl(e.target.value);
-                                  if (normalized && normalized !== e.target.value.trim()) {
-                                    setForm((p) => ({
-                                      ...p,
-                                      photos: p.photos.map((item, i) =>
-                                        i === idx ? { ...item, url: normalized } : item
-                                      ),
-                                    }));
-                                  }
-                                }}
+                                  }))
+                                }
                                 placeholder="https://drive.google.com/file/d/.../view or direct image link"
-                                className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface font-mono text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
                               />
                               <input
                                 type="text"

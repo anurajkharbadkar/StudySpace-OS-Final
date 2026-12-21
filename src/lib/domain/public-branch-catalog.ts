@@ -112,6 +112,9 @@ export function normalizePublicImageUrl(raw?: string): string {
       if (fileId) {
         return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
       }
+      if (/\/folders\//i.test(parsed.pathname)) {
+        return "";
+      }
     }
     if (host === "www.dropbox.com" || host === "dropbox.com") {
       parsed.searchParams.set("raw", "1");
@@ -122,6 +125,61 @@ export function normalizePublicImageUrl(raw?: string): string {
   } catch {
     return "";
   }
+}
+
+const ALLOWED_DATA_IMAGE_PREFIXES = [
+  "data:image/png;base64,",
+  "data:image/jpeg;base64,",
+  "data:image/webp;base64,",
+];
+
+const ALLOWED_DATA_DOC_PREFIXES = [
+  ...ALLOWED_DATA_IMAGE_PREFIXES,
+  "data:application/pdf;base64,",
+];
+
+/**
+ * Extracts a Google Drive file ID from either a share URL (`/file/d/<id>/view`, `?id=<id>`)
+ * or a normalized `https://drive.google.com/thumbnail?id=<id>` URL.
+ */
+export function extractGoogleDriveFileId(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "drive.google.com" && host !== "docs.google.com") return null;
+    const pathMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]{10,80})/);
+    const queryId = parsed.searchParams.get("id");
+    const fileId =
+      pathMatch?.[1] ||
+      (queryId && /^[a-zA-Z0-9_-]{10,80}$/.test(queryId) ? queryId : "");
+    return fileId || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validates and normalizes either an uploaded base64 data URL (images or optional PDF)
+ * OR a public HTTPS / Google Drive / Dropbox link. Returns `""` if invalid/unsafe.
+ */
+export function normalizeImageInputUrl(
+  raw?: string,
+  options?: { allowPdfDataUrl?: boolean; maxBytes?: number }
+): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const maxBytes = options?.maxBytes ?? 2 * 1024 * 1024;
+  const allowedPrefixes = options?.allowPdfDataUrl
+    ? ALLOWED_DATA_DOC_PREFIXES
+    : ALLOWED_DATA_IMAGE_PREFIXES;
+  if (allowedPrefixes.some((p) => trimmed.startsWith(p))) {
+    return Buffer.byteLength(trimmed, "utf8") <= maxBytes ? trimmed : "";
+  }
+  return normalizePublicImageUrl(trimmed);
 }
 
 export const RESERVED_PUBLIC_SLUGS = new Set([

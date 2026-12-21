@@ -24,6 +24,8 @@ import {
   type AppNavGroup,
 } from "@/lib/domain/app-nav";
 import { sortShiftsChronologically } from "@/lib/domain/overstay";
+import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 
 export default function MoreNavigationPage() {
   const {
@@ -133,30 +135,60 @@ export default function MoreNavigationPage() {
       <Section variant="card" className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-sunken border border-line flex items-center justify-center font-semibold text-secondary text-fg-2 shrink-0">
-              {isHydrating && !sessionUser ? "--" : initials}
-            </div>
-            <div className="min-w-0">
-              <p className="text-secondary font-semibold text-fg truncate">
-                {sessionUser?.fullName || "StudySpace Desk"}
-              </p>
-              <p className="text-caption text-fg-3 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>{currentRole}</span>
-              </p>
-            </div>
+            {(() => {
+              const avatarUrl = normalizePublicImageUrl(
+                sessionUser?.avatarUrl || ""
+              );
+              const roleLabel =
+                (sessionUser?.canonicalRole &&
+                  CANONICAL_ROLE_META[sessionUser.canonicalRole]?.label) ||
+                currentRole;
+              return (
+                <>
+                  <div className="w-11 h-11 rounded-full bg-sunken border border-line flex items-center justify-center font-semibold text-secondary text-fg-2 overflow-hidden shrink-0">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={sessionUser?.fullName || "User avatar"}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : isHydrating && !sessionUser ? (
+                      "--"
+                    ) : (
+                      initials
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-row font-semibold text-fg truncate">
+                      {sessionUser?.fullName || "StudySpace Desk"}
+                    </p>
+                    <p className="text-caption text-fg-3 flex items-center gap-1.5 mt-0.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-accent shrink-0" />
+                      <span>{roleLabel}</span>
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
-          {!isPlatformAdmin && (
-            <Link
-              href="/seats"
-              className="min-h-11 lg:min-h-9 inline-flex items-center gap-2 px-3.5 py-2 rounded-control bg-sunken border border-line hover:border-line-strong transition-colors"
-            >
-              <span className="text-caption font-semibold text-fg tabular-nums">
-                {occupancyPct}% occupied ({occupiedSeatsCount}/{totalSeatsCount})
-              </span>
-            </Link>
-          )}
+          {!isPlatformAdmin &&
+            (isHydrating && totalSeatsCount === 0 ? (
+              <div
+                aria-label="Loading occupancy"
+                className="h-10 w-36 rounded-control bg-sunken animate-pulse"
+              />
+            ) : (
+              <Link
+                href="/seats"
+                className="min-h-11 lg:min-h-9 inline-flex items-center gap-2 px-3.5 py-2 rounded-control bg-sunken border border-line hover:border-line-strong transition-colors"
+              >
+                <span className="text-caption font-semibold text-fg tabular-nums">
+                  {occupancyPct}% occupied ({occupiedSeatsCount}/{totalSeatsCount})
+                </span>
+              </Link>
+            ))}
         </div>
 
         {!isPlatformAdmin && (activeBranches.length > 0 || sortedShifts.length > 0) && (
@@ -265,7 +297,7 @@ export default function MoreNavigationPage() {
                           <Icon className="w-4 h-4" strokeWidth={1.75} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-secondary font-semibold text-fg truncate">
+                          <p className="text-row font-semibold text-fg truncate">
                             {item.name}
                           </p>
                           <p className="text-caption text-fg-3 truncate">

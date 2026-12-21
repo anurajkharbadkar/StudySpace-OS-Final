@@ -5,7 +5,9 @@ import { User, KeyRound, LogOut, Save, ShieldCheck, Building2 } from "lucide-rea
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
+import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 
 export function MyProfileCard() {
   const {
@@ -19,6 +21,8 @@ export function MyProfileCard() {
 
   const [fullName, setFullName] = useState(sessionUser?.fullName || "");
   const [email, setEmail] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState(sessionUser?.avatarUrl || "");
+  const [avatarPreviewError, setAvatarPreviewError] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -32,13 +36,17 @@ export function MyProfileCard() {
       .then(async (res) => {
         if (!res.ok) return null;
         return (await res.json()) as {
-          user?: { fullName?: string; email?: string };
+          user?: { fullName?: string; email?: string; avatarUrl?: string | null };
         };
       })
       .then((data) => {
         if (!active || !data?.user) return;
         if (data.user.fullName) setFullName(data.user.fullName);
         if (data.user.email) setEmail(data.user.email);
+        if (typeof data.user.avatarUrl === "string") {
+          setAvatarUrl(data.user.avatarUrl);
+          setAvatarPreviewError(false);
+        }
       })
       .catch(() => {
         // Ignore if unauthenticated in standalone test render
@@ -68,24 +76,44 @@ export function MyProfileCard() {
         sessionUser.defaultBranchId
       : "All branches";
 
+  const resolvedAvatarUrl =
+    normalizePublicImageUrl(avatarUrl) ||
+    normalizePublicImageUrl(sessionUser?.avatarUrl || "");
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fullName.trim().length < 2) {
       showToast("Display name must be at least 2 characters.", "warning");
       return;
     }
+    let nextAvatarUrl = "";
+    if (avatarUrl.trim()) {
+      nextAvatarUrl = normalizePublicImageUrl(avatarUrl);
+      if (!nextAvatarUrl) {
+        showToast(
+          "Invalid profile photo link. Paste a Google Drive file share link or direct HTTPS image URL.",
+          "warning"
+        );
+        return;
+      }
+    }
     setIsSavingProfile(true);
     try {
       const res = await fetch("/api/auth/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName: fullName.trim() }),
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          avatarUrl: nextAvatarUrl,
+        }),
       });
       const data = (await res.json()) as { error?: string; success?: boolean };
       if (!res.ok || !data.success) {
         showToast(data.error || "Unable to update profile.", "error");
         return;
       }
+      setAvatarUrl(nextAvatarUrl);
+      setAvatarPreviewError(false);
       await refreshSessionUser();
       showToast("Profile updated.", "success");
     } catch {
@@ -135,14 +163,21 @@ export function MyProfileCard() {
 
   return (
     <div className="space-y-5">
-      {/* Identity Overview (Avatar Placeholder, No Upload) */}
+      {/* Identity Overview */}
       <Section variant="card" className="space-y-4">
         <div className="flex items-center gap-4">
-          <div
-            aria-hidden="true"
-            className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0"
-          >
-            {initials}
+          <div className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center overflow-hidden shrink-0">
+            {resolvedAvatarUrl && !avatarPreviewError ? (
+              <img
+                src={resolvedAvatarUrl}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarPreviewError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              initials
+            )}
           </div>
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-fg truncate">
@@ -201,6 +236,18 @@ export function MyProfileCard() {
                 value={email || "Signed-in session"}
                 readOnly
                 className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-sunken text-fg-3 text-base lg:text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <DriveMediaInput
+                id="profile-avatar-url"
+                label="Profile Picture (Google Drive or HTTPS image link)"
+                value={avatarUrl}
+                onChange={(next) => {
+                  setAvatarUrl(next);
+                  setAvatarPreviewError(false);
+                }}
+                previewShape="circle"
               />
             </div>
           </div>

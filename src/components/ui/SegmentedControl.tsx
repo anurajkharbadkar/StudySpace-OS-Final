@@ -35,7 +35,7 @@ export function SegmentedControl<T extends string | number>({
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 lg:flex-none ${className}`}
+        className={`flex items-center gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none] flex-1 min-w-0 lg:flex-none ${className}`}
       >
         {options.map((opt) => {
           const isActive = opt.value === value;

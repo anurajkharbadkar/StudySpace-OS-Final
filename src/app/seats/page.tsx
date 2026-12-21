@@ -1512,24 +1512,32 @@ function SeatMapContent() {
         />
       ) : (
         /* Unified Seat Matrix Header */
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-4 min-w-0 flex-1">
             <h1 className="hidden lg:block text-xl leading-7 font-semibold tracking-tight text-fg shrink-0">
               Seat Matrix
             </h1>
-            <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:pr-0 lg:[mask-image:none]">
               <Link
                 href="/lockers"
-                className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2.5" })}
+                className={buttonClasses({
+                  variant: "secondary",
+                  size: "sm",
+                  className: "!min-h-10 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0",
+                })}
               >
-                <Lock className="w-3.5 h-3.5 text-accent" />
+                <Lock className="w-3.5 h-3.5 text-accent shrink-0" />
                 <span>Lockers{lockersCount !== undefined ? ` (${lockersCount})` : ""}</span>
               </Link>
               <Link
                 href="/waitlist"
-                className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2.5" })}
+                className={buttonClasses({
+                  variant: "secondary",
+                  size: "sm",
+                  className: "!min-h-10 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0",
+                })}
               >
-                <Clock className="w-3.5 h-3.5 text-accent" />
+                <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
                 <span>Waitlist{waitlistCount !== undefined ? ` (${waitlistCount})` : ""}</span>
               </Link>
             </div>
@@ -1545,7 +1553,7 @@ function SeatMapContent() {
               }}
               aria-label="Find vacant slots"
               title="Find vacant slots"
-              className="px-2 lg:px-3"
+              className="!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3"
             >
               <Search className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
               <span className="hidden lg:inline">Vacant Slots</span>
@@ -1558,7 +1566,11 @@ function SeatMapContent() {
                   data-guide="seats-builder-link"
                   aria-label="Open Map Builder"
                   title="Open Map Builder"
-                  className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2 lg:px-3" })}
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "sm",
+                    className: "!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3",
+                  })}
                 >
                   <Building2 className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
                   <span className="hidden lg:inline">Map Builder</span>
@@ -1569,7 +1581,7 @@ function SeatMapContent() {
                   onClick={handleStartEdit}
                   aria-label="Customize layout"
                   title="Customize layout"
-                  className="px-2 lg:px-3"
+                  className="!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3"
                 >
                   <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
                   <span className="hidden lg:inline">Customize</span>
@@ -1584,7 +1596,7 @@ function SeatMapContent() {
       {!isEditing && (
       <div data-guide="seats-controls" className="space-y-2">
         {/* Bar 1: Floor | Shift, Status, Room, Type, Zone */}
-        <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SelectDropdown
             variant="compact"
             value={String(selectedFloor)}
@@ -1610,7 +1622,8 @@ function SeatMapContent() {
             value={selectedShiftId}
             onChange={(e) => setSelectedShiftId(e.target.value)}
             aria-label="Select shift"
-            containerClassName="shrink-0"
+            containerClassName="shrink-0 max-w-[180px] sm:max-w-none"
+            className="w-full sm:w-auto"
           >
             {shifts.length === 0 ? (
               <option value="">All Shifts</option>
@@ -2244,7 +2257,7 @@ function SeatMapContent() {
               : "lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 py-2.5"
           }`}
         >
-          <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-caption text-fg-2 min-w-0">
+          <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-caption text-fg-2 min-w-0 pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] sm:pr-0 sm:[mask-image:none]">
             {isEditing ? (
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">

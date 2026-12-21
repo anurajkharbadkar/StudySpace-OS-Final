@@ -281,10 +281,10 @@ export function SetupChecklistPanel({
       <Link
         href={step.href}
         onClick={() => setChecklistOpen(false)}
-        className={buttonClasses({ variant, size: "sm" })}
+        className={buttonClasses({ variant, size: "sm", className: "whitespace-nowrap shrink-0" })}
       >
         <span>{label || "Set up"}</span>
-        <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+        <ChevronRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
       </Link>
     );
   };
@@ -476,7 +476,7 @@ export function SetupChecklistPanel({
                   size="sm"
                   variant="ghost"
                   onClick={() => setChecklistOpen(true)}
-                  className="!border-white/25 !text-white hover:!bg-white/12"
+                  className="!border-white/25 !text-white hover:!bg-white/12 whitespace-nowrap shrink-0"
                 >
                   <ListChecks className="w-3.5 h-3.5" strokeWidth={1.75} />
                   <span className="tabular-nums">
