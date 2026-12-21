@@ -21,6 +21,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
+import { PageIntro } from "@/components/ui/PageIntro";
 import {
   canRoleViewGuide,
   DESK_FIRST_DAY_JOBS,
@@ -364,13 +365,24 @@ export function WorkspaceGuideKit({
     };
   }, [tourGuide, activeTips, tourStepIdx]);
 
-  // ON-G04 + ON-G05: Close tour on Escape or when user starts typing in an input
+  // ON-G04 + ON-G05: Close tour on Escape or typing in an input; Enter advances per Directive 9.3
   useEffect(() => {
     if (!tourGuide) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         void recordGuideStatus(tourGuide, "skipped");
         setTourGuide(null);
+      } else if (
+        e.key === "Enter" &&
+        !(e.target instanceof HTMLElement && e.target.closest("button, a"))
+      ) {
+        e.preventDefault();
+        if (tourStepIdx + 1 < activeTips.length) {
+          setTourStepIdx((i) => i + 1);
+        } else {
+          void recordGuideStatus(tourGuide, "completed");
+          setTourGuide(null);
+        }
       }
     };
     const handleInput = (e: Event) => {
@@ -392,7 +404,7 @@ export function WorkspaceGuideKit({
       document.removeEventListener("input", handleInput, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tourGuide]);
+  }, [tourGuide, tourStepIdx, activeTips.length]);
 
   const handleLoadSampleData = async () => {
     setBusySample(true);
@@ -509,73 +521,62 @@ export function WorkspaceGuideKit({
 
   return (
     <>
-      {/* Persistent Sample Library Indicator */}
+      {/* Persistent Sample Library Indicator (warn-bg strip) */}
       {authReady && sampleBatch && (
         <div
           role="status"
-          className="bg-warn-tint border-b border-line px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-caption"
+          className="bg-warn-bg border-b border-line px-4.5 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-caption"
         >
-          <div className="flex items-center gap-2 text-fg">
-            <Database className="w-3.5 h-3.5 text-warn shrink-0" />
+          <div className="flex items-center gap-2 text-ink">
+            <Database className="w-4 h-4 text-warn shrink-0" />
             <span>
-              <strong>Sample library active:</strong> {sampleBatch.recordCounts.students} sample students &amp; {sampleBatch.recordCounts.payments} sample receipts (excluded from real closings, reports &amp; public page).
+              <strong>You are looking at sample data:</strong>{" "}
+              {sampleBatch.recordCounts.students} sample students &amp;{" "}
+              {sampleBatch.recordCounts.payments} sample receipts (excluded from real closings).
             </span>
           </div>
           {isOwnerOrAdmin && (
             <Button
               size="sm"
-              variant="secondary"
+              variant="link"
+              icon={Trash2}
               disabled={busySample}
               onClick={() => void handleRemoveSampleData()}
+              className="!text-bad"
             >
-              <Trash2 className="w-3.5 h-3.5 text-bad" />
-              <span>
-                {busySample
-                  ? "Removing..."
-                  : `Remove sample data (${sampleBatch.recordCounts.students})`}
-              </span>
+              {busySample
+                ? "Removing..."
+                : `Remove sample data (${sampleBatch.recordCounts.students})`}
             </Button>
           )}
         </div>
       )}
 
-      {/* Non-blocking 1-line Page Intro Strip */}
+      {/* First-Visit Page Intro Card (Directive 6.4) */}
       {showIntroStrip && currentGuide && (
-        <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 pt-3">
-          <div className="px-3.5 py-2.5 rounded-control bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-caption">
-            <div className="flex items-center gap-2 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
-              <span className="font-semibold text-fg shrink-0">
-                {pickLocalized(currentGuide.title, locale)}:
-              </span>
-              <span className="text-fg-2 truncate sm:whitespace-normal">
-                {pickLocalized(currentGuide.intro, locale)}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {currentGuide.tips.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => startTourForGuide(currentGuide)}
-                >
-                  <Compass className="w-3.5 h-3.5 text-accent" />
-                  <span>Show tips</span>
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => void recordGuideStatus(currentGuide, "seen")}
-              >
-                Got it
-              </Button>
-            </div>
-          </div>
+        <div className="mx-auto w-full max-w-[1280px] px-4.5 sm:px-6 lg:px-8 pt-3">
+          <PageIntro
+            title={pickLocalized(currentGuide.title, locale)}
+            body={pickLocalized(currentGuide.intro, locale)}
+            onStartTour={
+              currentGuide.tips.length > 0
+                ? () => startTourForGuide(currentGuide)
+                : undefined
+            }
+            showTourLabel="Show me around"
+            dismissLabel="Got it"
+            onDismiss={() => void recordGuideStatus(currentGuide, "seen")}
+          />
         </div>
       )}
 
-      {/* Non-blocking Positioned Spotlight Frame */}
+      {/* Night 55% Scrim + Spotlight Cutout Ring (z-60 per Directive 3.7 & 6.5) */}
+      {tourGuide && activeTip && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[55] bg-night/55 transition-opacity duration-200"
+        />
+      )}
       {tourGuide && activeTip && spotRect && (
         <div
           aria-hidden="true"
@@ -585,40 +586,42 @@ export function WorkspaceGuideKit({
             width: `${spotRect.width}px`,
             height: `${spotRect.height}px`,
           }}
-          className="pointer-events-none fixed z-30 rounded-container border-2 border-accent transition-all duration-200 motion-reduce:transition-none"
+          className="pointer-events-none fixed z-[60] rounded-tile border-2 border-lamp transition-all duration-[250ms] motion-reduce:transition-none"
         />
       )}
 
-      {/* Non-blocking Walkthrough Tip (Bottom Sheet on mobile, Corner Card on desktop) */}
+      {/* Tour Tip Sheet Card (z-60) */}
       {tourGuide && activeTip && (
         <div
           role="dialog"
           aria-label={pickLocalized(activeTip.title, locale)}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 lg:left-auto lg:right-6 lg:w-[360px] z-40 rounded-container bg-surface border border-line-strong elevation-2 p-4 space-y-3"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 lg:left-auto lg:right-6 lg:w-[380px] z-[60] rounded-t-sheet sm:rounded-card bg-surface border border-line shadow-lift p-4 space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-overline uppercase tracking-wider font-semibold text-accent tabular-nums">
+              <p className="text-overline uppercase tracking-[0.07em] font-bold text-accent tabular-nums">
                 Tip {tourStepIdx + 1} of {activeTips.length}
               </p>
-              <h3 className="text-sm font-semibold text-fg mt-0.5">
+              <h3 className="font-display text-section font-bold text-ink mt-0.5">
                 {pickLocalized(activeTip.title, locale)}
               </h3>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               aria-label="Close guide"
               onClick={() => {
                 void recordGuideStatus(tourGuide, "skipped");
                 setTourGuide(null);
               }}
-              className="min-w-9 min-h-9 -mr-1 -mt-1 rounded-control text-fg-3 hover:text-fg hover:bg-sunken inline-flex items-center justify-center cursor-pointer"
+              className="-mr-1.5 -mt-1.5"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
 
-          <p className="text-caption text-fg-2 leading-relaxed">
+          <p className="text-secondary text-ink-2">
             {pickLocalized(activeTip.body, locale)}
           </p>
 
@@ -630,32 +633,34 @@ export function WorkspaceGuideKit({
                     <span
                       key={t.id}
                       className={`h-1.5 rounded-full transition-all duration-150 ${
-                        i === tourStepIdx ? "w-4 bg-accent" : "w-1.5 bg-line"
+                        i === tourStepIdx ? "w-4 bg-accent" : "w-1.5 bg-line-strong"
                       }`}
                     />
                   ))}
                 </div>
               )}
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={() => {
                   void recordGuideStatus(tourGuide, "skipped");
                   setTourGuide(null);
                 }}
-                className="text-caption font-medium text-fg-3 hover:text-fg min-h-9 px-1.5 cursor-pointer"
+                className="!text-ink-3 hover:!text-ink !no-underline"
               >
                 Skip
-              </button>
+              </Button>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               {tourStepIdx > 0 && (
                 <Button
                   size="sm"
                   variant="ghost"
+                  icon={ArrowLeft}
                   onClick={() => setTourStepIdx((i) => Math.max(0, i - 1))}
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back</span>
+                  Back
                 </Button>
               )}
               <Button
@@ -671,7 +676,7 @@ export function WorkspaceGuideKit({
                 }}
               >
                 <span>{tourStepIdx + 1 < activeTips.length ? "Next" : "Done"}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </Button>
             </div>
           </div>
@@ -698,18 +703,20 @@ export function WorkspaceGuideKit({
               {LOCALE_PILLS.map((opt) => {
                 const active = locale === opt.code;
                 return (
-                  <button
+                  <Button
                     key={opt.code}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setLocale(opt.code)}
-                    className={`min-h-8 px-2.5 rounded-tag font-semibold transition-colors cursor-pointer ${
+                    className={`!min-h-9 !px-3 !rounded-tag !text-caption !font-semibold ${
                       active
-                        ? "bg-surface border border-line text-fg"
-                        : "text-fg-3 hover:text-fg"
+                        ? "!bg-surface !border !border-line-strong !text-ink"
+                        : "!border !border-transparent !text-ink-2 hover:!text-ink"
                     }`}
                   >
                     {opt.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -834,13 +841,14 @@ export function WorkspaceGuideKit({
                         {pickLocalized(g.title, locale)}
                       </span>
                       {g.tips.length > 0 && (
-                        <button
+                        <Button
                           type="button"
+                          variant="link"
+                          size="sm"
                           onClick={() => startTourForGuide(g, { fromHelpDrawer: true })}
-                          className="text-accent font-semibold hover:underline cursor-pointer"
                         >
                           View tips
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <p className="text-fg-3">{pickLocalized(g.intro, locale)}</p>
@@ -889,13 +897,15 @@ export function WorkspaceGuideKit({
                 <PhoneCall className="w-3.5 h-3.5 text-accent" />
                 <span>Book a 20-min setup call</span>
               </Link>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={onOpenHelp}
                 className="sr-only"
               >
                 Open help
-              </button>
+              </Button>
             </div>
           </div>
         </div>

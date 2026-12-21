@@ -72,10 +72,12 @@ export function StudentHomeTab({
       {/* 1. Greeting & Status Line */}
       <section className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold text-fg">{copy.greeting(student.firstName)}</h1>
+          <h1 className="font-display text-page-title font-bold text-ink">
+            {copy.greeting(student.firstName)}
+          </h1>
           {data.role === "GUARDIAN" && <Badge variant="neutral">Guardian view</Badge>}
         </div>
-        <p className={`text-sm font-medium tabular-nums ${isExpiredOrDue ? "text-bad" : "text-fg-2"}`}>
+        <p className={`text-row font-medium tabular-nums ${isExpiredOrDue ? "text-bad" : "text-ink-2"}`}>
           {statusLine}
         </p>
       </section>
@@ -140,37 +142,40 @@ export function StudentHomeTab({
       {features?.notices !== false && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-overline font-semibold text-fg-3 uppercase tracking-wider flex items-center gap-1.5">
+            <h2 className="text-overline font-bold text-ink-3 uppercase tracking-[0.07em] flex items-center gap-1.5">
               <Bell className="w-3.5 h-3.5 text-accent" />
               <span>{copy.notices}</span>
             </h2>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={onOpenAllNotices}
-              className="text-caption font-medium text-accent hover:underline cursor-pointer"
             >
               {copy.allNotices}
-            </button>
+            </Button>
           </div>
 
           <Section variant="bleed">
             {!data.notices || data.notices.length === 0 ? (
-              <p className="px-4 py-3 text-caption text-fg-3">{copy.noNotices}</p>
+              <p className="px-4 py-3 text-secondary text-ink-3">{copy.noNotices}</p>
             ) : (
               <div className="divide-y divide-line">
                 {data.notices.slice(0, 2).map((n) => (
-                  <button
+                  <Button
                     key={n.id}
                     type="button"
+                    variant="ghost"
+                    size="md"
                     onClick={onOpenAllNotices}
-                    className="w-full px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between !text-left !font-normal hover:!bg-sunken"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-fg truncate">{n.title}</p>
-                      <p className="text-caption text-fg-3 truncate mt-0.5">{n.body}</p>
+                    <div className="min-w-0 text-left">
+                      <p className="text-row font-semibold text-ink truncate">{n.title}</p>
+                      <p className="text-secondary text-ink-2 truncate mt-0.5">{n.body}</p>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
-                  </button>
+                    <ChevronRight className="w-4 h-4 text-ink-3 shrink-0" />
+                  </Button>
                 ))}
               </div>
             )}
@@ -182,53 +187,61 @@ export function StudentHomeTab({
       <Section variant="bleed">
         <div className="divide-y divide-line">
           {features?.pausePass !== false && m && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               onClick={() => onJumpTab("requests", "PAUSE_PASS")}
-              className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+              className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
             >
-              <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+              <span className="flex items-center gap-2.5 text-row font-medium text-ink">
                 <PauseCircle className="w-4 h-4 text-accent" />
                 <span>{copy.shortcuts.pause}</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-fg-3" />
-            </button>
+              <ChevronRight className="w-4 h-4 text-ink-3" />
+            </Button>
           )}
           {features?.seatChange !== false && m && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               onClick={() => onJumpTab("requests", "SEAT_CHANGE")}
-              className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+              className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
             >
-              <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+              <span className="flex items-center gap-2.5 text-row font-medium text-ink">
                 <Repeat className="w-4 h-4 text-accent" />
                 <span>{copy.shortcuts.changeSeat}</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-fg-3" />
-            </button>
+              <ChevronRight className="w-4 h-4 text-ink-3" />
+            </Button>
           )}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => onJumpTab("pay")}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
               <Receipt className="w-4 h-4 text-accent" />
               <span>{copy.shortcuts.receipts}</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
-          <button
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => onJumpTab("me")}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
               <HelpCircle className="w-4 h-4 text-accent" />
               <span>{copy.shortcuts.help}</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
         </div>
       </Section>
 

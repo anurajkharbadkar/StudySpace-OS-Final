@@ -19,7 +19,7 @@ import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
-import { Button, buttonClasses } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
@@ -331,17 +331,18 @@ export default function AttendanceTerminalPage() {
             <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{hydrationError || attendanceError}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
             onClick={() => {
               void retryHydration();
               void refreshAttendance();
             }}
-            className={buttonClasses({ variant: "link", size: "sm" })}
           >
             <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -389,14 +390,15 @@ export default function AttendanceTerminalPage() {
         searchEndAdornmentMobileOnly
         searchEndAdornment={
           canPunchAttendance ? (
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => setShowQrModal(true)}
-              className={buttonClasses({ variant: "link", size: "sm" })}
             >
               <QrCode className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>Scan QR</span>
-            </button>
+            </Button>
           ) : undefined
         }
         filterAriaLabel="Filter attendance sessions"
@@ -493,23 +495,25 @@ export default function AttendanceTerminalPage() {
             {canPunchAttendance && (
               <div className="shrink-0 flex items-center gap-3">
                 {isInside ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="danger"
+                    size="lg"
                     onClick={() => handleCheckOut(matchedStudent.id)}
-                    className={buttonClasses({ variant: "danger", size: "lg" })}
                   >
                     <LogOut className="w-4 h-4" strokeWidth={1.75} />
                     <span>Check out</span>
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="lg"
                     onClick={() => handleCheckIn(matchedStudent.id)}
-                    className={buttonClasses({ variant: "primary", size: "lg" })}
                   >
                     <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
                     <span>Check in</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -540,22 +544,24 @@ export default function AttendanceTerminalPage() {
                   No students currently checked in under this filter.
                 </p>
                 {attendanceFilter !== "ALL" ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="md"
                     onClick={() => setAttendanceFilter("ALL")}
-                    className={buttonClasses({ variant: "link", size: "md" })}
                   >
                     Clear filters
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="md"
                     onClick={() => setShowQrModal(true)}
-                    className={buttonClasses({ variant: "primary", size: "md" })}
                   >
                     <QrCode className="w-4 h-4" strokeWidth={1.75} />
                     <span>Open Gate Pass QR Terminal</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : (
@@ -603,13 +609,14 @@ export default function AttendanceTerminalPage() {
                 })}
                 {filteredSessions.length > visibleLimit && (
                   <div className="p-3 text-center border-t border-line">
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
+                      size="md"
                       onClick={() => setVisibleLimit((n) => n + 25)}
-                      className={buttonClasses({ variant: "link", size: "md" })}
                     >
                       Load more ({filteredSessions.length - visibleLimit} remaining)
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>
@@ -638,22 +645,24 @@ export default function AttendanceTerminalPage() {
                           No students currently checked in under this filter.
                         </p>
                         {attendanceFilter !== "ALL" ? (
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
+                            size="md"
                             onClick={() => setAttendanceFilter("ALL")}
-                            className={buttonClasses({ variant: "link", size: "md" })}
                           >
                             Clear filters
-                          </button>
+                          </Button>
                         ) : (
-                          <button
+                          <Button
                             type="button"
+                            variant="primary"
+                            size="md"
                             onClick={() => setShowQrModal(true)}
-                            className={buttonClasses({ variant: "primary", size: "md" })}
                           >
                             <QrCode className="w-4 h-4" strokeWidth={1.75} />
                             <span>Open Gate Pass QR Terminal</span>
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -708,20 +717,18 @@ export default function AttendanceTerminalPage() {
                         </td>
                         <td className="py-2 px-4 text-right">
                           {isOverstaying ? (
-                            <button
+                            <Button
                               type="button"
+                              variant="link"
+                              size="sm"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleNotifyOverstay(session);
                               }}
-                              className={buttonClasses({
-                                variant: "link",
-                                size: "sm",
-                                className: "text-bad hover:text-bad",
-                              })}
+                              className="!text-bad hover:!text-bad"
                             >
                               Notify Overstay
-                            </button>
+                            </Button>
                           ) : canPunchAttendance ? (
                             <TableActionPill
                               label="Check out"

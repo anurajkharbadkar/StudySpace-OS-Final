@@ -474,7 +474,7 @@ function LeadsContent() {
       </div>
 
       {loadError ? (
-        <div className="py-10 text-center space-y-3 border border-line rounded-container bg-surface">
+        <div className="py-10 text-center space-y-3 border border-line rounded-card bg-surface">
           <p className="text-secondary text-bad font-medium">{loadError}</p>
           <Button variant="secondary" size="sm" onClick={() => void fetchLeads()}>
             <RefreshCw className="w-3.5 h-3.5" />
@@ -488,7 +488,7 @@ function LeadsContent() {
           ))}
         </div>
       ) : groupedLeads.length === 0 ? (
-        <div className="py-12 px-4 text-center border border-line rounded-container bg-surface space-y-3">
+        <div className="py-12 px-4 text-center border border-line rounded-card bg-surface space-y-3">
           <p className="text-sm font-semibold text-fg">
             {hasActiveFilters ? "No leads match these filters" : "No student enquiries yet"}
           </p>

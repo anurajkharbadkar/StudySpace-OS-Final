@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { Button } from "./Button";
 
 export interface DropdownOption<T extends string = string> {
   value: T;
@@ -203,11 +204,13 @@ export function Dropdown<T extends string = string>({
 
   return (
     <div ref={rootRef} className={resolvedWrapperClasses}>
-      <button
+      <Button
         ref={triggerRef}
         id={id}
         data-testid={dataTestId}
         type="button"
+        variant="ghost"
+        size="sm"
         role={triggerRole}
         disabled={disabled}
         style={style}
@@ -234,7 +237,7 @@ export function Dropdown<T extends string = string>({
           onTriggerClick?.(open);
           setOpen((prev) => !prev);
         }}
-        className={`${triggerClasses} ${fullWidth ? "w-full" : ""} ${className}`}
+        className={`!border !font-semibold !justify-between ${triggerClasses} ${fullWidth ? "w-full" : ""} ${className}`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {TriggerIcon && (
@@ -262,7 +265,7 @@ export function Dropdown<T extends string = string>({
               : "text-fg-3"
           }`}
         />
-      </button>
+      </Button>
 
       {open && (
         <div
@@ -271,30 +274,32 @@ export function Dropdown<T extends string = string>({
           role="menu"
           aria-label={menuAriaLabel || ariaLabel || displayLabel}
           onKeyDown={handleMenuKeyDown}
-          className={`absolute ${menuVerticalClasses} ${menuPositionClasses} rounded-control border ${surfaceMenuClasses} p-1.5 z-40 space-y-0.5 max-h-60 overflow-y-auto`}
+          className={`absolute ${menuVerticalClasses} ${menuPositionClasses} rounded-control border ${surfaceMenuClasses} p-1.5 z-40 space-y-0.5 max-h-60 overflow-y-auto shadow-lift`}
         >
           {options.map((opt) => {
             const OptIcon = opt.icon;
             const isSelected = opt.value === value && (triggerRole !== "tab" || active);
             return (
-              <button
+              <Button
                 key={opt.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={isSelected}
                 disabled={opt.disabled}
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`w-full min-h-9 lg:min-h-8 px-2.5 py-1 rounded-tag text-left flex items-center justify-between gap-2 transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 ${
+                className={`w-full !min-h-10 lg:!min-h-9 !px-2.5 !py-1 !rounded-tag !border-0 !justify-between ${
                   surface === "dark"
                     ? isSelected
-                      ? "bg-white/15 text-brand"
-                      : "text-white/90 hover:bg-white/10"
+                      ? "!bg-white/15 !text-brand"
+                      : "!text-white/90 hover:!bg-white/10"
                     : isSelected
-                    ? "bg-accent-soft text-accent"
-                    : "text-fg hover:bg-sunken"
+                    ? "!bg-accent-soft !text-accent"
+                    : "!text-ink hover:!bg-sunken"
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
@@ -323,7 +328,7 @@ export function Dropdown<T extends string = string>({
                     }`}
                   />
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>

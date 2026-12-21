@@ -17,6 +17,7 @@ import type {
 import { SeatCard, formatCompactSeatNumber } from "./SeatCard";
 import { ElasticSeatCanvas } from "./ElasticSeatCanvas";
 import { SeatStatusFilterType } from "./SeatFilterBar";
+import { Button } from "@/components/ui/Button";
 import {
   deriveDefaultRoomLayoutFromSeats,
   formatZoneLabel,
@@ -230,7 +231,7 @@ export function SeatGrid({
 
   if (!isEditing && filteredSeatIds.size === 0 && activeSeats.length > 0) {
     return (
-      <div className="w-full bg-surface rounded-container border border-line p-6 text-center space-y-1.5">
+      <div className="w-full bg-surface rounded-card border border-line p-6 text-center space-y-1.5">
         <p className="font-semibold text-fg text-sm">
           No seats match &apos;{statusFilter}&apos;
         </p>
@@ -361,25 +362,29 @@ export function SeatGrid({
                         <span className="text-fg-3 font-semibold px-1">
                           Rows
                         </span>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           aria-label={`Remove row from ${room.name}`}
                           onClick={() => onRemoveRow(room.id)}
-                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-fg-2 cursor-pointer"
+                          className="!w-8 !h-8 !min-h-8 !p-0 !rounded-tag hover:!bg-surface !text-fg-2"
                         >
                           <Minus className="w-3 h-3" />
-                        </button>
+                        </Button>
                         <span className="tabular-nums font-semibold text-fg min-w-[18px] text-center">
                           {displayRows}
                         </span>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           aria-label={`Add row to ${room.name}`}
                           onClick={() => onAddRow(room.id)}
-                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-accent cursor-pointer"
+                          className="!w-8 !h-8 !min-h-8 !p-0 !rounded-tag hover:!bg-surface !text-accent"
                         >
                           <Plus className="w-3 h-3" />
-                        </button>
+                        </Button>
                       </div>
                     )}
 
@@ -388,38 +393,44 @@ export function SeatGrid({
                         <span className="text-fg-3 font-semibold px-1">
                           Cols
                         </span>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           aria-label={`Remove column from ${room.name}`}
                           onClick={() => onRemoveCol(room.id)}
-                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-fg-2 cursor-pointer"
+                          className="!w-8 !h-8 !min-h-8 !p-0 !rounded-tag hover:!bg-surface !text-fg-2"
                         >
                           <Minus className="w-3 h-3" />
-                        </button>
+                        </Button>
                         <span className="tabular-nums font-semibold text-fg min-w-[18px] text-center">
                           {displayCols}
                         </span>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           aria-label={`Add column to ${room.name}`}
                           onClick={() => onAddCol(room.id)}
-                          className="w-8 h-8 rounded-tag flex items-center justify-center hover:bg-surface text-accent cursor-pointer"
+                          className="!w-8 !h-8 !min-h-8 !p-0 !rounded-tag hover:!bg-surface !text-accent"
                         >
                           <Plus className="w-3 h-3" />
-                        </button>
+                        </Button>
                       </div>
                     )}
 
                     {floorRooms.length > 1 && onDeleteRoom && (
-                      <button
+                      <Button
                         type="button"
+                        variant="danger"
+                        size="icon"
                         aria-label={`Delete room ${room.name}`}
                         onClick={() => onDeleteRoom(room.id)}
-                        className="w-9 h-9 rounded-control border border-line bg-bad-tint text-bad hover:brightness-95 flex items-center justify-center cursor-pointer"
+                        className="!w-9 !h-9 !min-h-9 !p-0"
                         title="Delete room"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -469,29 +480,33 @@ export function SeatGrid({
                           className="group/col h-5 flex items-center justify-center"
                         >
                           {onInsertCol && (
-                            <button
+                            <Button
                               type="button"
+                              variant="primary"
+                              size="icon"
                               onClick={() => onInsertCol(room.id, c)}
                               title={`Insert column before Col ${c + 1}`}
                               aria-label={`Insert column at ${c + 1}`}
-                              className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-100 lg:opacity-0 lg:group-hover/col:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                              className="!w-5 !h-5 !min-h-5 !p-0 !rounded-full opacity-100 lg:opacity-0 lg:group-hover/col:opacity-100 focus:opacity-100 transition-opacity"
                             >
                               <Plus className="w-2.5 h-2.5" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                       ))}
                     </div>
                     {onAddCol && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => onAddCol(room.id)}
                         title="Add column at end"
                         aria-label="Add column"
-                        className="w-6 h-6 rounded-full border border-dashed border-accent text-accent hover:bg-accent-soft flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+                        className="!w-6 !h-6 !min-h-6 !p-0 !rounded-full !border !border-dashed !border-accent !text-accent hover:!bg-accent-soft opacity-70 hover:opacity-100 transition-opacity"
                       >
                         <Plus className="w-3 h-3" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -562,15 +577,17 @@ export function SeatGrid({
                           className="group/row w-5 h-11 flex items-center justify-center shrink-0"
                         >
                           {onInsertRow && (
-                            <button
+                            <Button
                               type="button"
+                              variant="primary"
+                              size="icon"
                               onClick={() => onInsertRow(room.id, r)}
                               title={`Insert row before Row ${r + 1}`}
                               aria-label={`Insert row at ${r + 1}`}
-                              className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center opacity-100 lg:opacity-0 lg:group-hover/row:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                              className="!w-5 !h-5 !min-h-5 !p-0 !rounded-full opacity-100 lg:opacity-0 lg:group-hover/row:opacity-100 focus:opacity-100 transition-opacity"
                             >
                               <Plus className="w-2.5 h-2.5" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                       ) : (
@@ -750,9 +767,11 @@ export function SeatGrid({
                               activeBrush === "SET_FLEXIBLE";
                             const isFlexible = seat.type === "FLEXIBLE";
                             return (
-                              <button
+                              <Button
                                 key={seat.id}
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 draggable={canEditThisRoom}
                                 onDragStart={() =>
                                   setDragSource({
@@ -800,7 +819,7 @@ export function SeatGrid({
                                     : `${seat.seatCode} (${seat.type}) | Drag to move or click to edit`
                                 }
                                 aria-label={`Seat ${seat.seatCode}, ${seat.type}`}
-                                className={`w-11 h-11 rounded-control border flex items-center justify-center font-mono text-caption font-semibold tabular-nums select-none transition-colors ${
+                                className={`!min-w-[40px] !min-h-[40px] !w-11 !h-11 !p-0 !rounded-seat border !font-mono !text-caption !font-semibold tabular-nums select-none ${
                                   isFlexible ? "border-dashed" : "border-solid"
                                 } ${
                                   canEditThisRoom && isTypeBrush
@@ -812,12 +831,12 @@ export function SeatGrid({
                                     : ""
                                 } ${
                                   isDropTarget
-                                    ? "border-accent bg-accent-soft text-fg ring-2 ring-accent"
-                                    : "bg-surface border-line-strong text-fg hover:border-accent hover:bg-accent-soft"
+                                    ? "!border-accent !bg-accent-soft !text-fg ring-2 ring-accent"
+                                    : "!bg-surface !border-line-strong !text-fg hover:!border-accent hover:!bg-accent-soft"
                                 }`}
                               >
                                 {formatCompactSeatNumber(seat.seatCode)}
-                              </button>
+                              </Button>
                             );
                           }
 
@@ -837,15 +856,17 @@ export function SeatGrid({
                 {/* Google Sheets Append Row (+) Indicator at Bottom (Customize Mode) */}
                 {isEditing && isActiveRoom && onAddRow && (
                   <div className="flex items-center gap-2 sm:gap-3">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => onAddRow(room.id)}
                       title="Add row at bottom"
                       aria-label="Add row"
-                      className="w-6 h-6 rounded-full border border-dashed border-accent text-accent hover:bg-accent-soft flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+                      className="!w-6 !h-6 !min-h-6 !p-0 !rounded-full !border !border-dashed !border-accent !text-accent hover:!bg-accent-soft opacity-70 hover:opacity-100 transition-opacity"
                     >
                       <Plus className="w-3 h-3" />
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>

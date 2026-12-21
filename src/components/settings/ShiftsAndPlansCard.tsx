@@ -829,7 +829,7 @@ export function ShiftsAndPlansCard({
       >
         <form onSubmit={handleSaveShift} className="space-y-4 text-caption">
           {shiftError && (
-            <div role="alert" className="p-3 rounded-control bg-bad-tint border border-line text-bad font-medium">
+            <div role="alert" className="p-3 rounded-control bg-bad-bg border border-line text-bad font-medium">
               {shiftError}
             </div>
           )}
@@ -956,7 +956,7 @@ export function ShiftsAndPlansCard({
       >
         <form onSubmit={handleSavePlan} className="space-y-4 text-caption">
           {planError && (
-            <div role="alert" className="p-3 rounded-control bg-bad-tint border border-line text-bad font-medium">
+            <div role="alert" className="p-3 rounded-control bg-bad-bg border border-line text-bad font-medium">
               {planError}
             </div>
           )}

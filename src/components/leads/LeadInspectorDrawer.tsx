@@ -582,18 +582,20 @@ export function LeadInspectorDrawer({
                         { id: "WRONG_NUMBER", label: "Wrong No." },
                       ] as const
                     ).map((o) => (
-                      <button
+                      <Button
                         key={o.id}
                         type="button"
+                        variant={callOutcome === o.id ? "primary" : "secondary"}
+                        size="sm"
                         onClick={() => setCallOutcome(o.id)}
-                        className={`min-h-8 px-2.5 rounded-pill text-caption font-medium border cursor-pointer ${
+                        className={`!min-h-8 !px-2.5 !rounded-pill !text-caption !font-medium ${
                           callOutcome === o.id
-                            ? "bg-accent text-on-accent border-accent"
-                            : "bg-surface text-fg-2 border-line hover:bg-sunken"
+                            ? "!bg-accent !text-on-accent !border-accent"
+                            : "!bg-surface !text-fg-2 !border-line hover:!bg-sunken"
                         }`}
                       >
                         {o.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   <input
@@ -613,18 +615,20 @@ export function LeadInspectorDrawer({
                           { id: "NONE", label: "No task" },
                         ] as const
                       ).map((p) => (
-                        <button
+                        <Button
                           key={p.id}
                           type="button"
+                          variant={nextFollowUpPreset === p.id ? "primary" : "secondary"}
+                          size="sm"
                           onClick={() => setNextFollowUpPreset(p.id)}
-                          className={`min-h-8 px-2 rounded-tag text-caption font-medium border cursor-pointer ${
+                          className={`!min-h-8 !px-2 !rounded-tag !text-caption !font-medium ${
                             nextFollowUpPreset === p.id
-                              ? "bg-accent-soft text-accent border-accent"
-                              : "bg-sunken text-fg-2 border-line"
+                              ? "!bg-accent-soft !text-accent !border-accent"
+                              : "!bg-sunken !text-fg-2 !border-line"
                           }`}
                         >
                           {p.label}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                     <Button size="sm" disabled={busy} onClick={() => void handleLogCall()}>
@@ -935,16 +939,20 @@ export function LeadInspectorDrawer({
                       { code: "mr", label: "मराठी" },
                     ] as const
                   ).map((lang) => (
-                    <button
+                    <Button
                       key={lang.code}
                       type="button"
+                      variant={waLocale === lang.code ? "secondary" : "ghost"}
+                      size="sm"
                       onClick={() => setWaLocale(lang.code)}
-                      className={`px-2.5 py-1 rounded-tag text-caption font-semibold cursor-pointer ${
-                        waLocale === lang.code ? "bg-surface text-accent elevation-1" : "text-fg-3"
+                      className={`!min-h-8 !px-2.5 !py-1 !rounded-tag !text-caption !font-semibold ${
+                        waLocale === lang.code
+                          ? "!bg-surface !text-accent !border-transparent elevation-1"
+                          : "!border-transparent !text-fg-3"
                       }`}
                     >
                       {lang.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>

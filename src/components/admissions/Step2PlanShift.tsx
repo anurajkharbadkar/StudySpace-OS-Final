@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Calendar, Clock, Check, Lock } from "lucide-react";
 import { MembershipPlan, Shift } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 
@@ -40,7 +41,7 @@ export function Step2PlanShift({
 
   if (plans.length === 0 || shifts.length === 0) {
     return (
-      <div className="p-6 rounded-container border border-line bg-sunken text-center space-y-2" data-testid="admissions-step-2">
+      <div className="p-6 rounded-card border border-line bg-sunken text-center space-y-2" data-testid="admissions-step-2">
         <p className="text-sm font-semibold text-fg">
           No active membership plans or shifts configured
         </p>
@@ -85,9 +86,10 @@ export function Step2PlanShift({
               ? shifts.find((s) => s.id === p.shiftId)
               : undefined;
             return (
-              <button
+              <Button
                 key={p.id}
                 type="button"
+                variant="ghost"
                 data-testid={`plan-card-${p.id}`}
                 onClick={() => {
                   onSelectPlan(p.id);
@@ -95,10 +97,10 @@ export function Step2PlanShift({
                     onSelectShift(p.shiftId);
                   }
                 }}
-                className={`p-3.5 rounded-control border text-left transition-colors cursor-pointer relative ${
+                className={`!h-auto !p-3.5 !rounded-control !border !flex !flex-col !items-stretch !text-left !font-normal relative ${
                   isSelected
-                    ? "border-accent bg-accent-soft ring-2 ring-accent/20"
-                    : "border-line hover:border-line-strong bg-surface"
+                    ? "!border-accent !bg-accent-soft ring-2 ring-accent/20"
+                    : "!border-line hover:!border-line-strong !bg-surface"
                 }`}
               >
                 {isSelected && (
@@ -141,7 +143,7 @@ export function Step2PlanShift({
                     Default deposit: {formatPaise(p.depositPaise ?? 0)}
                   </p>
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -165,18 +167,19 @@ export function Step2PlanShift({
             const isSelected = selectedShiftId === sh.id;
             const isLockedOut = Boolean(selectedPlan?.shiftId && selectedPlan.shiftId !== sh.id);
             return (
-              <button
+              <Button
                 key={sh.id}
                 type="button"
+                variant="ghost"
                 disabled={isLockedOut}
                 data-testid={`shift-card-${sh.id}`}
                 onClick={() => !isLockedOut && onSelectShift(sh.id)}
-                className={`p-3.5 rounded-control border text-left transition-colors flex items-center justify-between ${
+                className={`!h-auto !p-3.5 !rounded-control !border !flex !items-center !justify-between !text-left !font-normal ${
                   isSelected
-                    ? "border-accent bg-accent-soft ring-2 ring-accent/20 cursor-pointer"
+                    ? "!border-accent !bg-accent-soft ring-2 ring-accent/20"
                     : isLockedOut
-                    ? "border-line bg-sunken opacity-50 cursor-not-allowed"
-                    : "border-line hover:border-line-strong bg-surface cursor-pointer"
+                    ? "!border-line !bg-sunken opacity-50"
+                    : "!border-line hover:!border-line-strong !bg-surface"
                 }`}
               >
                 <div>
@@ -191,7 +194,7 @@ export function Step2PlanShift({
                     <Check className="w-3 h-3" />
                   </span>
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>

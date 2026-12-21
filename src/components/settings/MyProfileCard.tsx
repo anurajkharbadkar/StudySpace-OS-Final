@@ -275,9 +275,8 @@ export function MyProfileCard() {
           </div>
           <div className="flex items-center justify-between gap-3 pt-1">
             <Button
-              variant="ghost"
+              variant="danger"
               onClick={() => void logout()}
-              className="text-bad border border-line bg-bad-tint hover:brightness-95"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>

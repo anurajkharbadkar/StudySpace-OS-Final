@@ -316,6 +316,10 @@ export function PublicBranchShowcaseClient({
   const [loading, setLoading] = useState(!initialShowcase);
   const [locale, setLocale] = useState<PublicPageLocale>("en");
 
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   const baseTodayIso = useMemo(
     () => initialShowcase?.checkDate || new Date().toISOString().slice(0, 10),
     [initialShowcase?.checkDate]
@@ -453,10 +457,10 @@ export function PublicBranchShowcaseClient({
   if (loading) {
     return (
       <div className="min-h-screen bg-page">
-        <div className="max-w-2xl mx-auto bg-surface min-h-screen border-x border-line p-4 space-y-4">
-          <div className="h-56 rounded-container bg-sunken animate-pulse" />
-          <div className="h-36 rounded-container bg-sunken animate-pulse" />
-          <div className="h-44 rounded-container bg-sunken animate-pulse" />
+        <div className="max-w-[640px] mx-auto bg-surface min-h-screen border-x border-line p-4 space-y-4">
+          <div className="h-56 rounded-card bg-sunken animate-pulse" />
+          <div className="h-36 rounded-card bg-sunken animate-pulse" />
+          <div className="h-44 rounded-card bg-sunken animate-pulse" />
         </div>
       </div>
     );
@@ -465,8 +469,8 @@ export function PublicBranchShowcaseClient({
   if (!showcase) {
     return (
       <div className="min-h-screen bg-page flex items-center justify-center p-4">
-        <div className="bg-surface rounded-container border border-line p-6 max-w-md w-full text-center space-y-3">
-          <h1 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">
+        <div className="bg-surface rounded-card border border-line p-6 max-w-md w-full text-center space-y-3">
+          <h1 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">
             Library Showcase Unavailable
           </h1>
           <p className="text-secondary text-fg-2">
@@ -737,7 +741,7 @@ export function PublicBranchShowcaseClient({
 
   return (
     <div className="min-h-screen bg-page pb-24">
-      <div className="max-w-2xl mx-auto bg-surface min-h-screen border-x border-line">
+      <div className="max-w-[640px] mx-auto bg-surface min-h-screen border-x border-line">
         <PublicBranchHeader
           showcase={showcase}
           locale={locale}
@@ -748,7 +752,7 @@ export function PublicBranchShowcaseClient({
         <section id="avail" className="px-4 sm:px-6 pt-6 pb-2 border-b border-line space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.liveShiftsTitle}</h2>
+              <h2 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.liveShiftsTitle}</h2>
               <p className="text-caption text-fg-3 mt-0.5">{t.liveShiftsSub}</p>
             </div>
             <label className="inline-flex items-center gap-1.5 text-caption text-fg-3 shrink-0">
@@ -776,18 +780,20 @@ export function PublicBranchShowcaseClient({
             {dayChips.map((chip) => {
               const active = checkDate === chip.iso;
               return (
-                <button
+                <Button
                   key={chip.iso}
                   type="button"
+                  variant={active ? "primary" : "secondary"}
+                  size="sm"
                   aria-pressed={active}
                   onClick={() => {
                     setCheckDate(chip.iso);
                     void loadAvailability(chip.iso);
                   }}
-                  className={`flex-1 min-w-14 shrink-0 min-h-11 px-1.5 sm:px-2 py-1.5 rounded-control border text-center transition-colors cursor-pointer ${
+                  className={`!h-auto flex-1 min-w-14 shrink-0 !min-h-11 !px-1.5 sm:!px-2 !py-1.5 !rounded-control !flex !flex-col !items-center !justify-center !gap-0 text-center ${
                     active
-                      ? "bg-navy text-white border-navy"
-                      : "bg-surface text-fg-2 border-line hover:border-line-strong hover:text-fg"
+                      ? "!bg-night !text-white !border-night hover:!bg-night"
+                      : "!bg-surface !text-fg-2 !border-line hover:!border-line-strong hover:!text-fg"
                   }`}
                 >
                   <span className="block text-caption font-semibold leading-tight whitespace-nowrap">
@@ -801,13 +807,13 @@ export function PublicBranchShowcaseClient({
                     )}
                   </span>
                   <span
-                    className={`block text-overline tabular-nums leading-tight mt-0.5 ${
+                    className={`block text-overline tabular-nums leading-tight mt-0.5 font-normal ${
                       active ? "text-white/75" : "text-fg-3"
                     }`}
                   >
                     {chip.bottom}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -854,8 +860,9 @@ export function PublicBranchShowcaseClient({
 
                 return (
                   <div key={sa.shiftId}>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
                       aria-expanded={isExpanded}
                       onClick={() => {
                         setExpandedShiftId((prev) =>
@@ -863,7 +870,7 @@ export function PublicBranchShowcaseClient({
                         );
                         setSelectedShiftId(sa.shiftId);
                       }}
-                      className="w-full py-3.5 text-left grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 items-center cursor-pointer hover:bg-sunken/40 transition-colors"
+                      className="w-full !h-auto !px-0 !py-3.5 !rounded-none !border-0 !text-left !grid !grid-cols-[1fr_auto] gap-x-3 gap-y-2 items-center !font-normal hover:!bg-sunken/40"
                     >
                       <div className="min-w-0">
                         <p className="text-row font-semibold text-fg truncate">
@@ -896,10 +903,10 @@ export function PublicBranchShowcaseClient({
                             return (
                               <span
                                 key={segIdx}
-                                className={`flex-1 h-2 rounded-tag ${
+                                className={`flex-1 h-2 rounded-seat-sm ${
                                   filled
                                     ? sa.status === "LOW"
-                                      ? "bg-warn-dot"
+                                      ? "bg-lamp"
                                       : "bg-accent"
                                     : "bg-sunken"
                                 }`}
@@ -908,7 +915,7 @@ export function PublicBranchShowcaseClient({
                           })}
                         </div>
                       )}
-                    </button>
+                    </Button>
 
                     {isExpanded && (
                       <div className="pb-4 space-y-3">
@@ -1007,34 +1014,38 @@ export function PublicBranchShowcaseClient({
             aria-label="Filter plans by shift"
             className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            <button
+            <Button
               type="button"
+              variant={selectedShiftId === "ALL" ? "primary" : "secondary"}
+              size="sm"
               aria-pressed={selectedShiftId === "ALL"}
               onClick={() => setSelectedShiftId("ALL")}
-              className={`shrink-0 min-h-9 px-3.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
+              className={`shrink-0 !min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
                 selectedShiftId === "ALL"
-                  ? "bg-accent text-on-accent"
-                  : "bg-sunken text-fg-2 border border-line hover:text-fg"
+                  ? "!bg-accent !text-on-accent !border-accent"
+                  : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
               }`}
             >
               {t.allShifts}
-            </button>
+            </Button>
             {showcase.shifts.map((sh) => {
               const active = selectedShiftId === sh.id;
               return (
-                <button
+                <Button
                   key={sh.id}
                   type="button"
+                  variant={active ? "primary" : "secondary"}
+                  size="sm"
                   aria-pressed={active}
                   onClick={() => setSelectedShiftId(sh.id)}
-                  className={`shrink-0 min-h-9 px-3.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
+                  className={`shrink-0 !min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
                     active
-                      ? "bg-accent text-on-accent"
-                      : "bg-sunken text-fg-2 border border-line hover:text-fg"
+                      ? "!bg-accent !text-on-accent !border-accent"
+                      : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
                   }`}
                 >
                   {sh.name}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -1049,15 +1060,16 @@ export function PublicBranchShowcaseClient({
               {filteredPlans.map((plan) => {
                 const selected = activePlan?.id === plan.id;
                 return (
-                  <button
+                  <Button
                     key={plan.id}
                     type="button"
+                    variant="ghost"
                     aria-pressed={selected}
                     onClick={() => setSelectedPlanId(plan.id)}
-                    className={`w-full px-3 py-3.5 rounded-control text-left grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 items-center transition-colors cursor-pointer ${
+                    className={`w-full !h-auto !px-3 !py-3.5 !rounded-control !border-transparent !text-left !grid !grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 !items-center !font-normal ${
                       selected
-                        ? "bg-accent-soft"
-                        : "hover:bg-sunken/40"
+                        ? "!bg-accent-soft hover:!bg-accent-soft"
+                        : "hover:!bg-sunken/40"
                     }`}
                   >
                     <div className="min-w-0">
@@ -1072,7 +1084,7 @@ export function PublicBranchShowcaseClient({
                     <span className="font-semibold text-section text-fg tabular-nums text-right">
                       {formatWholeRupees(plan.feePaise)}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -1080,7 +1092,7 @@ export function PublicBranchShowcaseClient({
 
           {/* Transparent Fee Breakdown Summary Card for Selected Plan */}
           {activePlan && (
-            <div className="p-4 rounded-container bg-sunken border border-line space-y-2 text-secondary">
+            <div className="p-4 rounded-card bg-sunken border border-line space-y-2 text-secondary">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-fg-2">
                   {activePlan.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"} plan ({activePlan.durationDays} days)
@@ -1206,12 +1218,13 @@ export function PublicBranchShowcaseClient({
                   const resolvedUrl = normalizePublicImageUrl(ph.url) || ph.url;
                   const broken = Boolean(failedPhotoKeys[key]);
                   return (
-                    <button
+                    <Button
                       key={key}
                       type="button"
+                      variant="ghost"
                       disabled={broken}
                       onClick={() => !broken && setLightboxPhoto(resolvedUrl)}
-                      className="flex-none w-[78%] max-w-[300px] aspect-[16/10] snap-start rounded-container overflow-hidden border border-line bg-sunken relative cursor-pointer disabled:cursor-default group"
+                      className="flex-none !h-auto !w-[78%] !max-w-[300px] aspect-[16/10] !p-0 snap-start !rounded-card overflow-hidden !border !border-line !bg-sunken relative disabled:cursor-default group"
                     >
                       {broken ? (
                         <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center text-caption text-fg-3">
@@ -1231,17 +1244,17 @@ export function PublicBranchShowcaseClient({
                         />
                       )}
                       {ph.caption && (
-                        <span className="absolute inset-x-0 bottom-0 px-3 py-2 bg-navy/80 text-white text-caption font-medium text-left">
+                        <span className="absolute inset-x-0 bottom-0 px-3 py-2 bg-night/80 text-white text-caption font-medium text-left">
                           {ph.caption}
                         </span>
                       )}
-                    </button>
+                    </Button>
                   );
                 })
               : PLACEHOLDER_SCENES.map((sc, idx) => (
                   <figure
                     key={sc.id}
-                    className="flex-none w-[78%] max-w-[280px] snap-start rounded-container overflow-hidden border border-line relative m-0"
+                    className="flex-none w-[78%] max-w-[280px] snap-start rounded-card overflow-hidden border border-line relative m-0"
                   >
                     <svg viewBox="0 0 200 130" className="block w-full h-auto">
                       <defs>
@@ -1318,22 +1331,26 @@ export function PublicBranchShowcaseClient({
               {galleryIndex + 1} of {galleryCount}
             </span>
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="icon"
                 aria-label="Previous photo"
                 onClick={() => scrollGallery(-1)}
-                className="w-10 h-10 rounded-full bg-sunken border border-line hover:border-line-strong text-fg inline-flex items-center justify-center cursor-pointer"
+                className="!w-10 !h-10 !min-h-10 !rounded-full !bg-sunken"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                size="icon"
                 aria-label="Next photo"
                 onClick={() => scrollGallery(1)}
-                className="w-10 h-10 rounded-full bg-sunken border border-line hover:border-line-strong text-fg inline-flex items-center justify-center cursor-pointer"
+                className="!w-10 !h-10 !min-h-10 !rounded-full !bg-sunken"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -1377,7 +1394,7 @@ export function PublicBranchShowcaseClient({
                     return (
                       <div
                         key={az.name}
-                        className="p-3 rounded-container bg-sunken border border-line space-y-2"
+                        className="p-3 rounded-card bg-sunken border border-line space-y-2"
                       >
                         <div className="flex items-end gap-1 h-7" aria-hidden="true">
                           {barHeights.map((h, i) => (
@@ -1469,30 +1486,34 @@ export function PublicBranchShowcaseClient({
                           {sig.note ? `${proofLabel} — ${sig.note}` : proofLabel}
                         </p>
                         {sig.photoUrl && (
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
+                            size="sm"
                             onClick={() =>
                               setLightboxPhoto(normalizePublicImageUrl(sig.photoUrl) || sig.photoUrl!)
                             }
-                            className="mt-1 text-caption font-semibold text-accent underline cursor-pointer"
+                            className="!min-h-0 !h-auto !p-0 !mt-1 underline"
                           >
                             View proof photo
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         setReportSignalId(sig.id);
                         setReportResult(null);
                         setReportModalOpen(true);
                       }}
-                      className="text-caption text-fg-3 hover:text-bad cursor-pointer shrink-0 pt-0.5"
+                      className="!min-h-0 !h-auto !px-1 !py-0.5 !border-transparent !text-caption !text-fg-3 hover:!text-bad shrink-0"
                       aria-label={`Report issue with ${label}`}
                     >
                       Report
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
@@ -1522,18 +1543,20 @@ export function PublicBranchShowcaseClient({
 
           <p className="text-caption text-fg-3 flex items-center gap-1.5">
             <span>Something wrong?</span>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => {
                 setReportSignalId("");
                 setReportResult(null);
                 setReportModalOpen(true);
               }}
-              className="font-semibold text-accent underline cursor-pointer inline-flex items-center gap-1"
+              className="!min-h-0 !h-auto !p-0 underline"
             >
               <Flag className="w-3 h-3" />
               <span>Report a problem</span>
-            </button>
+            </Button>
           </p>
         </section>
 
@@ -1599,11 +1622,12 @@ export function PublicBranchShowcaseClient({
               const isOpen = openRuleId === item.id;
               return (
                 <div key={item.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     aria-expanded={isOpen}
                     onClick={() => setOpenRuleId(isOpen ? null : item.id)}
-                    className="w-full min-h-12 py-3 flex items-center justify-between gap-3 text-left cursor-pointer text-secondary font-semibold text-fg"
+                    className="w-full !min-h-12 !h-auto !px-0 !py-3 !rounded-none !border-0 !justify-between !text-left !text-secondary !font-semibold !text-fg"
                   >
                     <span>{item.label}</span>
                     <ChevronRight
@@ -1612,7 +1636,7 @@ export function PublicBranchShowcaseClient({
                       }`}
                       strokeWidth={1.75}
                     />
-                  </button>
+                  </Button>
                   {isOpen && <div className="pb-3.5">{item.content}</div>}
                 </div>
               );
@@ -1623,10 +1647,10 @@ export function PublicBranchShowcaseClient({
         {/* Section 8: Student Reviews */}
         <section id="rev" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
           <div>
-            <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.reviewsTitle}</h2>
+            <h2 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.reviewsTitle}</h2>
             <p className="text-caption text-fg-3 mt-0.5">{t.reviewsSub}</p>
           </div>
-          <div className="p-4 rounded-container bg-sunken border border-line text-caption text-fg-2 space-y-1">
+          <div className="p-4 rounded-card bg-sunken border border-line text-caption text-fg-2 space-y-1">
             <p className="font-semibold text-fg">No verified student reviews published yet</p>
             <p className="text-fg-3">
               Book a free visit or ask for a trial day via the enquiry button below to see the quiet cabins and seating before you join.
@@ -1636,17 +1660,18 @@ export function PublicBranchShowcaseClient({
 
         {/* Section 9: Common Questions */}
         <section id="faq" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
-          <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.faqTitle}</h2>
+          <h2 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.faqTitle}</h2>
           <div className="divide-y divide-line border-y border-line">
             {faqItems.map((item) => {
               const isOpen = openFaqId === item.id;
               return (
                 <div key={item.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqId(isOpen ? null : item.id)}
-                    className="w-full min-h-12 py-3 flex items-center justify-between gap-3 text-left cursor-pointer text-secondary font-semibold text-fg"
+                    className="w-full !min-h-12 !h-auto !px-0 !py-3 !rounded-none !border-0 !justify-between !text-left !text-secondary !font-semibold !text-fg"
                   >
                     <span>{item.q}</span>
                     <ChevronRight
@@ -1655,7 +1680,7 @@ export function PublicBranchShowcaseClient({
                       }`}
                       strokeWidth={1.75}
                     />
-                  </button>
+                  </Button>
                   {isOpen && (
                     <p className="pb-3.5 text-caption text-fg-2 leading-relaxed">{item.a}</p>
                   )}
@@ -1719,17 +1744,19 @@ export function PublicBranchShowcaseClient({
             <Link href="/privacy" className="text-accent underline">
               Privacy Notice
             </Link>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => {
                 setReportSignalId("");
                 setReportResult(null);
                 setReportModalOpen(true);
               }}
-              className="text-accent underline cursor-pointer"
+              className="!min-h-0 !h-auto !p-0 underline"
             >
               Report a problem
-            </button>
+            </Button>
             <span>Page by StudySpace OS</span>
           </div>
         </footer>
@@ -1737,7 +1764,7 @@ export function PublicBranchShowcaseClient({
 
       {/* Sticky Bottom Conversion Bar (Centered to 640px column) */}
       <div className="fixed inset-x-0 bottom-0 z-20 pointer-events-none">
-        <div className="max-w-2xl mx-auto bg-surface border-t border-line px-4 py-2.5 grid grid-cols-[48px_48px_1fr] gap-2.5 pointer-events-auto">
+        <div className="max-w-[640px] mx-auto bg-surface border-t border-line px-4 py-2.5 grid grid-cols-[48px_48px_1fr] gap-2.5 pointer-events-auto">
           {branch.phone ? (
             <a
               href={`tel:${branch.phone.replace(/\s+/g, "")}`}
@@ -1848,25 +1875,27 @@ export function PublicBranchShowcaseClient({
                       ["TRIAL", "Ask for a trial"],
                     ] as const
                   ).map(([val, label]) => (
-                    <button
+                    <Button
                       key={val}
                       type="button"
+                      variant={enquiryIntent === val ? "secondary" : "ghost"}
+                      size="sm"
                       aria-pressed={enquiryIntent === val}
                       onClick={() => setEnquiryIntent(val)}
-                      className={`min-h-10 px-3.5 rounded-control border text-caption font-semibold cursor-pointer ${
+                      className={`!min-h-10 !px-3.5 !rounded-control !text-caption !font-semibold ${
                         enquiryIntent === val
-                          ? "bg-accent-soft border-accent text-fg"
-                          : "bg-surface border-line-strong text-fg-2"
+                          ? "!bg-accent-soft !border-accent !text-fg"
+                          : "!bg-surface !border-line-strong !text-fg-2"
                       }`}
                     >
                       {label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
 
               {sheetError && (
-                <div className="p-3 rounded-control bg-bad-tint border border-bad/30 text-caption text-bad">
+                <div className="p-3 rounded-control bg-bad-bg border border-bad/30 text-caption text-bad">
                   {sheetError}
                 </div>
               )}
@@ -1923,19 +1952,21 @@ export function PublicBranchShowcaseClient({
                       "Tomorrow 5 PM",
                       "Sat 11 AM",
                     ].map((slot) => (
-                      <button
+                      <Button
                         key={slot}
                         type="button"
+                        variant={visitSlot === slot ? "secondary" : "ghost"}
+                        size="sm"
                         aria-pressed={visitSlot === slot}
                         onClick={() => setVisitSlot(slot)}
-                        className={`min-h-9 px-3 rounded-control border text-caption font-semibold cursor-pointer ${
+                        className={`!min-h-9 !px-3 !rounded-control !text-caption !font-semibold ${
                           visitSlot === slot
-                            ? "bg-accent-soft border-accent text-fg"
-                            : "bg-surface border-line-strong text-fg-2"
+                            ? "!bg-accent-soft !border-accent !text-fg"
+                            : "!bg-surface !border-line-strong !text-fg-2"
                         }`}
                       >
                         {slot}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -2137,7 +2168,7 @@ export function PublicBranchShowcaseClient({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay"
           onClick={() => setLightboxPhoto(null)}
         >
-          <div className="max-w-2xl w-full bg-surface rounded-container border border-line p-2 relative">
+          <div className="max-w-[640px] w-full bg-surface rounded-card border border-line p-2 relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxPhoto}

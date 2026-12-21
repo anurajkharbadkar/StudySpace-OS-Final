@@ -613,22 +613,24 @@ function NewAdmissionContent() {
             const isCurrent = currentStep === step.num;
             return (
               <div key={step.num} className="relative z-10 flex flex-col items-center">
-                <button
+                <Button
                   type="button"
+                  variant={isCompleted || isCurrent ? "primary" : "ghost"}
+                  size="icon"
                   onClick={() => {
                     if (step.num < currentStep) setCurrentStep(step.num);
                   }}
                   disabled={step.num > currentStep}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-caption transition-all ${
+                  className={`!w-11 !h-11 !rounded-full font-semibold text-caption ${
                     isCompleted
-                      ? "bg-accent text-on-accent cursor-pointer"
+                      ? ""
                       : isCurrent
-                      ? "bg-accent text-on-accent ring-4 ring-accent-soft"
-                      : "bg-surface border-2 border-line-strong text-fg-3 cursor-not-allowed"
+                      ? "ring-4 ring-accent-soft"
+                      : "!bg-surface !border-2 !border-line-strong !text-ink-3"
                   }`}
                 >
                   {isCompleted ? <Check className="w-4 h-4 inline" /> : step.num}
-                </button>
+                </Button>
                 <span
                   className={`text-overline font-semibold mt-1.5 hidden sm:block ${
                     isCurrent ? "text-fg" : "text-fg-3"

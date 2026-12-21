@@ -10,6 +10,7 @@ import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { WorkspaceGuideKit } from "@/components/onboarding/WorkspaceGuideKit";
+import { Button } from "@/components/ui/Button";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
   TopbarActionsProvider,
@@ -64,15 +65,17 @@ function MobileFabSlot() {
   }
 
   return (
-    <button
+    <Button
       type="button"
+      variant="primary"
+      size="icon"
       onClick={fab.onClick}
       aria-label={fab.label}
       title={fab.label}
-      className={fabClasses}
+      className="lg:hidden fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 !w-12 !h-12 !rounded-full shadow-lift"
     >
       <Plus className="w-5 h-5" />
-    </button>
+    </Button>
   );
 }
 
@@ -141,7 +144,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {/* Main Container offset by rail/sidebar width unless fullscreen */}
       <div
         className={`flex flex-col flex-1 min-w-0 ${
-          isFullscreen ? "" : "lg:pl-[72px] xl:pl-64"
+          isFullscreen ? "" : "lg:pl-[72px] xl:pl-[232px]"
         }`}
       >
         {!isFullscreen && !isDetailSubpage && (
@@ -165,10 +168,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <main
           className={`flex-1 min-w-0 w-full ${
             isFullscreen
-              ? "px-4 pt-3 sm:px-6 sm:pt-5 lg:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+              ? "px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
               : hideBottomChrome
-              ? "mx-auto px-4 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1200px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-8"
-              : "mx-auto px-4 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1200px] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8"
+              ? "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-8"
+              : "mx-auto px-4.5 pt-3 sm:px-6 sm:pt-5 lg:p-8 max-w-[1280px] pb-[calc(88px+env(safe-area-inset-bottom))] lg:pb-8"
           }`}
         >
           {!authReady ? (
@@ -207,14 +210,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         onClose={() => setCommandPaletteOpen(false)}
       />
 
-      {/* Toast Notification */}
+      {/* Toast Notification (layer z-70) */}
       {toast && (
         <div
           role={toast.type === "error" ? "alert" : "status"}
-          className={`fixed lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[60] flex items-center gap-3 px-4 py-3 rounded-control bg-navy text-white border border-white/15 elevation-2 text-sm font-medium transition-opacity duration-[200ms] ${
+          aria-live="polite"
+          className={`fixed lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[70] flex items-center gap-3 px-4 py-3 rounded-control bg-night text-white border border-white/15 shadow-lift text-row font-medium transition-opacity duration-[180ms] ${
             hideBottomChrome
               ? "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
-              : "bottom-[calc(5rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(84px+env(safe-area-inset-bottom))]"
           }`}
         >
           {toast.type === "error" ? (
@@ -229,33 +233,37 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             />
           ) : toast.type === "warning" ? (
             <AlertTriangle
-              className="w-4 h-4 text-warn-dot shrink-0"
+              className="w-4 h-4 text-lamp shrink-0"
               strokeWidth={1.75}
             />
           ) : (
-            <Info className="w-4 h-4 text-brand shrink-0" strokeWidth={1.75} />
+            <Info className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
           )}
           <span className="flex-1 truncate">{toast.message}</span>
           {toast.action && (
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => {
                 toast.action?.onClick();
                 clearToast();
               }}
-              className="px-2 py-1 rounded-tag hover:bg-white/10 text-white text-sm font-semibold underline whitespace-nowrap cursor-pointer"
+              className="!px-2 !py-1 !text-white !underline whitespace-nowrap"
             >
               {toast.action.label}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={clearToast}
-            className="w-9 h-9 -my-1.5 -mr-1.5 flex items-center justify-center rounded-tag hover:bg-white/10 text-white/70 hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="!w-9 !h-9 -my-1 -mr-1 !text-white/75 hover:!text-white hover:!bg-white/10"
             aria-label="Dismiss notification"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+          </Button>
         </div>
       )}
 

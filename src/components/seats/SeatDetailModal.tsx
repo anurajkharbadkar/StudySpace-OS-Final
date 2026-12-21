@@ -241,7 +241,7 @@ export function SeatDetailModal({
         {/* Occupant Information if Occupied or Expiring */}
         {(isOccupied || isExpiring) && studentName ? (
           <div className="space-y-4">
-            <div className="p-4 rounded-container border border-line space-y-3 bg-surface">
+            <div className="p-4 rounded-card border border-line space-y-3 bg-surface">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-full bg-sunken text-fg-2 font-semibold text-sm flex items-center justify-center shrink-0">
                   {studentName.slice(0, 2).toUpperCase()}
@@ -375,7 +375,7 @@ export function SeatDetailModal({
           </div>
         ) : isBlocked ? (
           /* Maintenance Blocked View */
-          <div className="p-4 rounded-container bg-sunken border border-line space-y-4">
+          <div className="p-4 rounded-card bg-sunken border border-line space-y-4">
             <div className="flex items-center gap-2 text-fg text-caption font-semibold">
               <Lock className="w-4 h-4 text-fg-3" />
               <span>Blocked from Student Admissions</span>
@@ -403,7 +403,7 @@ export function SeatDetailModal({
         ) : (
           /* Vacant / Available View */
           <div className="space-y-3">
-            <div className="p-4 rounded-container bg-ok-tint border border-line text-caption text-ok space-y-1">
+            <div className="p-4 rounded-card bg-ok-bg border border-line text-caption text-ok space-y-1">
               <p className="font-semibold text-sm">Desk is Vacant</p>
               <p className="text-fg-2">
                 Ready for assignment in {shift.name} ({shift.startTime} –{" "}

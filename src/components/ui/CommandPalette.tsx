@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "./Badge";
+import { Button } from "./Button";
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -245,14 +246,14 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-navy/50 backdrop-blur-xs"
+      className="fixed inset-0 z-[70] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-night/50 backdrop-blur-xs"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Quick command palette"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[560px] bg-surface text-fg rounded-container elevation-2 border border-line overflow-hidden flex flex-col"
+        className="w-full max-w-[560px] bg-surface text-ink rounded-card shadow-lift border border-line overflow-hidden flex flex-col"
       >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-line bg-surface">
           <Search className="w-5 h-5 text-accent shrink-0" strokeWidth={1.75} />
@@ -266,28 +267,29 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                 ? "Jump to Platform Console or Settings..."
                 : "Search students, seats (e.g. S-012), or pages..."
             }
-            className="w-full bg-transparent text-base lg:text-sm text-fg placeholder:text-fg-3 focus:outline-none"
+            className="w-full bg-transparent text-input text-ink placeholder:text-ink-3 focus:outline-none"
           />
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+            <X className="w-5 h-5" strokeWidth={1.75} />
+          </Button>
         </div>
 
         <div className="max-h-[380px] overflow-y-auto p-2 space-y-3">
           {!authReady && (
-            <div className="py-8 text-center text-caption text-fg-3">
+            <div className="py-8 text-center text-caption text-ink-3">
               Loading workspace permissions...
             </div>
           )}
 
           {matchedStudents.length > 0 && (
             <div>
-              <p className="text-overline uppercase tracking-[0.06em] text-fg-3 px-3 py-1">
+              <p className="text-overline uppercase tracking-[0.07em] text-ink-3 px-3 py-1 font-bold">
                 Students
               </p>
               <div className="space-y-0.5">
@@ -295,37 +297,39 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                   const idx = flatCursor++;
                   const isHighlighted = idx === activeIndex;
                   return (
-                    <button
+                    <Button
                       key={s.id}
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         router.push(`/students/${encodeURIComponent(s.id)}`);
                         onClose();
                       }}
-                      className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-control text-left transition-colors cursor-pointer ${
+                      className={`w-full !min-h-12 !justify-between !px-3 !py-2 !border-0 ${
                         isHighlighted
-                          ? "bg-sunken text-fg"
-                          : "hover:bg-sunken text-fg"
+                          ? "!bg-sunken !text-ink"
+                          : "hover:!bg-sunken !text-ink"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-sunken text-fg-2 flex items-center justify-center font-semibold text-caption shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-accent-soft text-accent flex items-center justify-center font-semibold text-caption shrink-0">
                           {s.fullName.slice(0, 2).toUpperCase()}
                         </div>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-secondary text-fg truncate">
+                        <div className="min-w-0 text-left">
+                          <div className="font-semibold text-row text-ink truncate">
                             {s.fullName}
                           </div>
-                          <div className="text-caption text-fg-3 tabular-nums">
+                          <div className="text-caption text-ink-3 tabular-nums">
                             <span className="font-mono">{s.studentCode}</span>{" "}
                             <span>{s.phone}</span>
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono text-caption px-2 py-0.5 rounded-tag bg-sunken border border-line text-fg-2 shrink-0">
+                      <span className="font-mono text-caption px-2 py-0.5 rounded-tag bg-sunken border border-line text-ink-2 shrink-0">
                         {s.activeMembership?.seatCode || "FLEX"}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -334,7 +338,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
 
           {matchedSeats.length > 0 && (
             <div>
-              <p className="text-overline uppercase tracking-[0.06em] text-fg-3 px-3 py-1">
+              <p className="text-overline uppercase tracking-[0.07em] text-ink-3 px-3 py-1 font-bold">
                 Seats
               </p>
               <div className="space-y-0.5">
@@ -342,23 +346,25 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                   const idx = flatCursor++;
                   const isHighlighted = idx === activeIndex;
                   return (
-                    <button
+                    <Button
                       key={seat.id}
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => {
                         router.push(`/seats?seatId=${seat.id}`);
                         onClose();
                       }}
-                      className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-control text-left transition-colors cursor-pointer ${
-                        isHighlighted ? "bg-sunken" : "hover:bg-sunken"
+                      className={`w-full !min-h-11 !justify-between !px-3 !py-2 !border-0 ${
+                        isHighlighted ? "!bg-sunken" : "hover:!bg-sunken"
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <Grid3X3
-                          className="w-4 h-4 text-fg-3"
+                          className="w-4 h-4 text-ink-3"
                           strokeWidth={1.75}
                         />
-                        <span className="font-semibold text-secondary text-fg">
+                        <span className="font-semibold text-secondary text-ink">
                           <span className="font-mono">{seat.seatCode}</span>{" "}
                           (Floor {seat.floor})
                         </span>
@@ -378,7 +384,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                           ? "Occupied"
                           : "Blocked"}
                       </Badge>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -386,7 +392,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
           )}
 
           <div>
-            <p className="text-overline uppercase tracking-[0.06em] text-fg-3 px-3 py-1">
+            <p className="text-overline uppercase tracking-[0.07em] text-ink-3 px-3 py-1 font-bold">
               Pages & Actions
             </p>
             <div className="space-y-0.5">
@@ -395,27 +401,29 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                 const idx = flatCursor++;
                 const isHighlighted = idx === activeIndex;
                 return (
-                  <button
+                  <Button
                     key={action.href}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => handleSelectAction(action.href)}
-                    className={`w-full min-h-11 flex items-center justify-between px-3 py-2 rounded-control text-left group transition-colors cursor-pointer ${
-                      isHighlighted ? "bg-sunken" : "hover:bg-sunken"
+                    className={`w-full !min-h-11 !justify-between !px-3 !py-2 !border-0 group ${
+                      isHighlighted ? "!bg-sunken" : "hover:!bg-sunken"
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-tag bg-sunken text-fg-2 group-hover:text-accent flex items-center justify-center transition-colors">
+                      <div className="w-7 h-7 rounded-tag bg-sunken text-ink-2 group-hover:text-accent flex items-center justify-center transition-colors">
                         <Icon className="w-4 h-4" strokeWidth={1.75} />
                       </div>
-                      <span className="text-sm font-medium text-fg">
+                      <span className="text-row font-medium text-ink">
                         {action.label}
                       </span>
                     </div>
                     <ArrowRight
-                      className="w-4 h-4 text-fg-3 group-hover:text-accent transition-colors"
+                      className="w-4 h-4 text-ink-3 group-hover:text-accent transition-colors"
                       strokeWidth={1.75}
                     />
-                  </button>
+                  </Button>
                 );
               })}
             </div>

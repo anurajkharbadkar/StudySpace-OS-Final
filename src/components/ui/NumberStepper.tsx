@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Minus, Plus } from "lucide-react";
+import { Button } from "./Button";
 
 export interface NumberStepperProps {
   value: number;
@@ -15,10 +16,6 @@ export interface NumberStepperProps {
   disabled?: boolean;
 }
 
-/**
- * Canonical numeric stepper with uniform dimensions, container padding,
- * and icon sizing across all configuration forms.
- */
 export function NumberStepper({
   value,
   min = 0,
@@ -33,16 +30,18 @@ export function NumberStepper({
   const clamp = (next: number) => Math.max(min, Math.min(max, Math.round(next)));
 
   return (
-    <div className="inline-flex items-center gap-0.5 bg-sunken border border-line rounded-control p-0.5 shrink-0">
-      <button
+    <div className="inline-flex items-center gap-0.5 bg-sunken border-[1.5px] border-line-strong rounded-control p-0.5 shrink-0">
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         aria-label={decreaseAriaLabel}
         disabled={disabled || value <= min}
         onClick={() => onChange(clamp(value - 1))}
-        className="w-8 h-8 lg:w-7 lg:h-7 rounded-tag inline-flex items-center justify-center text-fg-2 hover:bg-surface hover:text-fg transition-colors duration-[120ms] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="!w-9 !h-9 !rounded-tag text-ink-2 hover:bg-surface hover:text-ink"
       >
-        <Minus className="w-3.5 h-3.5" strokeWidth={1.75} />
-      </button>
+        <Minus className="w-4 h-4" strokeWidth={1.75} />
+      </Button>
 
       {allowInput ? (
         <input
@@ -54,26 +53,28 @@ export function NumberStepper({
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(clamp(Number(e.target.value) || min))}
-          className="w-7 text-center bg-transparent text-base lg:text-sm font-semibold text-fg tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="w-9 text-center bg-transparent text-input font-semibold text-ink tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
       ) : (
         <span
           aria-label={inputAriaLabel}
-          className="w-7 text-center text-base lg:text-sm font-semibold text-fg tabular-nums select-none"
+          className="w-8 text-center text-input font-semibold text-ink tabular-nums select-none"
         >
           {value}
         </span>
       )}
 
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         aria-label={increaseAriaLabel}
         disabled={disabled || value >= max}
         onClick={() => onChange(clamp(value + 1))}
-        className="w-8 h-8 lg:w-7 lg:h-7 rounded-tag inline-flex items-center justify-center text-accent hover:bg-surface transition-colors duration-[120ms] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="!w-9 !h-9 !rounded-tag text-accent hover:bg-surface"
       >
-        <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
-      </button>
+        <Plus className="w-4 h-4" strokeWidth={1.75} />
+      </Button>
     </div>
   );
 }

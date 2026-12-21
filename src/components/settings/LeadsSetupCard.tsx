@@ -160,23 +160,24 @@ export function LeadsSetupCard({
                 },
               ] as const
             ).map((p) => (
-              <button
+              <Button
                 key={p.id}
                 type="button"
+                variant="ghost"
                 disabled={!canConfigure || saving}
                 onClick={() => void handleApplyPreset(p.id)}
-                className={`p-3 rounded-container border text-left transition-colors cursor-pointer ${
+                className={`!h-auto !p-3 !rounded-card !border !flex !flex-col !items-stretch !text-left !font-normal ${
                   config.preset === p.id
-                    ? "bg-accent-soft border-accent text-fg"
-                    : "bg-surface border-line hover:bg-sunken"
+                    ? "!bg-accent-soft !border-accent !text-fg"
+                    : "!bg-surface !border-line hover:!bg-sunken"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 font-semibold text-fg">
+                <div className="flex items-center justify-between gap-2 font-semibold text-fg w-full">
                   <span>{p.title}</span>
                   {config.preset === p.id && <Check className="w-3.5 h-3.5 text-accent" />}
                 </div>
-                <p className="text-overline text-fg-3 mt-1">{p.desc}</p>
-              </button>
+                <p className="text-overline text-fg-3 mt-1 w-full whitespace-normal">{p.desc}</p>
+              </Button>
             ))}
           </div>
         </div>
@@ -463,19 +464,21 @@ export function LeadsSetupCard({
                   >
                     <span>{item}</span>
                     {canConfigure && blk.items.length > 1 && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() =>
                           setConfig((prev) => ({
                             ...prev,
                             [blk.key]: prev[blk.key].filter((x) => x !== item),
                           }))
                         }
-                        className="text-fg-3 hover:text-bad cursor-pointer"
+                        className="!w-5 !h-5 !min-h-5 !p-0 !border-transparent !text-fg-3 hover:!text-bad"
                         aria-label={`Remove ${item}`}
                       >
                         <Trash2 className="w-3 h-3" />
-                      </button>
+                      </Button>
                     )}
                   </span>
                 ))}
@@ -537,18 +540,21 @@ export function LeadsSetupCard({
                   Quick-add
                 </label>
                 {canConfigure && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove custom field ${cf.label}`}
                     onClick={() =>
                       setConfig((prev) => ({
                         ...prev,
                         customFields: prev.customFields.filter((x) => x.id !== cf.id),
                       }))
                     }
-                    className="text-fg-3 hover:text-bad cursor-pointer"
+                    className="!w-6 !h-6 !min-h-6 !p-0 !border-transparent !text-fg-3 hover:!text-bad"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 )}
               </div>
             ))}

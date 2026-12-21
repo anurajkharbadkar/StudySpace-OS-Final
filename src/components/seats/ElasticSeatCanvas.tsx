@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 interface ElasticSeatCanvasProps {
   children: React.ReactNode;
@@ -336,34 +337,40 @@ export function ElasticSeatCanvas({
 
         {/* Minimal Floating Vertical Zoom Controls */}
         <div className="fixed right-3 sm:right-6 bottom-[calc(114px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-control border border-line bg-surface/95 elevation-1 overflow-hidden divide-y divide-line">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label="Zoom in"
             onClick={() => handleStepZoom(0.25)}
             title="Zoom in"
-            className="w-11 h-11 flex items-center justify-center text-fg hover:bg-sunken transition-colors cursor-pointer"
+            className="!w-11 !h-11 !min-h-11 !p-0 !rounded-none !border-0 !text-fg hover:!bg-sunken"
           >
             <ZoomIn className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             aria-label="Reset zoom"
             onClick={resetToOneHundred}
             title="Reset to 100%"
-            className="w-11 h-8 flex items-center justify-center tabular-nums text-overline font-semibold text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer"
+            className="!w-11 !h-9 !min-h-9 !p-0 !rounded-none !border-0 tabular-nums !text-overline !font-semibold !text-fg-2 hover:!text-fg hover:!bg-sunken"
           >
             <span>{zoomPercent}%</span>
             {zoomPercent !== 100 && <RotateCcw className="w-2.5 h-2.5 ml-0.5 text-accent hidden" />}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label="Zoom out"
             onClick={() => handleStepZoom(-0.25)}
             title="Zoom out"
-            className="w-11 h-11 flex items-center justify-center text-fg hover:bg-sunken transition-colors cursor-pointer"
+            className="!w-11 !h-11 !min-h-11 !p-0 !rounded-none !border-0 !text-fg hover:!bg-sunken"
           >
             <ZoomOut className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

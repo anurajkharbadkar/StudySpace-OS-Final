@@ -116,24 +116,26 @@ export function CustomizeTilesDrawer({
       mobileMode="sheet"
     >
       <div className="space-y-4">
-        <div className="divide-y divide-line border border-line rounded-control overflow-hidden bg-surface">
+        <div className="divide-y divide-line border border-line rounded-card overflow-hidden bg-surface">
           {availableTileIds.map((id) => {
             const meta = TILE_LABELS[id];
             const selected = draft.includes(id);
             return (
-              <button
+              <Button
                 key={id}
                 type="button"
+                variant="ghost"
+                size="md"
                 onClick={() => toggleTile(id)}
-                className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+                className="w-full !min-h-14 !px-4 !py-3 !rounded-none !border-0 !justify-between !text-left hover:!bg-sunken"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-fg">{meta.title}</p>
-                  <p className="text-caption text-fg-3">{meta.subtitle}</p>
+                <div className="min-w-0 text-left">
+                  <p className="text-row font-semibold text-ink">{meta.title}</p>
+                  <p className="text-secondary text-ink-3">{meta.subtitle}</p>
                 </div>
                 <span
                   aria-hidden="true"
-                  className={`w-6 h-6 rounded-tag flex items-center justify-center shrink-0 border ${
+                  className={`w-6 h-6 rounded-tag flex items-center justify-center shrink-0 border-[1.5px] ${
                     selected
                       ? "bg-accent border-accent text-on-accent"
                       : "border-line-strong bg-surface text-transparent"
@@ -141,7 +143,7 @@ export function CustomizeTilesDrawer({
                 >
                   <Check className="w-3.5 h-3.5" />
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -229,28 +231,34 @@ export function FocusAllDrawer({
                 </div>
 
                 {item.dismissible && (
-                  <div className="flex flex-wrap items-center gap-3 text-caption text-fg-3">
-                    <button
+                  <div className="flex flex-wrap items-center gap-3 text-caption text-ink-3">
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       onClick={() => onSnoozeOrDismiss(item.rule, "snooze1", item.count)}
-                      className="min-h-9 hover:text-fg underline cursor-pointer"
+                      className="!text-ink-2 hover:!text-ink"
                     >
                       Snooze 1 day
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       onClick={() => onSnoozeOrDismiss(item.rule, "snooze7", item.count)}
-                      className="min-h-9 hover:text-fg underline cursor-pointer"
+                      className="!text-ink-2 hover:!text-ink"
                     >
                       Snooze 7 days
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       onClick={() => onSnoozeOrDismiss(item.rule, "dismiss", item.count)}
-                      className="min-h-9 hover:text-bad underline cursor-pointer"
+                      className="!text-bad"
                     >
                       Dismiss
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -372,26 +380,28 @@ export function CollectDueSheet({
                   rupeesToPaise(s.activeMembership?.balanceDue || 0);
                 const active = selectedStudent?.id === s.id;
                 return (
-                  <button
+                  <Button
                     key={s.id}
                     type="button"
+                    variant="ghost"
+                    size="md"
                     onClick={() => handleSelectStudent(s)}
-                    className={`w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
-                      active ? "bg-accent-soft" : "bg-surface hover:bg-sunken"
+                    className={`w-full !min-h-12 !px-3.5 !py-2.5 !rounded-none !border-0 !justify-between !text-left ${
+                      active ? "!bg-accent-soft" : "!bg-surface hover:!bg-sunken"
                     }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-fg truncate">
+                    <div className="min-w-0 text-left">
+                      <p className="text-row font-semibold text-ink truncate">
                         {s.fullName}
                       </p>
-                      <p className="text-caption text-fg-3">
+                      <p className="text-secondary text-ink-3">
                         <span className="font-mono">{s.activeMembership?.seatCode || "FLEX"}</span> | {s.activeMembership?.planName}
                       </p>
                     </div>
-                    <span className="tabular-nums text-caption font-semibold text-bad shrink-0">
+                    <span className="tabular-nums text-secondary font-semibold text-bad shrink-0">
                       {formatPaise(duePaise)}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -400,7 +410,7 @@ export function CollectDueSheet({
           {selectedStudent && (
             <>
               <div>
-                <label className="block text-overline font-semibold uppercase tracking-wider text-fg-3 mb-1">
+                <label className="block text-overline font-bold uppercase tracking-[0.07em] text-ink-3 mb-1.5">
                   Amount to collect (₹)
                 </label>
                 <input
@@ -411,28 +421,30 @@ export function CollectDueSheet({
                   required
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
-                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-base lg:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
+                  className="w-full min-h-12 px-3.5 py-2.5 rounded-control border-[1.5px] border-line-strong bg-surface text-input font-medium tabular-nums text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                 />
               </div>
 
               <div>
-                <span className="block text-overline font-semibold uppercase tracking-wider text-fg-3 mb-1.5">
+                <span className="block text-overline font-bold uppercase tracking-[0.07em] text-ink-3 mb-1.5">
                   Payment mode
                 </span>
                 <div className="grid grid-cols-3 gap-2">
                   {(["UPI", "CASH", "CARD"] as const).map((m) => (
-                    <button
+                    <Button
                       key={m}
                       type="button"
+                      variant={method === m ? "ghost" : "secondary"}
+                      size="sm"
                       onClick={() => setMethod(m)}
-                      className={`min-h-11 rounded-control border text-caption font-semibold transition-colors cursor-pointer ${
+                      className={`!min-h-11 !rounded-control !border-[1.5px] !text-secondary !font-semibold ${
                         method === m
-                          ? "bg-chip-active border-transparent text-chip-active-fg"
-                          : "bg-surface border-line-strong text-fg hover:bg-sunken"
+                          ? "!bg-accent-soft !border-accent !text-accent"
+                          : "!bg-sunken !border-line-strong !text-ink"
                       }`}
                     >
                       {m}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>

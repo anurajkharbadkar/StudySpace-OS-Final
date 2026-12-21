@@ -1752,11 +1752,11 @@ function SeatMapContent() {
               </Button>
               {availableFloors.length > 1 && (
                 <Button
-                  variant="ghost"
+                  variant="danger"
                   size="sm"
                   disabled={isSavingLayout}
                   onClick={() => void handleDeleteFloor()}
-                  className="bg-bad-tint text-bad border border-line hover:brightness-95 shrink-0 whitespace-nowrap"
+                  className="shrink-0 whitespace-nowrap"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Floor {selectedFloor}</span>
@@ -1774,9 +1774,11 @@ function SeatMapContent() {
                 tool.id === "DOOR" ||
                 tool.id === "RECEPTION";
               return (
-                <button
+                <Button
                   key={tool.id}
                   type="button"
+                  variant={active ? "primary" : "secondary"}
+                  size="sm"
                   draggable={isPaletteDraggable}
                   onDragStart={(e) => {
                     if (!isPaletteDraggable) return;
@@ -1789,32 +1791,34 @@ function SeatMapContent() {
                   }}
                   onDragEnd={() => setDraggingPaletteType(null)}
                   onClick={() => setActiveBrush(tool.id)}
-                  className={`min-h-[36px] lg:min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors border ${
+                  className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
                     isPaletteDraggable ? "active:cursor-grabbing" : ""
                   } ${
                     active
-                      ? "bg-chip-active text-chip-active-fg border-transparent"
-                      : "bg-sunken text-fg-2 border-line hover:text-fg"
+                      ? "!bg-chip-active !text-chip-active-fg !border-transparent"
+                      : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tool.label}</span>
-                </button>
+                </Button>
               );
             })}
 
-            <button
+            <Button
               type="button"
+              variant={showQuickGen ? "primary" : "secondary"}
+              size="sm"
               onClick={() => setShowQuickGen((prev) => !prev)}
-              className={`min-h-[36px] lg:min-h-[32px] shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium cursor-pointer transition-colors border ${
+              className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
                 showQuickGen
-                  ? "bg-accent text-on-accent border-accent"
-                  : "bg-sunken text-fg border-line hover:bg-surface"
+                  ? "!bg-accent !text-on-accent !border-accent"
+                  : "!bg-sunken !text-fg !border-line hover:!bg-surface"
               }`}
             >
               <Wand2 className="w-3.5 h-3.5 shrink-0" />
               <span>Generate Range</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -2259,33 +2263,29 @@ function SeatMapContent() {
             ) : (
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-surface inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-accent/25 bg-accent-soft inline-block" />
                   Vacant
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-sm border border-accent bg-accent inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-accent bg-accent inline-block" />
                   Selected
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-sm border border-info/30 bg-info-tint inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-line bg-sunken inline-block" />
                   Occupied
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-sm border border-warn/30 bg-warn-tint inline-block" />
+                  <span className="relative w-3.5 h-3.5 rounded-seat-sm border border-warn/30 bg-warn-bg inline-block">
+                    <span className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-lamp" />
+                  </span>
                   Expiring
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span
-                    className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-neutral-tint inline-block"
-                    style={{
-                      backgroundImage:
-                        "repeating-linear-gradient(-45deg, transparent, transparent 2px, var(--border) 2px, var(--border) 3px)",
-                    }}
-                  />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-line-strong bg-sunken seat-blocked-pattern inline-block" />
                   Blocked
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line-strong bg-surface inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-dashed border-line-strong bg-surface inline-block" />
                   Floating
                 </span>
               </>

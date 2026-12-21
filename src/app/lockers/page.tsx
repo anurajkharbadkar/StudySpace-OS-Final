@@ -590,14 +590,15 @@ export default function LockersPage() {
                   : `${formatWholeRupees(lk.rentPaise)}/mo`;
 
               return (
-                <button
+                <Button
                   key={lk.id}
                   type="button"
+                  variant="ghost"
                   aria-label={`Locker ${lk.lockerCode}: ${
                     lk.assignedStudentName || LOCKER_STATUS_LABELS[lk.status]
                   }`}
                   onClick={() => setSelectedLocker(lk)}
-                  className="min-h-[76px] p-3 rounded-control border border-line bg-surface hover:bg-sunken hover:border-line-strong text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="!min-h-[76px] !h-auto !p-3 !rounded-control !border !border-line !bg-surface hover:!bg-sunken hover:!border-line-strong !text-left !flex !flex-col !items-stretch !justify-between !gap-1.5 !font-normal"
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
                     <span className="font-mono text-sm font-semibold text-fg">
@@ -615,7 +616,7 @@ export default function LockersPage() {
                       F{lk.floor}
                     </span>
                   </div>
-                </button>
+                </Button>
               );
             })}
           </div>

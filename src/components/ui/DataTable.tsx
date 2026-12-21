@@ -2,6 +2,7 @@
 
 import React from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { Button } from "./Button";
 
 function deriveInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -80,14 +81,20 @@ export function TableActionPill({
       : "text-accent hover:text-accent-hover hover:underline text-secondary font-semibold px-1 py-1 rounded-tag";
 
   return (
-    <button
+    <Button
       type="button"
+      variant={tone === "outline" ? "secondary" : "link"}
+      size="sm"
       onClick={onClick}
-      className={`inline-flex items-center gap-0.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${toneClass}`}
+      className={
+        tone === "outline"
+          ? "!min-h-8 !bg-surface !border !border-line-strong hover:!bg-sunken !px-3 !py-1 !text-caption !font-semibold whitespace-nowrap"
+          : "!min-h-8 !text-secondary !font-semibold !px-1.5 whitespace-nowrap"
+      }
     >
       <span>{label}</span>
       {showChevron && <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
-    </button>
+    </Button>
   );
 }
 
@@ -99,13 +106,15 @@ export function TableRowMoreButton({
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon"
       aria-label={ariaLabel}
       onClick={onClick}
-      className="w-9 h-9 inline-flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-all duration-[120ms] cursor-pointer opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="!w-9 !h-9 !text-ink-3 hover:!text-ink opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus:opacity-100"
     >
       <MoreHorizontal className="w-4 h-4" />
-    </button>
+    </Button>
   );
 }

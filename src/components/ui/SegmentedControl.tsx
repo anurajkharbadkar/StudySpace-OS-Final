@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Button } from "./Button";
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -39,20 +40,22 @@ export function SegmentedControl<T extends string | number>({
         {options.map((opt) => {
           const isActive = opt.value === value;
           return (
-            <button
+            <Button
               key={String(opt.value)}
               type="button"
               role="tab"
               aria-selected={isActive}
               disabled={disabled}
+              variant="link"
+              size="md"
               onClick={() => onChange(opt.value)}
-              className={`relative min-h-11 pb-2 pt-1 px-1.5 -mb-px text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                isActive ? "text-fg" : "text-fg-3 hover:text-fg"
+              className={`relative !min-h-11 pb-2 pt-1 px-1.5 -mb-px !text-secondary !font-semibold whitespace-nowrap !no-underline ${
+                isActive ? "!text-ink" : "!text-ink-3 hover:!text-ink"
               }`}
             >
               <span>{opt.label}</span>
               {opt.count !== undefined && (
-                <span className="tabular-nums text-caption opacity-70">
+                <span className="tabular-nums text-caption opacity-80">
                   {opt.count}
                 </span>
               )}
@@ -62,7 +65,7 @@ export function SegmentedControl<T extends string | number>({
                   className="absolute bottom-0 inset-x-0.5 h-0.5 rounded-full bg-accent"
                 />
               )}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -77,33 +80,35 @@ export function SegmentedControl<T extends string | number>({
         fullWidthOnMobile
           ? "flex lg:inline-flex flex-1 lg:flex-none w-full lg:w-auto"
           : "inline-flex"
-      } items-center min-h-10 rounded-control bg-sunken p-0.5 text-secondary overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
+      } items-center min-h-11 rounded-control bg-sunken p-1 text-secondary overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
     >
       {options.map((opt) => {
         const isActive = opt.value === value;
         return (
-          <button
+          <Button
             key={String(opt.value)}
             type="button"
             role="tab"
             aria-selected={isActive}
             disabled={disabled}
+            variant="ghost"
+            size="sm"
             onClick={() => onChange(opt.value)}
             className={`${
               fullWidthOnMobile ? "flex-1 lg:flex-none justify-center" : ""
-            } min-h-9 px-3 py-1 rounded-tag whitespace-nowrap inline-flex items-center gap-1.5 transition-[background-color,color] duration-[120ms] cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            } !min-h-9 !px-3 !py-1 !rounded-tag whitespace-nowrap ${
               isActive
-                ? "bg-surface text-fg border border-line font-semibold"
-                : "text-fg-2 hover:text-fg font-medium border border-transparent"
+                ? "!bg-surface !text-ink !border !border-line-strong font-semibold"
+                : "!bg-transparent !text-ink-2 hover:!text-ink !border !border-transparent font-medium"
             }`}
           >
             <span>{opt.label}</span>
             {opt.count !== undefined && (
-              <span className="tabular-nums text-caption opacity-70">
+              <span className="tabular-nums text-caption opacity-80">
                 {opt.count}
               </span>
             )}
-          </button>
+          </Button>
         );
       })}
     </div>

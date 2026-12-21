@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Button } from "./Button";
 import { MobileDetailSheet } from "./MobileDetailSheet";
 
 export type SummaryStripTone = "default" | "ok" | "warn" | "bad";
@@ -127,14 +128,15 @@ export function SummaryStrip({
       {/* Phone Compact Strip (< lg) */}
       <div className="lg:hidden">
         {canOpenBreakdown ? (
-          <button
+          <Button
             type="button"
+            variant="link"
             onClick={() => setBreakdownOpen(true)}
             aria-label={`Open ${breakdownTitle || mainLabel} breakdown`}
-            className="w-full min-h-[44px] text-left py-0.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page rounded-tag"
+            className="w-full !min-h-[44px] !justify-start !text-left !py-0.5 !no-underline !text-ink"
           >
             {phoneContent}
-          </button>
+          </Button>
         ) : (
           <div className="py-0.5">{phoneContent}</div>
         )}

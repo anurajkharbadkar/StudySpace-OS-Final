@@ -482,23 +482,23 @@ function StudentLoginContent() {
 
   return (
     <div className="min-h-dvh bg-page flex items-center justify-center p-4">
-      <div className="w-full max-w-[440px] bg-surface rounded-container border border-line elevation-1 p-5 sm:p-6 space-y-5">
+      <div className="w-full max-w-[440px] bg-surface rounded-card border border-line p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-control bg-accent text-on-accent flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-section font-semibold text-fg truncate">
+              <h1 className="font-display text-page-title font-bold text-ink truncate">
                 {inviteInfo?.libraryName || "Student App"}
               </h1>
-              <p className="text-caption text-fg-2">
+              <p className="text-secondary text-ink-2">
                 {libScope ? `Branch ${libScope}` : "Digital pass, QR check-in & fees"}
               </p>
             </div>
           </div>
-          <Link href="/" className={`${buttonClasses({ variant: "ghost", size: "md" })} shrink-0`}>
-            <ArrowLeft className="w-3.5 h-3.5" />
+          <Link href="/" className={`${buttonClasses({ variant: "ghost", size: "sm" })} shrink-0`}>
+            <ArrowLeft className="w-4 h-4" />
             <span>Home</span>
           </Link>
         </div>
@@ -556,11 +556,13 @@ function StudentLoginContent() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="student-password" className="text-caption font-semibold text-fg">
+                <label htmlFor="student-password" className="text-secondary font-medium text-ink-2">
                   Password
                 </label>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() => {
                     setError(null);
                     setInfoMsg(null);
@@ -568,13 +570,12 @@ function StudentLoginContent() {
                     if (digits.length === 10) setOtpPhone(digits);
                     setStep("forgotPhone");
                   }}
-                  className="text-caption font-semibold text-accent hover:underline cursor-pointer"
                 >
                   Forgot password?
-                </button>
+                </Button>
               </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-ink-3 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="student-password"
                   type={showPassword ? "text" : "password"}
@@ -583,20 +584,22 @@ function StudentLoginContent() {
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full min-h-12 pl-9 pr-11 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm outline-none focus:border-accent"
+                  className="w-full min-h-12 pl-10 pr-12 rounded-control border-[1.5px] border-line-strong bg-surface text-ink text-input font-medium outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword((v) => !v)}
-                  className="w-10 h-10 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-fg-3 hover:text-fg cursor-pointer"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+                </Button>
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-caption text-fg-2 cursor-pointer min-h-10">
+            <label className="flex items-center gap-2 text-secondary text-ink-2 cursor-pointer min-h-11">
               <input
                 type="checkbox"
                 checked={sharedDevice}
@@ -606,22 +609,23 @@ function StudentLoginContent() {
               <span>This is a shared device (sign out automatically after 12 hours)</span>
             </label>
 
-            <Button type="submit" variant="primary" size="lg" loading={busy} className="w-full min-h-12 justify-center">
+            <Button type="submit" variant="primary" size="lg" loading={busy} className="w-full justify-center">
               Sign In
             </Button>
 
-            <div className="pt-2 border-t border-line flex flex-col gap-1.5 text-center text-caption text-fg-3">
-              <button
+            <div className="pt-2 border-t border-line flex flex-col items-center gap-1.5 text-center text-secondary text-ink-3">
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={() => {
                   setError(null);
                   setInfoMsg(null);
                   setStep("otpPhone");
                 }}
-                className="text-accent font-semibold hover:underline cursor-pointer"
               >
                 Sign in with OTP code instead
-              </button>
+              </Button>
               <span>First time? Ask your library desk for a 24h Invite Link.</span>
             </div>
           </form>
@@ -670,16 +674,18 @@ function StudentLoginContent() {
                   placeholder="Choose a strong password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full min-h-12 pl-9 pr-11 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-sm outline-none focus:border-accent"
+                  className="w-full min-h-12 pl-10 pr-12 rounded-control border-[1.5px] border-line-strong bg-surface text-ink text-input font-medium outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   aria-label={showNewPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowNewPassword((v) => !v)}
-                  className="w-10 h-10 absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-fg-3 hover:text-fg cursor-pointer"
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2"
                 >
                   {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -742,19 +748,21 @@ function StudentLoginContent() {
             </div>
 
             <div className="flex items-center justify-between text-caption">
-              <span className="text-fg-3">Receive code via:</span>
+              <span className="text-ink-3">Receive code via:</span>
               <div className="inline-flex rounded-control border border-line bg-sunken p-0.5">
                 {(["WHATSAPP", "SMS"] as const).map((ch) => (
-                  <button
+                  <Button
                     key={ch}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setChannel(ch)}
-                    className={`min-h-8 px-2.5 rounded-tag font-semibold cursor-pointer ${
-                      channel === ch ? "bg-surface text-fg" : "text-fg-3"
+                    className={`!min-h-8 !px-3 !rounded-tag !border-0 !text-caption !font-semibold ${
+                      channel === ch ? "!bg-surface !text-ink" : "!text-ink-3"
                     }`}
                   >
                     {ch === "WHATSAPP" ? "WhatsApp" : "SMS"}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -841,24 +849,26 @@ function StudentLoginContent() {
             </Button>
 
             <div className="flex items-center justify-between text-caption">
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 disabled={resendCountdown > 0 || busy}
                 onClick={() => void requestOtp(otpPhone, channel, "RESET")}
-                className="min-h-10 text-accent font-semibold disabled:text-fg-3 cursor-pointer"
               >
                 {resendCountdown > 0 ? `Resend in ${resendCountdown}s` : "Resend code"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setError(null);
                   setStep("login");
                 }}
-                className="min-h-10 text-fg-2 font-medium hover:text-fg cursor-pointer"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -892,19 +902,21 @@ function StudentLoginContent() {
             </div>
 
             <div className="flex items-center justify-between text-caption">
-              <span className="text-fg-3">Send code via:</span>
+              <span className="text-ink-3">Send code via:</span>
               <div className="inline-flex rounded-control border border-line bg-sunken p-0.5">
                 {(["WHATSAPP", "SMS"] as const).map((ch) => (
-                  <button
+                  <Button
                     key={ch}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setChannel(ch)}
-                    className={`min-h-8 px-2.5 rounded-tag font-semibold cursor-pointer ${
-                      channel === ch ? "bg-surface text-fg" : "text-fg-3"
+                    className={`!min-h-8 !px-3 !rounded-tag !border-0 !text-caption !font-semibold ${
+                      channel === ch ? "!bg-surface !text-ink" : "!text-ink-3"
                     }`}
                   >
                     {ch === "WHATSAPP" ? "WhatsApp" : "SMS"}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -955,24 +967,26 @@ function StudentLoginContent() {
             </Button>
 
             <div className="flex items-center justify-between text-caption">
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 disabled={resendCountdown > 0 || busy}
                 onClick={() => void requestOtp(otpPhone, channel, "LOGIN")}
-                className="min-h-10 text-accent font-semibold disabled:text-fg-3 cursor-pointer"
               >
                 {resendCountdown > 0 ? `Resend in ${resendCountdown}s` : "Resend code"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setStep("login");
                   setOtpCode("");
                 }}
-                className="min-h-10 text-fg-2 font-medium hover:text-fg cursor-pointer"
               >
                 Back
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -980,29 +994,31 @@ function StudentLoginContent() {
         {/* Multiple profiles/siblings verified chooser */}
         {step === "chooser" && (
           <div className="space-y-3">
-            <p className="text-caption font-semibold text-fg">
+            <p className="text-secondary font-semibold text-ink">
               {chooserMode === "RESET" ? "Choose profile to update password:" : "Choose your library pass:"}
             </p>
-            <div className="divide-y divide-line border border-line rounded-container overflow-hidden">
+            <div className="divide-y divide-line border border-line rounded-card overflow-hidden">
               {profiles.map((p) => (
-                <button
+                <Button
                   key={`${p.tenantId}-${p.studentId}-${p.role}`}
                   type="button"
+                  variant="ghost"
+                  size="md"
                   disabled={busy}
                   onClick={() => void handleChooseProfile(p)}
-                  className="w-full min-h-14 p-3.5 text-left flex items-center justify-between gap-3 hover:bg-sunken transition-colors cursor-pointer"
+                  className="w-full !min-h-15 !p-4 !rounded-none !border-0 !justify-between !text-left hover:!bg-sunken"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-fg flex items-center gap-1.5">
+                  <div className="min-w-0 text-left">
+                    <p className="text-row font-semibold text-ink flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-accent shrink-0" />
                       <span className="truncate">{p.libraryName}</span>
                     </p>
-                    <p className="text-caption text-fg-2 tabular-nums">
+                    <p className="text-secondary text-ink-2 tabular-nums">
                       {p.firstName} ({p.studentCode}){p.role === "GUARDIAN" ? " - Guardian" : ""}
                     </p>
                   </div>
-                  <span className="text-caption font-semibold text-accent shrink-0">Select</span>
-                </button>
+                  <span className="text-secondary font-semibold text-accent shrink-0">Select</span>
+                </Button>
               ))}
             </div>
           </div>

@@ -230,8 +230,8 @@ export default function PlatformAdminPage() {
         className="space-y-6 max-w-6xl animate-pulse"
       >
         <div className="h-7 w-56 rounded-control bg-sunken" />
-        <div className="h-24 rounded-container bg-sunken" />
-        <div className="h-48 rounded-container bg-surface border border-line" />
+        <div className="h-24 rounded-card bg-sunken" />
+        <div className="h-48 rounded-card bg-surface border border-line" />
       </div>
     );
   }
@@ -327,7 +327,7 @@ export default function PlatformAdminPage() {
       </Section>
 
       {error && (
-        <div className="p-4 rounded-control bg-bad-tint border border-line flex items-center gap-2 text-caption text-bad">
+        <div className="p-4 rounded-control bg-bad-bg border border-line flex items-center gap-2 text-caption text-bad">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>

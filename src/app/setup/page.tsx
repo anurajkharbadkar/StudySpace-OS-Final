@@ -318,23 +318,25 @@ function SetupWizardContent() {
       />
 
       {/* Clickable Step Pills for easy resume & jumping */}
-      <div className="flex flex-wrap gap-1.5" aria-label="Setup steps">
+      <div className="flex flex-wrap gap-2" aria-label="Setup steps">
         {SETUP_STEPS.map((item, idx) => {
           const active = idx === step;
           return (
-            <button
+            <Button
               key={item.id}
               type="button"
+              variant={active ? "ghost" : "secondary"}
+              size="sm"
               onClick={() => goToStep(idx)}
-              className={`min-h-8 px-2.5 py-1 rounded-tag text-caption font-medium transition-colors cursor-pointer ${
+              className={`!min-h-8 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
                 active
-                  ? "bg-accent text-on-accent"
-                  : "bg-surface border border-line text-fg-2 hover:text-fg"
+                  ? "!bg-accent-soft !text-accent !border-accent"
+                  : "!bg-surface !border-line-strong !text-ink-2 hover:!text-ink"
               }`}
             >
-              <span className="tabular-nums mr-1">{idx + 1}.</span>
+              <span className="tabular-nums">{idx + 1}.</span>
               <span>{item.title}</span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -342,7 +344,7 @@ function SetupWizardContent() {
       {errorMsg && (
         <div
           role="alert"
-          className="p-3.5 rounded-control bg-bad-tint border border-bad/30 text-caption font-medium text-bad"
+          className="p-3.5 rounded-control bg-bad-bg border border-bad/30 text-secondary font-medium text-bad"
         >
           {errorMsg}
         </div>
@@ -351,10 +353,10 @@ function SetupWizardContent() {
       <Section variant="card" className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-page-title font-semibold tracking-tight text-fg">
+            <h1 className="font-display text-wizard font-extrabold tracking-tight text-ink">
               {currentMeta.title}
             </h1>
-            <p className="text-caption text-fg-3 mt-0.5">
+            <p className="text-secondary text-ink-2 mt-1">
               {step === 0 && "Appears on fee receipts and your public branch page."}
               {step === 1 && "Configure floors, silent cabins, and seating capacity."}
               {step === 2 && "Starter monthly shifts and derived day/week/quarter plans."}
@@ -382,7 +384,7 @@ function SetupWizardContent() {
                 <div>
                   <label
                     htmlFor="setup-addr"
-                    className="block text-caption font-semibold text-fg-2 mb-1"
+                    className="block text-secondary font-medium text-ink-2 mb-1.5"
                   >
                     Street Address &amp; Landmark *
                   </label>
@@ -392,30 +394,30 @@ function SetupWizardContent() {
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="2nd floor, Pusa Road, Karol Bagh"
-                    className="w-full min-h-11 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                    className="w-full min-h-12 px-3.5 rounded-control border-[1.5px] border-line-strong bg-surface text-input font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="setup-phone"
-                    className="block text-caption font-semibold text-fg-2 mb-1"
+                    className="block text-secondary font-medium text-ink-2 mb-1.5"
                   >
                     Desk Phone / WhatsApp *
                   </label>
                   <input
                     id="setup-phone"
                     type="tel"
-                    inputMode="tel"
+                    inputMode="numeric"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="9876543210"
-                    className="w-full min-h-11 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
+                    className="w-full min-h-12 px-3.5 rounded-control border-[1.5px] border-line-strong bg-surface text-input font-medium tabular-nums text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                   />
                 </div>
 
                 <div>
-                  <span className="block text-caption font-semibold text-fg-2 mb-1.5">
+                  <span className="block text-secondary font-medium text-ink-2 mb-1.5">
                     Opening hours
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -424,18 +426,20 @@ function SetupWizardContent() {
                       "05:00 AM - 12:00 AM",
                       "24x7 Open",
                     ].map((opt) => (
-                      <button
+                      <Button
                         key={opt}
                         type="button"
+                        variant={openingHours === opt ? "ghost" : "secondary"}
+                        size="sm"
                         onClick={() => setOpeningHours(opt)}
-                        className={`min-h-10 px-3 rounded-control border text-caption font-semibold transition-colors cursor-pointer ${
+                        className={`!min-h-10 !px-3.5 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
                           openingHours === opt
-                            ? "border-accent bg-accent-soft text-accent"
-                            : "border-line bg-surface text-fg-2 hover:border-line-strong"
+                            ? "!border-accent !bg-accent-soft !text-accent"
+                            : "!border-line-strong !bg-sunken !text-ink-2 hover:!text-ink"
                         }`}
                       >
                         {opt}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -484,68 +488,81 @@ function SetupWizardContent() {
 
                 {/* Interactive Layout Estimator Preview (shown when starting with 0 seats) */}
                 {(snapshot?.summary?.seatCount ?? 0) === 0 && (
-                  <div className="p-4 rounded-container border border-line space-y-3">
+                  <div className="p-4 rounded-card border border-line space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-caption font-semibold text-fg">
+                      <span className="text-secondary font-semibold text-ink">
                         Quick room preview ({previewRows * previewPerRow} seats)
                       </span>
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="sm"
                         onClick={() => setShowZonesPreview((v) => !v)}
-                        className="text-caption font-semibold text-accent hover:underline cursor-pointer"
                       >
                         {showZonesPreview ? "Hide zones" : "Show zones"}
-                      </button>
+                      </Button>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-caption">
-                      <div className="flex items-center justify-between p-2.5 rounded-control bg-sunken">
-                        <span className="text-fg-2 font-medium">Rows</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-tile bg-sunken">
+                        <span className="text-ink-2 font-medium">Rows</span>
                         <div className="flex items-center gap-2">
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="icon"
+                            aria-label="Decrease rows"
                             onClick={() => setPreviewRows((r) => Math.max(1, r - 1))}
-                            className="w-7 h-7 rounded-tag bg-surface border border-line font-semibold cursor-pointer"
+                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
                           >
                             -
-                          </button>
+                          </Button>
                           <span className="font-semibold tabular-nums w-4 text-center">
                             {previewRows}
                           </span>
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="icon"
+                            aria-label="Increase rows"
                             onClick={() => setPreviewRows((r) => Math.min(6, r + 1))}
-                            className="w-7 h-7 rounded-tag bg-surface border border-line font-semibold cursor-pointer"
+                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
                           >
                             +
-                          </button>
+                          </Button>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between p-2.5 rounded-control bg-sunken">
-                        <span className="text-fg-2 font-medium">Per row</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-tile bg-sunken">
+                        <span className="text-ink-2 font-medium">Per row</span>
                         <div className="flex items-center gap-2">
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="icon"
+                            aria-label="Decrease seats per row"
                             onClick={() =>
                               setPreviewPerRow((p) => Math.max(6, p - 2))
                             }
-                            className="w-7 h-7 rounded-tag bg-surface border border-line font-semibold cursor-pointer"
+                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
                           >
                             -
-                          </button>
+                          </Button>
                           <span className="font-semibold tabular-nums w-5 text-center">
                             {previewPerRow}
                           </span>
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="icon"
+                            aria-label="Increase seats per row"
                             onClick={() =>
                               setPreviewPerRow((p) => Math.min(20, p + 2))
                             }
-                            className="w-7 h-7 rounded-tag bg-surface border border-line font-semibold cursor-pointer"
+                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
                           >
                             +
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>

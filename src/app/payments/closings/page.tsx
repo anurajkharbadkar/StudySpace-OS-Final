@@ -270,14 +270,15 @@ export default function DailyCashClosingsPage() {
             <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{hydrationError}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
+            icon={RefreshCw}
             onClick={() => void retryHydration()}
-            className={buttonClasses({ variant: "link", size: "sm" })}
           >
-            <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -380,17 +381,15 @@ export default function DailyCashClosingsPage() {
                   : "No closings match your filter."}
               </p>
               {dailyClosings.length === 0 && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="md"
+                  icon={Lock}
                   onClick={handleOpenDrawer}
-                  className={buttonClasses({
-                    variant: "secondary",
-                    size: "md",
-                  })}
                 >
-                  <Lock className="w-4 h-4" strokeWidth={1.75} />
-                  <span>Close Today&apos;s Drawer</span>
-                </button>
+                  Close Today&apos;s Drawer
+                </Button>
               )}
             </div>
           ) : (
@@ -454,17 +453,15 @@ export default function DailyCashClosingsPage() {
                           : "No closings match your filter."}
                       </p>
                       {dailyClosings.length === 0 && (
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="md"
+                          icon={Lock}
                           onClick={handleOpenDrawer}
-                          className={buttonClasses({
-                            variant: "secondary",
-                            size: "md",
-                          })}
                         >
-                          <Lock className="w-4 h-4" strokeWidth={1.75} />
-                          <span>Close Today&apos;s Drawer</span>
-                        </button>
+                          Close Today&apos;s Drawer
+                        </Button>
                       )}
                     </div>
                   </td>

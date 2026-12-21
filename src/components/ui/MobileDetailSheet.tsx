@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { X, ChevronRight } from "lucide-react";
-import { buttonClasses } from "./Button";
+import { Button } from "./Button";
 import { useSheetDragToDismiss } from "./useSheetDragToDismiss";
 
 export interface DetailField {
@@ -117,7 +117,7 @@ export function MobileDetailSheet({
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center lg:items-stretch justify-center lg:justify-end bg-navy/50 backdrop-blur-xs p-0 sm:p-4 lg:p-0"
+      className="fixed inset-0 z-50 flex items-end sm:items-center lg:items-stretch justify-center lg:justify-end bg-night/50 backdrop-blur-xs p-0 sm:p-4 lg:p-0"
       onClick={onClose}
     >
       <div
@@ -127,7 +127,7 @@ export function MobileDetailSheet({
         aria-label={title}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-[480px] lg:max-w-[480px] bg-surface text-fg rounded-t-sheet sm:rounded-container lg:rounded-none border border-line lg:border-y-0 lg:border-r-0 elevation-2 max-h-[88dvh] lg:h-dvh lg:max-h-dvh flex flex-col overflow-hidden focus:outline-none"
+        className="w-full sm:max-w-[480px] lg:max-w-[480px] bg-surface text-ink rounded-t-sheet sm:rounded-card lg:rounded-none border-t sm:border border-line lg:border-y-0 lg:border-r-0 shadow-lift max-h-[88dvh] lg:h-dvh lg:max-h-dvh flex flex-col overflow-hidden focus:outline-none"
       >
         {/* Drag handle + Header */}
         <div
@@ -138,27 +138,29 @@ export function MobileDetailSheet({
             aria-hidden="true"
             className="pb-2.5 flex justify-center sm:hidden"
           >
-            <span className="w-9 h-1 rounded-full bg-fg-3/40" />
+            <span className="w-9 h-1 rounded-full bg-line-strong" />
           </div>
 
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-sheet-title font-semibold text-fg">
+              <h3 className="font-display text-sheet-title font-bold text-ink">
                 {title}
               </h3>
               {subtitle && (
-                <p className="text-secondary text-fg-3 mt-0.5">{subtitle}</p>
+                <p className="text-secondary text-ink-3 mt-0.5">{subtitle}</p>
               )}
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
               onPointerDown={(e) => e.stopPropagation()}
               aria-label="Close"
-              className="flex w-10 h-10 -mt-1 -mr-2 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="-mt-1 -mr-2"
             >
               <X className="w-5 h-5" strokeWidth={1.75} />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -166,54 +168,52 @@ export function MobileDetailSheet({
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {confirmingAction ? (
             <div className="space-y-4 py-1">
-              <div className="p-4 rounded-container bg-bad-tint border border-bad/25 space-y-1">
-                <p className="font-semibold text-sm text-bad">
+              <div className="p-4 rounded-card bg-bad-bg border border-bad/25 space-y-1">
+                <p className="font-semibold text-row text-bad">
                   {confirmingAction.confirmTitle || `${confirmingAction.label}?`}
                 </p>
-                <p className="text-secondary text-fg-2">
+                <p className="text-secondary text-ink-2">
                   {confirmingAction.confirmDescription ||
                     "Please confirm before completing this action."}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="lg"
                   onClick={() => setConfirmingAction(null)}
-                  className={buttonClasses({
-                    variant: "secondary",
-                    size: "lg",
-                    className: "w-full",
-                  })}
+                  className="w-full"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="danger"
+                  size="lg"
                   onClick={() => {
                     const fn = confirmingAction.onClick;
                     setConfirmingAction(null);
                     setShowMoreMenu(false);
                     fn();
                   }}
-                  className={buttonClasses({
-                    variant: "danger",
-                    size: "lg",
-                    className: "w-full",
-                  })}
+                  className="w-full"
                 >
                   {confirmingAction.confirmLabel || confirmingAction.label}
-                </button>
+                </Button>
               </div>
             </div>
           ) : showMoreMenu ? (
             <div className="space-y-3">
-              <div className="divide-y divide-line rounded-container border border-line overflow-hidden">
+              <div className="divide-y divide-line rounded-card border border-line overflow-hidden">
                 {secondaryActions.map((act) => {
                   const Icon = act.icon;
                   return (
-                    <button
+                    <Button
                       key={act.id}
                       type="button"
+                      variant={act.danger ? "danger" : "ghost"}
+                      size="md"
                       onClick={() => {
                         if (act.danger) {
                           setConfirmingAction(act);
@@ -222,10 +222,10 @@ export function MobileDetailSheet({
                           act.onClick();
                         }
                       }}
-                      className={`w-full min-h-11 px-4 flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                      className={`w-full !min-h-12 !px-4 !justify-between !rounded-none !border-0 ${
                         act.danger
-                          ? "text-bad hover:bg-bad-tint"
-                          : "text-fg hover:bg-sunken"
+                          ? "!bg-transparent hover:!bg-bad-bg !text-bad"
+                          : "!text-ink hover:!bg-sunken"
                       }`}
                     >
                       <span className="flex items-center gap-3">
@@ -241,21 +241,19 @@ export function MobileDetailSheet({
                         className="w-4 h-4 opacity-50 shrink-0"
                         aria-hidden="true"
                       />
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="lg"
                 onClick={() => setShowMoreMenu(false)}
-                className={buttonClasses({
-                  variant: "secondary",
-                  size: "lg",
-                  className: "w-full",
-                })}
+                className="w-full"
               >
                 Back
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="space-y-4">
@@ -284,43 +282,40 @@ export function MobileDetailSheet({
               {(primaryAction || secondaryActions.length > 0) && (
                 <div className="space-y-2 pt-2">
                   {primaryAction && (
-                    <button
+                    <Button
                       type="button"
+                      variant={
+                        primaryAction.tone === "soft" ? "secondary" : "primary"
+                      }
+                      size="lg"
                       onClick={primaryAction.onClick}
-                      className={buttonClasses({
-                        variant:
-                          primaryAction.tone === "soft"
-                            ? "secondary"
-                            : "primary",
-                        size: "lg",
-                        className: "w-full",
-                      })}
+                      className="w-full"
                     >
                       {primaryAction.label}
-                    </button>
+                    </Button>
                   )}
 
                   {secondaryActions.length > 0 && (
                     <>
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="lg"
                         onClick={() => setShowMoreMenu(true)}
-                        className={buttonClasses({
-                          variant: "secondary",
-                          size: "lg",
-                          className: "lg:hidden w-full",
-                        })}
+                        className="lg:hidden w-full"
                       >
                         More actions
-                      </button>
+                      </Button>
                       <div className="hidden lg:block pt-2">
-                        <div className="divide-y divide-line rounded-container border border-line overflow-hidden">
+                        <div className="divide-y divide-line rounded-card border border-line overflow-hidden">
                           {secondaryActions.map((act) => {
                             const Icon = act.icon;
                             return (
-                              <button
+                              <Button
                                 key={act.id}
                                 type="button"
+                                variant={act.danger ? "danger" : "ghost"}
+                                size="sm"
                                 onClick={() => {
                                   if (act.danger) {
                                     setConfirmingAction(act);
@@ -328,10 +323,10 @@ export function MobileDetailSheet({
                                     act.onClick();
                                   }
                                 }}
-                                className={`w-full min-h-10 px-4 flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors cursor-pointer ${
+                                className={`w-full !min-h-11 !px-4 !justify-between !rounded-none !border-0 ${
                                   act.danger
-                                    ? "text-bad hover:bg-bad-tint"
-                                    : "text-fg hover:bg-sunken"
+                                    ? "!bg-transparent hover:!bg-bad-bg !text-bad"
+                                    : "!text-ink hover:!bg-sunken"
                                 }`}
                               >
                                 <span className="flex items-center gap-2.5">
@@ -347,7 +342,7 @@ export function MobileDetailSheet({
                                   className="w-4 h-4 opacity-50 shrink-0"
                                   aria-hidden="true"
                                 />
-                              </button>
+                              </Button>
                             );
                           })}
                         </div>

@@ -580,7 +580,7 @@ export function SeatMapBuilder({
       </div>
 
       {!compiledPreview.ok ? (
-        <div className="p-3 rounded-control bg-bad-tint text-bad text-caption font-medium">
+        <div className="p-3 rounded-control bg-bad-bg text-bad text-caption font-medium">
           {compiledPreview.error}
         </div>
       ) : previewFloorLayouts.length === 0 ? (
@@ -653,7 +653,7 @@ export function SeatMapBuilder({
                             <span
                               key={`${r}-${c}`}
                               title="Front Desk"
-                              className="w-4 h-4 rounded-sm bg-info-tint text-info flex items-center justify-center"
+                              className="w-4 h-4 rounded-sm bg-sunken text-accent flex items-center justify-center"
                             >
                               <Monitor className="w-2.5 h-2.5" />
                             </span>
@@ -763,7 +763,7 @@ export function SeatMapBuilder({
       {submitError && (
         <div
           role="alert"
-          className="p-3 rounded-control bg-bad-tint border border-line text-bad text-caption font-medium"
+          className="p-3 rounded-control bg-bad-bg border border-line text-bad text-caption font-medium"
         >
           {submitError}
         </div>
@@ -925,7 +925,7 @@ export function SeatMapBuilder({
 
               {/* Occupied Room Guard Notice */}
               {selectedRoom.occupiedCount > 0 && (
-                <div className="p-3 rounded-control bg-warn-tint border border-line space-y-2">
+                <div className="p-3 rounded-control bg-warn-bg border border-line space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-caption text-fg">
                       <span className="font-semibold">{selectedRoom.name}</span> currently has{" "}
@@ -1159,9 +1159,11 @@ export function SeatMapBuilder({
                           ).map((colNum) => {
                             const active = (selectedRoom.aisleAfterCols ?? []).includes(colNum);
                             return (
-                              <button
+                              <Button
                                 key={colNum}
                                 type="button"
+                                variant={active ? "primary" : "secondary"}
+                                size="sm"
                                 disabled={Boolean(
                                   selectedRoom.occupiedCount > 0 &&
                                     selectedRoom.preserveExisting
@@ -1179,14 +1181,14 @@ export function SeatMapBuilder({
                                     }
                                   )
                                 }
-                                className={`min-w-11 min-h-11 lg:min-w-9 lg:min-h-9 px-2.5 rounded-control text-caption font-medium border tabular-nums cursor-pointer transition-colors disabled:opacity-60 ${
+                                className={`!min-w-11 !min-h-11 lg:!min-w-9 lg:!min-h-9 !px-2.5 tabular-nums ${
                                   active
-                                    ? "bg-accent text-on-accent border-accent"
-                                    : "bg-surface border-line text-fg-2 hover:text-fg"
+                                    ? "!bg-accent !text-on-accent !border-accent"
+                                    : "!bg-surface !border-line !text-fg-2 hover:!text-fg"
                                 }`}
                               >
                                 {colNum}
-                              </button>
+                              </Button>
                             );
                           })}
                         </div>
@@ -1253,15 +1255,17 @@ export function SeatMapBuilder({
 
                 {/* Collapsible Architectural Door & Desk Options */}
                 <div className="pt-2 border-t border-line">
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() =>
                       setShowAdvancedForRoom((prev) => ({
                         ...prev,
                         [selectedRoom.draftKey]: !prev[selectedRoom.draftKey],
                       }))
                     }
-                    className="inline-flex items-center gap-1.5 text-caption font-semibold text-accent cursor-pointer min-h-9"
+                    className="!px-0 !min-h-9"
                   >
                     {showAdvancedForRoom[selectedRoom.draftKey] ? (
                       <ChevronUp className="w-4 h-4" />
@@ -1269,7 +1273,7 @@ export function SeatMapBuilder({
                       <ChevronDown className="w-4 h-4" />
                     )}
                     <span>Door and front desk options</span>
-                  </button>
+                  </Button>
 
                   {showAdvancedForRoom[selectedRoom.draftKey] && (
                     <div className="mt-3 space-y-3">
@@ -1361,17 +1365,18 @@ export function SeatMapBuilder({
                   ].map((opt) => {
                     const active = numberingMode === opt.id;
                     return (
-                      <button
+                      <Button
                         key={opt.id}
                         type="button"
+                        variant="ghost"
                         onClick={() => setNumberingMode(opt.id)}
-                        className={`p-3 rounded-control border text-left transition-colors cursor-pointer space-y-1 ${
+                        className={`!h-auto !p-3 !rounded-control !border !flex !flex-col !items-stretch !text-left space-y-1 ${
                           active
-                            ? "bg-accent-soft border-accent"
-                            : "bg-surface border-line hover:border-line-strong"
+                            ? "!bg-accent-soft !border-accent"
+                            : "!bg-surface !border-line hover:!border-line-strong"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2 w-full">
                           <span className="text-sm font-semibold text-fg">
                             {opt.title}
                           </span>
@@ -1379,8 +1384,8 @@ export function SeatMapBuilder({
                             {opt.sample}
                           </span>
                         </div>
-                        <p className="text-caption text-fg-3">{opt.desc}</p>
-                      </button>
+                        <p className="text-caption font-normal text-fg-3 w-full">{opt.desc}</p>
+                      </Button>
                     );
                   })}
                 </div>

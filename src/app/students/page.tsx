@@ -443,14 +443,15 @@ export default function StudentsDirectoryPage() {
             <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{hydrationError}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
+            icon={RefreshCw}
             onClick={() => void retryHydration()}
-            className={buttonClasses({ variant: "link", size: "sm" })}
           >
-            <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -714,13 +715,14 @@ export default function StudentsDirectoryPage() {
               })}
               {filteredStudents.length > visibleLimit && (
                 <div className="p-3 text-center border-t border-line">
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="md"
                     onClick={() => setVisibleLimit((n) => n + 25)}
-                    className={buttonClasses({ variant: "link", size: "md" })}
                   >
                     Load more ({filteredStudents.length - visibleLimit} remaining)
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
@@ -882,18 +884,19 @@ export default function StudentsDirectoryPage() {
             </tbody>
           </table>
           {filteredStudents.length > visibleLimit && (
-            <div className="py-3 px-4 flex items-center justify-between border-b border-line text-caption text-fg-3">
+            <div className="py-3 px-4 flex items-center justify-between border-b border-line text-caption text-ink-3">
               <span>
                 1 to {Math.min(visibleLimit, filteredStudents.length)} of{" "}
                 {filteredStudents.length}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 onClick={() => setVisibleLimit((n) => n + 25)}
-                className={buttonClasses({ variant: "link", size: "sm" })}
               >
                 Load more
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -958,116 +961,122 @@ export default function StudentsDirectoryPage() {
             primaryAction={null}
           >
             <div className="space-y-3 pt-1">
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="lg"
                 onClick={handleFocusedClick}
-                className={buttonClasses({
-                  variant: "primary",
-                  size: "lg",
-                  className: "w-full",
-                })}
+                className="w-full"
               >
                 {sheetFocusedAction.label}
-              </button>
+              </Button>
 
               <div className="divide-y divide-line">
                 {menuFlags.showCollect && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="md"
+                    icon={CreditCard}
                     onClick={() => openDetails("collect")}
-                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
                   >
-                    <CreditCard className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-                    <span>Collect {formatPaise(mBalancePaise)}</span>
-                  </button>
+                    Collect {formatPaise(mBalancePaise)}
+                  </Button>
                 )}
 
                 {menuFlags.showRenew && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="md"
+                    icon={RefreshCw}
                     onClick={() => openDetails("renew")}
-                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
                   >
-                    <RefreshCw className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-                    <span>Renew pass</span>
-                  </button>
+                    Renew pass
+                  </Button>
                 )}
 
                 {menuFlags.showEdit && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="md"
+                    icon={Pencil}
                     onClick={() => openDetails("edit")}
-                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
                   >
-                    <Pencil className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-                    <span>Edit details</span>
-                  </button>
+                    Edit details
+                  </Button>
                 )}
 
                 {menuFlags.showChangeSeat && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="md"
+                    icon={Armchair}
                     onClick={() => openDetails("transfer")}
-                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
                   >
-                    <Armchair className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-                    <span>Change seat</span>
-                  </button>
+                    Change seat
+                  </Button>
                 )}
 
                 {menuFlags.showPause && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="md"
+                    icon={Pause}
                     onClick={() => {
                       const target = mobileActionStudent;
                       setMobileActionStudent(null);
                       void handlePauseMembership(target);
                     }}
-                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
                   >
-                    <Pause className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-                    <span>Freeze membership</span>
-                  </button>
+                    Freeze membership
+                  </Button>
                 )}
 
                 {menuFlags.showWhatsApp && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="md"
+                    icon={MessageCircle}
                     onClick={() => {
                       const target = mobileActionStudent;
                       setMobileActionStudent(null);
                       handleSendWhatsAppReminder(target);
                     }}
-                    className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors cursor-pointer"
+                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
                   >
-                    <MessageCircle className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
-                    <span>
-                      {mHasDues ? "Send WhatsApp reminder" : "Message on WhatsApp"}
-                    </span>
-                  </button>
+                    {mHasDues ? "Send WhatsApp reminder" : "Message on WhatsApp"}
+                  </Button>
                 )}
 
                 <a
                   href={`tel:${mobileActionStudent.phone}`}
-                  className="w-full min-h-12 px-1 flex items-center gap-3 text-left text-sm font-medium text-fg hover:bg-sunken transition-colors"
+                  className="w-full min-h-12 px-2 flex items-center gap-3 text-left text-row font-semibold text-ink hover:bg-sunken transition-colors"
                 >
-                  <Phone className="w-4 h-4 shrink-0 text-fg-3" strokeWidth={1.75} />
+                  <Phone className="w-4 h-4 shrink-0 text-ink-3" strokeWidth={1.75} />
                   <span>Call {mobileActionStudent.phone}</span>
                 </a>
               </div>
 
               {sheetFocusedAction.kind !== "VIEW_DETAILS" && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="lg"
                   onClick={() => openDetails()}
-                  className={buttonClasses({
-                    variant: "secondary",
-                    size: "lg",
-                    className: "w-full",
-                  })}
+                  className="w-full"
                 >
                   View student details
-                </button>
+                </Button>
               )}
             </div>
           </MobileDetailSheet>

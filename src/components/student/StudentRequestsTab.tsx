@@ -202,21 +202,23 @@ export function StudentRequestsTab({
         <Section variant="bleed">
           <div className="divide-y divide-line">
             {requests.map((r) => (
-              <button
+              <Button
                 key={r.id}
                 type="button"
+                variant="ghost"
+                size="md"
                 onClick={() => setSelectedReq(r)}
-                className="w-full px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-sunken transition-colors cursor-pointer"
+                className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between !font-normal hover:!bg-sunken"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-fg truncate">{r.title}</p>
-                  <p className="text-caption text-fg-3 tabular-nums mt-0.5">
+                <div className="min-w-0 text-left">
+                  <p className="text-row font-semibold text-ink truncate">{r.title}</p>
+                  <p className="text-secondary text-ink-3 tabular-nums mt-0.5">
                     {r.createdAt.slice(0, 10)}
                     {r.reason ? ` — ${r.reason}` : ""}
                   </p>
                 </div>
                 <Badge variant={STATUS_BADGE_VARIANT[r.status]}>{r.status}</Badge>
-              </button>
+              </Button>
             ))}
           </div>
         </Section>

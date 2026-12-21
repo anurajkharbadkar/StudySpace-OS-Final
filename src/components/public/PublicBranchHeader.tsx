@@ -10,6 +10,7 @@ import {
   Phone,
 } from "lucide-react";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { Button } from "@/components/ui/Button";
 import type { PublicBranchShowcase } from "@/lib/domain/public-branch";
 
 export type PublicPageLocale = "en" | "hi" | "mr";
@@ -110,7 +111,7 @@ export function PublicBranchHeader({
       {branch.publicStatus === "PAUSED" && (
         <div
           role="status"
-          className="px-4 sm:px-6 py-3 bg-warn-tint border-b border-line text-caption font-semibold text-warn"
+          className="px-4 sm:px-6 py-3 bg-warn-bg border-b border-line text-caption font-semibold text-warn"
         >
           {t.paused}
           {branch.reopeningDate ? ` — Reopens ${branch.reopeningDate}` : ""}.{" "}
@@ -119,7 +120,7 @@ export function PublicBranchHeader({
       )}
 
       {/* Night-lit Reading Hall Hero */}
-      <header className="relative bg-navy text-white overflow-hidden">
+      <header className="relative bg-night text-white overflow-hidden">
         {/* Language Toggle tucked cleanly at top-right */}
         <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 pt-3">
           <span className="px-2 py-0.5 rounded-pill text-overline font-mono font-semibold bg-white/10 text-white/90 border border-white/15">
@@ -134,18 +135,21 @@ export function PublicBranchHeader({
             {PUBLIC_LOCALE_OPTIONS.map((opt) => {
               const active = locale === opt.code;
               return (
-                <button
+                <Button
                   key={opt.code}
                   type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={active}
                   onClick={() => onLocaleChange(opt.code)}
-                  className={`min-h-8 px-2.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
+                  className={`!min-h-8 !px-2.5 !py-1 !rounded-tag !border-transparent !text-caption !font-semibold ${
                     active
-                      ? "bg-surface text-fg"
-                      : "text-white/80 hover:text-white"
+                      ? "!bg-surface !text-ink hover:!bg-surface"
+                      : "!bg-transparent !text-white/80 hover:!text-white hover:!bg-white/10"
                   }`}
                 >
                   {opt.label}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -234,15 +238,15 @@ export function PublicBranchHeader({
 
         {/* Identity & Status Overlay Content */}
         <div className="relative -mt-12 px-4 sm:px-6 pb-5 space-y-3">
-          <div className="w-14 h-14 rounded-container bg-brand text-white flex items-center justify-center font-bold text-page-title border border-white/20">
+          <div className="w-14 h-14 rounded-card bg-accent text-on-accent flex items-center justify-center font-display font-bold text-page-title border border-white/20">
             {monogram}
           </div>
 
           <div>
-            <h1 className="text-figure-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+            <h1 className="font-display text-figure-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
               {libraryName}
             </h1>
-            <p className="text-row sm:text-sheet-title font-semibold text-brand mt-1">
+            <p className="text-row sm:text-sheet-title font-semibold text-lamp mt-1">
               {branch.name}
             </p>
           </div>
@@ -296,13 +300,13 @@ export function PublicBranchHeader({
           {branch.phone ? (
             <a
               href={`tel:${branch.phone.replace(/\s+/g, "")}`}
-              className="min-h-16 px-2 py-2 rounded-container bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
+              className="min-h-16 px-2 py-2 rounded-card bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
             >
               <Phone className="w-5 h-5 text-accent" strokeWidth={1.75} />
               <span>{t.callDesk}</span>
             </a>
           ) : (
-            <span className="min-h-16 px-2 py-2 rounded-container bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
+            <span className="min-h-16 px-2 py-2 rounded-card bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
               <Phone className="w-5 h-5" strokeWidth={1.75} />
               <span>{t.callDesk}</span>
             </span>
@@ -313,7 +317,7 @@ export function PublicBranchHeader({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-16 px-2 py-2 rounded-container bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
+              className="min-h-16 px-2 py-2 rounded-card bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
             >
               <MessageCircle
                 className="w-5 h-5 text-accent"
@@ -322,7 +326,7 @@ export function PublicBranchHeader({
               <span>{t.whatsapp}</span>
             </a>
           ) : (
-            <span className="min-h-16 px-2 py-2 rounded-container bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
+            <span className="min-h-16 px-2 py-2 rounded-card bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
               <MessageCircle className="w-5 h-5" strokeWidth={1.75} />
               <span>{t.whatsapp}</span>
             </span>
@@ -333,13 +337,13 @@ export function PublicBranchHeader({
               href={branch.mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-16 px-2 py-2 rounded-container bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
+              className="min-h-16 px-2 py-2 rounded-card bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
             >
               <MapPin className="w-5 h-5 text-accent" strokeWidth={1.75} />
               <span>{t.openMaps}</span>
             </a>
           ) : (
-            <span className="min-h-16 px-2 py-2 rounded-container bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
+            <span className="min-h-16 px-2 py-2 rounded-card bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
               <MapPin className="w-5 h-5" strokeWidth={1.75} />
               <span>{t.openMaps}</span>
             </span>

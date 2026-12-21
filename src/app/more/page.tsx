@@ -237,9 +237,9 @@ export default function MoreNavigationPage() {
       {/* Grouped Navigation Sections */}
       {!authReady ? (
         <div className="space-y-3 animate-pulse" aria-busy="true">
-          <div className="h-14 rounded-container bg-sunken" />
-          <div className="h-14 rounded-container bg-sunken" />
-          <div className="h-14 rounded-container bg-sunken" />
+          <div className="h-14 rounded-card bg-sunken" />
+          <div className="h-14 rounded-card bg-sunken" />
+          <div className="h-14 rounded-card bg-sunken" />
         </div>
       ) : (
         groups.map((groupKey) => {

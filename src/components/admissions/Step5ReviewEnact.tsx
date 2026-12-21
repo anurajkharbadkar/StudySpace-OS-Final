@@ -60,7 +60,7 @@ export function Step5ReviewEnact({
       </div>
 
       {/* Review Dossier Card */}
-      <div className="rounded-container border border-line overflow-hidden bg-surface divide-y divide-line text-caption">
+      <div className="rounded-card border border-line overflow-hidden bg-surface divide-y divide-line text-caption">
         {/* Section 1: Student Demographics */}
         <div className="p-4 bg-sunken flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">

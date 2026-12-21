@@ -559,14 +559,14 @@ export default function DashboardPage() {
       {/* Tier 1: Calm Editorial Header */}
       <header className="flex items-start sm:items-center justify-between gap-3 pt-0.5">
         <div className="min-w-0">
-          <h1 className="text-page-title sm:text-figure-lg font-semibold tracking-tight text-fg truncate">
+          <h1 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-ink truncate">
             {greeting}
           </h1>
-          <div className="text-caption text-fg-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+          <div className="text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
             <span>{headerDate}</span>
             <span className="inline-flex items-center gap-2 min-w-0">
               <DotDivider />
-              <span className="text-fg-2 font-medium truncate">
+              <span className="text-ink-2 font-medium truncate">
                 {dashboard.branchName}
               </span>
             </span>
@@ -575,7 +575,7 @@ export default function DashboardPage() {
               <span>{updatedText}</span>
             </span>
           </div>
-          <p className="sm:hidden text-caption text-fg-3 tabular-nums mt-0.5">
+          <p className="sm:hidden text-caption text-ink-3 tabular-nums mt-0.5">
             {updatedText}
           </p>
         </div>
@@ -721,14 +721,15 @@ export default function DashboardPage() {
 
               {((dashboard.totalFocusCount ?? 0) > 3 ||
                 (dashboard.snoozedOrDismissedRules ?? []).length > 0) && (
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={() => setShowAllFocus(true)}
-                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline px-1 cursor-pointer"
                 >
                   <span>See all</span>
                   <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </button>
+                </Button>
               )}
             </div>
 
@@ -797,8 +798,10 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-1.5 shrink-0 relative">
                           {item.dismissible && (
                             <div className="relative">
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 aria-label={`Options for ${item.title}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -806,18 +809,20 @@ export default function DashboardPage() {
                                     prev === item.rule ? null : item.rule
                                   );
                                 }}
-                                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken cursor-pointer"
+                                className="!w-10 !h-10"
                               >
                                 <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
-                              </button>
+                              </Button>
 
                               {openMenuRule === item.rule && (
                                 <div
                                   onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-11 z-40 w-40 rounded-control border border-line bg-surface elevation-2 py-1 text-caption"
+                                  className="absolute right-0 top-11 z-40 w-44 rounded-control border border-line bg-surface shadow-lift p-1.5 text-caption space-y-0.5"
                                 >
-                                  <button
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="sm"
                                     onClick={() =>
                                       void handleSnoozeOrDismiss(
                                         item.rule,
@@ -825,12 +830,14 @@ export default function DashboardPage() {
                                         item.count
                                       )
                                     }
-                                    className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
+                                    className="w-full !justify-start !border-0 !text-ink hover:!bg-sunken"
                                   >
                                     Snooze 1 day
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="sm"
                                     onClick={() =>
                                       void handleSnoozeOrDismiss(
                                         item.rule,
@@ -838,12 +845,14 @@ export default function DashboardPage() {
                                         item.count
                                       )
                                     }
-                                    className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
+                                    className="w-full !justify-start !border-0 !text-ink hover:!bg-sunken"
                                   >
                                     Snooze 7 days
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
+                                    variant="danger"
+                                    size="sm"
                                     onClick={() =>
                                       void handleSnoozeOrDismiss(
                                         item.rule,
@@ -851,10 +860,10 @@ export default function DashboardPage() {
                                         item.count
                                       )
                                     }
-                                    className="w-full min-h-10 px-3 text-left text-bad hover:bg-bad-tint cursor-pointer"
+                                    className="w-full !justify-start !border-0 !bg-transparent hover:!bg-bad-bg !text-bad"
                                   >
                                     Dismiss
-                                  </button>
+                                  </Button>
                                 </div>
                               )}
                             </div>
@@ -987,13 +996,15 @@ export default function DashboardPage() {
               <div className="px-4 sm:px-5 py-2.5 bg-sunken/40 border-t border-line flex items-center justify-between text-caption text-fg-3">
                 <span className="tabular-nums">{updatedText}</span>
                 {refreshError && (
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() => void fetchDashboard()}
-                    className="font-semibold text-bad hover:underline cursor-pointer"
+                    className="!text-bad"
                   >
                     Refresh failed, retry
-                  </button>
+                  </Button>
                 )}
               </div>
             </Section>

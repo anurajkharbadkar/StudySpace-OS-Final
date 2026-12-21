@@ -350,19 +350,20 @@ export default function SettingsPage() {
     const Icon = item.icon;
     const isActive = activeSection === item.id;
     return (
-      <button
+      <Button
         key={item.id}
         type="button"
+        variant="ghost"
         role="tab"
         aria-label={item.label}
         aria-selected={isActive}
         onClick={() => openSection(item.id)}
-        className={`w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-          showDivider ? "border-t border-line" : ""
+        className={`w-full !min-h-[56px] !px-4 !py-3 !rounded-none !border-0 !justify-between !text-left !font-normal ${
+          showDivider ? "!border-t !border-line" : ""
         } ${
           isActive
-            ? "lg:bg-accent-soft"
-            : "hover:bg-sunken"
+            ? "lg:!bg-accent-soft"
+            : "hover:!bg-sunken"
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -385,7 +386,7 @@ export default function SettingsPage() {
           </div>
         </div>
         <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
-      </button>
+      </Button>
     );
   };
 
@@ -394,16 +395,16 @@ export default function SettingsPage() {
       <div
         data-testid="settings-loading-skeleton"
         aria-busy="true"
-        className="space-y-6 max-w-6xl animate-pulse"
+        className="space-y-6 w-full animate-pulse"
       >
         <div className="h-7 w-40 rounded-control bg-sunken" />
-        <div className="h-64 rounded-container bg-sunken border border-line" />
+        <div className="h-64 rounded-card bg-sunken border border-line" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-6 w-full">
       <PageHeader
         title="Settings"
         subtitle="Manage your profile, library configuration, branches, staff access, and preferences."
@@ -422,9 +423,9 @@ export default function SettingsPage() {
           {/* Hero: Library Banner Placeholder + Current User Profile Row */}
           <Section variant="bleed">
             {/* Library Banner Placeholder (No upload) */}
-            <div className="relative h-24 bg-navy px-4 pt-4 flex items-start justify-between">
+            <div className="relative h-24 bg-night px-4 pt-4 flex items-start justify-between">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-tag bg-white/15 text-overline font-mono font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-tag bg-white/15 text-overline font-mono font-semibold text-lamp">
                   {isPlatformAdmin ? "HQ" : tenantMeta?.receiptPrefix || receiptPrefix}
                 </span>
                 <p className="mt-1.5 text-sm font-semibold text-white truncate">
@@ -444,15 +445,16 @@ export default function SettingsPage() {
             </div>
 
             {/* Current User Profile Row (Click to open My Profile) */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               role="tab"
               aria-selected={activeSection === "profile"}
               onClick={() => openSection("profile")}
-              className={`w-full min-h-[68px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+              className={`w-full !min-h-[68px] !px-4 !py-3 !rounded-none !border-0 !justify-between !text-left !font-normal ${
                 activeSection === "profile"
-                  ? "lg:bg-accent-soft"
-                  : "hover:bg-sunken"
+                  ? "lg:!bg-accent-soft"
+                  : "hover:!bg-sunken"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -472,7 +474,7 @@ export default function SettingsPage() {
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
-            </button>
+            </Button>
           </Section>
 
           {/* Group 1: Preferences */}
@@ -516,13 +518,14 @@ export default function SettingsPage() {
               <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
             </Link>
 
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => void logout()}
-              className="w-full min-h-[54px] px-4 py-3 border-t border-line flex items-center justify-between gap-3 text-left hover:bg-bad-tint/60 transition-colors cursor-pointer"
+              className="w-full !min-h-[54px] !px-4 !py-3 !rounded-none !border-0 !border-t !border-line !justify-between !text-left hover:!bg-bad-bg/60"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-control bg-bad-tint text-bad flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-control bg-bad-bg text-bad flex items-center justify-center shrink-0">
                   <LogOut className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -534,7 +537,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
               </div>
-            </button>
+            </Button>
           </Section>
         </div>
 
@@ -562,15 +565,15 @@ export default function SettingsPage() {
                   Appearance &amp; Language
                 </h2>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
+              <div className="flex flex-wrap gap-6">
+                <div className="space-y-2 min-w-0">
                   <label className="block text-caption font-semibold text-fg-2">
                     Interface Language
                   </label>
                   <div
                     role="group"
                     aria-label="Language selector"
-                    className="inline-flex items-center rounded-control border border-line bg-surface p-1 text-caption font-semibold"
+                    className="inline-flex flex-wrap max-w-full items-center gap-0.5 rounded-control border border-line bg-surface p-1 text-caption font-semibold"
                   >
                     {(
                       [
@@ -579,32 +582,34 @@ export default function SettingsPage() {
                         { code: "hi", label: "हिन्दी" },
                       ] as Array<{ code: SupportedLocale; label: string }>
                     ).map((lang) => (
-                      <button
+                      <Button
                         key={lang.code}
                         type="button"
+                        variant={locale === lang.code ? "primary" : "ghost"}
+                        size="sm"
                         onClick={() => setLocale(lang.code)}
                         aria-pressed={locale === lang.code}
                         aria-label={`Switch language to ${lang.label}`}
-                        className={`min-h-10 lg:min-h-9 px-3 py-1.5 rounded-tag transition-colors cursor-pointer ${
+                        className={`!min-h-10 lg:!min-h-9 !px-3 !py-1.5 !rounded-tag ${
                           locale === lang.code
-                            ? "bg-chip-active text-chip-active-fg"
-                            : "text-fg-2 hover:text-fg"
+                            ? "!bg-chip-active !text-chip-active-fg !border-transparent"
+                            : "!border-transparent !text-fg-2 hover:!text-fg"
                         }`}
                       >
                         {lang.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 min-w-0">
                   <label className="block text-caption font-semibold text-fg-2">
                     Theme
                   </label>
                   <div
                     role="group"
                     aria-label="Theme selector"
-                    className="inline-flex items-center rounded-control border border-line bg-surface p-1 text-caption font-semibold"
+                    className="inline-flex flex-wrap max-w-full items-center gap-0.5 rounded-control border border-line bg-surface p-1 text-caption font-semibold"
                   >
                     {(
                       [
@@ -620,21 +625,23 @@ export default function SettingsPage() {
                       const Icon = opt.icon;
                       const active = theme === opt.value;
                       return (
-                        <button
+                        <Button
                           key={opt.value}
                           type="button"
+                          variant={active ? "primary" : "ghost"}
+                          size="sm"
                           onClick={() => setTheme(opt.value)}
                           aria-pressed={active}
                           aria-label={`Switch to ${opt.label} theme`}
-                          className={`min-h-10 lg:min-h-9 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-tag transition-colors cursor-pointer ${
+                          className={`!min-h-10 lg:!min-h-9 !px-3 !py-1.5 !rounded-tag ${
                             active
-                              ? "bg-chip-active text-chip-active-fg"
-                              : "text-fg-2 hover:text-fg"
+                              ? "!bg-chip-active !text-chip-active-fg !border-transparent"
+                              : "!border-transparent !text-fg-2 hover:!text-fg"
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
                           <span>{opt.label}</span>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -913,8 +920,10 @@ export default function SettingsPage() {
                         >
                           <span>{h.date} — {h.name}</span>
                           {canModifySettings && (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               aria-label={`Remove ${h.name}`}
                               onClick={() =>
                                 setFocusRulesConfig((prev) => ({
@@ -922,10 +931,10 @@ export default function SettingsPage() {
                                   holidays: (prev.holidays ?? []).filter((x) => x.date !== h.date),
                                 }))
                               }
-                              className="text-bad font-bold cursor-pointer"
+                              className="!w-7 !h-7 !min-h-7 !p-0 !border-transparent !text-bad hover:!bg-bad-bg !font-bold"
                             >
                               ×
-                            </button>
+                            </Button>
                           )}
                         </span>
                       ))}

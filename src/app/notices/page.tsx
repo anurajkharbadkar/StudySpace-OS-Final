@@ -454,8 +454,8 @@ export default function NoticesAndBroadcastsPage() {
 
           {loading ? (
             <div className="space-y-2 animate-pulse">
-              <div className="h-24 bg-sunken rounded-container" />
-              <div className="h-24 bg-sunken rounded-container" />
+              <div className="h-24 bg-sunken rounded-card" />
+              <div className="h-24 bg-sunken rounded-card" />
             </div>
           ) : notices.length === 0 ? (
             <Section variant="card" className="text-center py-10 space-y-2">

@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { buttonClasses } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 
 interface ComparisonScenario {
   id: string;
@@ -167,16 +167,17 @@ export function CapabilitiesAndComparison() {
                 const Icon = item.icon;
                 const selected = item.id === activeScenario.id;
                 return (
-                  <button
+                  <Button
                     key={item.id}
                     type="button"
+                    variant="ghost"
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveScenarioId(item.id)}
-                    className={`w-full text-left p-4 rounded-container border transition-all cursor-pointer flex items-start gap-3 ${
+                    className={`w-full !h-auto !text-left !p-4 !rounded-card !border !justify-start !items-start !gap-3 !font-normal transition-all ${
                       selected
-                        ? "bg-surface border-accent elevation-1"
-                        : "bg-surface/60 border-line hover:bg-surface hover:border-line-strong"
+                        ? "!bg-surface !border-accent elevation-1"
+                        : "!bg-surface/60 !border-line hover:!bg-surface hover:!border-line-strong"
                     }`}
                   >
                     <span
@@ -197,17 +198,17 @@ export function CapabilitiesAndComparison() {
                           {item.impactBadge}
                         </Badge>
                       </div>
-                      <p className="text-caption text-fg-2 leading-relaxed">
+                      <p className="text-caption text-fg-2 leading-relaxed whitespace-normal">
                         {item.painSummary}
                       </p>
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
 
             {/* Right Active Comparison Detail */}
-            <div className="lg:col-span-7 rounded-container bg-surface border border-line p-6 sm:p-8 space-y-6 elevation-1">
+            <div className="lg:col-span-7 rounded-card bg-surface border border-line p-6 sm:p-8 space-y-6 elevation-1">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-line">
                 <h3 className="text-lg sm:text-xl font-semibold text-fg">
                   {activeScenario.label}
@@ -306,18 +307,20 @@ export function CapabilitiesAndComparison() {
                   {SEAT_PRESETS.map((preset) => {
                     const selected = deskCount === preset;
                     return (
-                      <button
+                      <Button
                         key={preset}
                         type="button"
+                        variant={selected ? "primary" : "secondary"}
+                        size="sm"
                         onClick={() => setDeskCount(preset)}
-                        className={`min-h-9 px-3 rounded-tag text-caption font-semibold num-tabular transition-colors cursor-pointer ${
+                        className={`!min-h-9 !px-3 !rounded-tag !text-caption !font-semibold num-tabular ${
                           selected
-                            ? "bg-accent text-on-accent"
-                            : "bg-surface border border-line text-fg-2 hover:text-fg"
+                            ? "!bg-accent !text-on-accent !border-accent"
+                            : "!bg-surface !border-line !text-fg-2 hover:!text-fg"
                         }`}
                       >
                         {preset} seats
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -352,18 +355,20 @@ export function CapabilitiesAndComparison() {
                   {FEE_PRESETS.map((fee) => {
                     const selected = avgMonthlyFee === fee;
                     return (
-                      <button
+                      <Button
                         key={fee}
                         type="button"
+                        variant={selected ? "primary" : "secondary"}
+                        size="sm"
                         onClick={() => setAvgMonthlyFee(fee)}
-                        className={`min-h-9 px-3 rounded-tag text-caption font-semibold num-tabular transition-colors cursor-pointer ${
+                        className={`!min-h-9 !px-3 !rounded-tag !text-caption !font-semibold num-tabular ${
                           selected
-                            ? "bg-accent text-on-accent"
-                            : "bg-surface border border-line text-fg-2 hover:text-fg"
+                            ? "!bg-accent !text-on-accent !border-accent"
+                            : "!bg-surface !border-line !text-fg-2 hover:!text-fg"
                         }`}
                       >
                         {formatInrWhole(fee)}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>

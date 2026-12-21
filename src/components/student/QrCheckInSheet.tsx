@@ -308,21 +308,26 @@ export function QrCheckInSheet({
 
         {dailyQrSvg && (
           <div className="pt-2 border-t border-line">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               onClick={() => setShowDigitalId((v) => !v)}
-              className="w-full min-h-11 flex items-center justify-between text-caption font-medium text-fg-2 hover:text-fg cursor-pointer"
+              className="w-full !justify-between !border-0 !px-1 !text-ink-2 hover:!text-ink"
             >
               <span className="flex items-center gap-1.5">
                 <QrCode className="w-4 h-4 text-accent" />
                 <span>Show Digital ID pass for reception tablet</span>
               </span>
               <span className="text-accent font-semibold">{showDigitalId ? "Hide" : "Show"}</span>
-            </button>
+            </Button>
             {showDigitalId && (
-              <div className="mt-2 p-3 rounded-container bg-surface border border-line flex flex-col items-center gap-1.5">
-                <div className="w-36 h-36 bg-white p-1.5 rounded-control" dangerouslySetInnerHTML={{ __html: dailyQrSvg }} />
-                {studentCode && <span className="font-mono text-caption font-semibold text-fg">{studentCode}</span>}
+              <div className="mt-2 p-4 rounded-card bg-surface border border-line flex flex-col items-center gap-2">
+                <div
+                  className="w-40 h-40 bg-white p-2 rounded-seat-sm border border-line [&>svg]:w-full [&>svg]:h-full"
+                  dangerouslySetInnerHTML={{ __html: dailyQrSvg }}
+                />
+                {studentCode && <span className="font-mono text-caption font-semibold text-ink">{studentCode}</span>}
               </div>
             )}
           </div>

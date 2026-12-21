@@ -15,6 +15,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
+import { Button } from "@/components/ui/Button";
 
 export default function TopNavbar({
   onMenuClick,
@@ -139,20 +140,22 @@ export default function TopNavbar({
   );
 
   return (
-    <header className="h-14 bg-surface border-b border-line px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
+    <header className="min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-4.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
       {/* Left section: mobile hamburger + module/library title + branch selector */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={onMenuClick}
-          className="lg:hidden min-w-11 min-h-11 -ml-2 flex items-center justify-center rounded-control text-fg-2 hover:bg-sunken hover:text-fg transition-colors duration-[120ms] shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="lg:hidden -ml-2"
           aria-label="Toggle navigation menu"
         >
           <Menu className="w-5 h-5" strokeWidth={1.75} />
-        </button>
+        </Button>
 
         {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
-        <h1 className="lg:hidden max-w-[220px] truncate text-base font-semibold tracking-tight text-fg">
+        <h1 className="lg:hidden max-w-[220px] truncate font-display text-page-title font-bold tracking-tight text-ink">
           {isLibraryLoading &&
           (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) ? (
             <span
@@ -173,7 +176,7 @@ export default function TopNavbar({
               aria-label="Loading library"
             />
           ) : (
-            <span className="truncate text-sm font-semibold text-fg">
+            <span className="truncate text-row font-semibold text-ink">
               {libraryTitle}
             </span>
           )}
@@ -213,82 +216,90 @@ export default function TopNavbar({
         )}
       </div>
 
-      {/* Right: Spotlight Command Palette Trigger + Mobile Overflow Menu */}
+      {/* Right: Spotlight Command Palette Trigger + Help + Mobile Overflow Menu */}
       <div className="flex items-center gap-1.5 shrink-0">
         {authReady && onOpenCommandPalette && (
           <>
             <OfflineSyncChip />
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onOpenCommandPalette}
-              className="hidden md:flex items-center gap-2.5 min-h-9 px-3.5 py-1 rounded-control bg-sunken hover:bg-sunken/80 border border-line text-fg-2 hover:text-fg text-caption transition-colors duration-[120ms] cursor-pointer group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="hidden md:inline-flex !min-h-10 !px-3.5 !border !border-line-strong !bg-surface hover:!bg-sunken !text-ink-2 hover:!text-ink !text-caption !font-medium group whitespace-nowrap shrink-0"
             >
-              <span className="font-medium">Quick Jump or Action...</span>
-              <kbd className="px-1.5 py-0.5 rounded-tag bg-surface border border-line font-mono text-overline text-fg-3 group-hover:text-fg">
+              <span>Quick Jump or Action...</span>
+              <kbd className="px-1.5 py-0.5 rounded-tag bg-sunken border border-line font-mono text-overline text-ink-3 group-hover:text-ink">
                 ⌘K
               </kbd>
-            </button>
+            </Button>
 
             {!hideMobileSearch && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={onOpenCommandPalette}
                 aria-label="Open quick search"
-                className="md:hidden min-w-11 min-h-11 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors duration-[120ms] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="md:hidden !border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink"
               >
                 <Search className="w-4 h-4" strokeWidth={1.75} />
-              </button>
+              </Button>
             )}
           </>
         )}
 
         {authReady && onOpenHelp && !isPlatformAdmin && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onOpenHelp}
             aria-label="Open help & guides"
             title="Help & Guides"
-            className="min-w-11 min-h-11 md:min-w-9 md:min-h-9 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors duration-[120ms] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="!border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink"
           >
             <HelpCircle className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+          </Button>
         )}
 
         {mobileMenuItems.length > 0 && (
           <div ref={menuRef} className="relative lg:hidden">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="More actions"
               aria-expanded={menuOpen}
-              className="min-w-11 min-h-11 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors duration-[120ms] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="!border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink"
             >
               <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
-            </button>
+            </Button>
 
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1.5 w-52 rounded-control border border-line bg-surface elevation-1 p-2 z-40 space-y-0.5"
+                className="absolute right-0 mt-1.5 w-52 rounded-control border border-line bg-surface shadow-lift p-2 z-40 space-y-0.5"
               >
                 {mobileMenuItems.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <button
+                    <Button
                       key={item.id}
                       type="button"
                       role="menuitem"
+                      variant="ghost"
+                      size="sm"
+                      icon={Icon}
                       onClick={() => {
                         setMenuOpen(false);
                         item.onClick();
                       }}
-                      className="w-full min-h-11 px-3 py-2 rounded-tag text-left text-sm font-medium text-fg hover:bg-sunken flex items-center gap-2.5 cursor-pointer"
+                      className="w-full !justify-start !border-0 !text-ink hover:!bg-sunken"
                     >
-                      {Icon && (
-                        <Icon className="w-4 h-4 text-accent shrink-0" />
-                      )}
                       <span className="truncate">{item.label}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

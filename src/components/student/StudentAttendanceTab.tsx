@@ -168,16 +168,17 @@ export function StudentAttendanceTab({
 
       {/* Attendance entries list */}
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
+        <h2 className="text-overline font-bold text-ink-3 uppercase tracking-[0.07em]">
           Scan Log
         </h2>
-        <button
+        <Button
           type="button"
+          variant="link"
+          size="sm"
           onClick={() => onReportCorrection(new Date().toISOString().slice(0, 10))}
-          className="text-caption font-medium text-accent hover:underline cursor-pointer"
         >
           Report wrong entry
-        </button>
+        </Button>
       </div>
 
       {error ? (

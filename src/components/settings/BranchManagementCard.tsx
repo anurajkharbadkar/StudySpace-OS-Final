@@ -487,7 +487,7 @@ export function BranchManagementCard() {
 
       {/* Loading / Error / Empty / Populated States */}
       {loadError ? (
-        <div className="bg-bad-tint border border-line rounded-container p-5 flex items-center justify-between gap-3">
+        <div className="bg-bad-bg border border-line rounded-card p-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-caption text-bad">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{loadError}</span>
@@ -501,7 +501,7 @@ export function BranchManagementCard() {
           {[1, 2].map((skeleton) => (
             <div
               key={skeleton}
-              className="h-44 rounded-container bg-surface border border-line animate-pulse p-5"
+              className="h-44 rounded-card bg-surface border border-line animate-pulse p-5"
             />
           ))}
         </div>
@@ -530,7 +530,7 @@ export function BranchManagementCard() {
             return (
               <div
                 key={branch.id}
-                className={`bg-surface rounded-container border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                className={`bg-surface rounded-card border p-5 flex flex-col justify-between gap-4 transition-colors ${
                   isFocused ? "border-accent" : "border-line"
                 }`}
               >
@@ -998,9 +998,11 @@ export function BranchManagementCard() {
                     {BRANCH_AMENITIES.map((am) => {
                       const active = form.amenities.includes(am.id);
                       return (
-                        <button
+                        <Button
                           key={am.id}
                           type="button"
+                          variant={active ? "secondary" : "ghost"}
+                          size="sm"
                           onClick={() =>
                             setForm((p) => ({
                               ...p,
@@ -1009,14 +1011,14 @@ export function BranchManagementCard() {
                                 : [...p.amenities, am.id],
                             }))
                           }
-                          className={`min-h-9 px-2.5 rounded-control border text-caption font-medium cursor-pointer ${
+                          className={`!min-h-9 !px-2.5 !rounded-control !text-caption !font-medium ${
                             active
-                              ? "bg-accent-soft border-accent/30 text-accent"
-                              : "bg-surface border-line text-fg-2"
+                              ? "!bg-accent-soft !border-accent/30 !text-accent"
+                              : "!bg-surface !border-line !text-fg-2"
                           }`}
                         >
                           {am.label}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -1030,9 +1032,11 @@ export function BranchManagementCard() {
                     {BRANCH_SAFETY_BADGES.map((sb) => {
                       const active = form.safetyBadges.includes(sb.id);
                       return (
-                        <button
+                        <Button
                           key={sb.id}
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() =>
                             setForm((p) => {
                               const nextBadges = active
@@ -1053,14 +1057,14 @@ export function BranchManagementCard() {
                               };
                             })
                           }
-                          className={`min-h-9 px-2.5 rounded-control border text-caption font-medium cursor-pointer ${
+                          className={`!min-h-9 !px-2.5 !rounded-control !text-caption !font-medium ${
                             active
-                              ? "bg-ok-tint border-ok/30 text-ok"
-                              : "bg-surface border-line text-fg-2"
+                              ? "!bg-ok-bg !border-ok/30 !text-ok"
+                              : "!bg-surface !border-line !text-fg-2"
                           }`}
                         >
                           {sb.label}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>

@@ -317,24 +317,28 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
               aria-label="Billing Cycle"
               className="inline-flex items-center p-1 rounded-control bg-surface border border-line self-start md:self-auto shrink-0 whitespace-nowrap"
             >
-              <button
+              <Button
                 type="button"
+                variant={billing === "monthly" ? "primary" : "ghost"}
+                size="sm"
                 onClick={() => setBilling("monthly")}
-                className={`min-h-10 px-4 py-1.5 rounded-tag text-secondary font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`!min-h-10 !px-4 !py-1.5 !rounded-tag !text-secondary !font-semibold whitespace-nowrap shrink-0 ${
                   billing === "monthly"
-                    ? "bg-accent text-on-accent"
-                    : "text-fg-2 hover:text-fg"
+                    ? "!bg-accent !text-on-accent !border-accent"
+                    : "!border-transparent !text-fg-2 hover:!text-fg"
                 }`}
               >
                 Monthly
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant={billing === "annual" ? "primary" : "ghost"}
+                size="sm"
                 onClick={() => setBilling("annual")}
-                className={`min-h-10 px-4 py-1.5 rounded-tag text-secondary font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                className={`!min-h-10 !px-4 !py-1.5 !rounded-tag !text-secondary !font-semibold whitespace-nowrap shrink-0 !gap-2 ${
                   billing === "annual"
-                    ? "bg-accent text-on-accent"
-                    : "text-fg-2 hover:text-fg"
+                    ? "!bg-accent !text-on-accent !border-accent"
+                    : "!border-transparent !text-fg-2 hover:!text-fg"
                 }`}
               >
                 <span>Annual</span>
@@ -342,12 +346,12 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                   className={`px-1.5 py-0.5 rounded-tag text-overline font-semibold whitespace-nowrap ${
                     billing === "annual"
                       ? "bg-surface/20 text-on-accent"
-                      : "bg-ok-tint text-ok"
+                      : "bg-ok-bg text-ok"
                   }`}
                 >
                   20% Off
                 </span>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -422,12 +426,13 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
           </div>
 
           {/* Core Tier Comparison Summary */}
-          <div className="rounded-container bg-surface border border-line overflow-hidden">
-            <button
+          <div className="rounded-card bg-surface border border-line overflow-hidden">
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => setShowCompareTable((v) => !v)}
               aria-expanded={showCompareTable}
-              className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-sunken/50 transition-colors cursor-pointer"
+              className="w-full !h-auto !px-5 sm:!px-6 !py-4 !rounded-none !border-0 !justify-between !text-left hover:!bg-sunken/50"
             >
               <div className="flex items-center gap-2.5">
                 <Layers className="w-4 h-4 text-accent shrink-0" />
@@ -440,7 +445,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                   showCompareTable ? "rotate-180" : ""
                 }`}
               />
-            </button>
+            </Button>
 
             {showCompareTable && (
               <div className="border-t border-line overflow-x-auto">
@@ -522,11 +527,12 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
               const isOpen = openFaqIndex === idx;
               return (
                 <div key={item.q} className="bg-surface">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className="w-full py-4 sm:py-5 px-1 flex items-center justify-between gap-4 text-left cursor-pointer hover:text-accent transition-colors"
+                    className="w-full !h-auto !py-4 sm:!py-5 !px-1 !rounded-none !border-0 !justify-between !text-left hover:!text-accent"
                   >
                     <span className="text-row font-semibold text-fg">{item.q}</span>
                     <ChevronDown
@@ -534,7 +540,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
-                  </button>
+                  </Button>
                   {isOpen && (
                     <div className="pb-5 px-1 text-sm text-fg-2 leading-relaxed max-w-3xl">
                       {item.a}
@@ -697,15 +703,17 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
             <div className="flex items-center gap-4">
               <span>All monetary ledgers computed in integer INR paise.</span>
               {themeCtx && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => themeCtx.setTheme(isDark ? "light" : "dark")}
                   aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                  className="min-h-9 px-3 py-1 rounded-control bg-page border border-line text-fg-2 hover:text-fg hover:border-line-strong inline-flex items-center gap-1.5 font-medium transition-colors cursor-pointer whitespace-nowrap"
+                  className="!min-h-9 !px-3 !py-1 !rounded-control !bg-page !border-line !text-fg-2 hover:!text-fg hover:!border-line-strong !font-medium whitespace-nowrap"
                 >
                   {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                   <span>{isDark ? "Light Mode" : "Dark Mode"}</span>
-                </button>
+                </Button>
               )}
             </div>
           </div>

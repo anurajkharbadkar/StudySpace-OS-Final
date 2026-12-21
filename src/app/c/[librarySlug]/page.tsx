@@ -140,17 +140,17 @@ async function LibraryHubContent({
 
   return (
     <div className="min-h-screen bg-page py-6 px-4 sm:px-6 pb-16">
-      <div className="max-w-2xl mx-auto space-y-5">
+      <div className="max-w-[640px] mx-auto space-y-5">
         <Section className="p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-control bg-brand flex items-center justify-center text-white shrink-0">
+            <div className="w-11 h-11 rounded-control bg-accent flex items-center justify-center text-on-accent shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <p className="text-overline text-fg-3 uppercase font-semibold">
                 {hub.branches.length} Branches
               </p>
-              <h1 className="text-page-title font-bold text-fg">{hub.tenant.name}</h1>
+              <h1 className="font-display text-page-title font-bold text-fg">{hub.tenant.name}</h1>
               <p className="text-secondary text-fg-2 mt-1">
                 Choose a branch to inspect shift fees, amenities, and seat availability.
               </p>
@@ -165,7 +165,7 @@ async function LibraryHubContent({
               <Link
                 key={br.id}
                 href={`/b/${encodeURIComponent(br.slug)}`}
-                className="block rounded-container border border-line bg-surface p-4 hover:border-accent transition-colors"
+                className="block rounded-card border border-line bg-surface p-4 hover:border-accent transition-colors"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">

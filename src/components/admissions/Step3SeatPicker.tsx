@@ -4,6 +4,7 @@ import React from "react";
 import { Grid3X3, Check, Zap, Lamp, Archive, Armchair, AlertTriangle } from "lucide-react";
 import type { RoomLayout, Seat, SeatingType, Shift } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { formatZoneLabel } from "@/lib/domain/seat-layout";
 import { getSeatZoneAndAmenities } from "@/components/seats/SeatCard";
 
@@ -75,17 +76,21 @@ export function Step3SeatPicker({
         {/* Floor Switcher */}
         <div className="flex flex-wrap items-center gap-1 p-1 bg-sunken border border-line rounded-control self-start sm:self-auto">
           {floorOptions.map((f) => (
-            <button
+            <Button
               key={f}
               type="button"
+              variant={floor === f ? "secondary" : "ghost"}
+              size="sm"
               data-testid={`seat-picker-floor-${f}`}
               onClick={() => onSelectFloor(f)}
-              className={`min-h-9 px-3 py-1.5 rounded-tag text-caption font-semibold transition-colors cursor-pointer ${
-                floor === f ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
+              className={`!min-h-9 !px-3 !py-1.5 !rounded-tag !text-caption !font-semibold ${
+                floor === f
+                  ? "!bg-surface !text-fg !border-line"
+                  : "!border-transparent !text-fg-3 hover:!text-fg"
               }`}
             >
               Floor {f}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -113,7 +118,7 @@ export function Step3SeatPicker({
       </div>
 
       {error && (
-        <div className="p-3 rounded-control bg-bad-tint border border-line text-bad text-caption font-medium flex items-center gap-1.5">
+        <div className="p-3 rounded-control bg-bad-bg border border-line text-bad text-caption font-medium flex items-center gap-1.5">
           <AlertTriangle className="w-4 h-4 text-warn shrink-0" />
           <span>{error}</span>
         </div>
@@ -132,9 +137,10 @@ export function Step3SeatPicker({
             const isOccupied = seat.status === "OCCUPIED" || seat.status === "EXPIRING";
 
             return (
-              <button
+              <Button
                 key={seat.id}
                 type="button"
+                variant="ghost"
                 data-testid={`picker-seat-${seat.seatCode}`}
                 disabled={!isSelectable}
                 onClick={() => isSelectable && onSelectSeat(seat.id)}
@@ -149,12 +155,12 @@ export function Step3SeatPicker({
                     ? `Seat ${seat.seatCode} | Occupied by ${seat.currentStudentName || "Student"}`
                     : `Seat ${seat.seatCode} | Available`
                 }
-                className={`p-2 rounded-control border text-center transition-colors flex flex-col items-center justify-between min-h-[60px] ${
+                className={`!h-auto !p-2 !rounded-seat !border !flex !flex-col !items-center !justify-between !min-h-[60px] ${
                   isSelected
-                    ? "bg-accent border-accent text-on-accent ring-2 ring-accent/30 font-semibold cursor-pointer"
+                    ? "!bg-accent !border-accent !text-on-accent ring-2 ring-accent/30 !font-semibold"
                     : isSelectable
-                    ? "bg-surface border-line-strong hover:border-accent hover:bg-accent-soft text-fg cursor-pointer"
-                    : "bg-neutral-tint border-line text-fg-3 opacity-60 cursor-not-allowed"
+                    ? "!bg-accent-soft !border-accent/25 !text-accent hover:!border-accent"
+                    : "!bg-sunken !border-line !text-fg-3 opacity-60"
                 }`}
               >
                 <span className="text-caption font-mono font-semibold tabular-nums block">
@@ -184,7 +190,7 @@ export function Step3SeatPicker({
                     ? "HOLD"
                     : "BUSY"}
                 </span>
-              </button>
+              </Button>
             );
           };
 

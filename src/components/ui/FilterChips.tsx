@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Button } from "./Button";
 
 export interface FilterChipOption<T extends string | number = string> {
   value: T;
@@ -19,6 +20,12 @@ export interface FilterChipsProps<T extends string | number = string> {
   className?: string;
 }
 
+/**
+ * Canonical 28px choice/filter chips:
+ * - Selected: `accent-soft` fill, `accent` text, `1.5px accent` border.
+ * - Unselected: `sunken` fill, `ink-2` text, `1.5px line-strong` border (3.3:1 control contrast).
+ * - Alert count: `bad-bg` fill with `bad` text.
+ */
 export function FilterChips<T extends string | number = string>({
   options,
   value,
@@ -35,7 +42,7 @@ export function FilterChips<T extends string | number = string>({
       className={`${
         wrap
           ? "flex flex-wrap items-center gap-2"
-          : `scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-nowrap items-center gap-2 pb-0.5 ${
+          : `scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-nowrap items-center gap-2 py-0.5 ${
               fadeEdge
                 ? "[mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:[mask-image:none]"
                 : ""
@@ -46,26 +53,26 @@ export function FilterChips<T extends string | number = string>({
         const active = opt.value === value;
         const isAlertChip = opt.dotTone === "red";
         return (
-          <button
+          <Button
             key={opt.value}
             type="button"
+            variant={active ? "ghost" : "secondary"}
+            size="sm"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`relative shrink-0 min-h-[36px] lg:min-h-[32px] px-3 rounded-full border text-caption font-medium inline-flex items-center gap-1.5 transition-[background-color,color,border-color] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1 after:inset-x-0 lg:after:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page ${
+            className={`relative shrink-0 !min-h-8 lg:!min-h-7 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold inline-flex items-center gap-1.5 whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden ${
               active
-                ? "bg-chip-active text-chip-active-fg border-transparent"
+                ? "!bg-accent-soft !text-accent !border-accent"
                 : isAlertChip
-                ? "bg-bad-tint text-bad border-bad/20 hover:opacity-90"
-                : "bg-sunken text-fg-2 border-line hover:text-fg hover:border-line-strong"
+                ? "!bg-bad-bg !text-bad !border-bad/30 hover:opacity-90"
+                : "!bg-sunken !text-ink-2 !border-line-strong hover:!text-ink"
             }`}
           >
             <span>{opt.label}</span>
             {opt.count !== undefined && (
-              <span className="text-caption tabular-nums opacity-70">
-                {opt.count}
-              </span>
+              <span className="tabular-nums opacity-80">{opt.count}</span>
             )}
-          </button>
+          </Button>
         );
       })}
     </div>

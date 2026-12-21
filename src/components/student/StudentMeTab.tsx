@@ -403,9 +403,11 @@ export function StudentMeTab({
         </span>
         <div className="inline-flex items-center gap-1 p-1 rounded-control bg-sunken border border-line">
           {enabledLocales.map((loc) => (
-            <button
+            <Button
               key={loc}
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={async () => {
                 onChangeLocale(loc);
                 await fetch("/api/student/me/profile", {
@@ -414,37 +416,39 @@ export function StudentMeTab({
                   body: JSON.stringify({ preferredLocale: loc }),
                 }).catch(() => {});
               }}
-              className={`min-h-8 px-2.5 rounded-tag text-caption font-semibold uppercase cursor-pointer ${
-                locale === loc ? "bg-surface text-fg border border-line" : "text-fg-3 hover:text-fg"
+              className={`!min-h-9 !px-3 !rounded-tag !text-caption !font-semibold uppercase ${
+                locale === loc
+                  ? "!bg-surface !text-ink !border !border-line-strong"
+                  : "!border !border-transparent !text-ink-3 hover:!text-ink"
               }`}
             >
               {loc}
-            </button>
+            </Button>
           ))}
         </div>
       </Section>
 
       {/* Privacy & Notification Preferences (ST-S03) */}
       <Section variant="bleed">
-        <div className="px-4 py-2.5 border-b border-line flex items-center gap-2 text-overline font-semibold text-fg-3 uppercase tracking-wider">
+        <div className="px-4 py-2.5 border-b border-line flex items-center gap-2 text-overline font-bold text-ink-3 uppercase tracking-[0.07em]">
           <ShieldCheck className="w-3.5 h-3.5 text-accent" />
           <span>{copy.privacyConsent}</span>
         </div>
         <div className="divide-y divide-line px-4 text-caption">
           <label className="min-h-12 flex items-center justify-between gap-3 cursor-pointer">
-            <span className="font-medium text-fg">WhatsApp pass &amp; fee reminders</span>
+            <span className="font-medium text-ink">WhatsApp pass &amp; fee reminders</span>
             <input
               type="checkbox"
               checked={!prefs?.whatsappServiceOptOut}
               onChange={(e) => void handleConsentToggle("WHATSAPP_SERVICE", e.target.checked)}
-              className="w-4 h-4 accent-accent"
+              className="w-5 h-5 accent-accent"
             />
           </label>
           <label className="min-h-12 flex items-center justify-between gap-3 cursor-pointer">
-            <span className="font-medium text-fg">
+            <span className="font-medium text-ink">
               Library offers &amp; promotional updates
               {student.isMinor && (
-                <span className="block text-overline text-fg-3">Off for students under 18</span>
+                <span className="block text-overline text-ink-3">Off for students under 18</span>
               )}
             </span>
             <input
@@ -452,7 +456,7 @@ export function StudentMeTab({
               disabled={Boolean(student.isMinor)}
               checked={!prefs?.whatsappMarketingOptOut}
               onChange={(e) => void handleConsentToggle("WHATSAPP_MARKETING", e.target.checked)}
-              className="w-4 h-4 accent-accent"
+              className="w-5 h-5 accent-accent"
             />
           </label>
         </div>
@@ -461,112 +465,126 @@ export function StudentMeTab({
       {/* Actions List: Devices, App PIN, Hall Map, Referrals, Export, Desk Help, Erasure */}
       <Section variant="bleed">
         <div className="divide-y divide-line">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => setDevicesOpen(true)}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
               <Smartphone className="w-4 h-4 text-accent" />
               <span>{copy.devices}</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => setPwdOpen(true)}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
               <Lock className="w-4 h-4 text-accent" />
               <span>{me.appConfig?.hasPassword ? "Change Portal Password" : "Set Portal Password"}</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => setPinOpen(true)}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
               <KeyRound className="w-4 h-4 text-accent" />
               <span>{me.appConfig?.hasAppPin ? "Change / Remove 4-digit App PIN" : "Set 4-digit App PIN Lock"}</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
 
           {me.appConfig?.features.seatView && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               onClick={() => {
                 setSeatMapOpen(true);
                 void loadSeatView();
               }}
-              className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+              className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
             >
-              <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+              <span className="flex items-center gap-2.5 text-row font-medium text-ink">
                 <MapIcon className="w-4 h-4 text-accent" />
                 <span>View My Seat on Hall Map</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-fg-3" />
-            </button>
+              <ChevronRight className="w-4 h-4 text-ink-3" />
+            </Button>
           )}
 
           {me.appConfig?.features.referrals && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               onClick={() => {
                 setReferOpen(true);
                 void loadReferrals();
               }}
-              className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+              className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
             >
-              <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+              <span className="flex items-center gap-2.5 text-row font-medium text-ink">
                 <Share2 className="w-4 h-4 text-accent" />
                 <span>Refer a Friend</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-fg-3" />
-            </button>
+              <ChevronRight className="w-4 h-4 text-ink-3" />
+            </Button>
           )}
 
           {me.library.deskPhone && (
             <a
               href={`tel:${me.library.deskPhone}`}
-              className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors"
+              className="w-full min-h-15 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors"
             >
-              <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+              <span className="flex items-center gap-2.5 text-row font-medium text-ink">
                 <Phone className="w-4 h-4 text-accent" />
                 <span>{copy.callDesk} ({me.library.deskPhone})</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-fg-3" />
+              <ChevronRight className="w-4 h-4 text-ink-3" />
             </a>
           )}
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => void handleDownloadData()}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-fg">
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
               <Download className="w-4 h-4 text-accent" />
               <span>Download my library data</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="danger"
+            size="md"
             onClick={() => setErasureOpen(true)}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-sunken transition-colors cursor-pointer"
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between !bg-transparent hover:!bg-bad-bg"
           >
-            <span className="flex items-center gap-2.5 text-sm font-medium text-bad">
+            <span className="flex items-center gap-2.5 text-row font-medium text-bad">
               <Trash2 className="w-4 h-4" />
               <span>Request data erasure</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-fg-3" />
-          </button>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
         </div>
       </Section>
 

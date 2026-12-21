@@ -1012,20 +1012,22 @@ export default function MembershipsPage() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => setPauseModalStudent(null)}
-                className={buttonClasses({ variant: "secondary", size: "md" })}
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 onClick={() => void handleConfirmPause()}
-                className={buttonClasses({ variant: "primary", size: "md" })}
               >
                 {isFrontDesk && !isOwner ? "Submit Request" : "Confirm Pause"}
-              </button>
+              </Button>
             </div>
           </div>
         )}

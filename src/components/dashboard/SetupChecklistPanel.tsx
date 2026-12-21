@@ -292,25 +292,26 @@ export function SetupChecklistPanel({
   return (
     <section aria-labelledby="setup-heading" className="space-y-3">
       {needsLaunchEssentials ? (
-        <Section variant="bleed">
-          {/* Header + Progress for Brand-New Launch */}
-          <div className="p-4 sm:p-5 space-y-3 border-b border-line">
+        <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white overflow-hidden">
+          {/* Night Hero Header + Accent-to-Lamp Progress */}
+          <div className="p-4 sm:p-5 space-y-3 border-b border-white/12">
             <div className="flex items-start justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <h2
                     id="setup-heading"
-                    className="text-section font-semibold text-fg tracking-tight"
+                    className="font-display text-section font-bold text-white tracking-tight"
                   >
-                    Launch essentials
+                    Finish setting up
                   </h2>
-                  <Badge variant="active">
-                    <span className="tabular-nums">
-                      {checklist.percentComplete}% ready
-                    </span>
-                  </Badge>
+                  <span className="h-7 px-3 rounded-full inline-flex items-center text-chip font-semibold bg-warn-bg text-lamp-ink">
+                    Setup
+                  </span>
+                  <span className="font-display text-figure-xl font-extrabold text-white tabular-nums">
+                    {checklist.percentComplete}%
+                  </span>
                 </div>
-                <p className="text-caption text-fg-3 tabular-nums">
+                <p className="text-secondary text-white/80 tabular-nums">
                   Finish{" "}
                   {checklist.requiredTotalCount -
                     checklist.requiredCompletedCount}{" "}
@@ -332,22 +333,24 @@ export function SetupChecklistPanel({
                 aria-label="Hide setup checklist for 14 days"
                 disabled={busyAction}
                 onClick={() => void handleDismissChecklist()}
-                className="text-fg-3 hover:text-fg shrink-0"
+                className="!text-white/75 hover:!text-white hover:!bg-white/12 shrink-0"
               >
                 <X className="w-4 h-4" />
               </Button>
             </div>
 
-            <SegmentedMeter
-              value={checklist.completedCount}
-              max={Math.max(1, checklist.totalCount)}
-              segments={12}
-              tone="accent"
-              heightClass="h-1.5"
-            />
+            <div
+              aria-hidden="true"
+              className="h-2 rounded-full bg-white/12 overflow-hidden"
+            >
+              <div
+                style={{ width: `${Math.min(100, Math.max(0, checklist.percentComplete))}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-accent to-lamp transition-[width] duration-500 motion-reduce:transition-none"
+              />
+            </div>
           </div>
 
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-line bg-surface text-ink">
             {requiredSteps.map((step, idx) => (
               <div
                 key={step.id}
@@ -355,25 +358,25 @@ export function SetupChecklistPanel({
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   {step.completed ? (
-                    <span className="w-6 h-6 rounded-full bg-ok-tint text-ok inline-flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-full bg-ok-bg text-ok inline-flex items-center justify-center shrink-0 mt-0.5">
                       <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
                     </span>
                   ) : (
-                    <span className="w-6 h-6 rounded-full bg-sunken border border-line text-caption font-semibold text-fg-2 inline-flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                    <span className="w-6 h-6 rounded-full bg-sunken border border-line-strong text-caption font-semibold text-ink-2 inline-flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                       {idx + 1}
                     </span>
                   )}
                   <div className="min-w-0">
                     <p
-                      className={`text-sm ${
+                      className={`text-row ${
                         step.completed
-                          ? "text-fg-3"
-                          : "font-semibold text-fg"
+                          ? "text-ink-3"
+                          : "font-semibold text-ink"
                       }`}
                     >
                       {step.label}
                     </p>
-                    <p className="text-caption text-fg-3 mt-0.5">
+                    <p className="text-secondary text-ink-3 mt-0.5">
                       {STEP_HINTS[step.id] || GROUP_DISPLAY_NAMES[step.group]}
                       {!step.completed && step.estimateMinutes > 0
                         ? ` (~${step.estimateMinutes} min)`
@@ -392,23 +395,25 @@ export function SetupChecklistPanel({
             ))}
           </div>
 
-          <div className="px-4 sm:px-5 py-2.5 bg-sunken/50 border-t border-line flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 sm:px-5 py-2.5 bg-sunken border-t border-line text-ink flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3">
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
+                icon={ListChecks}
                 onClick={() => setChecklistOpen(true)}
-                className="min-h-10 inline-flex items-center gap-1.5 text-caption font-semibold text-accent hover:underline cursor-pointer"
+                className="!min-h-10 !font-semibold"
               >
-                <ListChecks className="w-3.5 h-3.5" strokeWidth={1.75} />
                 <span className="tabular-nums">
                   Full checklist ({checklist.completedCount}/
                   {checklist.totalCount})
                 </span>
-              </button>
+              </Button>
 
               <Link
                 href="/setup"
-                className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-fg-2 hover:text-fg hover:underline"
+                className="min-h-10 inline-flex items-center gap-1 text-secondary font-semibold text-ink-2 hover:text-ink hover:underline"
               >
                 <span>Open 8-step wizard</span>
                 <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -417,92 +422,94 @@ export function SetupChecklistPanel({
 
             <Link
               href="/request-demo"
-              className="min-h-10 inline-flex items-center gap-1.5 text-caption font-medium text-fg-2 hover:text-fg"
+              className="min-h-10 inline-flex items-center gap-1.5 text-secondary font-medium text-ink-2 hover:text-ink"
             >
               <PhoneCall className="w-3.5 h-3.5 text-accent" />
               <span>Book a 20-min setup call</span>
             </Link>
           </div>
-        </Section>
+        </div>
       ) : (
-        <Section variant="bleed">
-          {/* Calm Slim Setup Strip for Launched Libraries */}
-          <div className="px-4 sm:px-5 py-3.5 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-              <div className="flex items-start sm:items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
-                <span className="h-6 px-2.5 rounded-full inline-flex items-center text-caption font-semibold bg-accent-soft text-accent tabular-nums shrink-0 mt-0.5 sm:mt-0">
-                  {checklist.percentComplete}%
-                </span>
-                <div className="min-w-0 flex-1">
+        <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white px-4 sm:px-5 py-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0 w-full sm:w-auto sm:flex-1">
+              <span className="font-display text-figure-xl font-extrabold text-white tabular-nums shrink-0">
+                {checklist.percentComplete}%
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="h-6 px-2.5 rounded-full inline-flex items-center text-chip font-semibold bg-warn-bg text-lamp-ink shrink-0">
+                    Setup
+                  </span>
                   <h2
                     id="setup-heading"
-                    className="text-sm font-semibold text-fg truncate"
+                    className="font-display text-section font-bold text-white truncate"
                   >
                     {nextStep
                       ? `Up next: ${nextStep.label}`
-                      : "Library setup checklist"}
+                      : "Finish setting up"}
                   </h2>
-                  <p className="text-caption text-fg-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                    <span>
-                      {remainingSteps.length} remaining
-                      {remainingMinutes > 0
-                        ? ` (~${Math.max(1, remainingMinutes)} min)`
-                        : ""}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
-                    />
-                    <span>
-                      {checklist.completedCount} of {checklist.totalCount} ready
-                    </span>
-                  </p>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
-                {nextStep && renderStepCta(nextStep, "secondary", "Set up")}
-
-                <div className="flex items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setChecklistOpen(true)}
-                  >
-                    <ListChecks
-                      className="w-3.5 h-3.5 text-fg-2"
-                      strokeWidth={1.75}
-                    />
-                    <span className="tabular-nums">
-                      Checklist ({checklist.completedCount}/
-                      {checklist.totalCount})
-                    </span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Hide setup checklist for 14 days"
-                    disabled={busyAction}
-                    onClick={() => void handleDismissChecklist()}
-                    className="text-fg-3 hover:text-fg"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
+                <p className="text-secondary text-white/80 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                  <span>
+                    {remainingSteps.length} remaining
+                    {remainingMinutes > 0
+                      ? ` (~${Math.max(1, remainingMinutes)} min)`
+                      : ""}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-1 h-1 rounded-full bg-white/40 shrink-0"
+                  />
+                  <span>
+                    {checklist.completedCount} of {checklist.totalCount} ready
+                  </span>
+                </p>
               </div>
             </div>
 
-            <SegmentedMeter
-              value={checklist.completedCount}
-              max={Math.max(1, checklist.totalCount)}
-              segments={12}
-              tone="accent"
-              heightClass="h-1.5"
+            <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+              {nextStep && renderStepCta(nextStep, "primary", "Set up")}
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setChecklistOpen(true)}
+                  className="!border-white/25 !text-white hover:!bg-white/12"
+                >
+                  <ListChecks className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span className="tabular-nums">
+                    Checklist ({checklist.completedCount}/
+                    {checklist.totalCount})
+                  </span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Hide setup checklist for 14 days"
+                  disabled={busyAction}
+                  onClick={() => void handleDismissChecklist()}
+                  className="!text-white/75 hover:!text-white hover:!bg-white/12"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="h-2 rounded-full bg-white/12 overflow-hidden"
+          >
+            <div
+              style={{ width: `${Math.min(100, Math.max(0, checklist.percentComplete))}%` }}
+              className="h-full rounded-full bg-gradient-to-r from-accent to-lamp transition-[width] duration-500 motion-reduce:transition-none"
             />
           </div>
-        </Section>
+        </div>
       )}
 
       {/* Full Setup Milestones Drawer / Bottom Sheet */}
@@ -634,16 +641,18 @@ export function SetupChecklistPanel({
           {/* Tier 4: Completed Milestones (Calm Checkmarks, Zero Strikethrough) */}
           {completedSteps.length > 0 && (
             <div className="space-y-2">
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="sm"
                 aria-expanded={showCompletedInDrawer}
                 onClick={() => setShowCompletedInDrawer((v) => !v)}
-                className="w-full min-h-10 px-1 flex items-center justify-between text-left cursor-pointer group"
+                className="w-full !min-h-10 !px-1 !justify-between !no-underline group"
               >
-                <span className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 group-hover:text-fg">
+                <span className="text-overline uppercase tracking-[0.07em] font-bold text-ink-3 group-hover:text-ink">
                   Completed ({completedSteps.length})
                 </span>
-                <span className="inline-flex items-center gap-1 text-caption font-medium text-fg-3 group-hover:text-fg">
+                <span className="inline-flex items-center gap-1 text-caption font-medium text-ink-3 group-hover:text-ink">
                   <span>{showCompletedInDrawer ? "Hide" : "Show"}</span>
                   {showCompletedInDrawer ? (
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -651,7 +660,7 @@ export function SetupChecklistPanel({
                     <ChevronDown className="w-3.5 h-3.5" />
                   )}
                 </span>
-              </button>
+              </Button>
 
               {showCompletedInDrawer && (
                 <div className="rounded-container border border-line bg-surface divide-y divide-line overflow-hidden">

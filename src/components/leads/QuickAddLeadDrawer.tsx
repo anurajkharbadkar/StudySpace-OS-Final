@@ -301,18 +301,20 @@ export function QuickAddLeadDrawer({
             {quickSources.map((src) => {
               const selected = source === src;
               return (
-                <button
+                <Button
                   key={src}
                   type="button"
+                  variant={selected ? "primary" : "secondary"}
+                  size="sm"
                   onClick={() => setSource(src)}
-                  className={`min-h-9 px-3 rounded-pill text-caption font-medium border transition-colors cursor-pointer ${
+                  className={`!min-h-9 !px-3 !rounded-pill !text-caption !font-medium ${
                     selected
-                      ? "bg-accent text-on-accent border-accent"
-                      : "bg-surface text-fg-2 border-line hover:bg-sunken"
+                      ? "!bg-accent !text-on-accent !border-accent"
+                      : "!bg-surface !text-fg-2 !border-line hover:!bg-sunken"
                   }`}
                 >
                   {src}
-                </button>
+                </Button>
               );
             })}
             <SelectDropdown
@@ -330,32 +332,36 @@ export function QuickAddLeadDrawer({
           <div>
             <label className="block text-caption font-medium text-fg mb-1.5">Preferred Shift</label>
             <div className="flex flex-wrap gap-1.5">
-              <button
+              <Button
                 type="button"
+                variant={!preferredShiftId ? "primary" : "secondary"}
+                size="sm"
                 onClick={() => setPreferredShiftId("")}
-                className={`min-h-9 px-3 rounded-pill text-caption font-medium border transition-colors cursor-pointer ${
+                className={`!min-h-9 !px-3 !rounded-pill !text-caption !font-medium ${
                   !preferredShiftId
-                    ? "bg-accent text-on-accent border-accent"
-                    : "bg-surface text-fg-2 border-line hover:bg-sunken"
+                    ? "!bg-accent !text-on-accent !border-accent"
+                    : "!bg-surface !text-fg-2 !border-line hover:!bg-sunken"
                 }`}
               >
                 Any shift
-              </button>
+              </Button>
               {shifts.map((sh) => {
                 const selected = preferredShiftId === sh.id;
                 return (
-                  <button
+                  <Button
                     key={sh.id}
                     type="button"
+                    variant={selected ? "primary" : "secondary"}
+                    size="sm"
                     onClick={() => setPreferredShiftId(sh.id)}
-                    className={`min-h-9 px-3 rounded-pill text-caption font-medium border transition-colors cursor-pointer ${
+                    className={`!min-h-9 !px-3 !rounded-pill !text-caption !font-medium ${
                       selected
-                        ? "bg-accent text-on-accent border-accent"
-                        : "bg-surface text-fg-2 border-line hover:bg-sunken"
+                        ? "!bg-accent !text-on-accent !border-accent"
+                        : "!bg-surface !text-fg-2 !border-line hover:!bg-sunken"
                     }`}
                   >
                     {sh.name}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -380,22 +386,24 @@ export function QuickAddLeadDrawer({
             <label className="block text-caption font-medium text-fg mb-1.5">Interest Level</label>
             <div className="grid grid-cols-3 gap-1.5">
               {(["HOT", "WARM", "COLD"] as const).map((p) => (
-                <button
+                <Button
                   key={p}
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setPriority(p)}
-                  className={`min-h-10 rounded-control text-caption font-semibold border transition-colors cursor-pointer ${
+                  className={`!min-h-10 !rounded-control !text-caption !font-semibold ${
                     priority === p
                       ? p === "HOT"
-                        ? "bg-bad-tint text-bad border-line-strong"
+                        ? "!bg-bad-bg !text-bad !border-line-strong"
                         : p === "WARM"
-                        ? "bg-warn-tint text-warn border-line-strong"
-                        : "bg-sunken text-fg border-line-strong"
-                      : "bg-surface text-fg-3 border-line hover:bg-sunken"
+                        ? "!bg-warn-bg !text-warn !border-line-strong"
+                        : "!bg-sunken !text-fg !border-line-strong"
+                      : "!bg-surface !text-fg-3 !border-line hover:!bg-sunken"
                   }`}
                 >
                   {p === "HOT" ? "Hot" : p === "WARM" ? "Warm" : "Cold"}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -416,18 +424,20 @@ export function QuickAddLeadDrawer({
                 { id: "CUSTOM", label: "Pick time" },
               ] as const
             ).map((opt) => (
-              <button
+              <Button
                 key={opt.id}
                 type="button"
+                variant={followUpPreset === opt.id ? "primary" : "secondary"}
+                size="sm"
                 onClick={() => setFollowUpPreset(opt.id)}
-                className={`min-h-9 px-3 rounded-pill text-caption font-medium border transition-colors cursor-pointer ${
+                className={`!min-h-9 !px-3 !rounded-pill !text-caption !font-medium ${
                   followUpPreset === opt.id
-                    ? "bg-accent text-on-accent border-accent"
-                    : "bg-surface text-fg-2 border-line hover:bg-sunken"
+                    ? "!bg-accent !text-on-accent !border-accent"
+                    : "!bg-surface !text-fg-2 !border-line hover:!bg-sunken"
                 }`}
               >
                 {opt.label}
-              </button>
+              </Button>
             ))}
           </div>
           {followUpPreset === "CUSTOM" && (

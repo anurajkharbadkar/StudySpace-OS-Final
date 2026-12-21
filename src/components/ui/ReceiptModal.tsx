@@ -9,7 +9,7 @@ import { formatShortDateTime } from "@/lib/domain/formatters";
 import { buildReceiptWhatsAppLink } from "@/lib/whatsapp";
 import { useOptionalStudySpace } from "@/context/StudySpaceContext";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
-import { buttonClasses } from "./Button";
+import { Button, buttonClasses } from "./Button";
 
 interface ReceiptModalProps {
   receipt: PaymentTransaction | null;
@@ -105,31 +105,33 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-navy/50 backdrop-blur-xs no-print transition-opacity"
+        className="fixed inset-0 bg-night/50 backdrop-blur-xs no-print transition-opacity"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Receipt ${receipt.receiptNo}`}
-        className="relative bg-surface text-fg rounded-container max-w-[480px] w-full max-h-[88dvh] overflow-y-auto elevation-2 border border-line z-10 print:bg-white print:text-black"
+        className="relative bg-surface text-ink rounded-card max-w-[480px] w-full max-h-[88dvh] overflow-y-auto shadow-lift border border-line z-10 print:bg-white print:text-black"
       >
         {/* Top banner */}
-        <div className="bg-navy text-white px-5 py-3.5 flex items-center justify-between no-print">
+        <div className="bg-night text-white px-5 py-3.5 flex items-center justify-between no-print">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-brand" strokeWidth={1.75} />
+            <CheckCircle2 className="w-4 h-4 text-lamp" strokeWidth={1.75} />
             <span className="font-semibold text-sm">
               Payment recorded and verified
             </span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Close"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-control text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="!text-white/85 hover:!text-white hover:!bg-white/10"
           >
-            <X className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+            <X className="w-5 h-5" strokeWidth={1.75} />
+          </Button>
         </div>
 
         {/* Printable Receipt Body */}
@@ -245,8 +247,11 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
 
         {/* Action Buttons */}
         <div className="p-4 bg-surface border-t border-line flex flex-wrap gap-2 no-print">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="md"
+            icon={MessageCircle}
             onClick={handleSendWhatsApp}
             disabled={!whatsappUrl}
             title={
@@ -254,27 +259,20 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
                 ? "Send receipt via WhatsApp"
                 : "Valid mobile number required for WhatsApp"
             }
-            className={buttonClasses({
-              variant: "secondary",
-              size: "md",
-              className: "flex-1",
-            })}
+            className="flex-1"
           >
-            <MessageCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-            <span>Send via WhatsApp</span>
-          </button>
-          <button
+            Send via WhatsApp
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="md"
+            icon={Printer}
             onClick={handlePrint}
-            className={buttonClasses({
-              variant: "primary",
-              size: "md",
-              className: "flex-1",
-            })}
+            className="flex-1"
           >
-            <Printer className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-            <span>Print 80mm Receipt</span>
-          </button>
+            Print 80mm Receipt
+          </Button>
           {receipt.studentId && (
             <Link
               href={`/students/${encodeURIComponent(receipt.studentId)}`}
@@ -285,13 +283,14 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
               <span>Profile</span>
             </Link>
           )}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={onClose}
-            className={buttonClasses({ variant: "ghost", size: "md" })}
           >
             Done
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { Button } from "./Button";
 
 export type SubpageHeaderBleed = "default" | "fullscreen" | "mobile-only" | "none";
 
@@ -19,16 +20,12 @@ interface SubpageHeaderProps {
 }
 
 const BLEED_CLASSES: Record<SubpageHeaderBleed, string> = {
-  default: "-mx-4 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-8 lg:-mt-8 px-4 sm:px-6 lg:px-8",
-  fullscreen: "-mx-4 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-6 lg:-mt-6 px-4 sm:px-6 lg:px-6",
-  "mobile-only": "lg:hidden -mx-4 -mt-3 sm:-mx-6 sm:-mt-5 px-4 sm:px-6",
+  default: "-mx-4.5 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-8 lg:-mt-8 px-4.5 sm:px-6 lg:px-8",
+  fullscreen: "-mx-4.5 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-6 lg:-mt-6 px-4.5 sm:px-6 lg:px-6",
+  "mobile-only": "lg:hidden -mx-4.5 -mt-3 sm:-mx-6 sm:-mt-5 px-4.5 sm:px-6",
   none: "px-4 sm:px-6",
 };
 
-/**
- * Canonical 56px (`h-14`) sticky top bar for detail views, focused mobile flows,
- * and full-screen studios. Matches `TopNavbar` surface, border, and typography.
- */
 export function SubpageHeader({
   title,
   subtitle,
@@ -40,49 +37,51 @@ export function SubpageHeader({
   rightActions,
   bleed = "default",
 }: SubpageHeaderProps) {
-  const backButtonClasses =
-    "min-w-11 min-h-11 -ml-2 px-2 rounded-control inline-flex items-center justify-center gap-1.5 text-fg-2 hover:bg-sunken hover:text-fg transition-colors duration-[120ms] shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  const backLinkClasses =
+    "min-w-11 min-h-11 -ml-2 px-2 rounded-control inline-flex items-center justify-center gap-1.5 text-ink-2 hover:bg-sunken hover:text-ink transition-colors duration-[120ms] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
   const backContent = (
     <>
       <ArrowLeft className="w-5 h-5 shrink-0" strokeWidth={1.75} />
       {backLabel && (
-        <span className="text-sm font-medium hidden sm:inline">{backLabel}</span>
+        <span className="text-secondary font-medium hidden sm:inline">{backLabel}</span>
       )}
     </>
   );
 
   return (
     <header
-      className={`h-14 bg-surface border-b border-line sticky top-0 z-30 flex items-center justify-between gap-3 ${BLEED_CLASSES[bleed]}`}
+      className={`min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-20 flex items-center justify-between gap-3 ${BLEED_CLASSES[bleed]}`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         {backHref ? (
           <Link
             href={backHref}
             aria-label={backAriaLabel}
-            className={backButtonClasses}
+            className={backLinkClasses}
           >
             {backContent}
           </Link>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onBack}
             aria-label={backAriaLabel}
-            className={backButtonClasses}
+            className="!min-w-11 !min-h-11 -ml-2 !px-2 !border-0 !text-ink-2 hover:!text-ink"
           >
             {backContent}
-          </button>
+          </Button>
         )}
 
         <div className="min-w-0 flex items-center gap-2.5">
-          <h1 className="text-base sm:text-lg font-semibold tracking-tight text-fg truncate">
+          <h1 className="font-display text-page-title font-bold tracking-tight text-ink truncate">
             {title}
           </h1>
           {badge && <div className="shrink-0">{badge}</div>}
           {subtitle && (
-            <span className="hidden md:inline text-caption text-fg-3 truncate">
+            <span className="hidden md:inline text-caption text-ink-3 truncate">
               {subtitle}
             </span>
           )}

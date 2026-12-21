@@ -135,7 +135,7 @@ export function EnquiryShareDrawer({
         )}
 
         {qrSvg && (
-          <div className="p-5 rounded-container border border-line bg-surface text-center space-y-3">
+          <div className="p-5 rounded-card border border-line bg-surface text-center space-y-3">
             <p className="font-semibold text-fg">Scan to Enquire &amp; Book Desk Visit</p>
             <div
               className="inline-block p-3 rounded-control bg-page border border-line"
@@ -242,12 +242,12 @@ export function BulkImportLeadsDrawer({
     >
       <div className="space-y-4 text-sm">
         {error && (
-          <div className="p-3 rounded-control bg-bad-tint text-bad text-caption font-medium">
+          <div className="p-3 rounded-control bg-bad-bg text-bad text-caption font-medium">
             {error}
           </div>
         )}
         {result && (
-          <div className="p-3 rounded-control bg-ok-tint text-ok text-caption font-medium">
+          <div className="p-3 rounded-control bg-ok-bg text-ok text-caption font-medium">
             Imported {result.createdCount} leads ({result.skippedDuplicate} duplicates skipped, {result.errorCount} invalid rows).
           </div>
         )}

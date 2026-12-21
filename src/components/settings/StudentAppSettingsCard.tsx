@@ -297,20 +297,22 @@ export function StudentAppSettingsCard({
                 Allow admitted students and linked guardians to sign in at /student.
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               role="switch"
               aria-checked={settings.enabled}
               disabled={!canConfigure}
               onClick={() => setSettings({ ...settings, enabled: !settings.enabled })}
-              className={`min-h-11 px-3 rounded-control border text-caption font-semibold cursor-pointer ${
+              className={`!min-h-11 !px-3 !rounded-control !text-caption !font-semibold ${
                 settings.enabled
-                  ? "bg-ok-tint border-ok/30 text-ok"
-                  : "bg-sunken border-line text-fg-2"
+                  ? "!bg-ok-bg !border-ok/30 !text-ok"
+                  : "!bg-sunken !border-line !text-fg-2"
               }`}
             >
               {settings.enabled ? "Enabled" : "Disabled"}
-            </button>
+            </Button>
           </div>
 
           {!settings.enabled && (
@@ -337,9 +339,11 @@ export function StudentAppSettingsCard({
                 {(["WHATSAPP", "SMS"] as const).map((ch) => {
                   const active = settings.allowedOtpChannels.includes(ch);
                   return (
-                    <button
+                    <Button
                       key={ch}
                       type="button"
+                      variant={active ? "secondary" : "ghost"}
+                      size="sm"
                       disabled={!canConfigure}
                       onClick={() => {
                         const next = active
@@ -349,14 +353,14 @@ export function StudentAppSettingsCard({
                           setSettings({ ...settings, allowedOtpChannels: next });
                         }
                       }}
-                      className={`min-h-11 px-3 rounded-control border text-caption font-semibold cursor-pointer ${
+                      className={`!min-h-11 !px-3 !rounded-control !text-caption !font-semibold ${
                         active
-                          ? "bg-accent-soft border-accent/30 text-accent"
-                          : "bg-surface border-line text-fg-2"
+                          ? "!bg-accent-soft !border-accent/30 !text-accent"
+                          : "!bg-surface !border-line !text-fg-2"
                       }`}
                     >
                       {ch === "WHATSAPP" ? "WhatsApp" : "SMS fallback"}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

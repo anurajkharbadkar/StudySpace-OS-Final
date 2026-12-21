@@ -144,15 +144,15 @@ function RequestDemoContent() {
 
       <main className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {submittedLeadId ? (
-          <div className="bg-surface rounded-container border border-line elevation-1 p-6 sm:p-8 text-center space-y-5">
-            <div className="w-14 h-14 rounded-container bg-ok-tint border border-ok/30 text-ok flex items-center justify-center mx-auto">
+          <div className="bg-surface rounded-card border border-line elevation-1 p-6 sm:p-8 text-center space-y-5">
+            <div className="w-14 h-14 rounded-card bg-ok-bg border border-ok/30 text-ok flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
-              <span className="inline-flex items-center px-3 h-6 rounded-pill bg-ok-tint text-ok text-overline font-semibold font-mono tabular-nums">
+              <span className="inline-flex items-center px-3 h-6 rounded-pill bg-ok-bg text-ok text-overline font-semibold font-mono tabular-nums">
                 Reference ID: {submittedLeadId}
               </span>
-              <h1 className="text-page-title font-semibold tracking-tight text-fg">
+              <h1 className="font-display text-page-title font-semibold tracking-tight text-fg">
                 Demo Request Confirmed
               </h1>
               <p className="text-sm text-fg-2">
@@ -183,7 +183,7 @@ function RequestDemoContent() {
               <div className="w-11 h-11 rounded-control bg-accent-soft text-brand flex items-center justify-center mx-auto">
                 <CalendarClock className="w-5 h-5" />
               </div>
-              <h1 className="text-page-title sm:text-2xl font-semibold tracking-tight text-fg">
+              <h1 className="font-display text-page-title sm:text-2xl font-semibold tracking-tight text-fg">
                 Request a Guided Demo
               </h1>
               <p className="text-sm text-fg-2">
@@ -193,12 +193,12 @@ function RequestDemoContent() {
 
             <form
               onSubmit={handleSubmit}
-              className="bg-surface rounded-container border border-line elevation-1 p-5 sm:p-7 space-y-4"
+              className="bg-surface rounded-card border border-line elevation-1 p-5 sm:p-7 space-y-4"
             >
               {error && (
                 <div
                   role="alert"
-                  className="p-3 rounded-container bg-bad-tint border border-bad/30 flex items-center gap-2 text-secondary text-bad"
+                  className="p-3 rounded-card bg-bad-bg border border-bad/30 flex items-center gap-2 text-secondary text-bad"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>

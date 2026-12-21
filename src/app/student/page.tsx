@@ -189,6 +189,12 @@ export default function StudentPortalPage() {
     "en";
   const copy = STUDENT_PORTAL_COPY[locale] || STUDENT_PORTAL_COPY.en;
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
+
   // Loading Skeleton (11.3)
   if (loading && !data) {
     return (
@@ -310,16 +316,18 @@ export default function StudentPortalPage() {
               Unlock Pass
             </Button>
           </form>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
             onClick={async () => {
               await fetch("/api/student/auth/logout", { method: "POST" }).catch(() => {});
               router.replace("/student/login");
             }}
-            className="w-full text-center text-caption font-semibold text-accent hover:underline cursor-pointer"
+            className="w-full justify-center"
           >
             Forgot PIN? Sign out &amp; use OTP
-          </button>
+          </Button>
         </Section>
       </div>
     );
@@ -458,13 +466,15 @@ export default function StudentPortalPage() {
                         <span>{n.title}</span>
                       </p>
                       {!isRead && (
-                        <button
+                        <Button
                           type="button"
+                          variant="link"
+                          size="sm"
                           onClick={() => void handleMarkNoticeRead(n.id)}
-                          className="text-overline font-semibold text-accent hover:underline cursor-pointer shrink-0"
+                          className="shrink-0"
                         >
                           Mark read
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <p className="text-fg-2">{n.body}</p>

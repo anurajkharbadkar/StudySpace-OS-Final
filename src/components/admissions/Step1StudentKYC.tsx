@@ -104,7 +104,7 @@ export function Step1StudentKYC({
               onChange={(e) => onChange({ fullName: e.target.value })}
               placeholder="e.g. Arjun Kumar"
               className={`w-full px-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg ${
-                errors?.fullName ? "border-bad bg-bad-tint" : "border-line-strong"
+                errors?.fullName ? "border-bad bg-bad-bg" : "border-line-strong"
               } focus:border-accent outline-none text-base lg:text-sm font-medium`}
             />
           </div>
@@ -131,7 +131,7 @@ export function Step1StudentKYC({
                 onChange={(e) => onChange({ phone: `+91 ${e.target.value.replace(/\D/g, "").slice(0, 10)}` })}
                 placeholder="98765 43210"
                 className={`w-full pl-12 pr-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg tabular-nums ${
-                  errors?.phone ? "border-bad bg-bad-tint" : "border-line-strong"
+                  errors?.phone ? "border-bad bg-bad-bg" : "border-line-strong"
                 } focus:border-accent outline-none text-base lg:text-sm font-medium`}
               />
             </div>
@@ -139,7 +139,7 @@ export function Step1StudentKYC({
               <p className="text-overline text-bad font-semibold mt-1">{errors.phone}</p>
             )}
             {duplicateStudent && (
-              <div className="mt-2 p-2.5 rounded-container bg-warn-tint border border-warn/30 space-y-1.5 text-overline text-warn">
+              <div className="mt-2 p-2.5 rounded-card bg-warn-bg border border-warn/30 space-y-1.5 text-overline text-warn">
                 <p className="font-semibold">
                   Mobile already linked to {duplicateStudent.fullName} (<span className="font-mono">{duplicateStudent.studentCode}</span>).
                 </p>
@@ -173,7 +173,7 @@ export function Step1StudentKYC({
                 onChange={(e) => onChange({ email: e.target.value })}
                 placeholder="student@example.com"
                 className={`w-full pl-10 pr-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg ${
-                  errors?.email ? "border-bad bg-bad-tint" : "border-line-strong"
+                  errors?.email ? "border-bad bg-bad-bg" : "border-line-strong"
                 } focus:border-accent outline-none text-base lg:text-sm font-medium`}
               />
             </div>
@@ -235,7 +235,7 @@ export function Step1StudentKYC({
                 onChange={(e) => onChange({ emergencyContact: e.target.value })}
                 placeholder="+91 98111 22334 (Father/Mother)"
                 className={`w-full pl-10 pr-3.5 min-h-11 lg:min-h-10 rounded-control border bg-surface text-fg tabular-nums ${
-                  errors?.emergencyContact ? "border-bad bg-bad-tint" : "border-line-strong"
+                  errors?.emergencyContact ? "border-bad bg-bad-bg" : "border-line-strong"
                 } focus:border-accent outline-none text-base lg:text-sm font-medium`}
               />
             </div>
@@ -352,7 +352,7 @@ export function Step1StudentKYC({
 
         {/* Minor Guardian Consent Gate (MEM-06, DPDP 2025) */}
         {isMinorFromDob(formData.dateOfBirth) && (
-          <div className="p-4 rounded-container bg-warn-tint border border-warn/30 space-y-3">
+          <div className="p-4 rounded-card bg-warn-bg border border-warn/30 space-y-3">
             <div className="flex items-center gap-2 text-warn font-semibold text-secondary">
               <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
               <span>Under-18 Minor Detected — Guardian Consent Required (DPDP)</span>
@@ -406,7 +406,7 @@ export function Step1StudentKYC({
 
         {/* Privacy Notice & Rules Acceptance (MEM-07) */}
         <div>
-          <label className="flex items-start gap-2.5 p-3 rounded-container bg-sunken border border-line cursor-pointer text-secondary text-fg-2">
+          <label className="flex items-start gap-2.5 p-3 rounded-card bg-sunken border border-line cursor-pointer text-secondary text-fg-2">
             <input
               type="checkbox"
               data-testid="checkbox-privacy-notice"

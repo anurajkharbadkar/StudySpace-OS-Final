@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { KeyRound, X, AlertTriangle, ShieldCheck } from "lucide-react";
-import { buttonClasses } from "./Button";
+import { Button } from "./Button";
 
 interface OwnerPinPromptModalProps {
   isOpen: boolean;
@@ -86,42 +86,43 @@ export function OwnerPinPromptModal({
       aria-modal="true"
       aria-labelledby="owner-pin-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-night/50 backdrop-blur-xs"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[400px] max-h-[88dvh] flex flex-col bg-surface text-fg rounded-container border border-line elevation-2 overflow-hidden"
+        className="w-full max-w-[400px] max-h-[88dvh] flex flex-col bg-surface text-ink rounded-card border border-line shadow-lift overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-fg min-w-0">
+          <div className="flex items-center gap-2 text-ink min-w-0">
             <KeyRound
               className="w-4 h-4 text-accent shrink-0"
               strokeWidth={1.75}
             />
             <h3
               id="owner-pin-modal-title"
-              className="text-base font-semibold truncate"
+              className="font-display text-section font-bold truncate"
             >
               {title}
             </h3>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label="Close modal"
             onClick={onClose}
-            className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <X className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+            <X className="w-5 h-5" strokeWidth={1.75} />
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <p className="text-secondary text-fg-3">{description}</p>
+          <p className="text-secondary text-ink-2">{description}</p>
 
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-control bg-bad-tint border border-bad/25 flex items-center gap-2 text-secondary text-bad"
+              className="p-3 rounded-control bg-bad-bg border border-bad/25 flex items-center gap-2 text-secondary text-bad"
             >
               <AlertTriangle
                 className="w-4 h-4 shrink-0"
@@ -134,7 +135,7 @@ export function OwnerPinPromptModal({
           <div>
             <label
               htmlFor="owner-override-pin-input"
-              className="block text-secondary font-medium text-fg mb-1.5"
+              className="block text-secondary font-medium text-ink-2 mb-1.5"
             >
               Owner Security PIN
             </label>
@@ -147,26 +148,23 @@ export function OwnerPinPromptModal({
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               placeholder="Enter 4-6 digit PIN"
-              className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm tracking-widest focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+              className="w-full min-h-12 px-3.5 py-2.5 rounded-control border-[1.5px] border-line-strong bg-surface text-ink font-mono text-input font-medium tracking-widest focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className={buttonClasses({ variant: "secondary", size: "md" })}
-            >
+            <Button type="button" variant="secondary" size="md" onClick={onClose}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={isVerifying}
-              className={buttonClasses({ variant: "primary", size: "md" })}
+              variant="primary"
+              size="md"
+              loading={isVerifying}
+              icon={ShieldCheck}
             >
-              <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-              <span>{isVerifying ? "Verifying..." : "Authorize"}</span>
-            </button>
+              {isVerifying ? "Verifying..." : "Authorize"}
+            </Button>
           </div>
         </form>
       </div>

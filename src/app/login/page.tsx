@@ -56,15 +56,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-page flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-surface rounded-container border border-line p-6 sm:p-8 space-y-6">
+    <div className="min-h-dvh bg-page flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-surface rounded-card border border-line p-6 sm:p-8 space-y-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-control bg-brand text-white flex items-center justify-center">
+          <div className="w-10 h-10 rounded-control bg-accent text-on-accent flex items-center justify-center">
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-page-title font-semibold text-fg">StudySpace OS</h1>
-            <p className="text-secondary text-fg-2">
+            <h1 className="font-display text-page-title font-bold text-ink">StudySpace OS</h1>
+            <p className="text-secondary text-ink-2">
               Library Staff &amp; Owner Sign In
             </p>
           </div>
@@ -73,7 +73,7 @@ export default function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="p-3 rounded-container bg-bad-tint border border-bad/30 flex items-center gap-2 text-secondary text-bad"
+            className="p-3 rounded-card bg-bad-bg border border-bad/25 flex items-center gap-2 text-secondary text-bad"
           >
             <AlertTriangle className="w-4 h-4 shrink-0 text-bad" />
             <span>{error}</span>
@@ -84,12 +84,12 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="login-email"
-              className="block font-semibold text-fg mb-1"
+              className="block font-medium text-ink-2 mb-1.5"
             >
               Email or Mobile Number
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-ink-3 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="login-email"
                 type="text"
@@ -97,7 +97,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="owner@apexlibrary.in or 9876543210"
-                className="w-full min-h-11 lg:min-h-10 pl-9 pr-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+                className="w-full min-h-12 pl-10 pr-3.5 py-2.5 rounded-control border-[1.5px] border-line-strong bg-surface text-ink text-input font-medium focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
             </div>
           </div>
@@ -105,12 +105,12 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="login-password"
-              className="block font-semibold text-fg mb-1"
+              className="block font-medium text-ink-2 mb-1.5"
             >
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="w-4 h-4 text-ink-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 id="login-password"
                 type={showPassword ? "text" : "password"}
@@ -118,7 +118,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full min-h-11 lg:min-h-10 pl-9 pr-12 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+                className="w-full min-h-12 pl-10 pr-12 py-2.5 rounded-control border-[1.5px] border-line-strong bg-surface text-ink text-input font-medium focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
               />
               <Button
                 type="button"
@@ -126,7 +126,7 @@ export default function LoginPage() {
                 size="icon"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 text-fg-2 hover:text-fg"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2"
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4" />
@@ -140,9 +140,9 @@ export default function LoginPage() {
           <div>
             <label
               htmlFor="login-tenant-code"
-              className="block font-semibold text-fg mb-1"
+              className="block font-medium text-ink-2 mb-1.5"
             >
-              Library Code <span className="font-normal text-fg-3">(optional)</span>
+              Library Code <span className="font-normal text-ink-3">(optional)</span>
             </label>
             <input
               id="login-tenant-code"
@@ -150,7 +150,7 @@ export default function LoginPage() {
               value={tenantCode}
               onChange={(e) => setTenantCode(e.target.value)}
               placeholder="e.g. APX or ZNT"
-              className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg font-mono uppercase text-base lg:text-sm focus:outline-none focus:border-accent"
+              className="w-full min-h-12 px-3.5 py-2.5 rounded-control border-[1.5px] border-line-strong bg-surface text-ink font-mono uppercase text-input font-medium focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 

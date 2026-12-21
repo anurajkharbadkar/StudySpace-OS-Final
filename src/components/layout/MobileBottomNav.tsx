@@ -22,8 +22,9 @@ export function MobileBottomNav({
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const { sessionUser, isAuthReady } = useStudySpace();
+  const { sessionUser, isAuthReady, duesOutstandingCount } = useStudySpace();
   const authReady = isAuthReady !== false;
+  const overdueMoneyCount = Number(duesOutstandingCount ?? 0);
 
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
@@ -47,14 +48,14 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] flex items-center justify-around"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around gap-1"
     >
       {!authReady
         ? [0, 1].map((slot) => (
             <div
               key={slot}
               aria-hidden="true"
-              className="min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-1 px-1 py-1"
+              className="min-h-[44px] h-14 min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-1 px-1 py-1"
             >
               <span className="w-5 h-5 rounded-tag bg-sunken animate-pulse" />
               <span className="w-10 h-2.5 rounded-tag bg-sunken animate-pulse" />
@@ -63,25 +64,31 @@ export function MobileBottomNav({
         : tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = pathname.startsWith(tab.href);
+            const showOverdueBadge =
+              tab.href === "/payments" && overdueMoneyCount > 0;
 
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-control text-caption font-medium transition-colors duration-[120ms] ${
+                className={`relative min-h-[44px] h-14 min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
                   isActive
-                    ? "text-accent font-semibold"
-                    : "text-fg-3 hover:text-fg"
+                    ? "bg-accent-soft text-accent"
+                    : "text-ink-3 hover:text-ink"
                 }`}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 inset-x-4 h-0.5 bg-accent rounded-full"
-                  />
-                )}
-                <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+                <span className="relative inline-flex">
+                  <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+                  {showOverdueBadge && (
+                    <span
+                      aria-label={`${overdueMoneyCount} overdue`}
+                      className="absolute -top-1 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-bad text-white text-overline leading-[18px] font-bold tabular-nums text-center"
+                    >
+                      {overdueMoneyCount > 9 ? "9+" : overdueMoneyCount}
+                    </span>
+                  )}
+                </span>
                 <span className="truncate max-w-full">{tab.label}</span>
               </Link>
             );
@@ -92,16 +99,10 @@ export function MobileBottomNav({
         onClick={() => onMoreClick?.()}
         aria-label="More navigation options"
         aria-current={isMoreActive ? "page" : undefined}
-        className={`relative min-h-[44px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-control text-caption font-medium transition-colors duration-[120ms] ${
-          isMoreActive ? "text-accent font-semibold" : "text-fg-3 hover:text-fg"
+        className={`relative min-h-[44px] h-14 min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
+          isMoreActive ? "bg-accent-soft text-accent" : "text-ink-3 hover:text-ink"
         }`}
       >
-        {isMoreActive && (
-          <span
-            aria-hidden="true"
-            className="absolute top-0 inset-x-4 h-0.5 bg-accent rounded-full"
-          />
-        )}
         <Menu className="w-5 h-5 shrink-0" strokeWidth={1.75} />
         <span className="truncate max-w-full">{t.nav.more}</span>
       </Link>

@@ -19,7 +19,8 @@ import { MobileKpiGrid } from "@/components/mobile/MobileKpiGrid";
 import { Badge } from "@/components/ui/Badge";
 import { EntityCell, TableActionPill } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Button, buttonClasses } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { fieldControlClasses } from "@/components/ui/Field";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
@@ -332,16 +333,17 @@ export default function ExpensesPage() {
                   <p className="text-sm font-medium text-fg">
                     No expenses match the selected filter.
                   </p>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="md"
                     onClick={() => {
                       setSearchQuery("");
                       setCategoryFilter("ALL");
                     }}
-                    className={buttonClasses({ variant: "link", size: "md" })}
                   >
                     Clear filters
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
@@ -350,14 +352,15 @@ export default function ExpensesPage() {
                     Record facility bills or petty cash entries here.
                   </p>
                   {canRecordExpense && (
-                    <button
+                    <Button
                       type="button"
+                      variant="primary"
+                      size="md"
+                      icon={Plus}
                       onClick={() => setShowAddModal(true)}
-                      className={buttonClasses({ variant: "primary", size: "md" })}
                     >
-                      <Plus className="w-4 h-4" strokeWidth={1.75} />
-                      <span>Record Expense</span>
-                    </button>
+                      Record Expense
+                    </Button>
                   )}
                 </>
               )}
@@ -502,7 +505,7 @@ export default function ExpensesPage() {
                     placeholder="e.g. 2500"
                     value={formAmount}
                     onChange={(e) => setFormAmount(e.target.value)}
-                    className="w-full min-h-11 lg:min-h-10 pl-9 pr-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg tabular-nums focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                    className="w-full min-h-12 pl-9 pr-3.5 py-2.5 text-input font-medium rounded-control border-[1.5px] border-line-strong bg-surface text-fg tabular-nums focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
                     required
                   />
                 </div>
@@ -517,7 +520,7 @@ export default function ExpensesPage() {
                   placeholder="e.g. Oct 2026 AC Servicing & Filter Replacement"
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                  className={fieldControlClasses()}
                   required
                 />
               </div>
@@ -532,7 +535,7 @@ export default function ExpensesPage() {
                     placeholder="e.g. INV-90412"
                     value={formReference}
                     onChange={(e) => setFormReference(e.target.value)}
-                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg font-mono focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                    className={fieldControlClasses({ className: "font-mono" })}
                   />
                 </div>
                 <div>
@@ -543,26 +546,28 @@ export default function ExpensesPage() {
                     type="date"
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full min-h-11 lg:min-h-10 px-3 py-2 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                    className={fieldControlClasses()}
                     required
                   />
                 </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="md"
                   onClick={() => setShowAddModal(false)}
-                  className={buttonClasses({ variant: "secondary", size: "md" })}
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className={buttonClasses({ variant: "primary", size: "md" })}
+                  variant="primary"
+                  size="md"
                 >
                   Save Expense
-                </button>
+                </Button>
               </div>
             </form>
       </Drawer>

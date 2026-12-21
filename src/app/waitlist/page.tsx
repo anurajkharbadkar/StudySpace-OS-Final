@@ -937,7 +937,7 @@ export default function WaitlistPage() {
       >
         {selectedEntry && (
           <div className="space-y-5 text-secondary">
-            <div className="p-3.5 rounded-container bg-sunken border border-line space-y-2">
+            <div className="p-3.5 rounded-card bg-sunken border border-line space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-fg-3">Status</span>
                 <Badge variant={statusBadgeVariant(selectedEntry.status)} dot>

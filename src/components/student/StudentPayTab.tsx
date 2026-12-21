@@ -379,27 +379,29 @@ export function StudentPayTab({ me, copy, onRefreshMe }: StudentPayTabProps) {
         <Section variant="bleed">
           <div className="divide-y divide-line">
             {payments.map((p) => (
-              <button
+              <Button
                 key={p.id}
                 type="button"
+                variant="ghost"
+                size="md"
                 onClick={() => setReceiptModal(p)}
-                className="w-full px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-sunken transition-colors cursor-pointer"
+                className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between !font-normal hover:!bg-sunken"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-fg tabular-nums truncate">
+                <div className="min-w-0 text-left">
+                  <p className="text-row font-semibold text-ink tabular-nums truncate">
                     {formatPaise(p.amountPaise ?? rupeesToPaise(p.amount))}
                   </p>
-                  <p className="text-caption text-fg-3 truncate">
+                  <p className="text-secondary text-ink-3 truncate">
                     <span className="font-mono">{p.receiptNo}</span> {p.planName}
                   </p>
                 </div>
                 <div className="text-right shrink-0 space-y-0.5">
                   <Badge variant="neutral">{p.method}</Badge>
-                  <p className="text-overline text-fg-3 tabular-nums">
+                  <p className="text-caption text-ink-3 tabular-nums">
                     {String(p.date || "").slice(0, 10)}
                   </p>
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
         </Section>

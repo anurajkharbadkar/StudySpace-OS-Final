@@ -92,15 +92,17 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
         </div>
 
         {/* Mobile Hamburger Menu Button */}
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="icon"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
           aria-label="Toggle navigation menu"
-          className="sm:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-control border border-line bg-surface text-fg hover:bg-sunken transition-colors cursor-pointer"
+          className="sm:hidden !min-h-11 !min-w-11 !border-line"
         >
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        </Button>
       </div>
 
       {/* Mobile Drawer Sheet */}

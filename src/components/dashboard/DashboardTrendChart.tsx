@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Section } from "@/components/ui/Section";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Button } from "@/components/ui/Button";
 import type { DashboardTrendPayload } from "@/lib/domain/dashboard-engine";
 import { formatPaise } from "@/lib/money";
 
@@ -116,16 +117,18 @@ export function DashboardTrendChart({
               const heightPct = val > 0 ? Math.max(12, Math.round((val / maxVal) * 100)) : 5;
               const isSelected = idx === activeIdx;
               return (
-                <button
+                <Button
                   key={pt.date}
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onFocus={() => setHoveredIdx(idx)}
                   onClick={() => setHoveredIdx(idx)}
                   aria-label={`${pt.label}: ${
                     isCollection ? formatPaise(pt.collectionPaise ?? 0) : `${pt.attendanceCount} check-ins`
                   }`}
-                  className="flex-1 h-full flex items-end justify-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-t-tag cursor-pointer"
+                  className="flex-1 !h-full !min-h-0 !p-0 !border-0 !bg-transparent !items-end !justify-center !rounded-t-tag group"
                 >
                   <span
                     className={`w-full rounded-t-tag transition-[height,background-color] duration-200 motion-reduce:transition-none ${
@@ -135,11 +138,11 @@ export function DashboardTrendChart({
                           : "bg-sunken"
                         : isSelected
                           ? "bg-accent"
-                          : "bg-brand/70 group-hover:bg-accent"
+                          : "bg-accent/65 group-hover:bg-accent"
                     }`}
                     style={{ height: `${heightPct}%` }}
                   />
-                </button>
+                </Button>
               );
             })}
           </div>

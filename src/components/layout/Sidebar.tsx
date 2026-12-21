@@ -13,6 +13,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { Button } from "@/components/ui/Button";
 import {
   APP_NAV_GROUP_LABELS,
   getAppNavItems,
@@ -126,42 +127,44 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 bg-navy/50 z-40 lg:hidden backdrop-blur-xs"
+          className="fixed inset-0 bg-night/50 z-40 lg:hidden backdrop-blur-xs"
         />
       )}
 
       <aside
         aria-label="Main navigation"
-        className={`fixed top-0 bottom-0 left-0 z-40 w-[18rem] max-w-[85vw] lg:w-[72px] xl:w-64 bg-navy text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-40 w-[18rem] max-w-[85vw] lg:w-[72px] xl:w-[232px] bg-night text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* Brand Header */}
         <div className="h-14 flex items-center pl-5 pr-2 lg:px-0 lg:justify-center xl:justify-start xl:pl-5 xl:pr-4 gap-3 border-b border-white/10 shrink-0">
-          <div className="w-9 h-9 rounded-control bg-brand flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5 text-white" strokeWidth={1.75} />
+          <div className="w-9 h-9 rounded-control bg-accent flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5 text-on-accent" strokeWidth={1.75} />
           </div>
           <div className="flex-1 min-w-0 block lg:hidden xl:block">
-            <div className="font-bold text-base tracking-tight flex items-center gap-1.5">
+            <div className="font-display font-bold text-base tracking-tight flex items-center gap-1.5">
               <span>StudySpace</span>
-              <span className="text-overline uppercase tracking-[0.06em] bg-white/12 text-brand px-1.5 rounded-tag">
+              <span className="text-overline uppercase tracking-[0.07em] bg-white/12 text-lamp px-1.5 rounded-tag">
                 OS
               </span>
             </div>
-            <p className="text-caption text-white/60">Study Library Suite</p>
+            <p className="text-caption text-white/70">Study Library Suite</p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Close navigation menu"
-            className="lg:hidden w-11 h-11 flex items-center justify-center rounded-control text-white/75 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+            className="lg:hidden !text-white/80 hover:!text-white hover:!bg-white/10"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
-          </button>
+          </Button>
         </div>
 
         {/* Tenant & Branch Card (hidden in compact 72px tablet rail) */}
-        <div className="block lg:hidden xl:block p-3.5 mx-3 my-3 rounded-container bg-white/5 border border-white/10 space-y-2">
+        <div className="block lg:hidden xl:block p-3.5 mx-3 my-3 rounded-card bg-white/5 border border-white/10 space-y-2">
           {isSidebarLoading ? (
             <div
               className="flex items-center justify-between gap-2"
@@ -179,7 +182,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                 <p className="text-caption font-semibold text-white truncate">
                   {tenantName}
                 </p>
-                <p className="text-caption text-brand mt-0.5 truncate">
+                <p className="text-caption text-lamp mt-0.5 truncate">
                   {isPlatformAdmin
                     ? "SaaS Operations Console"
                     : activeBranchObj
@@ -190,7 +193,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                 </p>
               </div>
               {!isPlatformAdmin && (
-                <span className="text-caption text-white/80 tabular-nums bg-white/10 px-2 py-0.5 rounded-tag shrink-0">
+                <span className="text-caption text-white/85 tabular-nums bg-white/10 px-2 py-0.5 rounded-tag shrink-0">
                   {tenantSeats}
                 </span>
               )}
@@ -324,7 +327,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         </nav>
 
         {/* Staff / Operator Profile Footer */}
-        <div className="p-3 lg:px-2 xl:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex lg:flex-col xl:flex-row items-center justify-between gap-2 shrink-0 bg-navy">
+        <div className="p-3 lg:px-2 xl:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex lg:flex-col xl:flex-row items-center justify-between gap-2 shrink-0 bg-night">
           <Link
             href="/settings"
             onClick={onClose}
@@ -353,23 +356,25 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                   <p className="text-caption font-semibold text-white truncate">
                     {sessionUser?.fullName || "StudySpace Desk"}
                   </p>
-                  <p className="text-caption text-white/65 flex items-center gap-1 truncate">
-                    <ShieldCheck className="w-3.5 h-3.5 text-brand shrink-0" />
+                  <p className="text-caption text-white/75 flex items-center gap-1 truncate">
+                    <ShieldCheck className="w-3.5 h-3.5 text-lamp shrink-0" />
                     <span className="truncate">{currentRole}</span>
                   </p>
                 </>
               )}
             </div>
           </Link>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => void logout()}
             aria-label="Sign out"
             title="Sign out"
-            className="w-10 h-10 flex items-center justify-center rounded-control text-white/75 hover:text-bad-dot hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+            className="!text-white/80 hover:!text-bad-dot hover:!bg-white/10"
           >
             <LogOut className="w-4 h-4" strokeWidth={1.75} />
-          </button>
+          </Button>
         </div>
       </aside>
     </>

@@ -11,8 +11,8 @@ export interface SectionProps {
 /**
  * Shared layout container enforcing the two-surface rule:
  * - "plain": open page rhythm with spacing only (no border or background)
- * - "card": single 1px bordered container, flat without shadow
- * - "bleed": edge-to-edge on phones (-mx-4 border-y), transitioning to a 1px card on sm+
+ * - "card": single 1px bordered 16px-radius surface, flat without shadow
+ * - "bleed": edge-to-edge on phones (-mx-[18px] border-y), transitioning to a 1px card on sm+
  * - "list": phone list surface with desktop open-canvas layout (borderless on lg+)
  */
 export function Section({
@@ -22,11 +22,11 @@ export function Section({
 }: SectionProps) {
   const variantClasses =
     variant === "card"
-      ? "bg-surface border border-line rounded-container p-4 lg:p-6"
+      ? "bg-surface border border-line rounded-card p-4"
       : variant === "bleed"
-      ? "-mx-4 sm:mx-0 bg-surface border-y sm:border sm:rounded-container border-line overflow-hidden"
+      ? "-mx-4.5 sm:mx-0 bg-surface border-y sm:border sm:rounded-card border-line overflow-hidden"
       : variant === "list"
-      ? "-mx-4 sm:mx-0 bg-surface lg:bg-transparent border-y lg:border-0 border-line"
+      ? "-mx-4.5 sm:mx-0 bg-surface lg:bg-transparent border-y lg:border-0 border-line"
       : "space-y-4";
 
   return <div className={`${variantClasses} ${className}`}>{children}</div>;

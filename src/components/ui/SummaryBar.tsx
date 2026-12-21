@@ -43,7 +43,7 @@ export function SummaryBar({
 
   return (
     <div
-      className={`-mx-4 sm:mx-0 bg-line border-y sm:border sm:rounded-container border-line grid ${gridColsClass} gap-px overflow-hidden ${className}`}
+      className={`-mx-4.5 sm:mx-0 bg-line border-y sm:border sm:rounded-card border-line grid ${gridColsClass} gap-px overflow-hidden ${className}`}
     >
       {items.map((item, idx) => {
         const tone = item.tone ?? "default";
@@ -65,7 +65,7 @@ export function SummaryBar({
               )}
             </div>
             <p
-              className={`mt-1.5 text-figure-lg sm:text-figure-xl font-semibold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
+              className={`mt-1.5 font-display text-figure-lg sm:text-figure-xl font-extrabold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
             >
               {item.value}
             </p>

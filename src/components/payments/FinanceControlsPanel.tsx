@@ -5,7 +5,8 @@ import { ShieldCheck } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Section } from "@/components/ui/Section";
-import { Button, buttonClasses } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { fieldControlClasses } from "@/components/ui/Field";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 
@@ -166,10 +167,12 @@ export function FinanceControlsPanel({
   return (
     <Section variant="card" className="p-0 overflow-hidden">
       {collapsible && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="w-full min-h-12 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-left hover:bg-sunken transition-colors cursor-pointer"
+          className="w-full min-h-12 px-4 sm:px-6 py-3 !justify-between !rounded-none text-left"
         >
           <div className="flex items-center gap-2 min-w-0">
             <ShieldCheck className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
@@ -180,7 +183,7 @@ export function FinanceControlsPanel({
           <span className="text-secondary font-semibold text-accent shrink-0">
             {open ? "Hide" : "Open"}
           </span>
-        </button>
+        </Button>
       )}
 
       {open && (
@@ -260,14 +263,14 @@ export function FinanceControlsPanel({
                     placeholder="Settled Amount (INR)"
                     value={settleAmount}
                     onChange={(e) => setSettleAmount(e.target.value)}
-                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                    className={fieldControlClasses({ className: "tabular-nums" })}
                   />
                   <input
                     type="text"
                     placeholder="Bank Settlement UTR"
                     value={settleUtr}
                     onChange={(e) => setSettleUtr(e.target.value)}
-                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
+                    className={fieldControlClasses({ className: "font-mono" })}
                   />
                   <Button
                     type="button"
@@ -313,7 +316,7 @@ export function FinanceControlsPanel({
                     placeholder="Cash Amount (INR)"
                     value={handoverAmount}
                     onChange={(e) => setHandoverAmount(e.target.value)}
-                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                    className={fieldControlClasses({ className: "tabular-nums" })}
                   />
                   <input
                     type="text"
@@ -365,7 +368,7 @@ export function FinanceControlsPanel({
                   placeholder="Code (e.g. EARLY20)"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                  className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
+                  className={fieldControlClasses({ className: "font-mono" })}
                 />
                 <input
                   type="number"
@@ -376,7 +379,7 @@ export function FinanceControlsPanel({
                   placeholder="Discount %"
                   value={couponValue}
                   onChange={(e) => setCouponValue(e.target.value)}
-                  className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                  className={fieldControlClasses({ className: "tabular-nums" })}
                 />
                 <Button type="submit" disabled={busy} size="lg">
                   Save Coupon
@@ -411,10 +414,12 @@ export function FinanceControlsPanel({
                     type="date"
                     value={lockInput}
                     onChange={(e) => setLockInput(e.target.value)}
-                    className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+                    className={fieldControlClasses({ className: "w-auto" })}
                   />
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="lg"
                     disabled={busy || !lockInput}
                     onClick={() =>
                       void handleAccountingAction(
@@ -422,10 +427,9 @@ export function FinanceControlsPanel({
                         `Locked accounting period through ${lockInput}.`
                       )
                     }
-                    className={buttonClasses({ variant: "secondary", size: "lg" })}
                   >
                     Lock Through Date
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

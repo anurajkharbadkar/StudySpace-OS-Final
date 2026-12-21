@@ -271,13 +271,16 @@ export function TrialOnboardingWizard({
 
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
         <div className="space-y-6">
-          {/* Title */}
-          <div className="text-center space-y-1.5">
-            <h1 className="text-page-title sm:text-2xl font-semibold tracking-tight text-fg">
+          {/* Night Hero Welcome Block (Directive 6.1) */}
+          <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white p-5 sm:p-6 space-y-2">
+            <span className="inline-flex h-7 px-3 rounded-full items-center text-chip font-semibold bg-warn-bg text-lamp-ink">
+              Free 14-day setup
+            </span>
+            <h1 className="font-display text-welcome font-extrabold tracking-tight text-white">
               Create your library workspace
             </h1>
-            <p className="text-sm text-fg-2">
-              14-day full access, zero credit card required.
+            <p className="text-row text-white/80">
+              14-day full access, zero credit card required. Ready in two minutes.
             </p>
           </div>
 
@@ -495,49 +498,53 @@ export function TrialOnboardingWizard({
                     {CAPACITY_OPTIONS.map((cap) => {
                       const selected = seatCount === cap.id;
                       return (
-                        <button
+                        <Button
                           key={cap.id}
                           type="button"
+                          variant={selected ? "ghost" : "secondary"}
+                          size="md"
                           onClick={() => setSeatCount(cap.id)}
-                          className={`min-h-14 p-2.5 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                          className={`!min-h-14 !p-3 !rounded-card !border-[1.5px] !flex-col !items-start !justify-start !gap-0.5 !text-left ${
                             selected
-                              ? "border-accent bg-accent-soft ring-2 ring-accent/15"
-                              : "border-line bg-surface hover:border-line-strong"
+                              ? "!border-accent !bg-accent-soft !text-accent"
+                              : "!border-line-strong !bg-surface !text-ink"
                           }`}
                         >
-                          <div className="text-secondary font-semibold tabular-nums text-fg">
+                          <div className="text-secondary font-semibold tabular-nums text-ink">
                             {cap.label}
                           </div>
-                          <div className="text-overline text-fg-2">{cap.sub}</div>
-                        </button>
+                          <div className="text-caption text-ink-2">{cap.sub}</div>
+                        </Button>
                       );
                     })}
                   </div>
                 </div>
 
                 <div className="space-y-2.5">
-                  <span className="block text-secondary font-semibold text-fg">
+                  <span className="block text-secondary font-semibold text-ink">
                     Daily Shift Schedule
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {SHIFT_OPTIONS.map((shift) => {
                       const selected = shiftPattern === shift.id;
                       return (
-                        <button
+                        <Button
                           key={shift.id}
                           type="button"
+                          variant={selected ? "ghost" : "secondary"}
+                          size="md"
                           onClick={() => setShiftPattern(shift.id)}
-                          className={`min-h-13.5 p-2.5 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                          className={`!min-h-14 !p-3 !rounded-card !border-[1.5px] !flex-col !items-start !justify-start !gap-0.5 !text-left ${
                             selected
-                              ? "border-accent bg-accent-soft ring-2 ring-accent/15"
-                              : "border-line bg-surface hover:border-line-strong"
+                              ? "!border-accent !bg-accent-soft !text-accent"
+                              : "!border-line-strong !bg-surface !text-ink"
                           }`}
                         >
-                          <div className="text-secondary font-semibold text-fg">
+                          <div className="text-secondary font-semibold text-ink">
                             {shift.label}
                           </div>
-                          <div className="text-overline text-fg-2">{shift.sub}</div>
-                        </button>
+                          <div className="text-caption text-ink-2">{shift.sub}</div>
+                        </Button>
                       );
                     })}
                   </div>
@@ -548,57 +555,61 @@ export function TrialOnboardingWizard({
                       value={customShiftText}
                       onChange={(e) => setCustomShiftText(e.target.value)}
                       placeholder="Specify your shift timings (e.g. 4 shifts or flexible slots)"
-                      className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                      className="w-full min-h-12 px-3.5 rounded-control border-[1.5px] border-line-strong bg-surface text-input font-medium text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
                     />
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <span className="block text-secondary font-semibold text-fg mb-2">
+                    <span className="block text-secondary font-semibold text-ink mb-2">
                       Branches
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {BRANCH_OPTIONS.map((branch) => {
                         const selected = branchCount === branch;
                         return (
-                          <button
+                          <Button
                             key={branch}
                             type="button"
+                            variant={selected ? "ghost" : "secondary"}
+                            size="sm"
                             onClick={() => setBranchCount(branch)}
-                            className={`min-h-11 px-2 rounded-control border text-overline font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                            className={`!min-h-11 !px-2 !rounded-control !border-[1.5px] !text-caption !font-semibold ${
                               selected
-                                ? "border-accent bg-accent-soft text-accent"
-                                : "border-line bg-surface text-fg-2 hover:border-line-strong"
+                                ? "!border-accent !bg-accent-soft !text-accent"
+                                : "!border-line-strong !bg-surface !text-ink-2"
                             }`}
                           >
                             {branch}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
                   </div>
 
                   <div>
-                    <span className="block text-secondary font-semibold text-fg mb-2">
+                    <span className="block text-secondary font-semibold text-ink mb-2">
                       Current Workflow
                     </span>
                     <div className="grid grid-cols-2 gap-1.5">
                       {CURRENT_SYSTEM_OPTIONS.map((sys) => {
                         const selected = currentSystem === sys;
                         return (
-                          <button
+                          <Button
                             key={sys}
                             type="button"
+                            variant={selected ? "ghost" : "secondary"}
+                            size="sm"
                             onClick={() => setCurrentSystem(sys)}
-                            className={`min-h-11 px-2 rounded-control border text-overline font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                            className={`!min-h-11 !px-2 !rounded-control !border-[1.5px] !text-caption !font-semibold ${
                               selected
-                                ? "border-accent bg-accent-soft text-accent"
-                                : "border-line bg-surface text-fg-2 hover:border-line-strong"
+                                ? "!border-accent !bg-accent-soft !text-accent"
+                                : "!border-line-strong !bg-surface !text-ink-2"
                             }`}
                           >
                             {sys}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -644,71 +655,77 @@ export function TrialOnboardingWizard({
                     {PLAN_OPTIONS.map((plan) => {
                       const selected = planInterest === plan.code;
                       return (
-                        <button
+                        <Button
                           key={plan.code}
                           type="button"
+                          variant={selected ? "ghost" : "secondary"}
+                          size="md"
                           onClick={() => setPlanInterest(plan.code)}
-                          className={`min-h-15.5 p-3.5 rounded-container border text-left transition-all cursor-pointer flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                          className={`!min-h-16 !p-3.5 !rounded-card !border-[1.5px] !justify-between !text-left ${
                             selected
-                              ? "border-accent bg-accent-soft ring-2 ring-accent/15"
-                              : "border-line bg-surface hover:border-line-strong"
+                              ? "!border-accent !bg-accent-soft !text-accent"
+                              : "!border-line-strong !bg-surface !text-ink"
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="text-secondary sm:text-sm font-semibold text-fg">
+                          <div className="min-w-0 text-left">
+                            <div className="text-row font-semibold text-ink">
                               {plan.name}
                             </div>
-                            <div className="text-overline text-fg-2 truncate">
+                            <div className="text-caption text-ink-2 whitespace-normal leading-snug">
                               {plan.caption}
                             </div>
                           </div>
-                          <span className="text-secondary font-semibold tabular-nums text-accent shrink-0">
+                          <span className="font-display text-price font-bold tabular-nums text-accent shrink-0">
                             {plan.price}
                           </span>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
                 </div>
 
                 <div>
-                  <span className="block text-secondary font-semibold text-fg mb-2">
+                  <span className="block text-secondary font-semibold text-ink mb-2">
                     How do you want to start?
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
+                    <Button
                       type="button"
+                      variant={!startWithSample ? "ghost" : "secondary"}
+                      size="md"
                       onClick={() => setStartWithSample(false)}
-                      className={`min-h-14 p-3 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                      className={`!min-h-16 !p-3.5 !rounded-card !border-[1.5px] !flex-col !items-start !justify-start !gap-1 !text-left ${
                         !startWithSample
-                          ? "border-accent bg-accent-soft ring-2 ring-accent/15"
-                          : "border-line bg-surface hover:border-line-strong"
+                          ? "!border-accent !bg-accent-soft !text-accent"
+                          : "!border-line-strong !bg-surface !text-ink"
                       }`}
                     >
-                      <div className="text-secondary font-semibold text-fg">
+                      <div className="text-secondary font-semibold text-ink">
                         Start with my own library
                       </div>
-                      <div className="text-overline text-fg-2">
+                      <div className="text-caption text-ink-2 font-normal">
                         Launch the 8-step setup checklist for your real rooms &amp; students
                       </div>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      variant={startWithSample ? "ghost" : "secondary"}
+                      size="md"
                       onClick={() => setStartWithSample(true)}
-                      className={`min-h-14 p-3 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                      className={`!min-h-16 !p-3.5 !rounded-card !border-[1.5px] !flex-col !items-start !justify-start !gap-1 !text-left ${
                         startWithSample
-                          ? "border-accent bg-accent-soft ring-2 ring-accent/15"
-                          : "border-line bg-surface hover:border-line-strong"
+                          ? "!border-accent !bg-accent-soft !text-accent"
+                          : "!border-line-strong !bg-surface !text-ink"
                       }`}
                     >
-                      <div className="text-secondary font-semibold text-fg">
+                      <div className="text-secondary font-semibold text-ink">
                         Explore with sample data first
                       </div>
-                      <div className="text-overline text-fg-2">
+                      <div className="text-caption text-ink-2 font-normal">
                         Pre-loads 12 labelled sample students you can remove in one tap
                       </div>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 

@@ -185,6 +185,10 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   const prefillShift = searchParams.get("shift") || searchParams.get("shiftId") || "";
 
   const [locale, setLocale] = useState<PublicLocale>("en");
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   const [meta, setMeta] = useState<PublicBranchMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFoundErr, setNotFoundErr] = useState<string | null>(null);
@@ -327,18 +331,22 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
             className="inline-flex items-center gap-1 rounded-control border border-line bg-surface p-1 shrink-0"
           >
             {LOCALE_PILLS.map((opt) => (
-              <button
+              <Button
                 key={opt.code}
                 type="button"
+                variant={locale === opt.code ? "primary" : "ghost"}
+                size="sm"
                 aria-label={opt.ariaLabel}
                 aria-pressed={locale === opt.code}
                 onClick={() => setLocale(opt.code)}
-                className={`min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 px-3 sm:px-2.5 py-1.5 rounded-tag text-caption font-semibold cursor-pointer inline-flex items-center justify-center transition-colors ${
-                  locale === opt.code ? "bg-accent text-on-accent" : "text-fg-2 hover:text-fg"
+                className={`!min-h-11 !min-w-11 sm:!min-h-9 sm:!min-w-9 !px-3 sm:!px-2.5 !py-1.5 !rounded-tag !text-caption !font-semibold ${
+                  locale === opt.code
+                    ? "!bg-accent !text-on-accent !border-accent"
+                    : "!border-transparent !text-fg-2 hover:!text-fg"
                 }`}
               >
                 {opt.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -402,7 +410,7 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
               )}
 
               {submitErr && (
-                <div className="p-3 rounded-control bg-bad-tint text-bad text-caption font-medium">
+                <div className="p-3 rounded-control bg-bad-bg text-bad text-caption font-medium">
                   {submitErr}
                 </div>
               )}
@@ -455,20 +463,22 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {meta.shifts.map((sh) => (
-                      <button
+                      <Button
                         key={sh.id}
                         type="button"
+                        variant={preferredShiftId === sh.id ? "primary" : "secondary"}
+                        size="sm"
                         onClick={() =>
                           setPreferredShiftId((prev) => (prev === sh.id ? "" : sh.id))
                         }
-                        className={`min-h-11 px-3 rounded-pill text-caption font-medium border cursor-pointer ${
+                        className={`!min-h-11 !px-3 !rounded-pill !text-caption !font-medium ${
                           preferredShiftId === sh.id
-                            ? "bg-accent text-on-accent border-accent"
-                            : "bg-surface text-fg-2 border-line"
+                            ? "!bg-accent !text-on-accent !border-accent"
+                            : "!bg-surface !text-fg-2 !border-line"
                         }`}
                       >
                         {localizeTagLabel(sh.name, locale)}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -480,18 +490,20 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {meta.categories.map((cat) => (
-                    <button
+                    <Button
                       key={cat}
                       type="button"
+                      variant={examGoal === cat ? "primary" : "secondary"}
+                      size="sm"
                       onClick={() => setExamGoal((prev) => (prev === cat ? "" : cat))}
-                      className={`min-h-11 sm:min-h-9 px-3 rounded-pill text-caption font-medium border cursor-pointer ${
+                      className={`!min-h-11 sm:!min-h-9 !px-3 !rounded-pill !text-caption !font-medium ${
                         examGoal === cat
-                          ? "bg-accent text-on-accent border-accent"
-                          : "bg-surface text-fg-2 border-line"
+                          ? "!bg-accent !text-on-accent !border-accent"
+                          : "!bg-surface !text-fg-2 !border-line"
                       }`}
                     >
                       {localizeTagLabel(cat, locale)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>

@@ -82,7 +82,7 @@ export function Step4Commercials({
       </div>
 
       {/* Fee Calculation Breakdown Card */}
-      <div className="p-4 rounded-container bg-sunken border border-line space-y-2.5 text-secondary">
+      <div className="p-4 rounded-card bg-sunken border border-line space-y-2.5 text-secondary">
         <div className="flex justify-between items-center text-fg-2 gap-3">
           <span>
             Membership Subscription Fee ({plan.name}
@@ -153,7 +153,7 @@ export function Step4Commercials({
         </div>
 
         {balanceDuePaise > 0 ? (
-          <div className="p-3 rounded-container bg-warn-tint border border-warn/30 text-warn text-secondary flex items-center gap-2">
+          <div className="p-3 rounded-card bg-warn-bg border border-warn/30 text-warn text-secondary flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-warn shrink-0" />
             <span>
               Outstanding balance of <strong className="tabular-nums">{formatPaise(balanceDuePaise)}</strong> will be tracked in student dues and flagged on their profile.
@@ -207,7 +207,7 @@ export function Step4Commercials({
       {paymentMethod !== "CASH" && (
         <div className="space-y-3">
           {paymentMethod === "UPI" && upiQrSvg && (
-            <div className="p-3.5 rounded-container bg-sunken border border-line flex flex-col sm:flex-row items-center gap-3">
+            <div className="p-3.5 rounded-card bg-sunken border border-line flex flex-col sm:flex-row items-center gap-3">
               <div
                 className="w-28 h-28 bg-white p-1.5 rounded-control border border-line shrink-0 [&>svg]:w-full [&>svg]:h-full"
                 dangerouslySetInnerHTML={{ __html: upiQrSvg }}

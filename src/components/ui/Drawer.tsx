@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, X } from "lucide-react";
+import { Button } from "./Button";
 
 interface DrawerProps {
   isOpen: boolean;
@@ -139,7 +140,7 @@ export function Drawer({
     <div className="fixed inset-0 z-50 overflow-hidden">
       <div
         onClick={onClose}
-        className={`fixed inset-0 bg-navy/50 backdrop-blur-xs transition-opacity duration-200 ease-out ${
+        className={`fixed inset-0 bg-night/50 backdrop-blur-xs transition-opacity duration-200 ease-out ${
           isVisible ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -162,7 +163,7 @@ export function Drawer({
               ? { transform: `translateY(${dragOffsetY}px)` }
               : undefined
           }
-          className={`pointer-events-auto w-full sm:w-screen ${width} bg-surface text-fg border-l border-line elevation-2 flex flex-col focus:outline-none ${
+          className={`pointer-events-auto w-full sm:w-screen ${width} bg-surface text-ink border-t sm:border-t-0 sm:border-l border-line shadow-lift flex flex-col focus:outline-none ${
             mobileMode === "fullscreen"
               ? "h-dvh max-h-dvh rounded-none sm:h-full pb-[env(safe-area-inset-bottom)] sm:pb-0"
               : "max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-sheet sm:rounded-none pb-[env(safe-area-inset-bottom)] sm:pb-0"
@@ -192,7 +193,7 @@ export function Drawer({
               <div className="sm:hidden flex justify-center pb-2.5">
                 <span
                   aria-hidden="true"
-                  className="w-9 h-1 rounded-full bg-fg-3/40"
+                  className="w-9 h-1 rounded-full bg-line-strong"
                 />
               </div>
             )}
@@ -200,34 +201,38 @@ export function Drawer({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 {mobileMode === "fullscreen" && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={onClose}
                     aria-label="Back"
-                    className="sm:hidden w-10 h-10 -ml-2 flex items-center justify-center rounded-control text-fg-2 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="sm:hidden -ml-2"
                   >
                     <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
-                  </button>
+                  </Button>
                 )}
                 <div className="min-w-0">
-                  <h2 className="text-sheet-title font-semibold text-fg truncate">
+                  <h2 className="font-display text-sheet-title font-bold text-ink truncate">
                     {title}
                   </h2>
                   {subtitle && (
-                    <p className="text-secondary text-fg-3 mt-0.5 truncate">
+                    <p className="text-secondary text-ink-3 mt-0.5 truncate">
                       {subtitle}
                     </p>
                   )}
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={onClose}
-                className="hidden sm:flex w-10 h-10 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="hidden sm:flex -mr-2"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" strokeWidth={1.75} />
-              </button>
+              </Button>
             </div>
           </div>
 

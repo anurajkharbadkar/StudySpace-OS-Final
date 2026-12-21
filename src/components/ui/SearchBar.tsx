@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import { Button } from "./Button";
 
 export type SearchBarVariant = "default" | "minimal";
 export type SearchBarSize = "sm" | "md";
@@ -15,9 +16,7 @@ export interface SearchBarProps {
   variant?: SearchBarVariant;
   size?: SearchBarSize;
   surface?: SearchBarSurface;
-  /** Compact label shown alongside the Search icon on sm+ screens when variant="minimal" and collapsed. */
   minimalLabel?: string;
-  /** Controlled expansion state when variant="minimal". */
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   autoFocus?: boolean;
@@ -29,20 +28,21 @@ export interface SearchBarProps {
 }
 
 const SIZE_CLASSES: Record<SearchBarSize, string> = {
-  sm: "min-h-10 lg:min-h-9 px-2.5",
-  md: "min-h-11 lg:min-h-10 px-3",
+  sm: "min-h-11 lg:min-h-10 px-3",
+  md: "min-h-12 px-3.5",
 };
 
 const SURFACE_CLASSES: Record<SearchBarSurface, string> = {
   sunken:
-    "bg-sunken border border-line hover:border-line-strong focus-within:bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25",
+    "bg-sunken border-[1.5px] border-line-strong focus-within:bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25",
   outline:
-    "bg-surface border border-line-strong hover:border-fg-3 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25",
+    "bg-surface border-[1.5px] border-line-strong focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25",
 };
 
 /**
  * Shared search bar primitive (`default` for primary search-heavy directories,
- * `minimal` for collapsible low-frequency filter toolbars).
+ * `minimal` for collapsible low-frequency filter toolbars). Uses 48px touch height
+ * and 16px input text to prevent iOS zooming.
  */
 export function SearchBar({
   value,
@@ -119,18 +119,20 @@ export function SearchBar({
 
   if (isMinimal && !isOpen) {
     return (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={handleOpenMinimal}
         aria-label={ariaLabel || placeholder}
         title={placeholder}
-        className={`relative shrink-0 min-h-[36px] lg:min-h-[32px] ${
-          minimalLabel ? "w-9 sm:w-auto sm:px-2.5" : "w-9 lg:w-8"
-        } inline-flex items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken text-caption font-medium transition-colors duration-[120ms] ease-out active:scale-[0.98] cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-1 lg:after:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page ${className}`}
+        className={`relative shrink-0 !min-h-8 lg:!min-h-8 ${
+          minimalLabel ? "!w-10 sm:!w-auto !px-2.5" : "!w-10"
+        } !rounded-control !border-[1.5px] !border-line-strong bg-surface !text-ink-2 hover:!text-ink hover:bg-sunken !text-caption !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-1.5 lg:after:hidden ${className}`}
       >
-        <Search className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         {minimalLabel && <span className="hidden sm:inline">{minimalLabel}</span>}
-      </button>
+      </Button>
     );
   }
 
@@ -144,7 +146,7 @@ export function SearchBar({
       <Search
         aria-hidden="true"
         strokeWidth={1.75}
-        className="w-4 h-4 text-fg-2 group-focus-within:text-accent shrink-0 pointer-events-none transition-colors duration-[120ms]"
+        className="w-4 h-4 text-ink-2 group-focus-within:text-accent shrink-0 pointer-events-none transition-colors duration-[120ms]"
       />
       <input
         ref={inputRef}
@@ -156,20 +158,22 @@ export function SearchBar({
         placeholder={placeholder}
         aria-label={ariaLabel || placeholder}
         autoFocus={autoFocus}
-        className={`flex-1 min-w-0 bg-transparent text-fg placeholder:text-fg-3 text-base lg:text-sm font-normal focus:outline-none ${inputClassName}`}
+        className={`flex-1 min-w-0 bg-transparent text-ink placeholder:text-ink-3 text-input font-medium focus:outline-none ${inputClassName}`}
       />
       {(hasValue || isMinimal || endAdornment) && (
         <div className="flex items-center gap-1 shrink-0">
           {(hasValue || isMinimal) && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onMouseDown={(e) => e.preventDefault()}
               onClick={handleClearOrClose}
               aria-label={hasValue ? "Clear search" : "Close search"}
-              className="relative w-7 h-7 inline-flex items-center justify-center rounded-tag text-fg-3 hover:text-fg hover:bg-surface/80 cursor-pointer after:content-[''] after:absolute after:-inset-2 lg:after:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="!w-8 !h-8 after:content-[''] after:absolute after:-inset-1.5 lg:after:hidden"
             >
-              <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-            </button>
+              <X className="w-4 h-4" strokeWidth={1.75} />
+            </Button>
           )}
           {endAdornment && (
             <div className={endAdornmentMobileOnly ? "lg:hidden" : ""}>

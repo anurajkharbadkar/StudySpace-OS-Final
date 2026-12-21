@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { Seat, SeatZone } from "@/types";
+import { Button } from "@/components/ui/Button";
 import { formatZoneLabel } from "@/lib/domain/seat-layout";
 
 export interface SeatCardProps {
@@ -102,29 +103,29 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   );
 
   let heatStyles =
-    "bg-surface border-line-strong text-fg hover:border-accent hover:bg-accent-soft";
+    "!bg-accent-soft !border-accent/25 !text-accent hover:!border-accent hover:!bg-accent-soft/80";
   let statusText = "Vacant";
 
   if (isSelected) {
-    heatStyles = "bg-accent border-accent text-on-accent ring-2 ring-accent ring-offset-1";
+    heatStyles = "!bg-accent !border-accent !text-on-accent hover:!bg-accent ring-2 ring-accent ring-offset-1";
     statusText = isOccupied
       ? `Occupied (${seat.currentStudentName || "Selected"})`
       : "Selected";
   } else if (isOccupied) {
     heatStyles =
-      "bg-info-tint border-info/30 text-info hover:brightness-95";
+      "!bg-sunken !border-line !text-ink-3 hover:!border-line-strong hover:!bg-sunken";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";
   } else if (isExpiring) {
     heatStyles =
-      "bg-warn-tint border-warn/30 text-warn hover:brightness-95";
+      "!bg-warn-bg !border-warn/30 !text-warn hover:!bg-warn-bg hover:brightness-95";
     statusText = seat.currentStudentName
       ? `Expiring (${seat.currentStudentName})`
       : "Expiring";
   } else if (isBlocked) {
     heatStyles =
-      "bg-neutral-tint border-line-strong text-fg-3";
+      "!bg-sunken !border-line-strong !text-ink-3 hover:!bg-sunken seat-blocked-pattern";
     statusText = seat.blockedReason
       ? `Blocked (${seat.blockedReason})`
       : "Blocked";
@@ -134,8 +135,10 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   const displayNum = formatCompactSeatNumber(seat.seatCode);
 
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon"
       data-testid={`seat-card-${seat.seatCode}`}
       data-seat-id={seat.id}
       data-seat-status={seat.status}
@@ -143,17 +146,15 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
       title={`${seat.seatCode} | ${seat.type} | ${zoneName} | ${statusText}`}
       onClick={() => onClick(seat)}
-      style={
-        isBlocked && !isSelected
-          ? {
-              backgroundImage:
-                "repeating-linear-gradient(-45deg, transparent, transparent 4px, var(--border) 4px, var(--border) 5px)",
-            }
-          : undefined
-      }
-      className={`relative w-11 h-11 rounded-control border ${borderStyle} flex items-center justify-center text-caption font-semibold tabular-nums transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 ${heatStyles}`}
+      className={`relative !min-w-[40px] !min-h-[40px] !w-11 !h-11 !p-0 !rounded-seat border ${borderStyle} !text-caption !font-semibold tabular-nums ${heatStyles}`}
     >
+      {isExpiring && !isSelected && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-lamp"
+        />
+      )}
       <span className="leading-none">{displayNum}</span>
-    </button>
+    </Button>
   );
 }

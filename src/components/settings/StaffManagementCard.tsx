@@ -373,7 +373,7 @@ export function StaffManagementCard({
       {issuedCred && (
         <div
           role="status"
-          className="p-4 rounded-control bg-ok-tint border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-caption"
+          className="p-4 rounded-control bg-ok-bg border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-caption"
         >
           <div className="space-y-1 min-w-0">
             <p className="font-semibold text-ok">
@@ -389,14 +389,16 @@ export function StaffManagementCard({
               {copiedCred ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedCred ? "Copied" : "Copy"}</span>
             </Button>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setIssuedCred(null)}
               aria-label="Dismiss credentials banner"
-              className="min-h-9 min-w-9 flex items-center justify-center rounded-control text-ok hover:bg-surface/40 cursor-pointer"
+              className="!min-h-9 !min-w-9 !text-ok hover:!bg-surface/40"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -404,7 +406,7 @@ export function StaffManagementCard({
       {/* Invite Form */}
       <form
         onSubmit={handleInvite}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-caption bg-surface p-4 rounded-container border border-line"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-caption bg-surface p-4 rounded-card border border-line"
       >
         <input
           type="text"

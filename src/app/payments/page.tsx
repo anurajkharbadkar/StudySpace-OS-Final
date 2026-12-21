@@ -279,14 +279,15 @@ export default function PaymentsPage() {
             <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <span>{hydrationError}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
+            icon={RefreshCw}
             onClick={() => void retryHydration()}
-            className={buttonClasses({ variant: "link", size: "sm" })}
           >
-            <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -371,13 +372,14 @@ export default function PaymentsPage() {
           >
             View closings
           </Link>
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
             onClick={handleOpenClosingModal}
-            className={buttonClasses({ variant: "link", size: "sm" })}
           >
             {dailyClosingMeta?.alreadyClosed ? "View closing" : "Start closing"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -541,14 +543,15 @@ export default function PaymentsPage() {
                       })}
                       {filteredPayments.length > visibleLimit && (
                         <div className="p-3 text-center border-t border-line">
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
+                            size="md"
                             onClick={() => setVisibleLimit((n) => n + 25)}
-                            className={buttonClasses({ variant: "link", size: "md" })}
                           >
                             Load more ({filteredPayments.length - visibleLimit}{" "}
                             remaining)
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </>
@@ -704,18 +707,19 @@ export default function PaymentsPage() {
                 </tbody>
               </table>
               {filteredPayments.length > visibleLimit && (
-                <div className="py-3 px-4 flex items-center justify-between border-b border-line text-caption text-fg-3">
+                <div className="py-3 px-4 flex items-center justify-between border-b border-line text-caption text-ink-3">
                   <span>
                     1 to {Math.min(visibleLimit, filteredPayments.length)} of{" "}
                     {filteredPayments.length}
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() => setVisibleLimit((n) => n + 25)}
-                    className={buttonClasses({ variant: "link", size: "sm" })}
                   >
                     Load more
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

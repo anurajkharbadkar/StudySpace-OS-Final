@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Upload, FileSpreadsheet, AlertTriangle, CheckCircle2, X, Download } from "lucide-react";
-import { buttonClasses } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 
 interface PreviewError {
@@ -165,20 +165,21 @@ export function BulkImportModal({
               />
             </label>
 
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
+              icon={Download}
               onClick={handleDownloadTemplate}
-              className={buttonClasses({ variant: "secondary", size: "md" })}
             >
-              <Download className="w-4 h-4" strokeWidth={1.75} />
-              <span>Download Template</span>
-            </button>
+              Download Template
+            </Button>
           </div>
 
           <div>
             <label
               htmlFor="bulk-csv-textarea"
-              className="block text-secondary font-medium text-fg mb-1.5"
+              className="block text-secondary font-medium text-ink-2 mb-1.5"
             >
               CSV Content (Columns: fullName, phone, email, kycDocType, examTarget, notes)
             </label>
@@ -191,14 +192,14 @@ export function BulkImportModal({
                 setPreview(null);
               }}
               placeholder="fullName,phone,email,kycDocType,examTarget&#10;Aarav Patil,9822112233,aarav@example.com,Aadhaar Card,MPSC"
-              className="w-full p-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-caption focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+              className="w-full p-3.5 rounded-control border-[1.5px] border-line-strong bg-surface text-ink font-mono text-secondary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
             />
           </div>
 
           {errorMsg && (
             <div
               role="alert"
-              className="p-3 rounded-control bg-bad-tint border border-bad/25 flex items-center gap-2 text-secondary text-bad"
+              className="p-3 rounded-control bg-bad-bg border border-bad/25 flex items-center gap-2 text-secondary text-bad"
             >
               <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
               <span>{errorMsg}</span>
@@ -206,30 +207,28 @@ export function BulkImportModal({
           )}
 
           {preview && (
-            <div className="space-y-3 border border-line rounded-container p-4 bg-sunken">
+            <div className="space-y-3 border border-line rounded-card p-4 bg-sunken">
               <div className="flex flex-wrap items-center gap-4 tabular-nums text-secondary">
-                <span className="text-fg-2">
-                  Total rows: <strong className="text-fg">{preview.totalRows}</strong>
+                <span className="text-ink-2">
+                  Total rows: <strong className="text-ink">{preview.totalRows}</strong>
                 </span>
                 <span className="text-ok">
                   Valid: <strong>{preview.validCount}</strong>
                 </span>
-                <span className={preview.errorCount > 0 ? "text-bad" : "text-fg-3"}>
+                <span className={preview.errorCount > 0 ? "text-bad" : "text-ink-3"}>
                   Errors: <strong>{preview.errorCount}</strong>
                 </span>
                 {preview.errors.length > 0 && (
-                  <button
+                  <Button
                     type="button"
+                    variant="danger-outline"
+                    size="sm"
+                    icon={Download}
                     onClick={handleDownloadErrorsCsv}
-                    className={buttonClasses({
-                      variant: "danger-outline",
-                      size: "sm",
-                      className: "ml-auto",
-                    })}
+                    className="ml-auto"
                   >
-                    <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>Error CSV</span>
-                  </button>
+                    Error CSV
+                  </Button>
                 )}
               </div>
 
@@ -243,7 +242,7 @@ export function BulkImportModal({
               {preview.errors.length > 0 && (
                 <div className="max-h-40 overflow-y-auto border border-bad/25 rounded-control bg-surface">
                   <table className="w-full text-left text-caption">
-                    <thead className="bg-bad-tint text-bad border-b border-line">
+                    <thead className="bg-bad-bg text-bad border-b border-line">
                       <tr>
                         <th className="py-1.5 px-2.5 text-overline uppercase">Row</th>
                         <th className="py-1.5 px-2.5 text-overline uppercase">Name</th>
@@ -255,7 +254,7 @@ export function BulkImportModal({
                       {preview.errors.map((err) => (
                         <tr key={`${err.row}-${err.phone}`}>
                           <td className="py-1.5 px-2.5 tabular-nums">{err.row}</td>
-                          <td className="py-1.5 px-2.5 text-fg">{err.fullName || "—"}</td>
+                          <td className="py-1.5 px-2.5 text-ink">{err.fullName || "—"}</td>
                           <td className="py-1.5 px-2.5 tabular-nums">{err.phone || "—"}</td>
                           <td className="py-1.5 px-2.5 text-bad">{err.reason}</td>
                         </tr>
@@ -267,24 +266,23 @@ export function BulkImportModal({
             </div>
           )}
 
-        <div className="pt-4 border-t border-line flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className={buttonClasses({ variant: "secondary", size: "md" })}
-          >
+        <div className="pt-4 border-t border-line flex flex-wrap items-center justify-end gap-2">
+          <Button type="button" variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            disabled={isLoading}
+            variant="secondary"
+            size="md"
+            loading={isLoading}
             onClick={handlePreview}
-            className={buttonClasses({ variant: "secondary", size: "md" })}
           >
             {isLoading ? "Validating..." : "Validate & Preview"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="md"
             disabled={
               isLoading ||
               !preview ||
@@ -292,10 +290,9 @@ export function BulkImportModal({
               preview.validCount === 0
             }
             onClick={handleCommit}
-            className={buttonClasses({ variant: "primary", size: "md" })}
           >
             Confirm &amp; Import
-          </button>
+          </Button>
         </div>
       </div>
     </Drawer>

@@ -5,7 +5,8 @@ import { AlertTriangle, CheckCircle2, EyeOff } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
-import { buttonClasses } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { fieldControlClasses } from "@/components/ui/Field";
 import {
   calculateDenominationsTotalPaise,
   computeSystemCashBreakdownPaise,
@@ -215,7 +216,7 @@ export function DailyClosingDrawer({
             <p className="text-overline font-semibold text-fg-3 uppercase tracking-[0.06em]">
               Physical Currency Denominations
             </p>
-            <div className="divide-y divide-line border border-line rounded-container overflow-hidden">
+            <div className="divide-y divide-line border border-line rounded-card overflow-hidden">
               {DENOMINATION_VALUES_RUPEES.map(([key, rupeeValue]) => {
                 const count = denominations[key];
                 const linePaise = count * rupeeValue * 100;
@@ -242,7 +243,9 @@ export function DailyClosingDrawer({
                       onChange={(e) =>
                         handleDenominationChange(key, e.target.value)
                       }
-                      className="w-24 min-h-10 px-2.5 py-1.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm tabular-nums font-semibold text-right text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                      className={fieldControlClasses({
+                        className: "w-24 min-h-11 px-2.5 py-1.5 tabular-nums font-semibold text-right",
+                      })}
                     />
                     <span className="text-secondary tabular-nums font-medium text-fg-2 w-28 text-right">
                       {formatPaise(linePaise)}
@@ -254,7 +257,7 @@ export function DailyClosingDrawer({
           </div>
 
           {/* Grand Counted Cash & Variance Indicator */}
-          <div className="p-3.5 rounded-container bg-sunken border border-line space-y-2 text-secondary">
+          <div className="p-3.5 rounded-card bg-sunken border border-line space-y-2 text-secondary">
             <div className="flex justify-between items-center">
               <span className="font-semibold text-fg">Total Counted Cash</span>
               <span className="tabular-nums text-base font-semibold text-accent">
@@ -297,7 +300,7 @@ export function DailyClosingDrawer({
                   if (closingError) setClosingError(null);
                 }}
                 placeholder="Enter variance explanation or drawer audit note (minimum 10 characters if variance exists)..."
-                className="w-full px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                className={fieldControlClasses()}
               />
             </div>
           )}
@@ -316,23 +319,24 @@ export function DailyClosingDrawer({
           )}
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={onClose}
-              className={buttonClasses({ variant: "secondary", size: "md" })}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
+              icon={CheckCircle2}
               disabled={isSubmittingClosing}
-              className={buttonClasses({ variant: "primary", size: "md" })}
+              loading={isSubmittingClosing}
             >
-              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
-              <span>
-                {isSubmittingClosing ? "Committing..." : "Lock & Reconcile Day"}
-              </span>
-            </button>
+              {isSubmittingClosing ? "Committing..." : "Lock & Reconcile Day"}
+            </Button>
           </div>
         </form>
       </Drawer>

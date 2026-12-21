@@ -11,6 +11,7 @@ import {
   User,
   WifiOff,
 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import type { StudentPortalCopy } from "@/lib/i18n/student-translations";
 import type { StudentTabId } from "./types";
 
@@ -52,69 +53,79 @@ export function StudentShell({
   return (
     <div className="min-h-dvh bg-page flex flex-col items-center">
       <div className="w-full max-w-[480px] min-h-dvh flex flex-col bg-page sm:border-x sm:border-line relative">
-        {/* Sticky Header (56px / h-14, library name left, bell + help right) */}
-        <header className="sticky top-0 z-20 h-14 px-4 bg-surface/95 backdrop-blur border-b border-line flex items-center justify-between gap-3">
-          <span className="font-semibold text-sm text-fg truncate">{libraryName}</span>
+        {/* Sticky Header (56px / h-14, Display title left, bell + help right) */}
+        <header className="sticky top-0 z-20 min-h-14 pt-[env(safe-area-inset-top)] px-4.5 bg-surface border-b border-line flex items-center justify-between gap-3">
+          <span className="font-display text-section font-bold text-ink truncate">
+            {libraryName}
+          </span>
 
           <div className="flex items-center gap-1 shrink-0">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={onOpenHelp}
               aria-label={copy.shortcuts.help}
-              className="relative w-11 h-11 rounded-control inline-flex items-center justify-center text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <HelpCircle className="w-5 h-5" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={onOpenNotifications}
               aria-label={copy.notices}
-              className="relative w-11 h-11 rounded-control inline-flex items-center justify-center text-fg-2 hover:text-fg hover:bg-sunken transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Bell className="w-5 h-5" />
               {unreadBellCount > 0 && (
-                <span className="absolute top-2 right-2 min-w-4 h-4 px-1 rounded-full bg-accent text-on-accent text-overline font-semibold leading-4 text-center tabular-nums">
+                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-overline font-bold leading-[18px] text-center tabular-nums">
                   {unreadBellCount > 9 ? "9+" : unreadBellCount}
                 </span>
               )}
-            </button>
+            </Button>
           </div>
         </header>
 
         {isOffline && (
           <div
             role="status"
-            className="px-4 py-2 bg-warn-tint border-b border-line text-caption text-warn font-medium flex items-center gap-2"
+            className="px-4.5 py-2.5 bg-warn-bg border-b border-line text-secondary text-warn font-medium flex items-center gap-2"
           >
             <WifiOff className="w-4 h-4 shrink-0" />
             <span>{copy.offlineBanner}</span>
           </div>
         )}
 
-        <main className="flex-1 px-4 pt-4 pb-24 space-y-5">{children}</main>
+        <main className="flex-1 px-4.5 pt-4 pb-[calc(88px+env(safe-area-inset-bottom))] space-y-5">
+          {children}
+        </main>
 
-        {/* Fixed 5-Tab Bottom Navigation (56px high + safe-area) */}
+        {/* Fixed 5-Tab Bottom Navigation (56px minimum height + safe-area) */}
         <nav
           aria-label="Student App Navigation"
-          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-surface/95 backdrop-blur border-t border-line pb-[env(safe-area-inset-bottom)]"
+          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-20 bg-surface border-t border-line px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
         >
-          <div className="h-14 grid grid-cols-5">
+          <div className="grid grid-cols-5 gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
-                <button
+                <Button
                   key={item.id}
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => onChangeTab(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex flex-col items-center justify-center gap-0.5 text-overline font-medium transition-colors cursor-pointer ${
-                    active ? "text-accent font-semibold" : "text-fg-3 hover:text-fg"
+                  className={`!min-h-14 !min-w-11 !px-1 !py-1 !rounded-control !flex-col !gap-0.5 !border-0 !text-tab !font-semibold ${
+                    active
+                      ? "!bg-accent-soft !text-accent"
+                      : "!text-ink-3 hover:!text-ink"
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
-                  <span className="truncate max-w-full px-1">{item.label}</span>
-                </button>
+                  <span className="truncate max-w-full px-0.5">{item.label}</span>
+                </Button>
               );
             })}
           </div>

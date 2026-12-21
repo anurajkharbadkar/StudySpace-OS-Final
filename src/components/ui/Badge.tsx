@@ -15,100 +15,98 @@ export type BadgeVariant =
   | "on_time"
   | "grace_period"
   | "overstay"
-  | "critical_overstay";
+  | "critical_overstay"
+  | "lamp";
 
 interface BadgeProps {
   variant: BadgeVariant;
   children: React.ReactNode;
   size?: "sm" | "md";
   dot?: boolean;
-  /** "pill" (22px borderless pill for tables/detail headers) or "inline" (6px dot + word for lists/rows) */
+  /** "pill" (28px chip for tables/detail headers) or "inline" (inline status word for rows) */
   appearance?: "pill" | "inline";
 }
 
-const PAYMENT_MODE_VARIANTS = new Set<BadgeVariant>([
-  "cash",
-  "upi",
-  "bank",
-  "card",
-  "neutral",
-]);
-
 const STYLES: Record<BadgeVariant, { pill: string; inlineText: string; dotColor: string }> = {
   active: {
-    pill: "bg-ok-tint text-ok",
+    pill: "bg-ok-bg text-ok",
     inlineText: "text-ok",
     dotColor: "bg-ok-dot",
   },
   available: {
-    pill: "bg-ok-tint text-ok",
+    pill: "bg-ok-bg text-ok",
     inlineText: "text-ok",
     dotColor: "bg-ok-dot",
   },
   on_time: {
-    pill: "bg-ok-tint text-ok",
+    pill: "bg-ok-bg text-ok",
     inlineText: "text-ok",
     dotColor: "bg-ok-dot",
   },
   expiring: {
-    pill: "bg-warn-tint text-warn",
+    pill: "bg-warn-bg text-warn",
     inlineText: "text-warn",
     dotColor: "bg-warn-dot",
   },
   grace_period: {
-    pill: "bg-warn-tint text-warn",
+    pill: "bg-warn-bg text-warn",
     inlineText: "text-warn",
     dotColor: "bg-warn-dot",
   },
   overstay: {
-    pill: "bg-warn-tint text-warn",
+    pill: "bg-warn-bg text-warn",
     inlineText: "text-warn",
     dotColor: "bg-warn-dot",
   },
+  lamp: {
+    pill: "bg-warn-bg text-lamp-ink",
+    inlineText: "text-lamp-ink",
+    dotColor: "bg-lamp",
+  },
   overdue: {
-    pill: "bg-bad-tint text-bad",
+    pill: "bg-bad-bg text-bad",
     inlineText: "text-bad",
     dotColor: "bg-bad-dot",
   },
   critical_overstay: {
-    pill: "bg-bad-tint text-bad",
+    pill: "bg-bad-bg text-bad",
     inlineText: "text-bad",
     dotColor: "bg-bad-dot",
   },
   occupied: {
-    pill: "bg-info-tint text-info",
-    inlineText: "text-info",
-    dotColor: "bg-info-dot",
+    pill: "bg-accent-soft text-accent",
+    inlineText: "text-accent",
+    dotColor: "bg-accent",
   },
   blocked: {
-    pill: "bg-neutral-tint text-neutral",
-    inlineText: "text-neutral",
-    dotColor: "bg-neutral-dot",
+    pill: "bg-sunken text-ink-2",
+    inlineText: "text-ink-2",
+    dotColor: "bg-line-strong",
   },
   neutral: {
-    pill: "bg-neutral-tint text-neutral",
-    inlineText: "text-neutral",
-    dotColor: "bg-neutral-dot",
+    pill: "bg-sunken text-ink-2",
+    inlineText: "text-ink-2",
+    dotColor: "bg-line-strong",
   },
   cash: {
-    pill: "bg-neutral-tint text-neutral",
-    inlineText: "text-neutral",
-    dotColor: "bg-neutral-dot",
+    pill: "bg-sunken text-ink-2",
+    inlineText: "text-ink-2",
+    dotColor: "bg-line-strong",
   },
   upi: {
-    pill: "bg-neutral-tint text-neutral",
-    inlineText: "text-neutral",
-    dotColor: "bg-neutral-dot",
+    pill: "bg-sunken text-ink-2",
+    inlineText: "text-ink-2",
+    dotColor: "bg-line-strong",
   },
   bank: {
-    pill: "bg-neutral-tint text-neutral",
-    inlineText: "text-neutral",
-    dotColor: "bg-neutral-dot",
+    pill: "bg-sunken text-ink-2",
+    inlineText: "text-ink-2",
+    dotColor: "bg-line-strong",
   },
   card: {
-    pill: "bg-neutral-tint text-neutral",
-    inlineText: "text-neutral",
-    dotColor: "bg-neutral-dot",
+    pill: "bg-sunken text-ink-2",
+    inlineText: "text-ink-2",
+    dotColor: "bg-line-strong",
   },
 };
 
@@ -123,7 +121,7 @@ export function Badge({
   if (appearance === "inline") {
     return (
       <span
-        className={`inline-flex items-center text-caption font-medium ${current.inlineText} whitespace-nowrap`}
+        className={`inline-flex items-center text-secondary font-medium ${current.inlineText} whitespace-nowrap`}
       >
         {children}
       </span>
@@ -132,8 +130,8 @@ export function Badge({
 
   const sizeClasses =
     size === "sm"
-      ? "h-[22px] px-2.5 text-caption font-medium"
-      : "h-6 px-3 text-caption font-medium";
+      ? "h-7 px-3 text-chip font-semibold"
+      : "h-7 px-3.5 text-chip font-semibold";
 
   return (
     <span

@@ -804,13 +804,14 @@ export default function StudentDetailPage() {
             This student record is archived ({student.status}).
           </span>
           {isOwner && !isOffline && (
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => void handleArchiveToggle(true)}
-              className="font-semibold text-accent hover:underline cursor-pointer"
             >
               Restore
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -822,14 +823,16 @@ export default function StudentDetailPage() {
         backAriaLabel="Back to Student Registry"
         title="Student"
         rightActions={
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label="More actions"
             onClick={() => setShowActionsSheet(true)}
-            className="min-w-11 min-h-11 -mr-2 rounded-control flex items-center justify-center text-fg-2 hover:bg-sunken hover:text-fg transition-colors duration-[120ms] shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="-mr-2"
           >
             <MoreVertical className="w-5 h-5" strokeWidth={1.75} />
-          </button>
+          </Button>
         }
       />
 
@@ -838,7 +841,7 @@ export default function StudentDetailPage() {
         {/* Left Summary Header */}
         <section
           aria-label="Student summary"
-          className="-mx-4 sm:mx-0 bg-surface lg:border lg:rounded-container border-line px-4 pt-3 pb-4 sm:p-5 space-y-3.5"
+          className="-mx-4.5 sm:mx-0 bg-surface lg:border lg:rounded-card border-line px-4.5 pt-3 pb-4 sm:p-5 space-y-3.5"
         >
           {/* Who Row */}
           <div className="flex items-start gap-3.5">
@@ -850,12 +853,12 @@ export default function StudentDetailPage() {
                   className="w-14 h-14 rounded-full object-cover border border-line shrink-0"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-full bg-accent-soft text-accent font-semibold text-lg flex items-center justify-center shrink-0">
                   {student.fullName.slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <h1 className="text-sheet-title font-semibold text-fg leading-snug tracking-tight break-words line-clamp-2">
+                <h1 className="font-display text-sheet-title font-bold text-ink leading-snug tracking-tight break-words line-clamp-2">
                   {student.fullName}
                 </h1>
                 <p className="text-caption font-mono text-fg-3 tabular-nums">
@@ -1049,22 +1052,23 @@ export default function StudentDetailPage() {
                 {!detail.isUnmasked && (
                   <div className="pt-2 text-right">
                     {canUnmask ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="sm"
                         onClick={() => void fetchDetail(true)}
-                        className="min-h-10 px-1 text-secondary font-semibold text-accent hover:underline cursor-pointer"
                       >
                         Reveal personal details
-                      </button>
+                      </Button>
                     ) : (
-                      <p className="text-caption text-fg-3 py-1 text-left">
+                      <p className="text-caption text-ink-3 py-1 text-left">
                         Personal details are visible to the owner only.
                       </p>
                     )}
                   </div>
                 )}
 
-                <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
+                <h2 className="mt-5 mb-1 text-overline font-bold uppercase tracking-[0.07em] text-ink-3">
                   Library
                 </h2>
                 <KvRow
@@ -1083,14 +1087,15 @@ export default function StudentDetailPage() {
                 <KvRow
                   label="Privacy & DPDP"
                   value={
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       disabled={isOffline}
                       onClick={() => setShowPrivacyDrawer(true)}
-                      className="text-caption font-semibold text-accent hover:underline disabled:opacity-50 cursor-pointer"
                     >
                       Manage / Export / Erase
-                    </button>
+                    </Button>
                   }
                 />
                 <KvRow
@@ -1099,10 +1104,10 @@ export default function StudentDetailPage() {
                     latestConsent ? (
                       <span className="inline-flex items-center gap-2">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-caption font-semibold ${
+                          className={`inline-flex items-center h-7 px-3 rounded-full text-chip font-semibold ${
                             latestConsent.withdrawnAt
-                              ? "bg-neutral-tint text-neutral"
-                              : "bg-ok-tint text-ok"
+                              ? "bg-sunken text-ink-2"
+                              : "bg-ok-bg text-ok"
                           }`}
                         >
                           {latestConsent.withdrawnAt
@@ -1114,36 +1119,39 @@ export default function StudentDetailPage() {
                               )}`}
                         </span>
                         {!latestConsent.withdrawnAt && canAdmit && !isOffline && (
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
+                            size="sm"
                             onClick={() =>
                               void handleConsentAction(
                                 latestConsent.purpose,
                                 "WITHDRAW"
                               )
                             }
-                            className="text-caption font-semibold text-bad hover:underline cursor-pointer"
+                            className="!text-bad"
                           >
                             Withdraw
-                          </button>
+                          </Button>
                         )}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-2">
-                        <span className="text-fg-3">Not logged</span>
+                        <span className="text-ink-3">Not logged</span>
                         {canAdmit && !isOffline && (
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
+                            size="sm"
                             onClick={() =>
                               void handleConsentAction(
                                 "WHATSAPP_SERVICE",
                                 "GRANT"
                               )
                             }
-                            className="text-caption font-semibold text-accent hover:underline cursor-pointer"
                           >
                             Record
-                          </button>
+                          </Button>
                         )}
                       </span>
                     )
@@ -1364,28 +1372,30 @@ export default function StudentDetailPage() {
                     const amtPaise =
                       p.amountPaise ?? rupeesToPaise(p.amount || 0);
                     return (
-                      <button
+                      <Button
                         key={p.id}
                         type="button"
+                        variant="ghost"
+                        size="md"
                         onClick={() => setActiveReceipt(p)}
-                        className="w-full text-left flex justify-between items-center gap-3 min-h-[60px] py-2 border-b border-line hover:bg-sunken transition-colors cursor-pointer"
+                        className="w-full !min-h-15 !px-1 !py-2 !rounded-none !border-0 !border-b !border-line !justify-between !font-normal hover:!bg-sunken"
                       >
-                        <div>
-                          <p className="font-semibold font-mono text-sm text-fg">
+                        <div className="text-left">
+                          <p className="font-semibold font-mono text-row text-ink">
                             {p.receiptNo}
                           </p>
-                          <p className="text-caption text-fg-3 tabular-nums">
+                          <p className="text-secondary text-ink-3 tabular-nums">
                             {p.method} | {formatShortDateLabel(p.date.slice(0, 10))}
                           </p>
                         </div>
                         <span
                           className={`font-semibold tabular-nums ${
-                            amtPaise < 0 ? "text-bad" : "text-fg"
+                            amtPaise < 0 ? "text-bad" : "text-ink"
                           }`}
                         >
                           {formatPaise(amtPaise)}
                         </span>
-                      </button>
+                      </Button>
                     );
                   })
                 )}
@@ -1485,17 +1495,18 @@ export default function StudentDetailPage() {
                     Assigned locker
                   </h2>
                   {canLocker && !isOffline && (
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       onClick={() =>
                         detail.locker
                           ? void handleReleaseLocker()
                           : setShowLockerModal(true)
                       }
-                      className="text-caption font-semibold text-accent hover:underline cursor-pointer"
                     >
                       {detail.locker ? "Release locker" : "Assign locker"}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {detail.locker ? (
@@ -1609,9 +1620,12 @@ export default function StudentDetailPage() {
       >
         <div className="divide-y divide-line -mt-1">
           {canPunch && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={UserCheck}
               onClick={() => {
                 setShowActionsSheet(false);
                 const fn = isCheckedIn ? checkOutStudent : checkInStudent;
@@ -1623,105 +1637,113 @@ export default function StudentDetailPage() {
                   void syncAllViews();
                 });
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <UserCheck className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>{isCheckedIn ? "Check out" : "Check in"}</span>
-            </button>
+              {isCheckedIn ? "Check out" : "Check in"}
+            </Button>
           )}
           {canAdmit && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
+              icon={Edit3}
               onClick={() => {
                 setShowActionsSheet(false);
                 setShowEditModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <Edit3 className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>Edit details</span>
-            </button>
+              Edit details
+            </Button>
           )}
           {canAdmit && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={RefreshCw}
               onClick={() => {
                 setShowActionsSheet(false);
                 setShowRenewModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <RefreshCw className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>Change plan / Renew</span>
-            </button>
+              Change plan / Renew
+            </Button>
           )}
           {canTransfer && activeMembership && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={ArrowLeftRight}
               onClick={() => {
                 setShowActionsSheet(false);
                 setShowTransferModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <ArrowLeftRight className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>Transfer to another seat</span>
-            </button>
+              Transfer to another seat
+            </Button>
           )}
           {canAdmit && activeMembership && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={isPaused ? PlayCircle : PauseCircle}
               onClick={() => {
                 setShowActionsSheet(false);
                 void handlePauseOrResume();
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              {isPaused ? (
-                <PlayCircle className="w-5 h-5 text-fg-3 shrink-0" />
-              ) : (
-                <PauseCircle className="w-5 h-5 text-fg-3 shrink-0" />
-              )}
-              <span>
-                {isPaused ? "Resume membership" : "Pause membership"}
-              </span>
-            </button>
+              {isPaused ? "Resume membership" : "Pause membership"}
+            </Button>
           )}
           {canCollect && duePaise > 0 && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={CreditCard}
               onClick={() => {
                 setShowActionsSheet(false);
                 setShowCollectModal(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <CreditCard className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>Collect dues</span>
-            </button>
+              Collect dues
+            </Button>
           )}
           {canWaive && duePaise > 0 && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={Award}
               onClick={() => {
                 setShowActionsSheet(false);
                 setShowWaiveConfirm(true);
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <Award className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>Waive dues</span>
-            </button>
+              Waive dues
+            </Button>
           )}
           {canLocker && !isArchived && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="md"
               disabled={isOffline}
+              icon={KeyRound}
               onClick={() => {
                 setShowActionsSheet(false);
                 if (detail.locker) {
@@ -1730,37 +1752,41 @@ export default function StudentDetailPage() {
                   setShowLockerModal(true);
                 }
               }}
-              className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              <KeyRound className="w-5 h-5 text-fg-3 shrink-0" />
-              <span>{detail.locker ? "Release locker" : "Assign locker"}</span>
-            </button>
+              {detail.locker ? "Release locker" : "Assign locker"}
+            </Button>
           )}
 
           {/* Owner / Manager gated items */}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             disabled={!canRefund || isOffline || isArchived}
+            icon={ShieldAlert}
             onClick={() => {
               setShowActionsSheet(false);
               setShowOwnerPinModal(true);
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer px-1 rounded-tag"
+            className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
           >
-            <ShieldAlert className="w-5 h-5 text-fg-3 shrink-0" />
-            <span>
+            <span className="text-left">
               Issue refund
               {!canRefund && (
-                <span className="block text-caption text-fg-3 font-normal">
+                <span className="block text-caption text-ink-3 font-normal">
                   Owner or manager only
                 </span>
               )}
             </span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             disabled={!canAdmit || isOffline || isArchived}
+            icon={Lock}
             onClick={() => {
               setShowActionsSheet(false);
               if (isBlockedStudent) {
@@ -1769,44 +1795,47 @@ export default function StudentDetailPage() {
                 setShowBlockDrawer(true);
               }
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer px-1 rounded-tag"
+            className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
           >
-            <Lock className="w-5 h-5 text-fg-3 shrink-0" />
-            <span>{isBlockedStudent ? "Unblock member access" : "Block member"}</span>
-          </button>
+            {isBlockedStudent ? "Unblock member access" : "Block member"}
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             disabled={isOffline}
+            icon={ShieldAlert}
             onClick={() => {
               setShowActionsSheet(false);
               setShowPrivacyDrawer(true);
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-fg hover:bg-sunken disabled:opacity-50 cursor-pointer px-1 rounded-tag"
+            className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
           >
-            <ShieldAlert className="w-5 h-5 text-fg-3 shrink-0" />
-            <span>DPDP privacy &amp; data rights</span>
-          </button>
+            DPDP privacy &amp; data rights
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="danger"
+            size="md"
             disabled={!isOwner || isOffline || isArchived}
+            icon={Trash2}
             onClick={() => {
               setShowActionsSheet(false);
               setShowArchiveConfirm(true);
             }}
-            className="w-full min-h-[52px] flex items-center gap-3 text-left text-row font-medium text-bad hover:bg-bad-tint disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer px-1 rounded-tag"
+            className="w-full !min-h-14 !px-2 !rounded-none !border-0 !bg-transparent hover:!bg-bad-bg !text-bad !justify-start"
           >
-            <Trash2 className="w-5 h-5 text-bad shrink-0" />
-            <span>
+            <span className="text-left">
               Archive student
               {!isOwner && (
-                <span className="block text-caption text-fg-3 font-normal">
+                <span className="block text-caption text-ink-3 font-normal">
                   Owner only
                 </span>
               )}
             </span>
-          </button>
+          </Button>
         </div>
       </Drawer>
 

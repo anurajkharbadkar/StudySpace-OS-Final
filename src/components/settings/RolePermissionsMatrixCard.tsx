@@ -76,7 +76,7 @@ export function RolePermissionsMatrixCard({
         {ORDERED_ROLES.map((r) => (
           <div
             key={r}
-            className="p-3.5 rounded-container bg-surface border border-line space-y-1"
+            className="p-3.5 rounded-card bg-surface border border-line space-y-1"
           >
             <p className="font-semibold text-fg">
               {CANONICAL_ROLE_META[r].label}
@@ -105,7 +105,7 @@ export function RolePermissionsMatrixCard({
                     key={r}
                     className={`px-2 py-0.5 rounded-tag text-overline font-semibold inline-flex items-center gap-1 ${
                       granted
-                        ? "bg-ok-tint text-ok"
+                        ? "bg-ok-bg text-ok"
                         : "bg-sunken text-fg-3"
                     }`}
                   >

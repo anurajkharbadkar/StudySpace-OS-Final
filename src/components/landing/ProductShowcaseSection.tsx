@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 
 type PillarId = "seats" | "admissions" | "finance" | "portals";
 type RoleId = "owner" | "staff" | "accountant" | "students";
@@ -273,21 +274,23 @@ export function ProductShowcaseSection() {
               const Icon = pillar.icon;
               const selected = pillar.id === activePillar.id;
               return (
-                <button
+                <Button
                   key={pillar.id}
                   type="button"
+                  variant={selected ? "primary" : "secondary"}
+                  size="md"
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActivePillarId(pillar.id)}
-                  className={`min-h-11 px-4 py-2 rounded-control border text-secondary font-semibold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`!min-h-11 !px-4 !py-2 !rounded-control !text-secondary !font-semibold ${
                     selected
-                      ? "bg-accent text-on-accent border-accent elevation-1"
-                      : "bg-surface text-fg-2 border-line hover:text-fg hover:border-line-strong"
+                      ? "!bg-accent !text-on-accent !border-accent elevation-1"
+                      : "!bg-surface !text-fg-2 !border-line hover:!text-fg hover:!border-line-strong"
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{pillar.tabLabel}</span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -387,27 +390,29 @@ export function ProductShowcaseSection() {
                 const Icon = role.icon;
                 const selected = activeRole === key;
                 return (
-                  <button
+                  <Button
                     key={key}
                     type="button"
+                    variant={selected ? "primary" : "ghost"}
+                    size="sm"
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveRole(key)}
-                    className={`min-h-10 px-3.5 py-1.5 rounded-tag text-secondary font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`!min-h-10 !px-3.5 !py-1.5 !rounded-tag !text-secondary !font-semibold whitespace-nowrap ${
                       selected
-                        ? "bg-accent text-on-accent"
-                        : "text-fg-2 hover:text-fg"
+                        ? "!bg-accent !text-on-accent !border-accent"
+                        : "!border-transparent !text-fg-2 hover:!text-fg"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span>{role.title}</span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 rounded-container bg-page border border-line space-y-5">
+          <div className="p-6 sm:p-8 rounded-card bg-page border border-line space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-lg sm:text-xl font-semibold text-fg">
                 {ROLES[activeRole].headline}

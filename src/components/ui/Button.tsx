@@ -1,5 +1,5 @@
 import React from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, type LucideIcon } from "lucide-react";
 
 export type ButtonVariant =
   | "primary"
@@ -11,56 +11,95 @@ export type ButtonVariant =
 
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
+interface ButtonStyleOptions {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+}
+
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent hover:bg-accent-hover text-on-accent border border-transparent",
+    "bg-accent hover:bg-accent-hover text-on-accent border border-transparent active:brightness-95",
   secondary:
-    "bg-surface hover:bg-sunken text-fg border border-line-strong",
+    "bg-sunken hover:bg-line text-fg border border-transparent active:brightness-95",
   ghost:
-    "bg-transparent hover:bg-sunken text-fg-2 hover:text-fg border border-transparent",
+    "bg-transparent hover:bg-sunken text-accent border-[1.5px] border-line-strong",
   danger:
-    "bg-danger hover:bg-danger-hover text-white border border-transparent",
+    "bg-bad-bg hover:opacity-90 text-bad border border-bad/25",
   "danger-outline":
-    "bg-surface hover:bg-bad-tint text-bad border border-bad/30",
+    "bg-surface hover:bg-bad-bg text-bad border-[1.5px] border-bad",
   link:
-    'bg-transparent hover:underline text-accent hover:text-accent-hover border border-transparent px-0 py-0 after:content-[""] after:absolute after:-inset-y-2.5 after:-inset-x-2 lg:after:hidden',
+    "bg-transparent text-accent hover:text-accent-hover hover:underline focus-visible:underline px-0 border border-transparent",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[32px] px-3 py-1 text-secondary font-semibold rounded-control after:content-[""] after:absolute after:-inset-y-1.5 after:-inset-x-1 lg:after:hidden',
-  md: 'min-h-[40px] lg:min-h-[36px] px-4 lg:px-3.5 py-1.5 text-sm font-semibold rounded-control after:content-[""] after:absolute after:-inset-y-0.5 after:inset-x-0 lg:after:hidden',
-  lg: "min-h-[44px] lg:min-h-[40px] px-4 py-2 text-sm font-semibold rounded-control",
-  icon: 'w-10 h-10 p-0 rounded-control after:content-[""] after:absolute after:-inset-0.5 lg:after:hidden',
+  sm: 'min-h-11 px-3.5 py-1.5 text-secondary font-semibold rounded-control',
+  md: "min-h-12 px-4 py-2 text-row font-semibold rounded-control",
+  lg: "min-h-12 px-5 py-2.5 text-row font-semibold rounded-control",
+  icon: "w-11 h-11 p-0 rounded-control shrink-0",
 };
 
 export function buttonClasses({
   variant = "primary",
   size = "md",
   className = "",
-}: {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  className?: string;
-} = {}): string {
-  const hasExplicitPosition = /\b(?:absolute|fixed|sticky|static)\b/.test(className);
+}: ButtonStyleOptions = {}): string {
+  const effectiveVariant =
+    variant === "ghost" && size === "icon"
+      ? "bg-transparent hover:bg-sunken text-fg-2 hover:text-fg border border-transparent"
+      : VARIANT_CLASSES[variant];
+
+  const effectiveSize =
+    variant === "link"
+      ? 'min-h-8 px-1 py-0.5 text-secondary font-semibold rounded-tag after:content-[""] after:absolute after:-inset-y-2 after:-inset-x-2 lg:after:hidden'
+      : SIZE_CLASSES[size];
+
+  const disabledClasses =
+    variant === "link"
+      ? "disabled:text-fg-3 disabled:no-underline disabled:cursor-not-allowed"
+      : "disabled:bg-sunken disabled:text-fg-3 disabled:border-line disabled:cursor-not-allowed disabled:active:scale-100";
+
+  const positionClass = /\b(?:absolute|fixed|sticky|static|relative)\b/.test(className)
+    ? ""
+    : "relative";
+
   return [
-    hasExplicitPosition ? "" : "relative",
-    "inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap touch-manipulation transition-[background-color,color,border-color,transform] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
-    VARIANT_CLASSES[variant],
-    variant === "link" && size !== "icon"
-      ? `min-h-0 ${size === "lg" ? "text-sm" : "text-secondary"} font-semibold rounded-tag`
-      : SIZE_CLASSES[size],
+    `${positionClass} inline-flex items-center justify-center gap-2 text-center leading-tight transition-[background-color,color,border-color,transform,filter,opacity] duration-[120ms] ease-out active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page`,
+    effectiveVariant,
+    effectiveSize,
+    disabledClasses,
     className,
   ]
     .filter(Boolean)
     .join(" ");
 }
 
+export type ButtonIconType =
+  | LucideIcon
+  | React.ComponentType<{ className?: string; strokeWidth?: number }>
+  | React.ReactNode;
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
+  icon?: ButtonIconType;
+  disabledReason?: string;
+  ref?: React.Ref<HTMLButtonElement>;
+}
+
+function renderIcon(icon?: ButtonIconType) {
+  if (!icon) return null;
+  if (React.isValidElement(icon)) return icon;
+  if (typeof icon === "function" || typeof icon === "object") {
+    const Icon = icon as React.ComponentType<{
+      className?: string;
+      strokeWidth?: number;
+    }>;
+    return <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />;
+  }
+  return null;
 }
 
 export function Button({
@@ -68,13 +107,18 @@ export function Button({
   size = "md",
   type = "button",
   loading = false,
+  icon,
   disabled,
+  disabledReason,
   className = "",
   children,
+  ref,
   ...rest
 }: ButtonProps) {
-  return (
+  const iconNode = renderIcon(icon);
+  const buttonEl = (
     <button
+      ref={ref}
       type={type}
       disabled={disabled || loading}
       className={buttonClasses({ variant, size, className })}
@@ -83,6 +127,7 @@ export function Button({
       {loading ? (
         <span className="inline-flex items-center justify-center relative">
           <span className="invisible inline-flex items-center gap-2">
+            {iconNode}
             {children}
           </span>
           <Loader2
@@ -91,8 +136,22 @@ export function Button({
           />
         </span>
       ) : (
-        children
+        <>
+          {iconNode}
+          {children}
+        </>
       )}
     </button>
   );
+
+  if (disabled && disabledReason) {
+    return (
+      <div className={className.includes("w-full") ? "w-full space-y-1" : "inline-flex flex-col space-y-1"}>
+        {buttonEl}
+        <p className="text-secondary text-fg-3">{disabledReason}</p>
+      </div>
+    );
+  }
+
+  return buttonEl;
 }

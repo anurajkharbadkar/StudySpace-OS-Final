@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Button } from "./Button";
 
 export type RecordRowTone = "ok" | "warn" | "bad" | "neutral" | "teal" | "violet";
 
@@ -17,33 +18,19 @@ export interface RecordRowAction {
 }
 
 export interface RecordRowProps {
-  /** Primary headline (student name, description, etc.). */
   title: string;
-  /** Optional initials avatar. Omit for text-led lists (passes, payments, expenses, attendance). */
   avatarText?: string;
-  /** Allow title to wrap to two lines instead of single-line ellipsis truncation. */
   twoLineTitle?: boolean;
-  /** Semantic status shown at start of line 2 (6px dot + word in caption, no pill/border). */
   status?: RecordRowStatus | null;
-  /** Additional short context segments shown alongside status on line 2. */
   context?: Array<string | null | undefined | false>;
-  /** Optional prefix before the metric (e.g. "Ended", "Ends"). */
   keyPrefix?: string;
-  /** Right-aligned primary metric (tabular numerals). */
   keyMetric: React.ReactNode;
-  /** Optional unit beside the metric (e.g. "days left", "due"). */
   keyUnit?: string;
-  /** Semantic tone for the key metric. */
   keyTone?: "default" | "ok" | "warn" | "bad";
-  /** Optional small note below keyMetric when no action button is shown. */
   subNote?: string;
-  /** Optional single action button/link under the metric (44px accessible hit area). */
   primaryAction?: RecordRowAction | null;
-  /** Opens row detail sheet when the row is tapped. */
   onPress?: () => void;
-  /** Accessible label for row tap action. */
   pressAriaLabel?: string;
-  /** Show inset hairline top divider between sibling rows. */
   showDivider?: boolean;
   dataTestId?: string;
 }
@@ -55,51 +42,20 @@ function deriveInitials(name: string): string {
   return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
 }
 
-const STATUS_DOT_STYLES: Record<RecordRowTone, { text: string; dot: string }> = {
-  ok: {
-    text: "text-ok",
-    dot: "bg-ok-dot",
-  },
-  warn: {
-    text: "text-warn",
-    dot: "bg-warn-dot",
-  },
-  bad: {
-    text: "text-bad",
-    dot: "bg-bad-dot",
-  },
-  neutral: {
-    text: "text-fg-2",
-    dot: "bg-neutral-dot",
-  },
-  // Payment/semantic fallbacks kept non-violet per Design Directive
-  teal: {
-    text: "text-fg-2",
-    dot: "bg-neutral-dot",
-  },
-  violet: {
-    text: "text-fg-2",
-    dot: "bg-neutral-dot",
-  },
+const STATUS_DOT_STYLES: Record<RecordRowTone, { text: string }> = {
+  ok: { text: "text-ok" },
+  warn: { text: "text-warn" },
+  bad: { text: "text-bad" },
+  neutral: { text: "text-ink-2" },
+  teal: { text: "text-ink-2" },
+  violet: { text: "text-ink-2" },
 };
 
 const KEY_TONE_STYLES: Record<NonNullable<RecordRowProps["keyTone"]>, string> = {
-  default: "text-fg",
+  default: "text-ink",
   ok: "text-ok",
   warn: "text-warn",
   bad: "text-bad",
-};
-
-const ACTION_TONE_STYLES: Record<
-  NonNullable<RecordRowAction["tone"]>,
-  string
-> = {
-  // List rows never contain filled accent buttons; primary/soft resolve cleanly to quiet link/secondary
-  primary: "text-accent hover:text-accent-hover hover:underline",
-  soft: "text-accent hover:text-accent-hover hover:underline",
-  outline:
-    "bg-surface text-fg border border-line-strong hover:bg-sunken px-2.5 py-1 rounded-control",
-  link: "text-accent hover:text-accent-hover hover:underline",
 };
 
 export function RecordRow({
@@ -142,13 +98,13 @@ export function RecordRow({
       aria-label={onPress ? pressAriaLabel || title : undefined}
       onClick={onPress}
       onKeyDown={handleKeyDown}
-      className={`relative grid items-center gap-3 min-h-16 px-4 py-3 bg-surface transition-colors duration-[120ms] ease-out ${
+      className={`relative grid items-center gap-3 min-h-15 px-4 py-3 bg-surface transition-colors duration-[120ms] ease-out ${
         hasAvatar
           ? "grid-cols-[40px_minmax(0,1fr)_auto]"
           : "grid-cols-[minmax(0,1fr)_auto]"
       } ${
         onPress
-          ? "cursor-pointer hover:bg-sunken active:bg-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          ? "cursor-pointer hover:bg-sunken/70 active:bg-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           : ""
       }`}
     >
@@ -164,7 +120,7 @@ export function RecordRow({
       {hasAvatar && (
         <div
           aria-hidden="true"
-          className="w-10 h-10 rounded-full bg-sunken text-fg-2 flex items-center justify-center font-semibold text-secondary shrink-0"
+          className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-semibold text-secondary shrink-0"
         >
           {initials}
         </div>
@@ -172,7 +128,7 @@ export function RecordRow({
 
       <div className="min-w-0 flex flex-col gap-0.5">
         <p
-          className={`font-semibold text-row text-fg ${
+          className={`font-semibold text-row text-ink ${
             twoLineTitle ? "line-clamp-2" : "truncate"
           }`}
         >
@@ -180,10 +136,10 @@ export function RecordRow({
         </p>
 
         {(status || cleanContext.length > 0) && (
-          <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-fg-3 min-w-0 overflow-hidden">
+          <div className="flex flex-nowrap items-center gap-x-1.5 text-secondary text-ink-2 min-w-0 overflow-hidden">
             {status && (
               <span
-                className={`inline-flex items-center text-caption font-medium whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center text-caption font-semibold whitespace-nowrap shrink-0 ${
                   STATUS_DOT_STYLES[status.tone].text
                 }`}
               >
@@ -217,36 +173,42 @@ export function RecordRow({
       </div>
 
       <div className="flex flex-col items-end justify-center gap-1 shrink-0">
-        <div
-          className={`font-semibold text-row tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
-        >
-          {keyPrefix && (
-            <span className="font-normal text-caption text-fg-3 mr-1">
-              {keyPrefix}
-            </span>
-          )}
-          <span>{keyMetric}</span>
-          {keyUnit && (
-            <span className="font-normal text-caption text-fg-3 ml-1">
-              {keyUnit}
-            </span>
-          )}
-        </div>
+        {(keyMetric !== "" && keyMetric !== null && keyMetric !== undefined) && (
+          <div
+            className={`font-semibold text-row tabular-nums whitespace-nowrap ${KEY_TONE_STYLES[keyTone]}`}
+          >
+            {keyPrefix && (
+              <span className="font-normal text-caption text-ink-3 mr-1">
+                {keyPrefix}
+              </span>
+            )}
+            <span>{keyMetric}</span>
+            {keyUnit && (
+              <span className="font-normal text-caption text-ink-3 ml-1">
+                {keyUnit}
+              </span>
+            )}
+          </div>
+        )}
 
         {primaryAction ? (
-          <button
+          <Button
             type="button"
+            variant={primaryAction.tone === "outline" ? "secondary" : "link"}
+            size="sm"
             aria-label={primaryAction.ariaLabel || primaryAction.label}
             onClick={(e) => {
               e.stopPropagation();
               primaryAction.onClick();
             }}
-            className={`relative text-secondary font-semibold leading-tight py-0.5 rounded-tag transition-colors cursor-pointer whitespace-nowrap after:content-[""] after:absolute after:-inset-y-2.5 after:-inset-x-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              ACTION_TONE_STYLES[primaryAction.tone || "link"]
-            }`}
+            className={
+              primaryAction.tone === "outline"
+                ? "!min-h-8 !px-2.5 !py-1 !text-secondary"
+                : ""
+            }
           >
             {primaryAction.label}
-          </button>
+          </Button>
         ) : subNote ? (
           <span className="text-caption font-medium text-bad tabular-nums whitespace-nowrap">
             {subNote}

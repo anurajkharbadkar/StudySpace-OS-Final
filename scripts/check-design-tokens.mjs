@@ -105,6 +105,20 @@ for (const filePath of walk(SRC_DIR)) {
         });
       }
     }
+
+    if (
+      rel.replace(/\\/g, "/") !== "src/components/ui/Button.tsx" &&
+      /<button(?:\s|>|$)/.test(line) &&
+      !/^\s*(?:\/\/|\*|\/\*)/.test(line)
+    ) {
+      violations.push({
+        file: rel,
+        line: i + 1,
+        rule: "raw-button-element",
+        snippet: line.trim(),
+        message: "Use the shared <Button> component from @/components/ui/Button instead of raw <button>.",
+      });
+    }
   }
 }
 

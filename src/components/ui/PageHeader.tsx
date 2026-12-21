@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
-import { buttonClasses } from "./Button";
+import { Button } from "./Button";
 
 export interface PageHeaderOverflowItem {
   id: string;
@@ -68,11 +68,11 @@ export function PageHeader({
     >
       {/* Title shown on Desktop (lg+); on Mobile (< lg) TopNavbar carries the module title */}
       <div className="hidden lg:block min-w-0">
-        <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg truncate">
+        <h1 className="font-display text-page-title font-bold tracking-tight text-ink truncate">
           {title}
         </h1>
         {subtitle && (
-          <p className="text-caption text-fg-3 mt-0.5">{subtitle}</p>
+          <p className="text-secondary text-ink-3 mt-0.5">{subtitle}</p>
         )}
       </div>
 
@@ -87,51 +87,45 @@ export function PageHeader({
           {actions}
           {overflowItems.length > 0 && (
             <div ref={menuRef} className="relative">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="icon"
                 aria-label="More actions"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className={buttonClasses({
-                  variant: "secondary",
-                  size: "md",
-                  className: "w-10 lg:w-9 px-0",
-                })}
               >
                 <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
-              </button>
+              </Button>
               {menuOpen && (
                 <div
                   role="menu"
                   aria-label="More actions"
-                  className="absolute right-0 mt-1.5 w-52 rounded-control border border-line bg-surface elevation-1 p-2 z-40 space-y-0.5"
+                  className="absolute right-0 mt-1.5 w-56 rounded-control border border-line bg-surface shadow-lift p-2 z-40 space-y-0.5"
                 >
                   {overflowItems.map((item) => {
                     const Icon = item.icon;
                     return (
-                      <button
+                      <Button
                         key={item.id}
                         type="button"
                         role="menuitem"
+                        variant={item.danger ? "danger" : "ghost"}
+                        size="sm"
+                        icon={Icon}
                         onClick={() => {
                           setMenuOpen(false);
                           item.onClick();
                         }}
-                        className={`w-full min-h-11 lg:min-h-10 px-3 rounded-tag text-left text-sm font-medium flex items-center gap-2.5 transition-colors duration-[120ms] cursor-pointer ${
+                        className={`w-full !justify-start !border-0 ${
                           item.danger
-                            ? "text-bad hover:bg-bad-tint border-t border-line mt-1 pt-2"
-                            : "text-fg hover:bg-sunken"
+                            ? "mt-1 !bg-transparent hover:!bg-bad-bg !text-bad"
+                            : "!text-ink hover:!bg-sunken"
                         }`}
                       >
-                        {Icon && (
-                          <Icon
-                            className="w-4 h-4 text-fg-2 shrink-0"
-                            strokeWidth={1.75}
-                          />
-                        )}
                         <span className="truncate">{item.label}</span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>

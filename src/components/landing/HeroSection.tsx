@@ -226,21 +226,23 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
                       const Icon = tab.icon;
                       const active = activeSurface === tab.id;
                       return (
-                        <button
+                        <Button
                           key={tab.id}
                           type="button"
+                          variant={active ? "primary" : "secondary"}
+                          size="sm"
                           role="tab"
                           aria-selected={active}
                           onClick={() => setActiveSurface(tab.id)}
-                          className={`min-h-8 px-2.5 py-1 rounded-tag text-caption font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                          className={`!min-h-8 !px-2.5 !py-1 !rounded-tag !text-caption !font-semibold ${
                             active
-                              ? "bg-accent text-on-accent"
-                              : "bg-surface text-fg-2 border border-line hover:text-fg"
+                              ? "!bg-accent !text-on-accent !border-accent"
+                              : "!bg-surface !text-fg-2 !border-line hover:!text-fg"
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0" />
                           <span>{tab.label}</span>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -255,18 +257,20 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
                           {SAMPLE_SHIFTS.map((shift) => {
                             const selected = activeShift === shift.id;
                             return (
-                              <button
+                              <Button
                                 key={shift.id}
                                 type="button"
+                                variant={selected ? "primary" : "ghost"}
+                                size="sm"
                                 onClick={() => setActiveShift(shift.id)}
-                                className={`min-h-8 px-2.5 py-1 rounded-control text-caption font-medium transition-colors cursor-pointer ${
+                                className={`!min-h-8 !px-2.5 !py-1 !rounded-control !text-caption !font-medium ${
                                   selected
-                                    ? "bg-navy text-white"
-                                    : "bg-sunken text-fg-2 hover:text-fg"
+                                    ? "!bg-night !text-white !border-night hover:!bg-night"
+                                    : "!border-transparent !bg-sunken !text-fg-2 hover:!text-fg"
                                 }`}
                               >
                                 {shift.label}
-                              </button>
+                              </Button>
                             );
                           })}
                         </div>
@@ -281,20 +285,21 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
                           const isSelected = seat.seatCode === selectedSeat.seatCode;
                           const statusStyle =
                             slot.status === "occupied"
-                              ? "bg-sunken border-line text-fg"
+                              ? "!bg-sunken !border-line !text-fg"
                               : slot.status === "hold"
-                                ? "bg-warn-tint border-warn/40 text-warn"
-                                : "bg-ok-tint border-ok/35 text-ok";
+                                ? "!bg-warn-bg !border-warn/40 !text-warn"
+                                : "!bg-ok-bg !border-ok/35 !text-ok";
                           return (
-                            <button
+                            <Button
                               key={seat.seatCode}
                               type="button"
+                              variant="ghost"
                               onClick={() => setSelectedSeatCode(seat.seatCode)}
-                              className={`p-2.5 rounded-control border text-left transition-all cursor-pointer ${statusStyle} ${
+                              className={`!h-auto !p-2.5 !rounded-seat border !flex !flex-col !items-stretch !text-left !font-normal transition-all ${statusStyle} ${
                                 isSelected ? "ring-2 ring-accent ring-offset-1" : ""
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-center justify-between gap-1 w-full">
                                 <span className="font-mono text-caption font-semibold">
                                   {seat.seatCode}
                                 </span>
@@ -306,10 +311,10 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
                                       : "Busy"}
                                 </span>
                               </div>
-                              <p className="text-caption truncate mt-1">
+                              <p className="text-caption truncate mt-1 w-full">
                                 {slot.occupant ?? "Available desk"}
                               </p>
-                            </button>
+                            </Button>
                           );
                         })}
                       </div>
@@ -517,13 +522,15 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
                       <Sparkles className="w-3.5 h-3.5 text-brand shrink-0" />
                       Live trial comes ready with 12 realistic students
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       onClick={onOpenLeadModal}
-                      className="font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
+                      className="!min-h-0 !h-auto !p-0 whitespace-nowrap"
                     >
                       Try Workspace
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>

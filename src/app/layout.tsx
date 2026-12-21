@@ -1,9 +1,35 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import {
+  Bricolage_Grotesque,
+  Hanken_Grotesk,
+  Noto_Sans_Devanagari,
+} from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 import AppFrame from "@/components/layout/AppFrame";
+
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["500", "700", "800"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
+
+const hanken = Hanken_Grotesk({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-hanken",
+  display: "swap",
+});
+
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "600", "700"],
+  variable: "--font-devanagari",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "StudySpace OS — Operating System for Reading Rooms & Study Libraries",
@@ -25,7 +51,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#00796B",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B1120" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -39,8 +68,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="h-full antialiased">
-      <body className="h-full flex flex-col bg-page text-fg">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`h-full antialiased ${bricolage.variable} ${hanken.variable} ${devanagari.variable}`}
+    >
+      <body className="h-full flex flex-col bg-page text-fg font-sans">
         <Script id="studyspace-theme-init" strategy="beforeInteractive">
           {THEME_INIT_SCRIPT}
         </Script>

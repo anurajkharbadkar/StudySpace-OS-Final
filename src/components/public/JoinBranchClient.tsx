@@ -16,6 +16,8 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Section } from "@/components/ui/Section";
+import { QrBlock } from "@/components/ui/QrBlock";
+import { fieldControlClasses } from "@/components/ui/Field";
 import {
   PublicBranchHeader,
   type PublicPageLocale,
@@ -68,6 +70,10 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [locale, setLocale] = useState<PublicPageLocale>("en");
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   // Profile & Mobile OTP state
   const [fullName, setFullName] = useState("");
@@ -432,8 +438,8 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-page p-4 max-w-2xl mx-auto">
-        <div className="h-44 rounded-container bg-sunken animate-pulse" />
+      <div className="min-h-screen bg-page p-4 max-w-[640px] mx-auto">
+        <div className="h-44 rounded-card bg-sunken animate-pulse" />
       </div>
     );
   }
@@ -441,7 +447,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   if (loadError || !info) {
     return (
       <div className="min-h-screen bg-page p-4 flex items-center justify-center">
-        <div className="bg-surface rounded-container border border-line p-6 max-w-md w-full text-center space-y-3">
+        <div className="bg-surface rounded-card border border-line p-6 max-w-md w-full text-center space-y-3">
           <p className="text-section font-semibold text-fg">Self-Registration Unavailable</p>
           <p className="text-secondary text-fg-2">{loadError}</p>
           <Link href="/" className={buttonClasses({ variant: "primary", size: "lg" })}>
@@ -501,7 +507,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
 
   return (
     <div className="min-h-screen bg-page py-5 px-3.5 sm:px-6 pb-12">
-      <div className="max-w-2xl mx-auto space-y-5">
+      <div className="max-w-[640px] mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href={`/b/${encodeURIComponent(branchSlug)}`}
@@ -604,7 +610,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
             {submitError && (
               <div
                 role="alert"
-                className="p-3.5 rounded-container bg-bad-tint border border-bad/30 text-bad font-medium"
+                className="p-3.5 rounded-card bg-bad-bg border border-bad/30 text-bad font-medium"
               >
                 {submitError}
               </div>
@@ -713,7 +719,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 )}
 
                 {phoneVerified && activePassMatches.length > 0 && (
-                  <div className="sm:col-span-2 p-3.5 rounded-control bg-warn-tint border border-warn/30 space-y-2">
+                  <div className="sm:col-span-2 p-3.5 rounded-control bg-warn-bg border border-warn/30 space-y-2">
                     <p className="text-caption font-semibold text-warn">
                       Active pass already exists for this phone ({activePassMatches[0].studentCode} -{" "}
                       {activePassMatches[0].fullName})
@@ -779,7 +785,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
               </div>
 
               {isMinor && (
-                <div className="p-3.5 rounded-container bg-warn-tint border border-warn/30 space-y-2.5">
+                <div className="p-3.5 rounded-card bg-warn-bg border border-warn/30 space-y-2.5">
                   <p className="font-semibold text-warn">Guardian Consent Required (Under 18)</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
@@ -915,13 +921,15 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                               {String(holdSecondsLeft % 60).padStart(2, "0")})
                             </span>
                           </Badge>
-                          <button
+                          <Button
                             type="button"
+                            variant="link"
+                            size="sm"
                             onClick={() => void handleReleaseHold()}
-                            className="text-caption text-fg-3 underline cursor-pointer"
+                            className="!min-h-0 !h-auto !p-0 !text-caption !text-fg-3 underline"
                           >
                             Release
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -937,7 +945,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   ) : seatsLoading ? (
                     <p className="text-caption text-fg-3">Loading available seat numbers...</p>
                   ) : uniqueFreeSeats.length === 0 ? (
-                    <div className="p-3 rounded-control bg-warn-tint border border-warn/30 space-y-2">
+                    <div className="p-3 rounded-control bg-warn-bg border border-warn/30 space-y-2">
                       <p className="text-caption text-warn font-medium">
                         No dedicated seats free in this shift right now.
                       </p>
@@ -960,19 +968,21 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                       {uniqueFreeSeats.slice(0, 36).map((s) => {
                         const selected = heldSeat?.seatId === s.seatId;
                         return (
-                          <button
+                          <Button
                             key={s.seatId}
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             disabled={holdBusy}
                             onClick={() => void handleHoldSeat(s.seatId)}
-                            className={`min-h-9 px-2.5 rounded-tag border text-caption font-mono tabular-nums cursor-pointer ${
+                            className={`!min-w-[40px] !min-h-[40px] !px-2.5 !rounded-seat !text-caption !font-mono tabular-nums ${
                               selected
-                                ? "bg-accent text-on-accent border-accent font-semibold"
-                                : "bg-surface border-line-strong text-fg hover:bg-sunken"
+                                ? "!bg-accent !text-on-accent !border-accent !font-semibold hover:!bg-accent"
+                                : "!bg-accent-soft !border-accent/25 !text-accent hover:!border-accent"
                             }`}
                           >
                             {s.seatCode}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -991,75 +1001,73 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 {sc?.branch.selfAdmissionMode === "ONLINE_PAYMENT" &&
                   sc.paymentOptions.onlineEnabled &&
                   sc.paymentOptions.provider === "SANDBOX" && (
-                    <button
+                    <Button
                       type="button"
+                      variant={paymentOption === "ONLINE_SANDBOX" ? "secondary" : "ghost"}
+                      size="md"
                       onClick={() => setPaymentOption("ONLINE_SANDBOX")}
-                      className={`min-h-11 px-3 py-2 rounded-control border text-left text-caption font-semibold cursor-pointer ${
+                      className={`!min-h-11 !px-3 !py-2 !rounded-control !justify-start !text-left !text-caption !font-semibold ${
                         paymentOption === "ONLINE_SANDBOX"
-                          ? "bg-accent-soft border-accent/40 text-accent"
-                          : "bg-surface border-line text-fg-2"
+                          ? "!bg-accent-soft !border-accent/40 !text-accent"
+                          : "!bg-surface !border-line !text-fg-2"
                       }`}
                     >
-                      <Sparkles className="w-3.5 h-3.5 mb-0.5" />
-                      Pay Online Now
-                    </button>
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Pay Online Now</span>
+                    </Button>
                   )}
 
                 {sc?.branch.selfAdmissionMode === "ONLINE_PAYMENT" &&
                   sc.paymentOptions.upiQrDirectEnabled &&
                   sc.paymentOptions.upiId && (
-                    <button
+                    <Button
                       type="button"
+                      variant={paymentOption === "UPI_DIRECT" ? "secondary" : "ghost"}
+                      size="md"
                       onClick={() => setPaymentOption("UPI_DIRECT")}
-                      className={`min-h-11 px-3 py-2 rounded-control border text-left text-caption font-semibold cursor-pointer ${
+                      className={`!min-h-11 !px-3 !py-2 !rounded-control !justify-start !text-left !text-caption !font-semibold ${
                         paymentOption === "UPI_DIRECT"
-                          ? "bg-accent-soft border-accent/40 text-accent"
-                          : "bg-surface border-line text-fg-2"
+                          ? "!bg-accent-soft !border-accent/40 !text-accent"
+                          : "!bg-surface !border-line !text-fg-2"
                       }`}
                     >
                       Scan UPI QR
-                    </button>
+                    </Button>
                   )}
 
-                <button
+                <Button
                   type="button"
+                  variant={paymentOption === "PAY_AT_DESK" ? "secondary" : "ghost"}
+                  size="md"
                   onClick={() => setPaymentOption("PAY_AT_DESK")}
-                  className={`min-h-11 px-3 py-2 rounded-control border text-left text-caption font-semibold cursor-pointer ${
+                  className={`!min-h-11 !px-3 !py-2 !rounded-control !justify-start !text-left !text-caption !font-semibold ${
                     paymentOption === "PAY_AT_DESK"
-                      ? "bg-accent-soft border-accent/40 text-accent"
-                      : "bg-surface border-line text-fg-2"
+                      ? "!bg-accent-soft !border-accent/40 !text-accent"
+                      : "!bg-surface !border-line !text-fg-2"
                   }`}
                 >
                   Pay Cash at Desk
-                </button>
+                </Button>
               </div>
 
               {paymentOption === "UPI_DIRECT" && sc?.paymentOptions.upiId && (
-                <div className="p-4 rounded-control bg-sunken border border-line space-y-3">
-                  <div className="flex flex-col sm:flex-row items-center gap-4">
-                    {upiQrSvg && (
-                      <div
-                        className="p-2 bg-white rounded-control border border-line shrink-0"
-                        dangerouslySetInnerHTML={{ __html: upiQrSvg }}
-                      />
-                    )}
-                    <div className="space-y-1 text-caption">
-                      <p className="font-semibold text-fg tabular-nums">
-                        Pay {formatPaise(totalIntakePaise)} to{" "}
-                        <span className="font-mono">{sc.paymentOptions.upiId}</span>
-                      </p>
-                      <p className="text-fg-2">
-                        Enter your 12-digit UTR / UPI reference number below after paying. Desk staff will verify and activate your pass.
-                      </p>
-                    </div>
-                  </div>
+                <div className="space-y-3">
+                  <QrBlock
+                    qrSvg={upiQrSvg}
+                    payeeName={info.libraryName}
+                    amountText={formatPaise(totalIntakePaise)}
+                    upiId={sc.paymentOptions.upiId}
+                  />
+                  <p className="text-caption text-fg-2">
+                    Enter your 12-digit UTR / UPI reference number below after paying. Desk staff will verify and activate your pass.
+                  </p>
                   <input
                     type="text"
                     required
                     value={utrNumber}
                     onChange={(e) => setUtrNumber(e.target.value.toUpperCase())}
                     placeholder="Enter 12-digit UPI UTR / Reference No"
-                    className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface font-mono uppercase text-fg text-base lg:text-sm"
+                    className={fieldControlClasses({ className: "font-mono uppercase" })}
                   />
                 </div>
               )}
