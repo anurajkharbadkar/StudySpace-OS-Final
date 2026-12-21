@@ -8,7 +8,29 @@ interface BucketEntry {
   timestamps: number[];
 }
 
-const buckets = new Map<string, BucketEntry>();
+const globalForRateLimit = globalThis as unknown as {
+  __studyspaceRateLimitState?: {
+    buckets: Map<string, BucketEntry>;
+    pgCooldownUntilPerfMs: number;
+  };
+};
+
+function getRateLimitState() {
+  if (!globalForRateLimit.__studyspaceRateLimitState) {
+    globalForRateLimit.__studyspaceRateLimitState = {
+      buckets: new Map<string, BucketEntry>(),
+      pgCooldownUntilPerfMs: -Infinity,
+    };
+  }
+  return globalForRateLimit.__studyspaceRateLimitState;
+}
+
+const buckets = getRateLimitState().buckets;
+
+function isMissingRateLimitTableError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return msg.includes("42P01") || /relation .*RateLimitBucket.* does not exist/i.test(msg);
+}
 
 /**
  * Sliding-window in-memory rate limiter for authentication & OTP endpoints.
@@ -67,11 +89,12 @@ export async function checkDistributedRateLimit(
   const local = checkRateLimit(key, maxAttempts, windowMs, now);
   if (!local.allowed) return local;
 
+  const rlState = getRateLimitState();
   const isPgDirect =
     !process.env.VITEST &&
     process.env.NODE_ENV !== "test" &&
     Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim());
-  if (!isPgDirect) return local;
+  if (!isPgDirect || performance.now() < rlState.pgCooldownUntilPerfMs) return local;
 
   try {
     const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
@@ -125,7 +148,10 @@ export async function checkDistributedRateLimit(
       remaining: Math.max(0, maxAttempts - updatedTs.length),
       retryAfterSeconds: 0,
     };
-  } catch {
+  } catch (error) {
+    if (isMissingRateLimitTableError(error)) {
+      rlState.pgCooldownUntilPerfMs = performance.now() + 10 * 60_000;
+    }
     // Graceful fallback to in-memory bucket if table is not pushed yet
     return local;
   }

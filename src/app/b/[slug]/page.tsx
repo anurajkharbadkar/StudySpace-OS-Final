@@ -12,7 +12,7 @@ async function safeLoadShowcase(slug: string) {
     return resolvePublicBranchShowcase({
       db,
       slugOrCode: slug,
-      includeAvailability: false,
+      includeAvailability: true,
       includeSeatMapForOtp: false,
     });
   } catch {

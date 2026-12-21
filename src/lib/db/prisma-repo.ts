@@ -869,6 +869,19 @@ function canonicalString(obj: unknown): string {
   return JSON.stringify(obj);
 }
 
+const globalForRepoFlags = globalThis as unknown as {
+  __studyspaceRepoFlags?: { supportsUnifiedSnapshotQuery: boolean };
+};
+
+function getRepoFlags() {
+  if (!globalForRepoFlags.__studyspaceRepoFlags) {
+    globalForRepoFlags.__studyspaceRepoFlags = {
+      supportsUnifiedSnapshotQuery: true,
+    };
+  }
+  return globalForRepoFlags.__studyspaceRepoFlags;
+}
+
 /**
  * Loads the full normalized database state from PostgreSQL via Prisma.
  * Returns null if PostgreSQL has never been initialized (zero tenants and zero users).
@@ -1015,34 +1028,127 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
 
   if (canUseSingleSnapshotQuery) {
     type RawBundle = Record<string, unknown[]>;
-    const rawResult = await prisma.$queryRaw<Array<{ snapshot: RawBundle }>>`
-      SELECT json_build_object(
-        'tenants', COALESCE((SELECT json_agg(t ORDER BY t."createdAt" ASC) FROM "Tenant" t), '[]'::json),
-        'users', COALESCE((SELECT json_agg(u ORDER BY u."createdAt" ASC) FROM "User" u), '[]'::json),
-        'branches', COALESCE((SELECT json_agg(b ORDER BY b."createdAt" ASC) FROM "Branch" b), '[]'::json),
-        'shifts', COALESCE((SELECT json_agg(s ORDER BY s."id" ASC) FROM "Shift" s), '[]'::json),
-        'plans', COALESCE((SELECT json_agg(p ORDER BY p."durationDays" ASC) FROM "Plan" p), '[]'::json),
-        'seats', COALESCE((SELECT json_agg(se ORDER BY se."floor" ASC, se."seatCode" ASC) FROM "Seat" se), '[]'::json),
-        'roomLayouts', COALESCE((SELECT json_agg(rl ORDER BY rl."floor" ASC, rl."displayOrder" ASC, rl."id" ASC) FROM "RoomLayout" rl), '[]'::json),
-        'students', COALESCE((SELECT json_agg(st ORDER BY st."createdAt" ASC) FROM "Student" st), '[]'::json),
-        'memberships', COALESCE((SELECT json_agg(m ORDER BY m."createdAt" ASC) FROM "Membership" m), '[]'::json),
-        'payments', COALESCE((SELECT json_agg(pm ORDER BY pm."recordedAt" DESC) FROM "Payment" pm), '[]'::json),
-        'attendances', COALESCE((SELECT json_agg(a ORDER BY a."timestamp" DESC) FROM "Attendance" a), '[]'::json),
-        'expenses', COALESCE((SELECT json_agg(e ORDER BY e."createdAt" DESC) FROM "Expense" e), '[]'::json),
-        'closings', COALESCE((SELECT json_agg(dc ORDER BY dc."createdAt" DESC) FROM "DailyClosing" dc), '[]'::json),
-        'lockers', COALESCE((SELECT json_agg(l ORDER BY l."lockerCode" ASC) FROM "Locker" l), '[]'::json),
-        'waitlist', COALESCE((SELECT json_agg(w ORDER BY w."createdAt" DESC) FROM "WaitlistEntry" w), '[]'::json),
-        'consents', COALESCE((SELECT json_agg(c ORDER BY c."givenAt" DESC) FROM "ConsentRecord" c), '[]'::json),
-        'auditLogs', COALESCE((SELECT json_agg(al ORDER BY al."timestamp" DESC) FROM "AuditLog" al), '[]'::json),
-        'idempotency', COALESCE((SELECT json_agg(ir ORDER BY ir."createdAt" DESC) FROM "IdempotencyRecord" ir), '[]'::json),
-        'leads', COALESCE((SELECT json_agg(lr ORDER BY lr."createdAt" DESC) FROM "LeadRequest" lr), '[]'::json),
-        'counters', COALESCE((SELECT json_agg(tc ORDER BY tc."id" ASC) FROM "TenantCounter" tc), '[]'::json),
-        'seatAssignments', COALESCE((SELECT json_agg(sa ORDER BY sa."assignedAt" DESC) FROM "SeatAssignment" sa), '[]'::json),
-        'pauseRecords', COALESCE((SELECT json_agg(pr ORDER BY pr."createdAt" DESC) FROM "PauseRecord" pr), '[]'::json),
-        'activeSessions', COALESCE((SELECT json_agg(asess ORDER BY asess."date" DESC) FROM "ActiveSession" asess), '[]'::json)
-      ) AS snapshot
-    `;
-    const snap = (rawResult[0]?.snapshot ?? {}) as Record<string, never[]>;
+    let snap: Record<string, never[]> = {};
+    let loadedUnified = false;
+
+    const repoFlags = getRepoFlags();
+    if (repoFlags.supportsUnifiedSnapshotQuery) {
+      try {
+        const unifiedResult = await prisma.$queryRaw<Array<{ snapshot: RawBundle }>>`
+          SELECT json_build_object(
+            'tenants', COALESCE((SELECT json_agg(t ORDER BY t."createdAt" ASC) FROM "Tenant" t), '[]'::json),
+            'users', COALESCE((SELECT json_agg(u ORDER BY u."createdAt" ASC) FROM "User" u), '[]'::json),
+            'branches', COALESCE((SELECT json_agg(b ORDER BY b."createdAt" ASC) FROM "Branch" b), '[]'::json),
+            'shifts', COALESCE((SELECT json_agg(s ORDER BY s."id" ASC) FROM "Shift" s), '[]'::json),
+            'plans', COALESCE((SELECT json_agg(p ORDER BY p."durationDays" ASC) FROM "Plan" p), '[]'::json),
+            'seats', COALESCE((SELECT json_agg(se ORDER BY se."floor" ASC, se."seatCode" ASC) FROM "Seat" se), '[]'::json),
+            'roomLayouts', COALESCE((SELECT json_agg(rl ORDER BY rl."floor" ASC, rl."displayOrder" ASC, rl."id" ASC) FROM "RoomLayout" rl), '[]'::json),
+            'students', COALESCE((SELECT json_agg(st ORDER BY st."createdAt" ASC) FROM "Student" st), '[]'::json),
+            'memberships', COALESCE((SELECT json_agg(m ORDER BY m."createdAt" ASC) FROM "Membership" m), '[]'::json),
+            'payments', COALESCE((SELECT json_agg(pm ORDER BY pm."recordedAt" DESC) FROM "Payment" pm), '[]'::json),
+            'attendances', COALESCE((SELECT json_agg(a ORDER BY a."timestamp" DESC) FROM "Attendance" a), '[]'::json),
+            'expenses', COALESCE((SELECT json_agg(e ORDER BY e."createdAt" DESC) FROM "Expense" e), '[]'::json),
+            'closings', COALESCE((SELECT json_agg(dc ORDER BY dc."createdAt" DESC) FROM "DailyClosing" dc), '[]'::json),
+            'lockers', COALESCE((SELECT json_agg(l ORDER BY l."lockerCode" ASC) FROM "Locker" l), '[]'::json),
+            'waitlist', COALESCE((SELECT json_agg(w ORDER BY w."createdAt" DESC) FROM "WaitlistEntry" w), '[]'::json),
+            'consents', COALESCE((SELECT json_agg(c ORDER BY c."givenAt" DESC) FROM "ConsentRecord" c), '[]'::json),
+            'auditLogs', COALESCE((SELECT json_agg(al ORDER BY al."timestamp" DESC) FROM "AuditLog" al), '[]'::json),
+            'idempotency', COALESCE((SELECT json_agg(ir ORDER BY ir."createdAt" DESC) FROM "IdempotencyRecord" ir), '[]'::json),
+            'leads', COALESCE((SELECT json_agg(lr ORDER BY lr."createdAt" DESC) FROM "LeadRequest" lr), '[]'::json),
+            'counters', COALESCE((SELECT json_agg(tc ORDER BY tc."id" ASC) FROM "TenantCounter" tc), '[]'::json),
+            'seatAssignments', COALESCE((SELECT json_agg(sa ORDER BY sa."assignedAt" DESC) FROM "SeatAssignment" sa), '[]'::json),
+            'pauseRecords', COALESCE((SELECT json_agg(pr ORDER BY pr."createdAt" DESC) FROM "PauseRecord" pr), '[]'::json),
+            'activeSessions', COALESCE((SELECT json_agg(asess ORDER BY asess."date" DESC) FROM "ActiveSession" asess), '[]'::json),
+            'dailySummaries', COALESCE((SELECT json_agg(ds ORDER BY ds."businessDate" DESC) FROM "DailyBranchSummary" ds), '[]'::json),
+            'focusEvents', COALESCE((SELECT json_agg(fe ORDER BY fe."createdAt" DESC) FROM "FocusEvent" fe), '[]'::json),
+            'studentLeads', COALESCE((SELECT json_agg(sl ORDER BY sl."createdAt" DESC) FROM "StudentLead" sl), '[]'::json),
+            'leadActivities', COALESCE((SELECT json_agg(la ORDER BY la."createdAt" DESC) FROM "LeadActivity" la), '[]'::json),
+            'leadTasks', COALESCE((SELECT json_agg(lt ORDER BY lt."dueAt" ASC) FROM "LeadTask" lt), '[]'::json)
+          ) AS snapshot
+        `;
+        snap = (unifiedResult[0]?.snapshot ?? {}) as Record<string, never[]>;
+        dailySummaryRows = snap.dailySummaries ?? [];
+        focusEventRows = snap.focusEvents ?? [];
+        studentLeadRows = snap.studentLeads ?? [];
+        leadActivityRows = snap.leadActivities ?? [];
+        leadTaskRows = snap.leadTasks ?? [];
+        hasPostgresLeadTables = true;
+        loadedUnified = true;
+      } catch {
+        repoFlags.supportsUnifiedSnapshotQuery = false;
+      }
+    }
+
+    if (!loadedUnified) {
+      const [rawResult, optSummaryRes, optLeadsRes] = await Promise.all([
+        prisma.$queryRaw<Array<{ snapshot: RawBundle }>>`
+          SELECT json_build_object(
+            'tenants', COALESCE((SELECT json_agg(t ORDER BY t."createdAt" ASC) FROM "Tenant" t), '[]'::json),
+            'users', COALESCE((SELECT json_agg(u ORDER BY u."createdAt" ASC) FROM "User" u), '[]'::json),
+            'branches', COALESCE((SELECT json_agg(b ORDER BY b."createdAt" ASC) FROM "Branch" b), '[]'::json),
+            'shifts', COALESCE((SELECT json_agg(s ORDER BY s."id" ASC) FROM "Shift" s), '[]'::json),
+            'plans', COALESCE((SELECT json_agg(p ORDER BY p."durationDays" ASC) FROM "Plan" p), '[]'::json),
+            'seats', COALESCE((SELECT json_agg(se ORDER BY se."floor" ASC, se."seatCode" ASC) FROM "Seat" se), '[]'::json),
+            'roomLayouts', COALESCE((SELECT json_agg(rl ORDER BY rl."floor" ASC, rl."displayOrder" ASC, rl."id" ASC) FROM "RoomLayout" rl), '[]'::json),
+            'students', COALESCE((SELECT json_agg(st ORDER BY st."createdAt" ASC) FROM "Student" st), '[]'::json),
+            'memberships', COALESCE((SELECT json_agg(m ORDER BY m."createdAt" ASC) FROM "Membership" m), '[]'::json),
+            'payments', COALESCE((SELECT json_agg(pm ORDER BY pm."recordedAt" DESC) FROM "Payment" pm), '[]'::json),
+            'attendances', COALESCE((SELECT json_agg(a ORDER BY a."timestamp" DESC) FROM "Attendance" a), '[]'::json),
+            'expenses', COALESCE((SELECT json_agg(e ORDER BY e."createdAt" DESC) FROM "Expense" e), '[]'::json),
+            'closings', COALESCE((SELECT json_agg(dc ORDER BY dc."createdAt" DESC) FROM "DailyClosing" dc), '[]'::json),
+            'lockers', COALESCE((SELECT json_agg(l ORDER BY l."lockerCode" ASC) FROM "Locker" l), '[]'::json),
+            'waitlist', COALESCE((SELECT json_agg(w ORDER BY w."createdAt" DESC) FROM "WaitlistEntry" w), '[]'::json),
+            'consents', COALESCE((SELECT json_agg(c ORDER BY c."givenAt" DESC) FROM "ConsentRecord" c), '[]'::json),
+            'auditLogs', COALESCE((SELECT json_agg(al ORDER BY al."timestamp" DESC) FROM "AuditLog" al), '[]'::json),
+            'idempotency', COALESCE((SELECT json_agg(ir ORDER BY ir."createdAt" DESC) FROM "IdempotencyRecord" ir), '[]'::json),
+            'leads', COALESCE((SELECT json_agg(lr ORDER BY lr."createdAt" DESC) FROM "LeadRequest" lr), '[]'::json),
+            'counters', COALESCE((SELECT json_agg(tc ORDER BY tc."id" ASC) FROM "TenantCounter" tc), '[]'::json),
+            'seatAssignments', COALESCE((SELECT json_agg(sa ORDER BY sa."assignedAt" DESC) FROM "SeatAssignment" sa), '[]'::json),
+            'pauseRecords', COALESCE((SELECT json_agg(pr ORDER BY pr."createdAt" DESC) FROM "PauseRecord" pr), '[]'::json),
+            'activeSessions', COALESCE((SELECT json_agg(asess ORDER BY asess."date" DESC) FROM "ActiveSession" asess), '[]'::json)
+          ) AS snapshot
+        `,
+        prisma
+          .$queryRaw<
+            Array<{ summaries: typeof dailySummaryRows; events: typeof focusEventRows }>
+          >`
+            SELECT
+              COALESCE((SELECT json_agg(ds ORDER BY ds."businessDate" DESC) FROM "DailyBranchSummary" ds), '[]'::json) AS summaries,
+              COALESCE((SELECT json_agg(fe ORDER BY fe."createdAt" DESC) FROM "FocusEvent" fe), '[]'::json) AS events
+          `
+          .catch(() => null),
+        prisma
+          .$queryRaw<
+            Array<{
+              studentLeads: typeof studentLeadRows;
+              leadActivities: typeof leadActivityRows;
+              leadTasks: typeof leadTaskRows;
+            }>
+          >`
+            SELECT
+              COALESCE((SELECT json_agg(sl ORDER BY sl."createdAt" DESC) FROM "StudentLead" sl), '[]'::json) AS "studentLeads",
+              COALESCE((SELECT json_agg(la ORDER BY la."createdAt" DESC) FROM "LeadActivity" la), '[]'::json) AS "leadActivities",
+              COALESCE((SELECT json_agg(lt ORDER BY lt."dueAt" ASC) FROM "LeadTask" lt), '[]'::json) AS "leadTasks"
+          `
+          .catch(() => null),
+      ]);
+
+      snap = (rawResult[0]?.snapshot ?? {}) as Record<string, never[]>;
+      dailySummaryRows = optSummaryRes?.[0]?.summaries ?? [];
+      focusEventRows = optSummaryRes?.[0]?.events ?? [];
+      if (optLeadsRes) {
+        studentLeadRows = optLeadsRes[0]?.studentLeads ?? [];
+        leadActivityRows = optLeadsRes[0]?.leadActivities ?? [];
+        leadTaskRows = optLeadsRes[0]?.leadTasks ?? [];
+        hasPostgresLeadTables = true;
+      } else {
+        studentLeadRows = [];
+        leadActivityRows = [];
+        leadTaskRows = [];
+        hasPostgresLeadTables = false;
+      }
+    }
+
     tenantRows = snap.tenants ?? [];
     userRows = snap.users ?? [];
     branchRows = snap.branches ?? [];
@@ -1066,43 +1172,6 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     seatAssignmentRows = snap.seatAssignments ?? [];
     pauseRecordRows = snap.pauseRecords ?? [];
     activeSessionRows = snap.activeSessions ?? [];
-    try {
-      const optRows = await prisma.$queryRaw<
-        Array<{ summaries: typeof dailySummaryRows; events: typeof focusEventRows }>
-      >`
-        SELECT
-          COALESCE((SELECT json_agg(ds ORDER BY ds."businessDate" DESC) FROM "DailyBranchSummary" ds), '[]'::json) AS summaries,
-          COALESCE((SELECT json_agg(fe ORDER BY fe."createdAt" DESC) FROM "FocusEvent" fe), '[]'::json) AS events
-      `;
-      dailySummaryRows = optRows[0]?.summaries ?? [];
-      focusEventRows = optRows[0]?.events ?? [];
-    } catch {
-      dailySummaryRows = [];
-      focusEventRows = [];
-    }
-    try {
-      const optLeads = await prisma.$queryRaw<
-        Array<{
-          studentLeads: typeof studentLeadRows;
-          leadActivities: typeof leadActivityRows;
-          leadTasks: typeof leadTaskRows;
-        }>
-      >`
-        SELECT
-          COALESCE((SELECT json_agg(sl ORDER BY sl."createdAt" DESC) FROM "StudentLead" sl), '[]'::json) AS "studentLeads",
-          COALESCE((SELECT json_agg(la ORDER BY la."createdAt" DESC) FROM "LeadActivity" la), '[]'::json) AS "leadActivities",
-          COALESCE((SELECT json_agg(lt ORDER BY lt."dueAt" ASC) FROM "LeadTask" lt), '[]'::json) AS "leadTasks"
-      `;
-      studentLeadRows = optLeads[0]?.studentLeads ?? [];
-      leadActivityRows = optLeads[0]?.leadActivities ?? [];
-      leadTaskRows = optLeads[0]?.leadTasks ?? [];
-      hasPostgresLeadTables = true;
-    } catch {
-      studentLeadRows = [];
-      leadActivityRows = [];
-      leadTaskRows = [];
-      hasPostgresLeadTables = false;
-    }
   } else {
     [
       tenantRows,

@@ -52,6 +52,40 @@ export async function GET(request: Request) {
     );
   }
 
+  const { isPostgresConfigured } = await import("@/lib/db/adapter");
+  if (isPostgresConfigured()) {
+    const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
+    const pgUser = await getPrismaClient().user.findFirst({
+      where: { id: sec.userId, tenantId: sec.tenantId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        tenantId: true,
+        defaultBranchId: true,
+        branchAccessMode: true,
+        isActive: true,
+      },
+    });
+    if (!pgUser) {
+      return NextResponse.json({ error: "User profile not found." }, { status: 404 });
+    }
+    return NextResponse.json({
+      user: sanitizeUserProfile({
+        id: pgUser.id,
+        email: pgUser.email,
+        fullName: pgUser.name,
+        role: pgUser.role as User["role"],
+        tenantId: pgUser.tenantId,
+        defaultBranchId: pgUser.defaultBranchId ?? null,
+        branchAccessMode:
+          pgUser.branchAccessMode === "MULTI_BRANCH" ? "MULTI_BRANCH" : "LOCKED",
+        status: pgUser.isActive ? "ACTIVE" : "INACTIVE",
+      }),
+    });
+  }
+
   const db = await getDatabase();
   const user = (db.users ?? []).find(
     (u) => u.id === sec.userId && u.tenantId === sec.tenantId

@@ -537,16 +537,54 @@ function shouldUsePostgresStore(): boolean {
   return hasDbUrl;
 }
 
-// In-memory cache & timestamp tracking for rehydration
-let memoryCache: StudySpaceDatabase | null = null;
-let lastLoadedMtimeMs = 0;
+import { isInsideRouteMutation } from "@/lib/domain/route-mutex";
 
-// Mutex queue for serializing concurrent database operations
-let writeMutex = Promise.resolve();
+// Short-lived Postgres read cache + in-flight request coalescing (invalidated on every write)
+// Stored on globalThis so separate Next.js route/RSC bundles share the same pool cache.
+const POSTGRES_READ_CACHE_TTL_MS = 2500;
+
+interface GlobalDbState {
+  memoryCache: StudySpaceDatabase | null;
+  lastLoadedMtimeMs: number;
+  postgresCacheLoadedAtPerfMs: number;
+  postgresWriteEpoch: number;
+  activeWriteCount: number;
+  inflightPgRead: {
+    epoch: number;
+    promise: Promise<StudySpaceDatabase>;
+  } | null;
+  writeMutex: Promise<void>;
+}
+
+const globalForDb = globalThis as unknown as {
+  __studyspaceDbState?: GlobalDbState;
+};
+
+function getDbState(): GlobalDbState {
+  if (!globalForDb.__studyspaceDbState) {
+    globalForDb.__studyspaceDbState = {
+      memoryCache: null,
+      lastLoadedMtimeMs: 0,
+      postgresCacheLoadedAtPerfMs: -Infinity,
+      postgresWriteEpoch: 0,
+      activeWriteCount: 0,
+      inflightPgRead: null,
+      writeMutex: Promise.resolve(),
+    };
+  }
+  return globalForDb.__studyspaceDbState;
+}
+
+function cloneDatabaseSnapshot(db: StudySpaceDatabase): StudySpaceDatabase {
+  return typeof structuredClone === "function"
+    ? structuredClone(db)
+    : (JSON.parse(JSON.stringify(db)) as StudySpaceDatabase);
+}
 
 function withMutex<T>(operation: () => Promise<T>): Promise<T> {
-  const next = writeMutex.then(operation, operation);
-  writeMutex = next.then(
+  const state = getDbState();
+  const next = state.writeMutex.then(operation, operation);
+  state.writeMutex = next.then(
     () => {},
     () => {}
   );
@@ -557,6 +595,7 @@ function withMutex<T>(operation: () => Promise<T>): Promise<T> {
  * Atomically writes database content to disk using temp file + rename.
  */
 async function atomicWriteFile(data: StudySpaceDatabase): Promise<void> {
+  const state = getDbState();
   await fs.mkdir(DB_DIR, { recursive: true });
   const tmpFile = path.join(DB_DIR, `studyspace-db.json.${crypto.randomUUID()}.tmp`);
   try {
@@ -565,9 +604,9 @@ async function atomicWriteFile(data: StudySpaceDatabase): Promise<void> {
     await fs.rename(tmpFile, DB_FILE);
     try {
       const stat = await fs.stat(DB_FILE);
-      lastLoadedMtimeMs = stat.mtimeMs;
+      state.lastLoadedMtimeMs = stat.mtimeMs;
     } catch {
-      lastLoadedMtimeMs = Date.now();
+      state.lastLoadedMtimeMs = Date.now();
     }
   } finally {
     await fs.unlink(tmpFile).catch(() => {});
@@ -578,29 +617,30 @@ async function atomicWriteFile(data: StudySpaceDatabase): Promise<void> {
  * Rehydrates database from disk if file was updated externally or if cache is empty.
  */
 async function loadFromDisk(): Promise<StudySpaceDatabase> {
+  const state = getDbState();
   try {
     const stat = await fs.stat(DB_FILE);
-    if (memoryCache && stat.mtimeMs <= lastLoadedMtimeMs) {
-      return memoryCache;
+    if (state.memoryCache && stat.mtimeMs <= state.lastLoadedMtimeMs) {
+      return state.memoryCache;
     }
 
     const content = await fs.readFile(DB_FILE, "utf-8");
     const parsed: unknown = JSON.parse(content);
     const normalized = normalizeDatabaseRecord(parsed);
 
-    memoryCache = normalized;
-    lastLoadedMtimeMs = stat.mtimeMs;
+    state.memoryCache = normalized;
+    state.lastLoadedMtimeMs = stat.mtimeMs;
     return normalized;
   } catch (error: unknown) {
     const isNotFound = (error as NodeJS.ErrnoException).code === "ENOENT";
-    if (isNotFound || !memoryCache) {
+    if (isNotFound || !state.memoryCache) {
       const initial = createInitialDatabase();
       await atomicWriteFile(initial);
-      memoryCache = initial;
+      state.memoryCache = initial;
       return initial;
     }
     // If corrupted JSON or read error, fallback safely to existing cache
-    return memoryCache;
+    return state.memoryCache;
   }
 }
 
@@ -621,17 +661,34 @@ async function withPrismaReconnectRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
+/**
+ * Invalidates the short-lived Postgres read cache and coalesced in-flight read.
+ */
+export function invalidateDatabaseCache(): void {
+  const state = getDbState();
+  state.postgresWriteEpoch += 1;
+  state.postgresCacheLoadedAtPerfMs = -Infinity;
+  state.inflightPgRead = null;
+}
+
+async function loadDatabaseInternal(capturedEpoch?: number): Promise<StudySpaceDatabase> {
+  const state = getDbState();
   if (shouldUsePostgresStore()) {
     const remotePayload = await withPrismaReconnectRetry(() => loadDatabaseFromPrisma());
     if (remotePayload) {
       const normalized = normalizeDatabaseRecord(remotePayload);
-      memoryCache = normalized;
+      if (capturedEpoch === undefined || capturedEpoch === state.postgresWriteEpoch) {
+        state.memoryCache = normalized;
+        state.postgresCacheLoadedAtPerfMs = performance.now();
+      }
       return normalized;
     }
     const initial = createCleanProductionDatabase();
     await withPrismaReconnectRetry(() => saveDatabaseToPrisma(initial));
-    memoryCache = initial;
+    if (capturedEpoch === undefined || capturedEpoch === state.postgresWriteEpoch) {
+      state.memoryCache = initial;
+      state.postgresCacheLoadedAtPerfMs = performance.now();
+    }
     return initial;
   }
 
@@ -639,12 +696,50 @@ async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
 }
 
 /**
- * Retrieves full database snapshot, rehydrating from Supabase or disk as needed.
+ * Retrieves full database snapshot, coalescing concurrent reads and using a
+ * short-lived write-invalidated cache in Postgres mode for read-only requests.
  */
-export async function getDatabase(): Promise<StudySpaceDatabase> {
-  return withMutex(async () => {
-    return loadDatabaseInternal();
+export async function getDatabase(options?: {
+  bypassCache?: boolean;
+}): Promise<StudySpaceDatabase> {
+  if (!shouldUsePostgresStore()) {
+    return withMutex(async () => loadFromDisk());
+  }
+
+  const state = getDbState();
+  const forceFresh = Boolean(options?.bypassCache) || isInsideRouteMutation();
+
+  if (forceFresh || state.activeWriteCount > 0) {
+    return withMutex(async () => {
+      const epoch = state.postgresWriteEpoch;
+      const loaded = await loadDatabaseInternal(epoch);
+      return cloneDatabaseSnapshot(loaded);
+    });
+  }
+
+  const nowPerf = performance.now();
+  if (
+    state.memoryCache &&
+    nowPerf - state.postgresCacheLoadedAtPerfMs < POSTGRES_READ_CACHE_TTL_MS
+  ) {
+    return cloneDatabaseSnapshot(state.memoryCache);
+  }
+
+  if (state.inflightPgRead && state.inflightPgRead.epoch === state.postgresWriteEpoch) {
+    const shared = await state.inflightPgRead.promise;
+    return cloneDatabaseSnapshot(shared);
+  }
+
+  const requestEpoch = state.postgresWriteEpoch;
+  const promise = loadDatabaseInternal(requestEpoch).finally(() => {
+    if (state.inflightPgRead?.promise === promise) {
+      state.inflightPgRead = null;
+    }
   });
+  state.inflightPgRead = { epoch: requestEpoch, promise };
+
+  const loaded = await promise;
+  return cloneDatabaseSnapshot(loaded);
 }
 
 /**
@@ -659,51 +754,60 @@ export async function saveDatabase(
   data: Partial<StudySpaceDatabase> | StudySpaceDatabase
 ): Promise<void> {
   return withMutex(async () => {
-    const hasAllCoreArrays =
-      Array.isArray(data.tenants) &&
-      Array.isArray(data.users) &&
-      Array.isArray(data.branches) &&
-      Array.isArray(data.seats) &&
-      Array.isArray(data.students) &&
-      Array.isArray(data.payments) &&
-      Array.isArray(data.shifts) &&
-      Array.isArray(data.plans) &&
-      Array.isArray(data.dailyClosings) &&
-      Array.isArray(data.expenses) &&
-      Array.isArray(data.auditLogs) &&
-      Array.isArray(data.activeSessions);
+    const state = getDbState();
+    state.activeWriteCount += 1;
+    invalidateDatabaseCache();
+    try {
+      const hasAllCoreArrays =
+        Array.isArray(data.tenants) &&
+        Array.isArray(data.users) &&
+        Array.isArray(data.branches) &&
+        Array.isArray(data.seats) &&
+        Array.isArray(data.students) &&
+        Array.isArray(data.payments) &&
+        Array.isArray(data.shifts) &&
+        Array.isArray(data.plans) &&
+        Array.isArray(data.dailyClosings) &&
+        Array.isArray(data.expenses) &&
+        Array.isArray(data.auditLogs) &&
+        Array.isArray(data.activeSessions);
 
-    const current =
-      shouldUsePostgresStore() && hasPrismaBaseline() && hasAllCoreArrays
-        ? (data as StudySpaceDatabase)
-        : await loadDatabaseInternal();
+      const current =
+        shouldUsePostgresStore() && hasPrismaBaseline() && hasAllCoreArrays
+          ? (data as StudySpaceDatabase)
+          : await loadDatabaseInternal();
 
-    const attendanceRecords =
-      data.attendance || data.attendances || current.attendance || current.attendances;
+      const attendanceRecords =
+        data.attendance || data.attendances || current.attendance || current.attendances;
 
-    const merged: StudySpaceDatabase = {
-      ...current,
-      ...data,
-      attendances: attendanceRecords,
-      attendance: attendanceRecords,
-      lastUpdated: new Date().toISOString(),
-    };
+      const merged: StudySpaceDatabase = {
+        ...current,
+        ...data,
+        attendances: attendanceRecords,
+        attendance: attendanceRecords,
+        lastUpdated: new Date().toISOString(),
+      };
 
-    // If students updated but memberships not explicitly passed, sync memberships
-    if (data.students && !data.memberships) {
-      merged.memberships = data.students
-        .map((s) => s.activeMembership)
-        .filter((m): m is NonNullable<typeof m> => Boolean(m));
+      // If students updated but memberships not explicitly passed, sync memberships
+      if (data.students && !data.memberships) {
+        merged.memberships = data.students
+          .map((s) => s.activeMembership)
+          .filter((m): m is NonNullable<typeof m> => Boolean(m));
+      }
+
+      const normalized = normalizeDatabaseRecord(merged);
+
+      if (shouldUsePostgresStore()) {
+        await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
+        state.postgresWriteEpoch += 1;
+        state.postgresCacheLoadedAtPerfMs = performance.now();
+      } else {
+        await atomicWriteFile(normalized);
+      }
+      state.memoryCache = normalized;
+    } finally {
+      state.activeWriteCount = Math.max(0, state.activeWriteCount - 1);
     }
-
-    const normalized = normalizeDatabaseRecord(merged);
-
-    if (shouldUsePostgresStore()) {
-      await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
-    } else {
-      await atomicWriteFile(normalized);
-    }
-    memoryCache = normalized;
   });
 }
 
@@ -715,14 +819,23 @@ export async function resetDatabase(): Promise<StudySpaceDatabase> {
     throw new Error("resetDatabase is disabled in production.");
   }
   return withMutex(async () => {
-    const pristine = createInitialDatabase();
-    if (shouldUsePostgresStore()) {
-      await saveDatabaseToPrisma(pristine);
-    } else {
-      await atomicWriteFile(pristine);
+    const state = getDbState();
+    state.activeWriteCount += 1;
+    invalidateDatabaseCache();
+    try {
+      const pristine = createInitialDatabase();
+      if (shouldUsePostgresStore()) {
+        await saveDatabaseToPrisma(pristine);
+        state.postgresWriteEpoch += 1;
+        state.postgresCacheLoadedAtPerfMs = performance.now();
+      } else {
+        await atomicWriteFile(pristine);
+      }
+      state.memoryCache = pristine;
+      return cloneDatabaseSnapshot(pristine);
+    } finally {
+      state.activeWriteCount = Math.max(0, state.activeWriteCount - 1);
     }
-    memoryCache = pristine;
-    return pristine;
   });
 }
 
@@ -734,30 +847,39 @@ export async function updateEntity<K extends keyof StudySpaceDatabase>(
   updater: (items: StudySpaceDatabase[K]) => StudySpaceDatabase[K]
 ): Promise<StudySpaceDatabase> {
   return withMutex(async () => {
-    const current = await loadDatabaseInternal();
-    const updatedCollection = updater(current[collection]);
+    const state = getDbState();
+    state.activeWriteCount += 1;
+    invalidateDatabaseCache();
+    try {
+      const current = await loadDatabaseInternal();
+      const updatedCollection = updater(current[collection]);
 
-    const merged: StudySpaceDatabase = {
-      ...current,
-      [collection]: updatedCollection,
-      lastUpdated: new Date().toISOString(),
-    };
+      const merged: StudySpaceDatabase = {
+        ...current,
+        [collection]: updatedCollection,
+        lastUpdated: new Date().toISOString(),
+      };
 
-    if (collection === "attendance") {
-      merged.attendances = updatedCollection as StudySpaceDatabase["attendances"];
-    } else if (collection === "attendances") {
-      merged.attendance = updatedCollection as StudySpaceDatabase["attendance"];
+      if (collection === "attendance") {
+        merged.attendances = updatedCollection as StudySpaceDatabase["attendances"];
+      } else if (collection === "attendances") {
+        merged.attendance = updatedCollection as StudySpaceDatabase["attendance"];
+      }
+
+      const normalized = normalizeDatabaseRecord(merged);
+
+      if (shouldUsePostgresStore()) {
+        await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
+        state.postgresWriteEpoch += 1;
+        state.postgresCacheLoadedAtPerfMs = performance.now();
+      } else {
+        await atomicWriteFile(normalized);
+      }
+      state.memoryCache = normalized;
+      return cloneDatabaseSnapshot(normalized);
+    } finally {
+      state.activeWriteCount = Math.max(0, state.activeWriteCount - 1);
     }
-
-    const normalized = normalizeDatabaseRecord(merged);
-
-    if (shouldUsePostgresStore()) {
-      await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
-    } else {
-      await atomicWriteFile(normalized);
-    }
-    memoryCache = normalized;
-    return normalized;
   });
 }
 
