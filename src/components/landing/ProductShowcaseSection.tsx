@@ -1,228 +1,321 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
-  Grid3X3,
-  UserPlus,
-  CreditCard,
-  CheckSquare,
-  CheckCircle2,
-  ShieldCheck,
-  KeyRound,
-  EyeOff,
-  Database,
+  ArrowRight,
   Building2,
+  CheckCircle2,
+  Database,
+  EyeOff,
+  FileSpreadsheet,
+  Globe,
+  KeyRound,
+  LayoutGrid,
+  QrCode,
+  ReceiptIndianRupee,
+  ShieldCheck,
+  Smartphone,
+  UserCheck,
   Users,
-  Calculator,
 } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 
-type PillarKey = "seats" | "admissions" | "ledger" | "attendance";
-type RoleKey = "owner" | "reception" | "finance";
+type PillarId = "seats" | "admissions" | "finance" | "portals";
+type RoleId = "owner" | "staff" | "accountant" | "students";
 
-const PILLARS: Record<
-  PillarKey,
+interface PillarSpec {
+  id: PillarId;
+  tabLabel: string;
+  eyebrow: string;
+  title: string;
+  summary: string;
+  routeHint: string;
+  highlights: string[];
+  workflowSteps: { step: string; title: string; detail: string }[];
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const PILLARS: PillarSpec[] = [
   {
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    title: string;
-    summary: string;
-    bullets: string[];
-    badge: string;
-    metrics: Array<{ label: string; value: string }>;
-  }
-> = {
-  seats: {
-    label: "Seat Map & Lockers",
-    icon: Grid3X3,
-    title: "Visual floor designer with multi-shift collision locks",
+    id: "seats",
+    tabLabel: "Seat Matrix & Waitlist",
+    eyebrow: "Spatial Capacity Engine",
+    title: "Visual rooms, shift-collision protection, and priority waitlist offers",
     summary:
-      "Design your exact reading hall floors, assign Dedicated or Flexible shift-shared desks, manage physical lockers with key deposits, and run prioritized waitlists.",
-    bullets: [
-      "Morning, Afternoon, Evening, and Full-Day slot views on one canvas",
-      "Instant Find Vacant finder & one-click seat reassignment",
-      "Maintenance blocking without disturbing active floor layouts",
+      "Start with zero assumptions: configure floors, aisles, AC vs Silent Cabin zones, locker add-ons, and branch shift overlaps in minutes.",
+    routeHint: "Console: Seat Matrix & Waitlist",
+    icon: LayoutGrid,
+    highlights: [
+      "Floor-and-room layout generator builds aisles or custom seat rows cleanly",
+      "Enforces Morning, Afternoon, Night, and Full-Day slot overlap rules per seat",
+      "Tracks book lockers with deposits separately from desk assignments",
+      "Matches freed seats automatically to waiting students by preferred shift and zone",
     ],
-    badge: "PostgreSQL Shift Guard",
-    metrics: [
-      { label: "Active Desks", value: "80 Seats" },
-      { label: "Locker Rent", value: "₹150 / mo" },
-      { label: "Collision Risk", value: "0%" },
+    workflowSteps: [
+      {
+        step: "01",
+        title: "Zone & Floor Builder",
+        detail: "Silent Cabin, Open Hall, and Women-Only zones mapped visually",
+      },
+      {
+        step: "02",
+        title: "Overlap Lock Guarantee",
+        detail: "Database rejects conflicting shift assignments under peak rush",
+      },
+      {
+        step: "03",
+        title: "Automated Waitlist Fill",
+        detail: "Offer freed seats to queued applicants before desks sit empty",
+      },
     ],
   },
-  admissions: {
-    label: "Admissions & Dues",
-    icon: UserPlus,
-    title: "Guided 4-step admission with CSV import & renewals",
+  {
+    id: "admissions",
+    tabLabel: "Admissions & Dues",
+    eyebrow: "Member Lifecycle",
+    title: "2-tap desk admissions, pro-rata shift changes, and pause freeze control",
     summary:
-      "Onboard walk-in aspirants in under 30 seconds, track partial down-payments accurately, pause/resume memberships cleanly, and import existing Excel registers.",
-    bullets: [
-      "PII-masked student registry with explicit owner unmask auditing",
-      "Automated Expiring and Overdue queues with WhatsApp reminder links",
-      "Single CSV action icon for bulk student onboarding and exports",
+      "Admit walk-ins with instant plan pricing, record split registration and refundable deposits, handle temporary exam breaks, and close dues before leakage starts.",
+    routeHint: "Console: Admissions & Dues",
+    icon: Users,
+    highlights: [
+      "Collect admission fee, security deposit, and GST splits in one atomic transaction",
+      "Pause / Freeze passes temporarily for college exams and recalculate expiry fairly",
+      "Approve self-registration requests and UPI payment proofs from one frontdesk queue",
+      "One-click WhatsApp renewal reminders for Upcoming, Today, and Overdue passes",
     ],
-    badge: "30s Counter Onboarding",
-    metrics: [
-      { label: "Renewal Alert", value: "7-3-1 Days" },
-      { label: "Pause Support", value: "Pro-rata" },
-      { label: "Bulk Migration", value: "CSV Ready" },
+    workflowSteps: [
+      {
+        step: "01",
+        title: "Walk-In or Self-Join",
+        detail: "Staff admits at desk or student reserves a 10-minute hold online",
+      },
+      {
+        step: "02",
+        title: "Pro-Rata Shift Upgrades",
+        detail: "Upgrade Half-Day to Full-Day mid-cycle with exact credit balance",
+      },
+      {
+        step: "03",
+        title: "Renewal Recovery List",
+        detail: "Actionable morning follow-ups sorted by expiry urgency",
+      },
     ],
   },
-  ledger: {
-    label: "Ledger & Cash Closing",
-    icon: CreditCard,
-    title: "Stripe-grade paise ledger & blind drawer closing",
+  {
+    id: "finance",
+    tabLabel: "Ledger & Cash Closing",
+    eyebrow: "Financial Control",
+    title: "Integer-paise ledgers, utility expenses, and blind shift reconciliation",
     summary:
-      "Separate physical Cash from UPI, Card, and Bank Transfers automatically. Lock end-of-day drawer counts with variance tracking and printable receipts.",
-    bullets: [
-      "Integer-paise calculations eliminate rounding discrepancies",
-      "Owner PIN required for partial refunds and drawer variance overrides",
-      "Operating expenses ledger tracked cleanly by category and bill reference",
+      "Eliminate rounding bugs and handover confusion. Receptionists count physical cash blind before comparing against expected system drawers.",
+    routeHint: "Console: Payments & Closings",
+    icon: ReceiptIndianRupee,
+    highlights: [
+      "All receipts, refunds, deposits, and dues stored in exact integer paise",
+      "Physical Cash drawer separated strictly from UPI, Card, and Bank Transfers",
+      "Daily expense logging for electricity, dual-ISP Wi-Fi, water, and housekeeping",
+      "Owner PIN required for variance overrides, unlinked refunds, or voids",
     ],
-    badge: "Blind Reconciliation",
-    metrics: [
-      { label: "UPI Commission", value: "0%" },
-      { label: "Receipt Sequence", value: "Auto-numbered" },
-      { label: "Closing State", value: "Immutable" },
+    workflowSteps: [
+      {
+        step: "01",
+        title: "Split Mode Receipting",
+        detail: "Part-cash and part-UPI fees issued on numbered receipts",
+      },
+      {
+        step: "02",
+        title: "Blind Shift Handover",
+        detail: "Cashier declares drawer denominations before seeing ledger totals",
+      },
+      {
+        step: "03",
+        title: "CA-Ready Exports",
+        detail: "Monthly fee register, tax summary, and refundable deposit liability",
+      },
     ],
   },
-  attendance: {
-    label: "Attendance Terminal",
-    icon: CheckSquare,
-    title: "90-second dynamic QR kiosk & overstay radar",
+  {
+    id: "portals",
+    tabLabel: "Public Showcase & Student App",
+    eyebrow: "Growth & Student Self-Service",
+    title: "Convert Google Maps traffic, enforce 90s QR gate scans, and serve students online",
     summary:
-      "Verify check-ins with HMAC-signed rotating QR tokens or quick reception search, and spot students passing shift grace windows without harsh workflows.",
-    bullets: [
-      "Anti-replay QR tokens prevent shared screenshots from working",
-      "Live Currently Inside roster filterable by floor and overstay status",
-      "Calm Grace Window indicators help reception manage shift transitions",
+      "Every branch gets a mobile-first public storefront (/b/[slug]), a dynamic attendance gate kiosk, and a multi-language Student PWA.",
+    routeHint: "Public /b/[slug] + Student /student",
+    icon: QrCode,
+    highlights: [
+      "Live shift-by-shift vacancy counts, amenities, and safety badges on /b/[slug]",
+      "90-second HMAC rotating QR kiosk prevents forwarded screenshot proxy scans",
+      "Student PWA (/student) in English, Hindi, and Marathi for passes and receipts",
+      "Invite-link password onboarding with operator-controlled device cap enforcement",
     ],
-    badge: "Anti-Proxy QR",
-    metrics: [
-      { label: "QR Rotation", value: "90 sec" },
-      { label: "Grace Tracking", value: "Automatic" },
-      { label: "Check-in Speed", value: "< 2 sec" },
+    workflowSteps: [
+      {
+        step: "01",
+        title: "Gate QR to /b/[slug]",
+        detail: "Visitors scan banner to see open shift seats and submit enquiry",
+      },
+      {
+        step: "02",
+        title: "Daily 90s QR Check-In",
+        detail: "Instant check-in/out logs attendance without hardware lock-in",
+      },
+      {
+        step: "03",
+        title: "Student App Requests",
+        detail: "Students view receipts or request seat transfers without desk queues",
+      },
     ],
   },
-};
+];
 
 const ROLES: Record<
-  RoleKey,
+  RoleId,
   {
     title: string;
     icon: React.ComponentType<{ className?: string }>;
     headline: string;
+    badge: string;
     points: string[];
   }
 > = {
   owner: {
     title: "Library Owner",
     icon: Building2,
-    headline: "Full visibility across branches, occupancy, and cash drawers",
+    headline: "Multi-branch occupancy, cash oversight, and zero blind spots from your phone",
+    badge: "Executive Visibility",
     points: [
-      "Monitor live shift occupancy and net cash flow from anywhere",
-      "Protect sensitive refunds and overrides behind your 4-digit Owner PIN",
-      "Switch seamlessly between multiple reading room branches in one click",
+      "Track real-time shift utilization across Morning, Afternoon, and Night halls",
+      "Approve cash drawer variances or partial refunds via secure Owner PIN checks",
+      "Switch branches in one tap to compare collections, dues, and net cashflow",
     ],
   },
-  reception: {
+  staff: {
     title: "Reception & Shift Staff",
-    icon: Users,
-    headline: "Fast, calm counter workflows built for tablets and desktops",
+    icon: UserCheck,
+    headline: "Fast walk-in admissions and calm shift handovers under peak rush",
+    badge: "Zero Guesswork Desk",
     points: [
-      "Admit students, assign seats, and print receipts from one guided flow",
-      "Verify QR scans and resolve overstays without hunting through registers",
-      "Close daily cash drawers cleanly before handing over the desk",
+      "Assign desks, lockers, and split cash/UPI fees without mental arithmetic",
+      "Verify online self-admission requests and uploaded UPI screenshots cleanly",
+      "Close shifts via blind cash count without accessing sensitive owner reports",
     ],
   },
-  finance: {
+  accountant: {
     title: "Accountant & Admin",
-    icon: Calculator,
-    headline: "Audit-ready GST exports, expense logs, and immutable history",
+    icon: FileSpreadsheet,
+    headline: "Audit-ready GST exports, expense logs, and immutable history across every branch",
+    badge: "Stripe-Grade Auditability",
     points: [
-      "Export clean CSVs for payments, attendance, and student registries",
-      "Reconcile physical cash, UPI, bank transfers, and operating expenses",
-      "Inspect tamper-evident HMAC audit logs for compliance reviews",
+      "Export clean monthly fee registers separated by Cash, UPI, Card, and Bank modes",
+      "Track refundable security deposit liabilities independently from earned income",
+      "Inspect unbroken HMAC hash-chained audit logs for every edit, void, or unmask",
+    ],
+  },
+  students: {
+    title: "Students & Parents",
+    icon: Smartphone,
+    headline: "Transparent vacancy checks, verified receipts, and safety clarity before joining",
+    badge: "Trust & Clarity",
+    points: [
+      "Verify Women-Only zones, lighting, CCTV, and shift pricing live before visiting",
+      "Scan dynamic gate QR in 2 seconds and access digital fee receipts in EN, HI, or MR",
+      "Protected under-18 admissions with mandatory guardian contact and DPDP consent",
     ],
   },
 };
 
 export function ProductShowcaseSection() {
-  const [activePillar, setActivePillar] = useState<PillarKey>("seats");
-  const [activeRole, setActiveRole] = useState<RoleKey>("owner");
+  const [activePillarId, setActivePillarId] = useState<PillarId>("seats");
+  const [activeRole, setActiveRole] = useState<RoleId>("owner");
 
-  const pillar = PILLARS[activePillar];
-  const PillarIcon = pillar.icon;
+  const activePillar =
+    PILLARS.find((pillar) => pillar.id === activePillarId) ?? PILLARS[0];
+  const PillarIcon = activePillar.icon;
 
   return (
     <>
-      {/* Section 1: 4-Pillar Platform Showcase */}
-      <section
-        id="platform"
-        className="py-14 sm:py-20 bg-page border-b border-line"
-      >
+      {/* Band 1: Connected 4-Surface Platform Architecture */}
+      <section id="platform" className="py-14 sm:py-18 bg-page border-b border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="max-w-2xl space-y-2">
-            <span className="text-overline font-semibold uppercase tracking-wider text-accent">
-              Unified Platform
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
-              Four tightly integrated modules. Zero stitched-together spreadsheets.
-            </h2>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-overline font-semibold uppercase tracking-wider text-accent">
+                Unified Platform Suite
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-fg">
+                Four connected surfaces. Every operation synchronized.
+              </h2>
+              <p className="text-sm sm:text-base text-fg-2 leading-relaxed">
+                Explore how StudySpace OS ties reception workflow, accounting integrity,
+                your branch public webpage, and the student companion app into one system.
+              </p>
+            </div>
+
+            <Link
+              href="/start-trial?plan=DEMO&mode=trial"
+              className="text-secondary font-semibold text-accent hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              <span>Launch Sample Workspace</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          {/* Pillar Selector Tabs */}
+          {/* Horizontal Pillar Tabs */}
           <div
             role="tablist"
             aria-label="Platform capabilities"
-            className="grid grid-cols-2 lg:grid-cols-4 gap-2.5"
+            className="flex flex-wrap gap-2"
           >
-            {(Object.keys(PILLARS) as PillarKey[]).map((key) => {
-              const item = PILLARS[key];
-              const Icon = item.icon;
-              const selected = activePillar === key;
+            {PILLARS.map((pillar) => {
+              const Icon = pillar.icon;
+              const selected = pillar.id === activePillar.id;
               return (
                 <button
-                  key={key}
+                  key={pillar.id}
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  onClick={() => setActivePillar(key)}
-                  className={`min-h-12 px-4 py-3 rounded-control border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                  onClick={() => setActivePillarId(pillar.id)}
+                  className={`min-h-11 px-4 py-2 rounded-control border text-secondary font-semibold inline-flex items-center gap-2 transition-all cursor-pointer ${
                     selected
                       ? "bg-accent text-on-accent border-accent elevation-1"
-                      : "bg-surface text-fg border-line hover:border-accent"
+                      : "bg-surface text-fg-2 border-line hover:text-fg hover:border-line-strong"
                   }`}
                 >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      selected ? "text-on-accent" : "text-fg-2"
-                    }`}
-                  />
-                  <span className="text-secondary sm:text-sm font-semibold truncate">{item.label}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{pillar.tabLabel}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Active Pillar Content */}
-          <div className="bg-surface rounded-container border border-line p-6 sm:p-8 elevation-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-accent-soft text-accent text-overline font-semibold">
-                <PillarIcon className="w-3.5 h-3.5 text-brand" />
-                <span>{pillar.badge}</span>
+          {/* Active Pillar Architectural Panel */}
+          <div className="rounded-container bg-surface border border-line overflow-hidden elevation-1 grid grid-cols-1 lg:grid-cols-12">
+            {/* Left Capabilities Detail */}
+            <div className="lg:col-span-7 p-6 sm:p-8 space-y-6">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-overline font-semibold uppercase tracking-wider text-accent">
+                    <PillarIcon className="w-3.5 h-3.5" />
+                    {activePillar.eyebrow}
+                  </span>
+                  <Badge variant="neutral">{activePillar.routeHint}</Badge>
+                </div>
+
+                <h3 className="text-xl sm:text-2xl font-semibold text-fg leading-snug">
+                  {activePillar.title}
+                </h3>
+                <p className="text-sm sm:text-base text-fg-2 leading-relaxed">
+                  {activePillar.summary}
+                </p>
               </div>
-              <h3 className="text-xl sm:text-2xl font-semibold text-fg">
-                {pillar.title}
-              </h3>
-              <p className="text-sm sm:text-base text-fg-2 leading-relaxed">
-                {pillar.summary}
-              </p>
-              <ul className="space-y-2.5 pt-1">
-                {pillar.bullets.map((bullet) => (
-                  <li
-                    key={bullet}
-                    className="flex items-start gap-2.5 text-sm text-fg"
-                  >
+
+              <ul className="space-y-3 pt-1">
+                {activePillar.highlights.map((bullet) => (
+                  <li key={bullet} className="flex items-start gap-2.5 text-sm text-fg">
                     <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                     <span>{bullet}</span>
                   </li>
@@ -230,47 +323,68 @@ export function ProductShowcaseSection() {
               </ul>
             </div>
 
-            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
-              {pillar.metrics.map((m) => (
-                <div
-                  key={m.label}
-                  className="p-4 rounded-control bg-page border border-line flex items-center justify-between gap-3"
-                >
-                  <span className="text-secondary font-medium text-fg-2">
-                    {m.label}
-                  </span>
-                  <span className="tabular-nums text-sm font-semibold text-fg">
-                    {m.value}
-                  </span>
+            {/* Right Clean Workflow Timeline */}
+            <div className="lg:col-span-5 bg-sunken/70 border-t lg:border-t-0 lg:border-l border-line p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="space-y-4">
+                <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                  Operational Flow
+                </p>
+
+                <div className="space-y-4">
+                  {activePillar.workflowSteps.map((wf) => (
+                    <div
+                      key={wf.step}
+                      className="p-4 rounded-control bg-surface border border-line space-y-1"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="num-tabular text-caption font-semibold text-accent">
+                          {wf.step}
+                        </span>
+                        <h4 className="text-row font-semibold text-fg">{wf.title}</h4>
+                      </div>
+                      <p className="text-caption text-fg-2 leading-relaxed">
+                        {wf.detail}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              <div className="pt-3 border-t border-line flex items-center justify-between text-caption">
+                <span className="text-fg-2">Included in Growth and Scale plans</span>
+                <Link
+                  href="/request-demo"
+                  className="font-semibold text-accent hover:underline whitespace-nowrap"
+                >
+                  Schedule Walkthrough
+                </Link>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Section 2: Role-Based Solutions */}
-      <section
-        id="roles"
-        className="py-14 sm:py-18 bg-surface border-b border-line"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2 max-w-xl">
-              <span className="text-overline font-semibold uppercase tracking-wider text-accent">
-                Built For Every Role
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-fg">
-                Empower your front desk while protecting owner oversight
+      {/* Band 2: Role-Based Workflows */}
+      <section id="roles" className="py-14 sm:py-18 bg-surface border-b border-line">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="space-y-4">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-overline font-semibold uppercase tracking-wider text-accent">
+                Designed Around Real Staff and Students
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-fg">
+                Focused views for every role in your building
               </h2>
             </div>
 
             <div
               role="tablist"
-              aria-label="Team roles"
-              className="inline-flex flex-wrap gap-2 bg-sunken p-1.5 rounded-control border border-line"
+              aria-label="Library team and user roles"
+              className="inline-flex flex-wrap gap-1.5 p-1 rounded-control bg-page border border-line"
             >
-              {(Object.keys(ROLES) as RoleKey[]).map((key) => {
+              {(Object.keys(ROLES) as RoleId[]).map((key) => {
+                const role = ROLES[key];
+                const Icon = role.icon;
                 const selected = activeRole === key;
                 return (
                   <button
@@ -279,28 +393,33 @@ export function ProductShowcaseSection() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveRole(key)}
-                    className={`min-h-10 px-3.5 py-1.5 rounded-tag text-secondary font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-10 px-3.5 py-1.5 rounded-tag text-secondary font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                       selected
                         ? "bg-accent text-on-accent"
                         : "text-fg-2 hover:text-fg"
                     }`}
                   >
-                    {ROLES[key].title}
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{role.title}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="p-6 sm:p-8 rounded-container bg-page border border-line space-y-4">
-            <h3 className="text-lg sm:text-xl font-semibold text-fg">
-              {ROLES[activeRole].headline}
-            </h3>
+          <div className="p-6 sm:p-8 rounded-container bg-page border border-line space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg sm:text-xl font-semibold text-fg">
+                {ROLES[activeRole].headline}
+              </h3>
+              <Badge variant="active">{ROLES[activeRole].badge}</Badge>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {ROLES[activeRole].points.map((point) => (
                 <div
                   key={point}
-                  className="p-4 rounded-control bg-surface border border-line flex items-start gap-2.5 text-sm text-fg"
+                  className="p-4 rounded-control bg-surface border border-line flex items-start gap-2.5 text-sm text-fg leading-relaxed"
                 >
                   <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                   <span>{point}</span>
@@ -311,33 +430,43 @@ export function ProductShowcaseSection() {
         </div>
       </section>
 
-      {/* Section 3: Commercial Trust & Security Band */}
+      {/* Band 3: Dark Navy Governance & Indian Compliance Band */}
       <section
         id="security"
         className="py-14 sm:py-18 bg-navy text-white border-b border-line"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="max-w-2xl space-y-2">
-            <span className="inline-flex items-center gap-1.5 text-overline font-semibold uppercase tracking-wider text-brand">
-              <ShieldCheck className="w-4 h-4" />
-              Trust &amp; Governance
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-semibold">
-              Enterprise security controls built for growing study halls
-            </h2>
-            <p className="text-sm sm:text-base text-white/75">
-              Modeled on B2B financial SaaS standards so your student records and
-              cash tallies never leak or silently drift.
-            </p>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <span className="inline-flex items-center gap-1.5 text-overline font-semibold uppercase tracking-wider text-brand">
+                <ShieldCheck className="w-4 h-4" />
+                Trust, Security and Governance
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-semibold">
+                Enterprise financial and privacy controls built for reading rooms
+              </h2>
+              <p className="text-sm sm:text-base text-white/75 leading-relaxed">
+                Modeled on commercial B2B standards so student contact numbers, cash
+                drawers, and multi-branch records stay isolated and tamper-evident.
+              </p>
+            </div>
+
+            <Link
+              href="/privacy"
+              className="text-secondary font-semibold text-brand hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              <span>Read Privacy Notice</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2">
               <EyeOff className="w-5 h-5 text-brand" />
               <h3 className="text-section font-semibold">Default PII Masking</h3>
               <p className="text-secondary text-white/75 leading-relaxed">
-                Phone numbers stay masked on shared reception desks; explicit unmask
-                actions write an immutable PII audit entry.
+                Phone numbers and ID references stay masked on shared front desks;
+                explicit unmasking writes an immutable audit log entry.
               </p>
             </div>
 
@@ -350,12 +479,21 @@ export function ProductShowcaseSection() {
               </p>
             </div>
 
-            <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2 sm:col-span-2 lg:col-span-1">
+            <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2">
               <Database className="w-5 h-5 text-brand" />
-              <h3 className="text-section font-semibold">Tenant-Isolated PostgreSQL</h3>
+              <h3 className="text-section font-semibold">Tenant-Isolated SQL</h3>
               <p className="text-secondary text-white/75 leading-relaxed">
-                Signed session scope guarantees strict tenant and branch isolation across
-                every query and financial mutation.
+                Server-derived session scope enforces strict tenant and branch
+                isolation across every query, receipt, and ledger write.
+              </p>
+            </div>
+
+            <div className="p-5 rounded-container bg-white/5 border border-white/10 space-y-2">
+              <Globe className="w-5 h-5 text-brand" />
+              <h3 className="text-section font-semibold">DPDP Minor Safeguards</h3>
+              <p className="text-secondary text-white/75 leading-relaxed">
+                Self-registration automatically detects under-18 students, requires
+                guardian details, and stores versioned consent records.
               </p>
             </div>
           </div>

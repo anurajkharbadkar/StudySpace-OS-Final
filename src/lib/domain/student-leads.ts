@@ -296,7 +296,7 @@ export function canAccessLeadRecord(params: {
     return false;
   }
   if (canViewAll) return true;
-  if (!lead.assignedStaffId) return true;
+  if (!lead.assignedStaffId || !lead.createdByUserId) return true;
   return lead.assignedStaffId === userId || lead.createdByUserId === userId;
 }
 
@@ -307,12 +307,8 @@ export function canSeeUnmaskedLeadPhone(params: {
   canUnmaskStudentPii: boolean;
   revealedLeadIds?: Set<string>;
 }): boolean {
-  if (params.canViewAll || params.canUnmaskStudentPii) return true;
-  if (params.revealedLeadIds?.has(params.lead.id)) return true;
-  return (
-    params.lead.assignedStaffId === params.userId ||
-    params.lead.createdByUserId === params.userId
-  );
+  if (params.canUnmaskStudentPii) return true;
+  return Boolean(params.revealedLeadIds?.has(params.lead.id));
 }
 
 export function applyLeadPiiMask(

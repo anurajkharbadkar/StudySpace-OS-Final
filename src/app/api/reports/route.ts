@@ -4,6 +4,7 @@ import { authorizeRequest } from "@/lib/auth";
 import { paiseToRupees } from "@/lib/money";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { computeDuesAgeing } from "@/lib/domain/dues-ageing";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 
 export async function GET(request: Request) {
   try {
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
     const effectiveTo = toParam || (monthParam ? `${monthParam}-31` : "");
 
     const filteredStudents = db.students.filter((s) => {
+      if (isSampleRecord(s)) return false;
       if (branchIdParam && s.branchId !== branchIdParam) return false;
       if (planIdParam && s.activeMembership?.planId !== planIdParam) return false;
       return true;
@@ -40,6 +42,7 @@ export async function GET(request: Request) {
       branchIdParam || planIdParam ? new Set(filteredStudents.map((s) => s.id)) : null;
 
     const filteredPayments = db.payments.filter((p) => {
+      if (isSampleRecord(p) || isSampleRecord(p.studentId)) return false;
       if (allowedStudentIds && !allowedStudentIds.has(p.studentId)) return false;
       const pDate = (p.date || "").slice(0, 10);
       if (effectiveFrom && pDate < effectiveFrom) return false;
@@ -62,6 +65,7 @@ export async function GET(request: Request) {
       : db.seats;
 
     const filteredAttendance = (db.attendance || []).filter((a) => {
+      if (isSampleRecord(a) || isSampleRecord(a.studentId)) return false;
       if (allowedStudentIds && !allowedStudentIds.has(a.studentId)) return false;
       if (effectiveFrom && a.date < effectiveFrom) return false;
       if (effectiveTo && a.date > effectiveTo) return false;

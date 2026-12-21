@@ -201,13 +201,20 @@ function toDateOrNow(value?: string | Date | null): Date {
     return Number.isNaN(value.getTime()) ? new Date() : value;
   }
   if (typeof value === "string" && value.trim()) {
-    const parsed = new Date(value);
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const iso = new Date(`${trimmed}T00:00:00.000Z`);
+      if (!Number.isNaN(iso.getTime())) return iso;
+    }
+    // PostgreSQL json_agg serializes TIMESTAMP(3) without timezone suffix ('2026-12-20T20:10:10.800').
+    // Prisma writes all DateTime values as UTC, so interpret naive ISO/SQL timestamps as UTC ('Z').
+    const normalized =
+      /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(trimmed)
+        ? `${trimmed.replace(" ", "T")}Z`
+        : trimmed;
+    const parsed = new Date(normalized);
     if (!Number.isNaN(parsed.getTime())) {
       return parsed;
-    }
-    if (/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
-      const iso = new Date(`${value.trim()}T00:00:00.000Z`);
-      if (!Number.isNaN(iso.getTime())) return iso;
     }
   }
   return new Date();

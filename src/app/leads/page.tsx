@@ -359,20 +359,22 @@ function LeadsContent() {
 
   return (
     <div className="space-y-3 lg:space-y-4">
-      <PageHeader
-        title="Leads"
-        subtitle="Capture walk-ins and online enquiries, track follow-ups, and convert into admissions."
-        hideOnMobile
-        overflowItems={overflowItems}
-        actions={
-          canCreate ? (
-            <Button onClick={() => setQuickAddOpen(true)}>
-              <UserPlus className="w-4 h-4" />
-              <span>Add Lead</span>
-            </Button>
-          ) : null
-        }
-      />
+      <div data-guide="leads-header">
+        <PageHeader
+          title="Leads"
+          subtitle="Capture walk-ins and online enquiries, track follow-ups, and convert into admissions."
+          hideOnMobile
+          overflowItems={overflowItems}
+          actions={
+            canCreate ? (
+              <Button onClick={() => setQuickAddOpen(true)}>
+                <UserPlus className="w-4 h-4" />
+                <span>Add Lead</span>
+              </Button>
+            ) : null
+          }
+        />
+      </div>
 
       <SummaryStrip
         mainLabel="open enquiries"

@@ -166,8 +166,11 @@ describe("Public Branch Showcase UI (/b/[slug])", () => {
       expect(screen.getByText(/शिफ्टनुसार थेट सीट उपलब्धता/)).toBeDefined();
     });
 
-    // Expand rules accordion
-    fireEvent.click(screen.getByRole("button", { name: /नियम व डिपॉझिट परतावा धोरण/ }));
+    // Expand rules accordion (Deposit refund policy in Marathi)
+    expect(screen.getByText(/येथे कसे यावे/)).toBeDefined();
+    expect(screen.getByText(/विद्यार्थी अभिप्राय/)).toBeDefined();
+    expect(screen.getByText(/नेहमीचे प्रश्न/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /डिपॉझिट परतावा धोरण/ }));
     expect(screen.getByText(/100% deposit refund with 7-day notice\./i)).toBeDefined();
 
     expect(container.textContent).not.toMatch(/[·→✓✕]/);

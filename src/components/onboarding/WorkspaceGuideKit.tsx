@@ -1,0 +1,905 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Compass,
+  Database,
+  HelpCircle,
+  ListChecks,
+  PhoneCall,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useStudySpace } from "@/context/StudySpaceContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import { Drawer } from "@/components/ui/Drawer";
+import {
+  canRoleViewGuide,
+  DESK_FIRST_DAY_JOBS,
+  GUIDE_MODULES,
+  pickLocalized,
+  resolveGuideForPathname,
+  type GuideModuleDefinition,
+  type GuideTipItem,
+} from "@/lib/domain/guides";
+import type { GuideProgressRecord, SampleBatchMeta } from "@/lib/domain/tenant-meta";
+import type { SupportedLocale } from "@/lib/i18n/translations";
+
+interface GuideModuleApiEntry extends GuideModuleDefinition {
+  progress: GuideProgressRecord | null;
+  showIntro: boolean;
+  hasNewUpdate: boolean;
+}
+
+interface GuidesApiResponse {
+  success?: boolean;
+  guides?: GuideModuleApiEntry[];
+  sampleBatch?: SampleBatchMeta | null;
+  deskFirstDay?: typeof DESK_FIRST_DAY_JOBS;
+}
+
+const LOCALE_PILLS: Array<{ code: SupportedLocale; label: string }> = [
+  { code: "en", label: "English" },
+  { code: "hi", label: "हिन्दी" },
+  { code: "mr", label: "मराठी" },
+];
+
+const QUICK_HELP_FAQS: Array<{ q: string; a: string }> = [
+  {
+    q: "How do I pause a pass?",
+    a: "Open the student's profile, select Pause Pass, and pick their break dates so validity extends automatically.",
+  },
+  {
+    q: "Where do students pay fees?",
+    a: "Directly to the library UPI ID configured in Getting Paid / Settings, with zero platform commission.",
+  },
+  {
+    q: "Can I import my Excel or register sheet?",
+    a: "Yes. Open Students -> Import CSV to preview column matches and upload members cleanly.",
+  },
+  {
+    q: "How do I remove sample data?",
+    a: "Click Remove sample data in the top amber strip or inside Help -> Explore with sample library.",
+  },
+];
+
+export function WorkspaceGuideKit({
+  helpOpen,
+  onCloseHelp,
+  onOpenHelp,
+}: {
+  helpOpen: boolean;
+  onCloseHelp: () => void;
+  onOpenHelp: () => void;
+}) {
+  const pathname = usePathname();
+  const { locale, setLocale } = useLanguage();
+  const {
+    currentTenantId,
+    currentRole,
+    sessionUser,
+    isAuthReady,
+    retryHydration,
+    showToast,
+  } = useStudySpace();
+
+  const authReady = isAuthReady !== false && Boolean(sessionUser);
+  const isOwnerOrAdmin =
+    sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
+    sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const currentUserKey = `${currentTenantId}:${sessionUser?.id ?? ""}:${currentRole}`;
+
+  const [guides, setGuides] = useState<GuideModuleApiEntry[]>([]);
+  const [loadedScopeKey, setLoadedScopeKey] = useState<string>("");
+  const [sampleBatch, setSampleBatch] = useState<SampleBatchMeta | null>(null);
+  const [deskJobs, setDeskJobs] = useState<typeof DESK_FIRST_DAY_JOBS>([]);
+  const [hiddenIntroIds, setHiddenIntroIds] = useState<Record<string, boolean>>({});
+  const [tourGuide, setTourGuide] = useState<GuideModuleApiEntry | null>(null);
+  const [tourStepIdx, setTourStepIdx] = useState(0);
+  const [activeTips, setActiveTips] = useState<GuideTipItem[]>([]);
+  const [helpQuery, setHelpQuery] = useState("");
+  const [busySample, setBusySample] = useState(false);
+  const [busyResetTours, setBusyResetTours] = useState(false);
+  const [spotRect, setSpotRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const autoTriggeredRef = useRef<Set<string>>(new Set());
+
+  const loadGuides = useCallback(async () => {
+    if (!authReady || !currentTenantId) return;
+    const scopeAtRequest = `${currentTenantId}:${sessionUser?.id ?? ""}:${currentRole}`;
+    try {
+      const res = await fetch("/api/guides", {
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as GuidesApiResponse;
+      if (json.success && Array.isArray(json.guides)) {
+        setGuides(json.guides);
+        setSampleBatch(json.sampleBatch ?? null);
+        setDeskJobs(json.deskFirstDay ?? []);
+        setLoadedScopeKey(scopeAtRequest);
+      }
+    } catch {
+      // Non-blocking guide metadata fetch
+    }
+  }, [authReady, currentTenantId, currentRole, sessionUser?.id]);
+
+  useEffect(() => {
+    void loadGuides();
+  }, [loadGuides]);
+
+  useEffect(() => {
+    if (!helpOpen) {
+      setHelpQuery("");
+    }
+  }, [helpOpen]);
+
+  const resolvedGuides = useMemo<GuideModuleApiEntry[]>(() => {
+    if (guides.length > 0) return guides;
+    const role =
+      sessionUser?.canonicalRole ??
+      (currentRole === "RECEPTIONIST"
+        ? "FRONT_DESK_OPERATOR"
+        : "LIBRARY_OWNER");
+    return GUIDE_MODULES.filter((g) => canRoleViewGuide(role, g.access)).map(
+      (g) => ({
+        ...g,
+        progress: null,
+        showIntro: false,
+        hasNewUpdate: false,
+      })
+    );
+  }, [guides, sessionUser?.canonicalRole, currentRole]);
+
+  const resolvedDeskJobs = useMemo(() => {
+    if (deskJobs.length > 0) return deskJobs;
+    return sessionUser?.canonicalRole === "FRONT_DESK_OPERATOR"
+      ? DESK_FIRST_DAY_JOBS
+      : [];
+  }, [deskJobs, sessionUser?.canonicalRole]);
+
+  const currentGuideMeta = useMemo(
+    () => resolveGuideForPathname(pathname),
+    [pathname]
+  );
+
+  const currentGuide = useMemo(
+    () =>
+      currentGuideMeta
+        ? resolvedGuides.find((g) => g.id === currentGuideMeta.id) ?? null
+        : null,
+    [resolvedGuides, currentGuideMeta]
+  );
+
+  const recordGuideStatus = useCallback(
+    async (
+      guide: GuideModuleApiEntry,
+      status: "seen" | "completed" | "skipped"
+    ) => {
+      setHiddenIntroIds((prev) => ({ ...prev, [guide.id]: true }));
+      setGuides((prev) =>
+        prev.map((item) =>
+          item.id === guide.id
+            ? {
+                ...item,
+                showIntro: false,
+                hasNewUpdate: false,
+                progress: {
+                  guideId: guide.id,
+                  version: guide.version,
+                  status,
+                  updatedAt: new Date().toISOString(),
+                },
+              }
+            : item
+        )
+      );
+      try {
+        await fetch(`/api/guides/${encodeURIComponent(guide.id)}/progress`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-tenant-id": currentTenantId,
+            "x-user-role": currentRole,
+          },
+          body: JSON.stringify({ status, version: guide.version }),
+        });
+      } catch {
+        // Best-effort persistence
+      }
+    },
+    [currentTenantId, currentRole]
+  );
+
+  const startTourForGuide = useCallback(
+    (guide: GuideModuleApiEntry, opts?: { fromHelpDrawer?: boolean }) => {
+      if (opts?.fromHelpDrawer || helpOpen) {
+        onCloseHelp();
+      }
+      // ON-G11: Drop tips cleanly if their target selector isn't rendered on screen
+      const visibleTips = guide.tips.filter((tip) => {
+        if (typeof document === "undefined") return true;
+        const hasDomTargets = document.querySelectorAll("[data-guide]").length > 0;
+        if (!hasDomTargets) return true;
+        return Boolean(document.querySelector(`[data-guide="${tip.targetKey}"]`));
+      });
+      const finalTips = (visibleTips.length > 0 ? visibleTips : guide.tips).slice(0, 4);
+      if (finalTips.length === 0) return false;
+
+      setActiveTips(finalTips);
+      setTourGuide(guide);
+      setTourStepIdx(0);
+      return true;
+    },
+    [helpOpen, onCloseHelp]
+  );
+
+  // Close an open page tour cleanly when navigating to a different module
+  useEffect(() => {
+    if (tourGuide && currentGuideMeta?.id !== tourGuide.id) {
+      setTourGuide(null);
+      setTourStepIdx(0);
+    }
+  }, [currentGuideMeta?.id, tourGuide]);
+
+  // Automatically pop up the non-blocking page tour on a user's first visit to a module
+  useEffect(() => {
+    if (
+      !authReady ||
+      loadedScopeKey !== currentUserKey ||
+      !currentGuide ||
+      !currentGuide.showIntro ||
+      hiddenIntroIds[currentGuide.id] ||
+      currentGuide.tips.length === 0 ||
+      tourGuide ||
+      helpOpen
+    ) {
+      return;
+    }
+
+    const triggerKey = `${currentUserKey}:${currentGuide.id}:${currentGuide.version}`;
+    if (autoTriggeredRef.current.has(triggerKey)) return;
+
+    let cancelled = false;
+    let attempts = 0;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const tryAutoLaunch = () => {
+      if (cancelled) return;
+      const skeletonVisible =
+        typeof document !== "undefined" &&
+        Boolean(document.querySelector('[data-testid="loading-skeleton"]'));
+      if (skeletonVisible && attempts < 6) {
+        attempts += 1;
+        timerId = setTimeout(tryAutoLaunch, 300);
+        return;
+      }
+
+      const modalOpen =
+        typeof document !== "undefined" &&
+        Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+      if (modalOpen) return;
+
+      autoTriggeredRef.current.add(triggerKey);
+      const started = startTourForGuide(currentGuide);
+      if (started) {
+        void recordGuideStatus(currentGuide, "seen");
+      }
+    };
+
+    timerId = setTimeout(tryAutoLaunch, 420);
+    return () => {
+      cancelled = true;
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [
+    authReady,
+    loadedScopeKey,
+    currentUserKey,
+    currentGuide,
+    hiddenIntroIds,
+    tourGuide,
+    helpOpen,
+    startTourForGuide,
+    recordGuideStatus,
+  ]);
+
+  // Highlight active [data-guide] element cleanly with positioned non-blocking spotlight
+  useEffect(() => {
+    if (!tourGuide || activeTips.length === 0 || typeof document === "undefined") {
+      setSpotRect(null);
+      return;
+    }
+    const activeTip = activeTips[tourStepIdx];
+    if (!activeTip) {
+      setSpotRect(null);
+      return;
+    }
+    const targetEl = document.querySelector(`[data-guide="${activeTip.targetKey}"]`);
+    if (!(targetEl instanceof HTMLElement)) {
+      setSpotRect(null);
+      return;
+    }
+
+    const syncRect = () => {
+      const r = targetEl.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setSpotRect({
+          top: Math.max(4, r.top - 4),
+          left: Math.max(4, r.left - 4),
+          width: r.width + 8,
+          height: r.height + 8,
+        });
+      }
+    };
+
+    targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    targetEl.classList.add("ring-2", "ring-accent", "ring-offset-2");
+    syncRect();
+    const rafId = window.setTimeout(syncRect, 140);
+    window.addEventListener("resize", syncRect);
+    window.addEventListener("scroll", syncRect, true);
+
+    return () => {
+      window.clearTimeout(rafId);
+      window.removeEventListener("resize", syncRect);
+      window.removeEventListener("scroll", syncRect, true);
+      targetEl.classList.remove("ring-2", "ring-accent", "ring-offset-2");
+    };
+  }, [tourGuide, activeTips, tourStepIdx]);
+
+  // ON-G04 + ON-G05: Close tour on Escape or when user starts typing in an input
+  useEffect(() => {
+    if (!tourGuide) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        void recordGuideStatus(tourGuide, "skipped");
+        setTourGuide(null);
+      }
+    };
+    const handleInput = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        void recordGuideStatus(tourGuide, "skipped");
+        setTourGuide(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("input", handleInput, true);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("input", handleInput, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourGuide]);
+
+  const handleLoadSampleData = async () => {
+    setBusySample(true);
+    try {
+      const res = await fetch("/api/onboarding/sample", {
+        method: "POST",
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+      });
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+        sampleBatch?: SampleBatchMeta;
+      } | null;
+      if (!res.ok) {
+        showToast(json?.error || "Could not load sample data.", "error");
+        return;
+      }
+      if (json?.sampleBatch) {
+        setSampleBatch(json.sampleBatch);
+      }
+      onCloseHelp();
+      await retryHydration();
+      showToast("Loaded 12 sample students for safe exploration.", "success");
+    } finally {
+      setBusySample(false);
+    }
+  };
+
+  const handleRemoveSampleData = async () => {
+    setBusySample(true);
+    try {
+      const res = await fetch("/api/onboarding/sample", {
+        method: "DELETE",
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+      });
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+        removed?: { students: number };
+      } | null;
+      if (!res.ok) {
+        showToast(json?.error || "Could not remove sample data.", "error");
+        return;
+      }
+      setSampleBatch(null);
+      await retryHydration();
+      showToast(
+        `Removed ${json?.removed?.students ?? 0} sample students cleanly.`,
+        "success"
+      );
+    } finally {
+      setBusySample(false);
+    }
+  };
+
+  const handleResetAllTours = async () => {
+    setBusyResetTours(true);
+    try {
+      const res = await fetch("/api/guides", {
+        method: "DELETE",
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+      });
+      if (!res.ok) {
+        showToast("Could not reset page tours.", "error");
+        return;
+      }
+      autoTriggeredRef.current.clear();
+      setHiddenIntroIds({});
+      onCloseHelp();
+      await loadGuides();
+      showToast("All page tours will auto-open again on your next visit.", "success");
+    } finally {
+      setBusyResetTours(false);
+    }
+  };
+
+  const filteredHelpGuides = resolvedGuides.filter((g) => {
+    if (!helpQuery.trim()) return true;
+    const q = helpQuery.toLowerCase();
+    return (
+      g.title.en.toLowerCase().includes(q) ||
+      g.intro.en.toLowerCase().includes(q) ||
+      g.title[locale].toLowerCase().includes(q)
+    );
+  });
+
+  const matchingFaqs = helpQuery.trim()
+    ? QUICK_HELP_FAQS.filter(
+        (faq) =>
+          faq.q.toLowerCase().includes(helpQuery.toLowerCase()) ||
+          faq.a.toLowerCase().includes(helpQuery.toLowerCase())
+      )
+    : [];
+
+  const showIntroStrip = Boolean(
+    authReady &&
+      loadedScopeKey === currentUserKey &&
+      currentGuide &&
+      currentGuide.showIntro &&
+      currentGuide.tips.length === 0 &&
+      !hiddenIntroIds[currentGuide.id] &&
+      !tourGuide &&
+      !helpOpen
+  );
+
+  const activeTip = tourGuide ? activeTips[tourStepIdx] : null;
+
+  return (
+    <>
+      {/* Persistent Sample Library Indicator */}
+      {authReady && sampleBatch && (
+        <div
+          role="status"
+          className="bg-warn-tint border-b border-line px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-caption"
+        >
+          <div className="flex items-center gap-2 text-fg">
+            <Database className="w-3.5 h-3.5 text-warn shrink-0" />
+            <span>
+              <strong>Sample library active:</strong> {sampleBatch.recordCounts.students} sample students &amp; {sampleBatch.recordCounts.payments} sample receipts (excluded from real closings, reports &amp; public page).
+            </span>
+          </div>
+          {isOwnerOrAdmin && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busySample}
+              onClick={() => void handleRemoveSampleData()}
+            >
+              <Trash2 className="w-3.5 h-3.5 text-bad" />
+              <span>
+                {busySample
+                  ? "Removing..."
+                  : `Remove sample data (${sampleBatch.recordCounts.students})`}
+              </span>
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Non-blocking 1-line Page Intro Strip */}
+      {showIntroStrip && currentGuide && (
+        <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8 pt-3">
+          <div className="px-3.5 py-2.5 rounded-control bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-caption">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span className="font-semibold text-fg shrink-0">
+                {pickLocalized(currentGuide.title, locale)}:
+              </span>
+              <span className="text-fg-2 truncate sm:whitespace-normal">
+                {pickLocalized(currentGuide.intro, locale)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {currentGuide.tips.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => startTourForGuide(currentGuide)}
+                >
+                  <Compass className="w-3.5 h-3.5 text-accent" />
+                  <span>Show tips</span>
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => void recordGuideStatus(currentGuide, "seen")}
+              >
+                Got it
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Non-blocking Positioned Spotlight Frame */}
+      {tourGuide && activeTip && spotRect && (
+        <div
+          aria-hidden="true"
+          style={{
+            top: `${spotRect.top}px`,
+            left: `${spotRect.left}px`,
+            width: `${spotRect.width}px`,
+            height: `${spotRect.height}px`,
+          }}
+          className="pointer-events-none fixed z-30 rounded-container border-2 border-accent transition-all duration-200 motion-reduce:transition-none"
+        />
+      )}
+
+      {/* Non-blocking Walkthrough Tip (Bottom Sheet on mobile, Corner Card on desktop) */}
+      {tourGuide && activeTip && (
+        <div
+          role="dialog"
+          aria-label={pickLocalized(activeTip.title, locale)}
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 lg:left-auto lg:right-6 lg:w-[360px] z-40 rounded-container bg-surface border border-line-strong elevation-2 p-4 space-y-3"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-overline uppercase tracking-wider font-semibold text-accent tabular-nums">
+                Tip {tourStepIdx + 1} of {activeTips.length}
+              </p>
+              <h3 className="text-sm font-semibold text-fg mt-0.5">
+                {pickLocalized(activeTip.title, locale)}
+              </h3>
+            </div>
+            <button
+              type="button"
+              aria-label="Close guide"
+              onClick={() => {
+                void recordGuideStatus(tourGuide, "skipped");
+                setTourGuide(null);
+              }}
+              className="min-w-9 min-h-9 -mr-1 -mt-1 rounded-control text-fg-3 hover:text-fg hover:bg-sunken inline-flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <p className="text-caption text-fg-2 leading-relaxed">
+            {pickLocalized(activeTip.body, locale)}
+          </p>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-2">
+              {activeTips.length > 1 && (
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {activeTips.map((t, i) => (
+                    <span
+                      key={t.id}
+                      className={`h-1.5 rounded-full transition-all duration-150 ${
+                        i === tourStepIdx ? "w-4 bg-accent" : "w-1.5 bg-line"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  void recordGuideStatus(tourGuide, "skipped");
+                  setTourGuide(null);
+                }}
+                className="text-caption font-medium text-fg-3 hover:text-fg min-h-9 px-1.5 cursor-pointer"
+              >
+                Skip
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {tourStepIdx > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setTourStepIdx((i) => Math.max(0, i - 1))}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back</span>
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  if (tourStepIdx + 1 < activeTips.length) {
+                    setTourStepIdx((i) => i + 1);
+                  } else {
+                    void recordGuideStatus(tourGuide, "completed");
+                    setTourGuide(null);
+                  }
+                }}
+              >
+                <span>{tourStepIdx + 1 < activeTips.length ? "Next" : "Done"}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top-Bar Help & Guides Drawer */}
+      <Drawer
+        isOpen={helpOpen}
+        onClose={onCloseHelp}
+        title="Help & First-Use Guides"
+        subtitle={
+          currentGuide
+            ? pickLocalized(currentGuide.title, locale)
+            : "StudySpace OS Workspace Help"
+        }
+        width="max-w-[460px]"
+      >
+        <div className="space-y-5 text-caption">
+          {/* Language selector for guides & workspace */}
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-control bg-sunken border border-line">
+            <span className="font-semibold text-fg-2">Guide language</span>
+            <div className="inline-flex items-center gap-1">
+              {LOCALE_PILLS.map((opt) => {
+                const active = locale === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => setLocale(opt.code)}
+                    className={`min-h-8 px-2.5 rounded-tag font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? "bg-surface border border-line text-fg"
+                        : "text-fg-3 hover:text-fg"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Replay current page tour */}
+          {currentGuide && (
+            <div className="p-3.5 rounded-container bg-surface border border-line space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-overline uppercase tracking-wider font-semibold text-accent">
+                    This page
+                  </p>
+                  <p className="text-sm font-semibold text-fg mt-0.5">
+                    {pickLocalized(currentGuide.title, locale)}
+                  </p>
+                </div>
+                <HelpCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+              </div>
+              <p className="text-fg-2 leading-relaxed">
+                {pickLocalized(currentGuide.intro, locale)}
+              </p>
+              {currentGuide.tips.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => startTourForGuide(currentGuide, { fromHelpDrawer: true })}
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Replay this page&apos;s tips ({currentGuide.tips.length})</span>
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Front Desk "Your first day at the desk" 5 jobs */}
+          {resolvedDeskJobs.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                Your first day at the desk
+              </p>
+              <div className="divide-y divide-line border border-line rounded-container bg-surface overflow-hidden">
+                {resolvedDeskJobs.map((job) => (
+                  <Link
+                    key={job.id}
+                    href={job.href}
+                    onClick={onCloseHelp}
+                    className="min-h-11 px-3.5 py-2.5 flex items-center justify-between gap-2 text-fg hover:bg-sunken"
+                  >
+                    <span className="font-medium">{pickLocalized(job.label, locale)}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-fg-3" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Explore Safely with Sample Data (Owner Only) */}
+          {isOwnerOrAdmin && (
+            <div className="p-3.5 rounded-container bg-sunken border border-line space-y-2">
+              <p className="text-sm font-semibold text-fg flex items-center gap-1.5">
+                <Database className="w-4 h-4 text-accent" />
+                <span>Explore with sample library</span>
+              </p>
+              <p className="text-fg-3 leading-relaxed">
+                Adds 12 sample students, receipts, and check-ins so you can test workflows safely without affecting real cash closings or reports.
+              </p>
+              {sampleBatch ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={busySample}
+                  onClick={() => void handleRemoveSampleData()}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove sample data ({sampleBatch.recordCounts.students})</span>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busySample}
+                  onClick={() => void handleLoadSampleData()}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-accent" />
+                  <span>{busySample ? "Loading..." : "Load 12 sample students"}</span>
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Search Guides */}
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-fg-3 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={helpQuery}
+                onChange={(e) => setHelpQuery(e.target.value)}
+                placeholder="Search module guides..."
+                className="w-full min-h-10 pl-9 pr-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            {matchingFaqs.length > 0 && (
+              <div className="divide-y divide-line border border-line rounded-container bg-surface overflow-hidden">
+                {matchingFaqs.map((faq) => (
+                  <div key={faq.q} className="p-3 space-y-1">
+                    <p className="font-semibold text-fg">{faq.q}</p>
+                    <p className="text-fg-3">{faq.a}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {filteredHelpGuides.length > 0 ? (
+              <div className="divide-y divide-line border border-line rounded-container bg-surface overflow-hidden sm:max-h-56 sm:overflow-y-auto">
+                {filteredHelpGuides.map((g) => (
+                  <div key={g.id} className="p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-fg">
+                        {pickLocalized(g.title, locale)}
+                      </span>
+                      {g.tips.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => startTourForGuide(g, { fromHelpDrawer: true })}
+                          className="text-accent font-semibold hover:underline cursor-pointer"
+                        >
+                          View tips
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-fg-3">{pickLocalized(g.intro, locale)}</p>
+                  </div>
+                ))}
+              </div>
+            ) : matchingFaqs.length === 0 ? (
+              <p className="text-fg-3 px-1 py-2">
+                No module guides match that search.
+              </p>
+            ) : null}
+          </div>
+
+          {/* Setup Wizard, Replay All Tours & Support CTA */}
+          <div className="pt-3 border-t border-line space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {isOwnerOrAdmin && (
+                <Link
+                  href="/setup"
+                  onClick={onCloseHelp}
+                  className={buttonClasses({ variant: "secondary", size: "sm" })}
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-accent" />
+                  <span>Guided setup wizard</span>
+                </Link>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busyResetTours}
+                onClick={() => void handleResetAllTours()}
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-fg-2" />
+                <span>
+                  {busyResetTours ? "Resetting..." : "Replay all tours"}
+                </span>
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                href="/request-demo"
+                onClick={onCloseHelp}
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
+                <PhoneCall className="w-3.5 h-3.5 text-accent" />
+                <span>Book a 20-min setup call</span>
+              </Link>
+              <button
+                type="button"
+                onClick={onOpenHelp}
+                className="sr-only"
+              >
+                Open help
+              </button>
+            </div>
+          </div>
+        </div>
+      </Drawer>
+    </>
+  );
+}

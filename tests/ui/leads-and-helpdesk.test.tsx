@@ -77,7 +77,7 @@ describe("Leads & Helpdesk Separation + UI Flows", () => {
     );
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith("/api/helpdesk");
+      expect(fetchSpy).toHaveBeenCalledWith("/api/helpdesk", { cache: "no-store" });
     });
 
     const urls = fetchSpy.mock.calls.map((c) => String(c[0]));

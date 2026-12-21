@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { authorizeRequest } from "@/lib/auth";
+import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
+import { maskLeadPhone } from "@/lib/domain/student-leads";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { normalizeIndianPhone } from "@/lib/domain/bulk-import";
 import type { AuditLog, SeatZone, WaitlistEntry, WaitlistStatus } from "@/types";
@@ -33,12 +34,19 @@ export async function GET(request: Request) {
       ? requestedBranchId
       : null;
 
-  const entries = (db.waitlist ?? []).filter((w) => {
+  const canUnmask = contextHasPermission(sec, "STUDENT_PII_UNMASK");
+  const rawEntries = (db.waitlist ?? []).filter((w) => {
     if (w.tenantId !== sec.tenantId) return false;
     if (branchFilter && w.branchId && w.branchId !== branchFilter) return false;
     if (statusFilter && statusFilter !== "ALL" && w.status !== statusFilter) return false;
     return true;
   });
+  const entries = canUnmask
+    ? rawEntries
+    : rawEntries.map((w) => ({
+        ...w,
+        phone: w.phone ? maskLeadPhone(w.phone) : "",
+      }));
 
   return NextResponse.json({ tenantId: sec.tenantId, waitlist: entries });
 }

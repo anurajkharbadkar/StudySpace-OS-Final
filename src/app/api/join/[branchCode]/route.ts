@@ -48,10 +48,10 @@ export async function GET(
     );
   }
 
-  const verified = verifyJoinVerifiedToken(request, branch.code);
+  const verified = verifyJoinVerifiedToken(request, branch.id);
   const showcaseRes = resolvePublicBranchShowcase({
     db,
-    slugOrCode: branch.code,
+    slugOrCode: branch.id,
     holderRef: verified ? `join:${verified.phone}` : undefined,
     includeAvailability: true,
     includeSeatMapForOtp: Boolean(verified),
@@ -187,7 +187,7 @@ export async function POST(
       );
     }
 
-    const verified = verifyJoinVerifiedToken(request, branch.code);
+    const verified = verifyJoinVerifiedToken(request, branch.id);
     const isOtpVerifiedPhone = Boolean(verified && verified.phone === phone);
 
     // PP-J05: Guard against accidental duplicate admission on an already-active phone

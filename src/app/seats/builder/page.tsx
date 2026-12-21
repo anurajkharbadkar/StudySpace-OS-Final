@@ -12,6 +12,7 @@ function SeatBuilderContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const branchParam = searchParams.get("branchId");
+  const fromLaunch = searchParams.get("from") === "launch";
 
   const {
     seats,
@@ -143,7 +144,7 @@ function SeatBuilderContent() {
       existingLayouts={builderBranchLayouts}
       existingSeats={builderBranchSeats}
       occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
-      onCancel={() => router.push("/seats")}
+      onCancel={() => router.push(fromLaunch ? "/dashboard" : "/seats")}
       onSuccess={async (res) => {
         if (res.floors.length > 0) {
           setSelectedFloor(res.floors[0]);
@@ -155,7 +156,7 @@ function SeatBuilderContent() {
           }).`,
           "success"
         );
-        router.push("/seats");
+        router.push(fromLaunch ? "/dashboard" : "/seats");
       }}
     />
   );

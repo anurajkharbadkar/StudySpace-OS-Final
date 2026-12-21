@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { BookOpen, Menu, X, ArrowRight } from "lucide-react";
+import { BookOpen, Menu, X } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/Button";
 
 interface LandingNavbarProps {
@@ -11,114 +11,149 @@ interface LandingNavbarProps {
 
 const NAV_LINKS = [
   { href: "#platform", label: "Platform" },
-  { href: "#roles", label: "For Teams" },
-  { href: "#pricing", label: "Pricing" },
+  { href: "#calculator", label: "ROI Estimator" },
+  { href: "#roles", label: "Roles" },
   { href: "#security", label: "Security" },
+  { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
 ];
 
 export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
   return (
-    <header className="sticky top-0 z-40 bg-surface border-b border-line">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="min-h-11 flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-control bg-brand text-white flex items-center justify-center">
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-base tracking-tight text-fg">
-              StudySpace
-            </span>
-            <span className="text-overline font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent border border-accent/25">
-              OS
-            </span>
-          </div>
+    <header className="sticky top-0 z-40 h-16 bg-surface/95 backdrop-blur-md border-b border-line">
+      <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        {/* Brand Identity */}
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-control"
+        >
+          <span className="w-8 h-8 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
+            <BookOpen className="w-4 h-4" />
+          </span>
+          <span className="text-base font-semibold tracking-tight text-fg whitespace-nowrap">
+            StudySpace <span className="text-accent">OS</span>
+          </span>
+          <span className="hidden xl:inline-flex items-center gap-2 pl-2 border-l border-line text-caption font-medium text-fg-3 whitespace-nowrap">
+            Reading Room Software
+          </span>
         </Link>
 
-        <nav
-          aria-label="Primary sections"
-          className="hidden lg:flex items-center gap-7 text-sm font-medium text-fg-2"
-        >
-          {NAV_LINKS.map((link) => (
+        {/* Desktop Anchor Navigation */}
+        <nav aria-label="Landing Sections" className="hidden lg:flex items-center gap-1">
+          {NAV_LINKS.map((item) => (
             <a
-              key={link.href}
-              href={link.href}
-              className="min-h-11 inline-flex items-center hover:text-fg transition-colors"
+              key={item.href}
+              href={item.href}
+              className="px-3 py-2 rounded-control text-secondary font-medium text-fg-2 hover:text-fg hover:bg-sunken/70 transition-colors whitespace-nowrap"
             >
-              {link.label}
+              {item.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden sm:flex items-center gap-2.5">
+        {/* Desktop Actions */}
+        <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/student/login"
+            className="hidden md:inline-flex items-center px-2.5 py-2 text-secondary font-medium text-fg-2 hover:text-fg transition-colors whitespace-nowrap"
+          >
+            Student App
+          </Link>
           <Link
             href="/login"
-            className={buttonClasses({ variant: "ghost", size: "lg" })}
+            className={buttonClasses({
+              variant: "secondary",
+              size: "md",
+              className: "whitespace-nowrap min-h-10",
+            })}
           >
-            Sign In
+            Operator Sign In
           </Link>
           <Button
             type="button"
             variant="primary"
-            size="lg"
+            size="md"
             onClick={onOpenLeadModal}
+            className="whitespace-nowrap min-h-10"
           >
-            <span>Start Free Trial</span>
-            <ArrowRight className="w-4 h-4" />
+            Start Free Trial
           </Button>
         </div>
 
-        <Button
+        {/* Mobile Hamburger Menu Button */}
+        <button
           type="button"
-          variant="secondary"
-          size="icon"
-          onClick={() => setMobileMenuOpen((prev) => !prev)}
-          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
-          className="sm:hidden"
+          aria-label="Toggle navigation menu"
+          className="sm:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-control border border-line bg-surface text-fg hover:bg-sunken transition-colors cursor-pointer"
         >
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </Button>
+        </button>
       </div>
 
+      {/* Mobile Drawer Sheet */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-line bg-surface px-4 py-4 space-y-2">
-          <div className="grid grid-cols-2 gap-2">
-            {NAV_LINKS.map((link) => (
+        <div className="sm:hidden border-b border-line bg-surface px-4 pb-5 pt-2 space-y-3 elevation-2">
+          <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-1.5">
+            {NAV_LINKS.map((item) => (
               <a
-                key={link.href}
-                href={link.href}
+                key={item.href}
+                href={item.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-11 px-3 rounded-control flex items-center text-sm font-medium text-fg-2 hover:bg-sunken hover:text-fg"
+                className="min-h-11 px-3 rounded-control flex items-center text-sm font-medium text-fg-2 hover:text-fg hover:bg-sunken"
               >
-                {link.label}
+                {item.label}
               </a>
             ))}
-          </div>
-          <div className="pt-2 border-t border-line flex flex-col gap-2">
+          </nav>
+          <div className="pt-2 border-t border-line grid grid-cols-2 gap-2">
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
-              className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full justify-center" })}
+              className={buttonClasses({
+                variant: "secondary",
+                size: "lg",
+                className: "w-full justify-center min-h-11",
+              })}
             >
               Operator Sign In
             </Link>
-            <Button
-              type="button"
-              variant="primary"
-              size="lg"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenLeadModal();
-              }}
-              className="w-full justify-center"
+            <Link
+              href="/student/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className={buttonClasses({
+                variant: "secondary",
+                size: "lg",
+                className: "w-full justify-center min-h-11",
+              })}
             >
-              <span>Start Free Trial</span>
-              <ArrowRight className="w-4 h-4" />
-            </Button>
+              Student App
+            </Link>
           </div>
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenLeadModal();
+            }}
+            className="w-full justify-center min-h-11"
+          >
+            Start 14-Day Free Trial
+          </Button>
         </div>
       )}
     </header>

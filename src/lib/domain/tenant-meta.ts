@@ -7,6 +7,24 @@ export interface HoldAbuseCounter {
   blockedUntil?: string;
 }
 
+export interface GuideProgressRecord {
+  guideId: string;
+  version: number;
+  status: "seen" | "completed" | "skipped";
+  updatedAt: string;
+}
+
+export interface SampleBatchMeta {
+  id: string;
+  createdAt: string;
+  recordCounts: {
+    students: number;
+    payments: number;
+    attendance: number;
+    leads: number;
+  };
+}
+
 export interface TenantExtensionMeta {
   seatHolds?: import("./seat-holds").SeatHoldRecord[];
   holdAbuseCounters?: Record<string, HoldAbuseCounter>;
@@ -49,6 +67,108 @@ export interface TenantExtensionMeta {
   }>;
   creditWalletPaise?: number;
   featureFlags?: Record<string, boolean>;
+  onboardingState?: TenantOnboardingState;
+  guideProgressByUser?: Record<string, Record<string, GuideProgressRecord>>;
+  sampleBatch?: SampleBatchMeta;
+}
+
+export interface TenantOnboardingState {
+  seatCountPreset?: string;
+  shiftPattern?: string;
+  customShiftText?: string;
+  branchCountPreset?: string;
+  currentSystem?: string;
+  launchStepsConfirmed?: {
+    branchDetails?: boolean;
+    shiftsAndFees?: boolean;
+  };
+  checklistDismissedUntil?: string;
+  gateQrOpenedAt?: string;
+  remindersConfiguredAt?: string;
+  launchCompletedAt?: string;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export function getOnboardingState(
+  db: StudySpaceDatabase,
+  tenantId: string
+): TenantOnboardingState | undefined {
+  return getTenantExtensionMeta(db, tenantId).onboardingState;
+}
+
+export function setOnboardingState(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  updater: (prev?: TenantOnboardingState) => TenantOnboardingState
+): TenantOnboardingState {
+  let saved: TenantOnboardingState | undefined;
+  setTenantExtensionMeta(db, tenantId, (meta) => {
+    const next = updater(meta.onboardingState);
+    saved = next;
+    return {
+      ...meta,
+      onboardingState: next,
+    };
+  });
+  return (
+    saved || {
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+  );
+}
+
+export function getUserGuideProgress(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  userId: string
+): Record<string, GuideProgressRecord> {
+  return getTenantExtensionMeta(db, tenantId).guideProgressByUser?.[userId] ?? {};
+}
+
+export function setUserGuideProgress(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  userId: string,
+  record: GuideProgressRecord
+): Record<string, GuideProgressRecord> {
+  let out: Record<string, GuideProgressRecord> = {};
+  setTenantExtensionMeta(db, tenantId, (meta) => {
+    const byUser = { ...(meta.guideProgressByUser ?? {}) };
+    const prevUser = { ...(byUser[userId] ?? {}) };
+    prevUser[record.guideId] = record;
+    byUser[userId] = prevUser;
+    out = prevUser;
+    return {
+      ...meta,
+      guideProgressByUser: byUser,
+    };
+  });
+  return out;
+}
+
+export function getSampleBatchMeta(
+  db: StudySpaceDatabase,
+  tenantId: string
+): SampleBatchMeta | undefined {
+  return getTenantExtensionMeta(db, tenantId).sampleBatch;
+}
+
+export function setSampleBatchMeta(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  batch: SampleBatchMeta | undefined
+): void {
+  setTenantExtensionMeta(db, tenantId, (meta) => {
+    const next = { ...meta };
+    if (batch) {
+      next.sampleBatch = batch;
+    } else {
+      delete next.sampleBatch;
+    }
+    return next;
+  });
 }
 
 export function getTenantExtensionMeta(

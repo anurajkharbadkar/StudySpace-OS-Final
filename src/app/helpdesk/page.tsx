@@ -42,7 +42,7 @@ export default function HelpdeskPage() {
 
   const loadTickets = useCallback(async () => {
     try {
-      const res = await fetch("/api/helpdesk");
+      const res = await fetch("/api/helpdesk", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { tickets?: TicketItem[] };
         setTickets(data.tickets || []);

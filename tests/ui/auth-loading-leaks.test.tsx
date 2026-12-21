@@ -216,8 +216,7 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     expect(screen.queryByText("₹5000")).toBeNull();
   });
 
-  it("renders functional chronological Current Shift switcher and live Occupancy Rate in Sidebar", () => {
-    const setSelectedShiftId = vi.fn();
+  it("renders sectioned navigation groups in Sidebar without the removed Current Shift box", () => {
     mockPathname.mockReturnValue("/dashboard");
     mockUseStudySpace.mockReturnValue({
       ...baseMockContext,
@@ -237,32 +236,15 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
         effectivePermissions: ["TENANT_MANAGE"],
         authenticatedByCookie: true,
       },
-      occupiedSeatsCount: 12,
       totalSeatsCount: 80,
-      selectedShiftId: "shift-afternoon",
-      setSelectedShiftId,
-      shifts: [
-        { id: "shift-evening", name: "Evening Shift", code: "EVE", startTime: "06:00 PM", endTime: "11:00 PM" },
-        { id: "shift-morning", name: "Morning Shift", code: "MORN", startTime: "06:00 AM", endTime: "02:00 PM" },
-        { id: "shift-afternoon", name: "Afternoon Shift", code: "AFT", startTime: "02:00 PM", endTime: "06:00 PM" },
-      ] as never,
     });
 
     render(<Sidebar />);
 
-    expect(screen.getByText("15% (12/80)")).toBeDefined();
-    const trigger = screen.getByRole("button", { name: "Current Shift" });
-    expect(trigger.textContent).toContain("Afternoon Shift (02:00 PM)");
-
-    fireEvent.click(trigger);
-    const items = screen.getAllByRole("menuitemradio");
-    expect(items.map((el) => el.textContent)).toEqual([
-      "Morning Shift (06:00 AM)",
-      "Afternoon Shift (02:00 PM)",
-      "Evening Shift (06:00 PM)",
-    ]);
-
-    fireEvent.click(items[2]);
-    expect(setSelectedShiftId).toHaveBeenCalledWith("shift-evening");
+    expect(screen.getByRole("group", { name: "Daily Operations" })).toBeDefined();
+    expect(screen.getByRole("group", { name: "Finance & Reports" })).toBeDefined();
+    expect(screen.getByRole("group", { name: "Support & Settings" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Current Shift" })).toBeNull();
+    expect(screen.queryByText(/Occupancy Rate/i)).toBeNull();
   });
 });

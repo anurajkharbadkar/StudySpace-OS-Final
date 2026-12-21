@@ -196,7 +196,7 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   const [examGoal, setExamGoal] = useState("");
   const [notes, setNotes] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
-  const [privacyAccepted, setPrivacyAccepted] = useState(true);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<{

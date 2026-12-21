@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDatabase, resetDatabase, saveDatabase } from "@/lib/db";
 import { clearRateLimit } from "@/lib/domain/rate-limit";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { upsertStudentAppSettings } from "@/lib/domain/tenant-meta";
 import { GET as publicBranchGetHandler } from "@/app/api/public/branches/[slug]/route";
 import { GET as publicAvailGetHandler } from "@/app/api/public/branches/[slug]/availability/route";
@@ -550,5 +551,70 @@ describe("Public Library Branch Showcase, Visibility, Waitlist, Seat Hold & Self
     const approveJson = (await approveRes.json()) as { student: { status: string }; receiptNo?: string };
     expect(approveJson.student.status).toBe("ACTIVE");
     expect(approveJson.receiptNo).toBeTruthy();
+  });
+
+  it("normalizes Google Drive photo links, preserves captions & acousticZones, and prevents owners self-minting CHECKED status", async () => {
+    expect(
+      normalizePublicImageUrl("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing")
+    ).toBe("https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr&sz=w1600");
+    expect(
+      normalizePublicImageUrl("https://drive.google.com/open?id=1ZyXwVuTsRqPoNmLkJi")
+    ).toBe("https://drive.google.com/thumbnail?id=1ZyXwVuTsRqPoNmLkJi&sz=w1600");
+    expect(normalizePublicImageUrl("javascript:alert(1)")).toBe("");
+    expect(normalizePublicImageUrl("data:image/png;base64,AAAA")).toBe("");
+
+    const db = await getDatabase();
+    const branch = db.branches!.find((b) => b.tenantId === "tenant-apex")!;
+
+    const patchRes = await branchesPatchHandler(
+      new Request("http://localhost:3000/api/branches", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": branch.tenantId,
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({
+          id: branch.id,
+          photos: [
+            {
+              url: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing",
+              caption: "Silent Cabins",
+            },
+          ],
+          acousticZones: [{ name: "Silent Cabins", mode: "SILENT" }],
+          safetyBadges: ["WOMEN_ZONE", "CCTV"],
+          safetyProofs: {
+            WOMEN_ZONE: {
+              level: "CHECKED",
+              photoUrl: "https://drive.google.com/open?id=1ZyXwVuTsRqPoNmLkJi",
+              note: "Near front desk",
+            },
+            CCTV: {
+              level: "CHECKED",
+            },
+          },
+        }),
+      })
+    );
+    expect(patchRes.status).toBe(200);
+    const patchJson = (await patchRes.json()) as {
+      branch: {
+        photos?: Array<{ url: string; caption?: string }>;
+        acousticZones?: Array<{ name: string; mode: string }>;
+        safetyProofs?: Record<string, { level: string; photoUrl?: string; note?: string }>;
+      };
+    };
+
+    expect(patchJson.branch.photos?.[0]?.url).toBe(
+      "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr&sz=w1600"
+    );
+    expect(patchJson.branch.photos?.[0]?.caption).toBe("Silent Cabins");
+    expect(patchJson.branch.acousticZones?.[0]).toEqual({ name: "Silent Cabins", mode: "SILENT" });
+    expect(patchJson.branch.safetyProofs?.WOMEN_ZONE?.level).toBe("PHOTO_SHOWN");
+    expect(patchJson.branch.safetyProofs?.WOMEN_ZONE?.photoUrl).toBe(
+      "https://drive.google.com/thumbnail?id=1ZyXwVuTsRqPoNmLkJi&sz=w1600"
+    );
+    expect(patchJson.branch.safetyProofs?.CCTV?.level).toBe("OWNER_SAYS");
   });
 });

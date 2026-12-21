@@ -1,0 +1,219 @@
+import { NextResponse } from "next/server";
+import { authorizeRequest, requireRole } from "@/lib/auth";
+import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
+import { withRouteMutex } from "@/lib/domain/route-mutex";
+import {
+  getOnboardingState,
+  getStudentAppSettings,
+  setOnboardingState,
+  upsertStudentAppSettings,
+} from "@/lib/domain/tenant-meta";
+import type { Branch } from "@/types";
+
+export async function GET(request: Request) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const sec = auth.context;
+  const db = await getDatabase();
+  const state = getOnboardingState(db, sec.tenantId) ?? null;
+  const branch =
+    (db.branches ?? []).find((b) => b.tenantId === sec.tenantId && b.isDefault) ||
+    (db.branches ?? []).find((b) => b.tenantId === sec.tenantId);
+  const appSettings = getStudentAppSettings(db, sec.tenantId);
+  const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+  const branchId = branch?.id;
+  const branchShifts = (db.shifts ?? []).filter(
+    (s) => s.tenantId === sec.tenantId && (!branchId || s.branchId === branchId) && s.isActive
+  );
+  const branchPlans = (db.plans ?? []).filter(
+    (p) => p.tenantId === sec.tenantId && (!branchId || p.branchId === branchId) && p.isActive
+  );
+  const seatCount = (db.seats ?? []).filter(
+    (s) => s.tenantId === sec.tenantId && (!branchId || s.branchId === branchId)
+  ).length;
+  const studentsCount = (db.students ?? []).filter(
+    (s) => s.tenantId === sec.tenantId && !s.id.startsWith("smp-")
+  ).length;
+  const teamCount = (db.users ?? []).filter(
+    (u) => u.tenantId === sec.tenantId && u.id !== sec.userId
+  ).length;
+
+  return NextResponse.json({
+    success: true,
+    onboarding: state,
+    tenantName: tenant?.name || "Study Library",
+    branchDefaults: branch
+      ? {
+          id: branch.id,
+          name: branch.name,
+          code: branch.code || "MAIN",
+          publicSlug: branch.slug || (branch.code || "main").toLowerCase(),
+          address: branch.address || "",
+          phone: branch.phone || "",
+          openingHours: branch.openingHours || "06:00 AM - 11:00 PM",
+          publicStatus: branch.publicStatus || "PUBLISHED",
+        }
+      : null,
+    paymentUpiId: appSettings.paymentGateway.upiId || "",
+    summary: {
+      seatCount,
+      studentsCount,
+      teamCount,
+      shifts: branchShifts.map((s) => ({
+        id: s.id,
+        name: s.name,
+        startTime: s.startTime,
+        endTime: s.endTime,
+      })),
+      plans: branchPlans.map((p) => ({
+        id: p.id,
+        name: p.name,
+        shiftId: p.shiftId,
+        durationDays: p.durationDays,
+        price: p.basePrice,
+      })),
+      reminders: {
+        quietHoursEnabled: true,
+      },
+    },
+  });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await authorizeRequest(request, "SETTINGS_MODIFY");
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const sec = auth.context;
+  const roleCheck = requireRole(sec, ["LIBRARY_OWNER", "PLATFORM_ADMIN"]);
+  if (!roleCheck.authorized) {
+    return NextResponse.json(
+      { error: roleCheck.error ?? "Only library owners can update setup state." },
+      { status: roleCheck.status }
+    );
+  }
+
+  return withRouteMutex(async () => {
+    const body = (await request.json().catch(() => null)) as {
+      confirmBranchDetails?: boolean;
+      branchDetails?: {
+        address?: string;
+        phone?: string;
+        openingHours?: string;
+      };
+      confirmShiftsAndFees?: boolean;
+      upiId?: string;
+      dismissChecklistDays?: number;
+      reopenChecklist?: boolean;
+      markGateQrOpened?: boolean;
+      markRemindersConfigured?: boolean;
+      publicStatus?: "PUBLISHED" | "DRAFT";
+    } | null;
+
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+
+    const db = await getDatabase();
+    const nowIso = new Date().toISOString();
+
+    // Update branch details or public visibility if supplied
+    if (body.branchDetails || body.publicStatus) {
+      const branches = db.branches ?? [];
+      let bIdx = branches.findIndex((b) => b.tenantId === sec.tenantId && b.isDefault);
+      if (bIdx === -1) bIdx = branches.findIndex((b) => b.tenantId === sec.tenantId);
+      if (bIdx !== -1) {
+        const before: Branch = branches[bIdx];
+        branches[bIdx] = {
+          ...before,
+          ...(body.branchDetails?.address !== undefined
+            ? { address: body.branchDetails.address.trim().slice(0, 220) }
+            : {}),
+          ...(body.branchDetails?.phone !== undefined
+            ? { phone: body.branchDetails.phone.trim().slice(0, 24) }
+            : {}),
+          ...(body.branchDetails?.openingHours !== undefined &&
+          body.branchDetails.openingHours.trim()
+            ? { openingHours: body.branchDetails.openingHours.trim().slice(0, 64) }
+            : {}),
+          ...(body.publicStatus === "PUBLISHED" || body.publicStatus === "DRAFT"
+            ? { publicStatus: body.publicStatus }
+            : {}),
+        };
+        db.branches = branches;
+      }
+    }
+
+    // Save UPI ID if supplied from Step 3 Launch Strip
+    if (body.upiId !== undefined) {
+      const cleanUpi = body.upiId.trim().slice(0, 80);
+      if (cleanUpi && !/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}$/.test(cleanUpi)) {
+        return NextResponse.json(
+          { error: "Enter a valid UPI ID (e.g. apexstudy@okicici)." },
+          { status: 400 }
+        );
+      }
+      const prevSettings = getStudentAppSettings(db, sec.tenantId);
+      upsertStudentAppSettings(db, sec.tenantId, {
+        ...prevSettings,
+        paymentGateway: {
+          ...prevSettings.paymentGateway,
+          upiId: cleanUpi,
+        },
+      });
+    }
+
+    const updatedState = setOnboardingState(db, sec.tenantId, (prev) => {
+      const base = prev ?? {
+        startedAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const next = {
+        ...base,
+        launchStepsConfirmed: {
+          ...(base.launchStepsConfirmed ?? {}),
+          ...(body.confirmBranchDetails ? { branchDetails: true } : {}),
+          ...(body.confirmShiftsAndFees ? { shiftsAndFees: true } : {}),
+        },
+        ...(body.markGateQrOpened ? { gateQrOpenedAt: nowIso } : {}),
+        ...(body.markRemindersConfigured ? { remindersConfiguredAt: nowIso } : {}),
+        updatedAt: nowIso,
+      };
+
+      if (body.reopenChecklist) {
+        delete next.checklistDismissedUntil;
+      } else if (
+        typeof body.dismissChecklistDays === "number" &&
+        Number.isFinite(body.dismissChecklistDays) &&
+        body.dismissChecklistDays > 0
+      ) {
+        const clampedDays = Math.min(30, Math.max(1, Math.round(body.dismissChecklistDays)));
+        next.checklistDismissedUntil = new Date(
+          Date.now() + clampedDays * 86_400_000
+        ).toISOString();
+      }
+
+      if (next.launchStepsConfirmed?.branchDetails && next.launchStepsConfirmed?.shiftsAndFees) {
+        next.launchCompletedAt = next.launchCompletedAt || nowIso;
+      }
+
+      return next;
+    });
+
+    appendAuditLog(db, {
+      tenantId: sec.tenantId,
+      actorId: sec.userId,
+      actorName: sec.userName,
+      actorRole: sec.role,
+      action: "SETTINGS_UPDATE",
+      entityType: "TENANT",
+      entityId: sec.tenantId,
+      details: "Updated library onboarding progress",
+    });
+
+    await saveDatabase(db);
+    return NextResponse.json({ success: true, onboarding: updatedState });
+  });
+}

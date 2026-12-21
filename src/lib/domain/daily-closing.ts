@@ -1,5 +1,7 @@
 import type { CashDenominations, PaymentTransaction } from "@/types";
 import { calculateVariancePaise, rupeesToPaise } from "@/lib/money";
+import { extractIsoDatePart } from "./formatters";
+import { isSampleRecord } from "./sample-data";
 
 export type { CashDenominations };
 
@@ -138,12 +140,13 @@ export function computeSystemCashBreakdownPaise(
   let cashRefundsPaise = 0;
 
   for (const payment of payments) {
+    if (isSampleRecord(payment) || isSampleRecord(payment.studentId)) continue;
     if ((payment.tenantId || defaultTenantId) !== effectiveTenantId) continue;
     if (options?.allowedStudentIds && !options.allowedStudentIds.has(payment.studentId)) {
       continue;
     }
     if (payment.method !== "CASH") continue;
-    if (typeof payment.date !== "string" || !payment.date.startsWith(date)) continue;
+    if (extractIsoDatePart(payment.date) !== date) continue;
 
     const amtPaise =
       typeof payment.amountPaise === "number"

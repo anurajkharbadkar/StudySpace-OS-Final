@@ -17,12 +17,28 @@ describe("LandingPage", () => {
     mockPush.mockReset();
   });
 
-  it("renders hero, interactive tabs, ₹499/₹999/₹1,999 pricing + add-ons, and avoids forbidden glyphs", () => {
+  it("renders hero, interactive workspace tabs, ROI estimator, roles, ₹499/₹999/₹1,999 pricing, and avoids forbidden glyphs", () => {
     const { container } = render(<LandingPage />);
 
     expect(
       screen.getByRole("heading", { name: /Run Every Shift, Seat, and Rupee From One/i })
     ).toBeDefined();
+
+    // Hero workspace preview tabs work interactively
+    fireEvent.click(screen.getByRole("tab", { name: /^Cash Closing$/i }));
+    expect(screen.getByText(/Blind Shift Handover/i)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Public Page$/i }));
+    expect(screen.getByText(/Shareable Google Maps and Gate QR Storefront/i)).toBeDefined();
+
+    // Operational comparison switcher updates detail pane
+    fireEvent.click(screen.getByRole("tab", { name: /End-of-Shift Cash Drawer Drift/i }));
+    expect(screen.getByText(/Blind Shift Reconciliation \+ Owner PIN/i)).toBeDefined();
+
+    // ROI Estimator updates dynamically from presets
+    fireEvent.click(screen.getByRole("button", { name: /^150 seats$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^₹2,000$/i }));
+    expect(screen.getByText(/₹42,000\/mo/i)).toBeDefined();
 
     // Annual pricing shown by default (20% off), toggle to Monthly to verify ₹499 / ₹999 / ₹1,999
     expect(screen.getByText("₹399")).toBeDefined();
@@ -44,8 +60,8 @@ describe("LandingPage", () => {
       screen.getByText(/Audit-ready GST exports, expense logs, and immutable history/i)
     ).toBeDefined();
 
-    // No middot or unicode arrow glyphs anywhere
-    expect(container.textContent).not.toMatch(/[·→]/);
+    // No middot, checkmark, bullet, or unicode arrow glyphs anywhere
+    expect(container.textContent).not.toMatch(/[•·✓✕→↔]/);
   });
 
   it("routes pricing CTA clicks to /start-trial with pre-selected plan", () => {

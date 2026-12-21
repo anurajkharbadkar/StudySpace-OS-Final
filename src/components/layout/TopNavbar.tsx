@@ -9,6 +9,7 @@ import {
   MapPin,
   Lock,
   MoreHorizontal,
+  HelpCircle,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
@@ -18,9 +19,11 @@ import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 export default function TopNavbar({
   onMenuClick,
   onOpenCommandPalette,
+  onOpenHelp,
 }: {
   onMenuClick: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenHelp?: () => void;
 }) {
   const {
     currentTenantId,
@@ -100,12 +103,14 @@ export default function TopNavbar({
     if (pathname.startsWith("/leads")) return "Leads Pipeline";
     if (pathname.startsWith("/helpdesk")) return "Helpdesk";
     if (pathname.startsWith("/attendance")) return "Attendance Terminal";
+    if (pathname.startsWith("/payments/closings")) return "Daily Cash Closings";
     if (pathname.startsWith("/payments/dues")) return "Dues & Reminders";
     if (pathname.startsWith("/payments/controls")) return "Finance Controls";
-    if (pathname.startsWith("/payments")) return "Payments & Daily Closing";
+    if (pathname.startsWith("/payments")) return "Payments & Ledger";
     if (pathname.startsWith("/memberships")) return "Membership Lifecycle";
     if (pathname.startsWith("/expenses")) return "Operating Expenses";
     if (pathname.startsWith("/reports")) return "Reports & Data Exports";
+    if (pathname.startsWith("/setup")) return "Guided Setup";
     if (pathname.startsWith("/settings")) return "Settings";
     if (pathname.startsWith("/more")) return "More";
     if (pathname.startsWith("/admin")) return "Platform Admin Console";
@@ -235,6 +240,18 @@ export default function TopNavbar({
               </button>
             )}
           </>
+        )}
+
+        {authReady && onOpenHelp && !isPlatformAdmin && (
+          <button
+            type="button"
+            onClick={onOpenHelp}
+            aria-label="Open help & guides"
+            title="Help & Guides"
+            className="min-w-11 min-h-11 md:min-w-9 md:min-h-9 flex items-center justify-center rounded-control border border-line-strong bg-surface text-fg-2 hover:text-fg hover:bg-sunken transition-colors duration-[120ms] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <HelpCircle className="w-4 h-4" strokeWidth={1.75} />
+          </button>
         )}
 
         {mobileMenuItems.length > 0 && (

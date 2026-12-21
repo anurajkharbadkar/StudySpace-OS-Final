@@ -1,4 +1,6 @@
 import React from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 
 export type SummaryBarTone = "default" | "ok" | "warn" | "bad";
 
@@ -7,6 +9,7 @@ export interface SummaryBarItem {
   value: React.ReactNode;
   subLabel?: string;
   tone?: SummaryBarTone;
+  href?: string;
 }
 
 const VALUE_TONE_CLASSES: Record<SummaryBarTone, string> = {
@@ -18,7 +21,8 @@ const VALUE_TONE_CLASSES: Record<SummaryBarTone, string> = {
 
 /**
  * Calm divided summary bar replacing competing tinted KPI cards.
- * Neutral surface with hairline dividers; color is reserved for values needing attention.
+ * Neutral surface with razor-sharp 1px hairline grid dividers across all breakpoints;
+ * semantic color is reserved strictly for values needing attention.
  */
 export function SummaryBar({
   items,
@@ -27,27 +31,70 @@ export function SummaryBar({
   items: SummaryBarItem[];
   className?: string;
 }) {
+  const count = items.length;
+  const gridColsClass =
+    count <= 1
+      ? "grid-cols-1"
+      : count === 2
+        ? "grid-cols-2"
+        : count === 3
+          ? "grid-cols-2 sm:grid-cols-3"
+          : "grid-cols-2 lg:grid-cols-4";
+
   return (
     <div
-      className={`-mx-4 sm:mx-0 bg-surface border-y sm:border sm:rounded-container border-line grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-line overflow-hidden ${className}`}
+      className={`-mx-4 sm:mx-0 bg-line border-y sm:border sm:rounded-container border-line grid ${gridColsClass} gap-px overflow-hidden ${className}`}
     >
-      {items.map((item) => {
+      {items.map((item, idx) => {
         const tone = item.tone ?? "default";
-        return (
-          <div key={item.label} className="px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
-            <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 truncate">
-              {item.label}
-            </p>
+        const spanClass =
+          count === 3 && idx === 2 ? "col-span-2 sm:col-span-1" : "";
+
+        const content = (
+          <>
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 truncate">
+                {item.label}
+              </p>
+              {item.href && (
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 text-fg-3 opacity-70 group-hover:opacity-100 group-hover:text-accent transition-colors shrink-0"
+                  strokeWidth={1.75}
+                />
+              )}
+            </div>
             <p
-              className={`mt-1 text-lg sm:text-xl font-semibold tabular-nums truncate ${VALUE_TONE_CLASSES[tone]}`}
+              className={`mt-1.5 text-figure-lg sm:text-figure-xl font-semibold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
             >
               {item.value}
             </p>
             {item.subLabel && (
-              <p className="hidden sm:block text-caption text-fg-3 mt-0.5 truncate">
+              <p className="text-caption text-fg-3 mt-1 truncate">
                 {item.subLabel}
               </p>
             )}
+          </>
+        );
+
+        if (item.href) {
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`group bg-surface hover:bg-sunken/70 transition-colors duration-[120ms] px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${spanClass}`}
+            >
+              {content}
+            </Link>
+          );
+        }
+
+        return (
+          <div
+            key={item.label}
+            className={`bg-surface px-4 py-3.5 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between ${spanClass}`}
+          >
+            {content}
           </div>
         );
       })}

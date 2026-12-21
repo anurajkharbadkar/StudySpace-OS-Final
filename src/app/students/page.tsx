@@ -30,6 +30,7 @@ import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { DismissibleBanner } from "@/components/ui/DismissibleBanner";
@@ -64,6 +65,30 @@ export default function StudentsDirectoryPage() {
 
   const canCollectPayments = hasUserPermission("PAYMENT_COLLECT");
   const canTransferSeat = hasUserPermission("SEAT_ALLOCATE");
+  const isOwnerOrAdmin =
+    sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
+    sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+
+  const handleLoadSampleFromEmpty = async () => {
+    try {
+      const res = await fetch("/api/onboarding/sample", {
+        method: "POST",
+        headers: {
+          "x-tenant-id": currentTenantId,
+          "x-user-role": currentRole,
+        },
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: string } | null;
+        showToast(j?.error || "Could not load sample students.", "info");
+        return;
+      }
+      await retryHydration();
+      showToast("Loaded 12 sample students for safe exploration.", "success");
+    } catch {
+      showToast("Network error while loading sample students.", "error");
+    }
+  };
 
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
@@ -230,6 +255,14 @@ export default function StudentsDirectoryPage() {
 
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
   const canExportCsv = hasUserPermission("CSV_EXPORT");
+
+  useEffect(() => {
+    if (!canAdmit || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("import") === "1") {
+      Promise.resolve().then(() => setShowBulkImport(true));
+    }
+  }, [canAdmit]);
   const pendingAdmissionsCount = students.filter((s) => s.status === "PENDING").length;
 
   const mobileMenuItems: TopbarMenuItem[] = [];
@@ -368,6 +401,7 @@ export default function StudentsDirectoryPage() {
             {canAdmit && (
               <Link
                 href="/admissions/new"
+                data-guide="students-add"
                 className={buttonClasses({ variant: "primary" })}
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -496,10 +530,11 @@ export default function StudentsDirectoryPage() {
               ]}
             />
 
-            <ControlsRow
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              searchPlaceholder="Search name, mobile, ID, seat..."
+            <div data-guide="students-controls">
+              <ControlsRow
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                searchPlaceholder="Search name, mobile, ID, seat..."
               filterAriaLabel="Filter members"
               filterValue={statusFilter}
               onFilterChange={(next) => {
@@ -546,7 +581,8 @@ export default function StudentsDirectoryPage() {
                 { key: "highest_dues", label: "Highest dues" },
                 { key: "seat_number", label: "Seat number" },
               ]}
-            />
+              />
+            </div>
           </>
         );
       })()}
@@ -568,41 +604,63 @@ export default function StudentsDirectoryPage() {
         {/* Mobile & Tablet 2-Line RecordRows */}
         <div className="lg:hidden">
           {filteredStudents.length === 0 ? (
-            <div className="py-12 px-4 text-center text-fg-3 space-y-3">
-              {searchQuery || statusFilter !== "ALL" ? (
-                <>
-                  <p className="text-sm font-medium text-fg">
-                    {searchQuery.trim()
-                      ? `No students match '${searchQuery.trim()}'`
-                      : "No students match the selected filter."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setStatusFilter("ALL");
-                    }}
-                    className={buttonClasses({ variant: "link", size: "md" })}
-                  >
-                    Clear filters
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p className="text-base font-semibold text-fg">No students yet.</p>
-                  <p className="text-secondary text-fg-3">
-                    Add your first student to assign a seat and pass.
-                  </p>
-                  <Link
-                    href="/admissions/new"
-                    className={buttonClasses({ variant: "primary", size: "md" })}
-                  >
-                    <UserPlus className="w-4 h-4" strokeWidth={1.75} />
-                    <span>Add student</span>
-                  </Link>
-                </>
-              )}
-            </div>
+            <EmptyState
+              icon={UserPlus}
+              title={
+                searchQuery || statusFilter !== "ALL"
+                  ? searchQuery.trim()
+                    ? `No students match '${searchQuery.trim()}'`
+                    : "No students match the selected filter."
+                  : "No students yet"
+              }
+              description={
+                searchQuery || statusFilter !== "ALL"
+                  ? "Try clearing your search or status filter."
+                  : "Add your first student to assign a seat and pass, or import an existing CSV sheet."
+              }
+              primaryAction={
+                searchQuery || statusFilter !== "ALL"
+                  ? {
+                      label: "Clear filters",
+                      variant: "secondary",
+                      onClick: () => {
+                        setSearchQuery("");
+                        setStatusFilter("ALL");
+                      },
+                    }
+                  : canAdmit
+                  ? { label: "Add student", href: "/admissions/new", icon: UserPlus }
+                  : undefined
+              }
+              secondaryAction={
+                !searchQuery && statusFilter === "ALL" && canAdmit
+                  ? {
+                      label: "Import CSV",
+                      icon: Upload,
+                      onClick: () => setShowBulkImport(true),
+                    }
+                  : undefined
+              }
+              examplePreview={
+                !searchQuery && statusFilter === "ALL" && students.length === 0
+                  ? {
+                      title: "Riya Sharma",
+                      subtitle: "Morning Shift, Seat A-07",
+                      badgeLabel: "Ends in 4d",
+                      badgeVariant: "expiring",
+                    }
+                  : undefined
+              }
+              tertiaryAction={
+                !searchQuery && statusFilter === "ALL" && students.length === 0 && isOwnerOrAdmin
+                  ? {
+                      label: "Explore with 12 sample students",
+                      variant: "link",
+                      onClick: () => void handleLoadSampleFromEmpty(),
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <>
               {filteredStudents.slice(0, visibleLimit).map((student, idx) => {
@@ -685,44 +743,64 @@ export default function StudentsDirectoryPage() {
             <tbody>
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 px-6 text-center text-fg-3">
-                    <div className="space-y-3">
-                      {searchQuery || statusFilter !== "ALL" ? (
-                        <>
-                          <p className="text-sm font-medium text-fg">
-                            {searchQuery.trim()
-                              ? `No students match '${searchQuery.trim()}'`
-                              : "No students match the selected filter."}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSearchQuery("");
-                              setStatusFilter("ALL");
-                            }}
-                            className={buttonClasses({ variant: "link", size: "md" })}
-                          >
-                            Clear filters
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-base font-semibold text-fg">
-                            No students yet.
-                          </p>
-                          <p className="text-secondary text-fg-3">
-                            Add your first student to assign a seat and pass.
-                          </p>
-                          <Link
-                            href="/admissions/new"
-                            className={buttonClasses({ variant: "primary", size: "md" })}
-                          >
-                            <UserPlus className="w-4 h-4" strokeWidth={1.75} />
-                            <span>Add student</span>
-                          </Link>
-                        </>
-                      )}
-                    </div>
+                  <td colSpan={7} className="p-0">
+                    <EmptyState
+                      icon={UserPlus}
+                      title={
+                        searchQuery || statusFilter !== "ALL"
+                          ? searchQuery.trim()
+                            ? `No students match '${searchQuery.trim()}'`
+                            : "No students match the selected filter."
+                          : "No students yet"
+                      }
+                      description={
+                        searchQuery || statusFilter !== "ALL"
+                          ? "Try clearing your search or status filter."
+                          : "Add your first student to assign a seat and pass, or import an existing CSV sheet."
+                      }
+                      primaryAction={
+                        searchQuery || statusFilter !== "ALL"
+                          ? {
+                              label: "Clear filters",
+                              variant: "secondary",
+                              onClick: () => {
+                                setSearchQuery("");
+                                setStatusFilter("ALL");
+                              },
+                            }
+                          : canAdmit
+                          ? { label: "Add student", href: "/admissions/new", icon: UserPlus }
+                          : undefined
+                      }
+                      secondaryAction={
+                        !searchQuery && statusFilter === "ALL" && canAdmit
+                          ? {
+                              label: "Import CSV",
+                              icon: Upload,
+                              onClick: () => setShowBulkImport(true),
+                            }
+                          : undefined
+                      }
+                      examplePreview={
+                        !searchQuery && statusFilter === "ALL" && students.length === 0
+                          ? {
+                              title: "Riya Sharma",
+                              subtitle: "Morning Shift, Seat A-07",
+                              badgeLabel: "Ends in 4d",
+                              badgeVariant: "expiring",
+                            }
+                          : undefined
+                      }
+                      tertiaryAction={
+                        !searchQuery && statusFilter === "ALL" && students.length === 0 && isOwnerOrAdmin
+                          ? {
+                              label: "Explore with 12 sample students",
+                              variant: "link",
+                              onClick: () => void handleLoadSampleFromEmpty(),
+                            }
+                          : undefined
+                      }
+                    />
                   </td>
                 </tr>
               ) : (

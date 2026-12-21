@@ -1555,6 +1555,7 @@ function SeatMapContent() {
               <>
                 <Link
                   href="/seats/builder"
+                  data-guide="seats-builder-link"
                   aria-label="Open Map Builder"
                   title="Open Map Builder"
                   className={buttonClasses({ variant: "secondary", size: "sm", className: "px-2 lg:px-3" })}
@@ -1581,7 +1582,7 @@ function SeatMapContent() {
 
       {/* Two-Tier Filter Bar (Hidden while customizing) */}
       {!isEditing && (
-      <div className="space-y-2">
+      <div data-guide="seats-controls" className="space-y-2">
         {/* Bar 1: Floor | Shift, Status, Room, Type, Zone */}
         <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SelectDropdown

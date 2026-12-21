@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { ArrowLeft, Banknote, MessageCircle } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
@@ -49,6 +49,12 @@ export default function FinanceControlsPage() {
           onClick: () => router.push("/payments"),
         },
         {
+          id: "daily-closings",
+          label: "Daily Cash Closings",
+          icon: Banknote,
+          onClick: () => router.push("/payments/closings"),
+        },
+        {
           id: "dues-reminders",
           label: "Dues & Reminders",
           icon: MessageCircle,
@@ -85,6 +91,12 @@ export default function FinanceControlsPage() {
       label: "Payments Ledger",
       icon: ArrowLeft,
       onClick: () => router.push("/payments"),
+    },
+    {
+      id: "daily-closings",
+      label: "Daily Cash Closings",
+      icon: Banknote,
+      onClick: () => router.push("/payments/closings"),
     },
     {
       id: "dues-reminders",

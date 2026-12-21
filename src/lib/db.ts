@@ -609,16 +609,28 @@ async function loadFromDisk(): Promise<StudySpaceDatabase> {
  * (when configured) or local disk. Never short-circuits on memoryCache in
  * Postgres mode so reads stay strictly consistent with live SQL rows.
  */
+async function withPrismaReconnectRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/ConnectionClosed|ECONNRESET|terminating connection|Connection terminated/i.test(msg)) {
+      return await fn();
+    }
+    throw err;
+  }
+}
+
 async function loadDatabaseInternal(): Promise<StudySpaceDatabase> {
   if (shouldUsePostgresStore()) {
-    const remotePayload = await loadDatabaseFromPrisma();
+    const remotePayload = await withPrismaReconnectRetry(() => loadDatabaseFromPrisma());
     if (remotePayload) {
       const normalized = normalizeDatabaseRecord(remotePayload);
       memoryCache = normalized;
       return normalized;
     }
     const initial = createCleanProductionDatabase();
-    await saveDatabaseToPrisma(initial);
+    await withPrismaReconnectRetry(() => saveDatabaseToPrisma(initial));
     memoryCache = initial;
     return initial;
   }
@@ -687,7 +699,7 @@ export async function saveDatabase(
     const normalized = normalizeDatabaseRecord(merged);
 
     if (shouldUsePostgresStore()) {
-      await saveDatabaseToPrisma(normalized);
+      await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
     } else {
       await atomicWriteFile(normalized);
     }
@@ -740,7 +752,7 @@ export async function updateEntity<K extends keyof StudySpaceDatabase>(
     const normalized = normalizeDatabaseRecord(merged);
 
     if (shouldUsePostgresStore()) {
-      await saveDatabaseToPrisma(normalized);
+      await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
     } else {
       await atomicWriteFile(normalized);
     }

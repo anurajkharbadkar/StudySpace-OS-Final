@@ -13,8 +13,11 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { getAppNavItems } from "@/lib/domain/app-nav";
-import { sortShiftsChronologically } from "@/lib/domain/overstay";
+import {
+  APP_NAV_GROUP_LABELS,
+  getAppNavItems,
+  type AppNavGroup,
+} from "@/lib/domain/app-nav";
 
 export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
@@ -32,11 +35,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     sessionUser,
     currentRole,
     hasUserPermission,
-    occupiedSeatsCount,
     totalSeatsCount,
-    shifts,
-    selectedShiftId,
-    setSelectedShiftId,
     logout,
     showToast,
   } = useStudySpace();
@@ -85,11 +84,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     ? "StudySpace Platform HQ"
     : tenantMeta?.name || (isZenith ? "Zenith Reading Hall" : "Study Library");
   const tenantSeats = `${totalSeatsCount} Seats`;
-  const sortedShifts = sortShiftsChronologically(shifts);
-  const activeShift =
-    sortedShifts.find((s) => s.id === selectedShiftId) || sortedShifts[0];
-  const occupancyPct =
-    totalSeatsCount > 0 ? Math.round((occupiedSeatsCount / totalSeatsCount) * 100) : 0;
 
   const activeBranches = branches.filter((b) => b.isActive);
   const activeBranchObj =
@@ -113,6 +107,18 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentlyInsideCount,
     duesOutstandingCount,
   });
+
+  const navGroups: AppNavGroup[] = isPlatformAdmin
+    ? ["platform"]
+    : ["operations", "finance", "workspace"];
+
+  const visibleGroups = navGroups
+    .map((group) => ({
+      group,
+      label: APP_NAV_GROUP_LABELS[group],
+      items: navItems.filter((item) => item.group === group),
+    }))
+    .filter((section) => section.items.length > 0);
 
   return (
     <>
@@ -228,7 +234,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-2.5 xl:px-3 py-2 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-2.5 xl:px-3 py-2 overflow-y-auto space-y-3 lg:space-y-2 xl:space-y-3">
           {!authReady ? (
             <div
               className="space-y-1.5 px-1 py-1"
@@ -243,122 +249,79 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
               ))}
             </div>
           ) : (
-            navItems.map((item) => {
-              const hasMoreSpecificMatch = navItems.some(
-                (other) =>
-                  other.href !== item.href &&
-                  other.href.startsWith(`${item.href}/`) &&
-                  (pathname === other.href || pathname.startsWith(`${other.href}/`))
-              );
-              const isActive =
-                !hasMoreSpecificMatch &&
-                (pathname === item.href ||
-                  (item.href !== "/dashboard" &&
-                    pathname.startsWith(`${item.href}/`)));
-              const Icon = item.icon;
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onClose}
-                  title={item.name}
-                  aria-label={item.name}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative flex items-center lg:justify-center xl:justify-start px-3.5 lg:px-0 xl:px-3.5 min-h-11 rounded-control text-sm transition-colors duration-[120ms] group ${
-                    isActive
-                      ? "bg-white/12 text-white font-semibold"
-                      : "text-white/75 hover:text-white hover:bg-white/10 font-medium"
+            visibleGroups.map((section, sectionIdx) => (
+              <div
+                key={section.group}
+                role="group"
+                aria-label={section.label}
+                className="space-y-0.5"
+              >
+                {sectionIdx > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="hidden lg:block xl:hidden mx-2 my-2 border-t border-white/10"
+                  />
+                )}
+                <p
+                  className={`block lg:hidden xl:block px-3.5 text-overline uppercase tracking-[0.06em] font-semibold text-white/45 ${
+                    sectionIdx === 0 ? "pt-1 pb-1" : "pt-2 pb-1"
                   }`}
                 >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-brand"
-                    />
-                  )}
-                  <div className="flex items-center gap-3">
-                    <span className="relative inline-flex items-center justify-center shrink-0">
-                      <Icon
-                        className={`w-5 h-5 ${
-                          isActive ? "text-white" : "text-white/70"
-                        }`}
-                      />
-                    </span>
-                    <span className="relative inline-flex items-center lg:hidden xl:inline-flex">
-                      <span>{item.name}</span>
-                    </span>
-                  </div>
-                </Link>
-              );
-            })
+                  {section.label}
+                </p>
+                {section.items.map((item) => {
+                  const hasMoreSpecificMatch = navItems.some(
+                    (other) =>
+                      other.href !== item.href &&
+                      other.href.startsWith(`${item.href}/`) &&
+                      (pathname === other.href || pathname.startsWith(`${other.href}/`))
+                  );
+                  const isActive =
+                    !hasMoreSpecificMatch &&
+                    (pathname === item.href ||
+                      (item.href !== "/dashboard" &&
+                        pathname.startsWith(`${item.href}/`)));
+                  const Icon = item.icon;
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onClose}
+                      title={item.name}
+                      aria-label={item.name}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`relative flex items-center lg:justify-center xl:justify-start px-3.5 lg:px-0 xl:px-3.5 min-h-11 rounded-control text-sm transition-colors duration-[120ms] group ${
+                        isActive
+                          ? "bg-white/12 text-white font-semibold"
+                          : "text-white/75 hover:text-white hover:bg-white/10 font-medium"
+                      }`}
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-brand"
+                        />
+                      )}
+                      <div className="flex items-center gap-3">
+                        <span className="relative inline-flex items-center justify-center shrink-0">
+                          <Icon
+                            className={`w-5 h-5 ${
+                              isActive ? "text-white" : "text-white/70"
+                            }`}
+                          />
+                        </span>
+                        <span className="relative inline-flex items-center lg:hidden xl:inline-flex">
+                          <span>{item.name}</span>
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))
           )}
         </nav>
-
-        {/* Shift Live Indicator (full sidebar + mobile drawer only) */}
-        {authReady && !isPlatformAdmin && (
-          <div className="block lg:hidden xl:block p-3 mx-3 mb-3 rounded-container bg-white/5 border border-white/10 space-y-2.5">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-caption">
-                <label
-                  htmlFor="sidebar-shift-select"
-                  className="text-caption text-white/65 shrink-0"
-                >
-                  Current Shift
-                </label>
-                {activeShift && (
-                  <span className="font-mono text-caption text-white/80 tabular-nums shrink-0">
-                    {activeShift.code}
-                  </span>
-                )}
-              </div>
-              {sortedShifts.length > 0 ? (
-                <Dropdown
-                  id="sidebar-shift-select"
-                  ariaLabel="Current Shift"
-                  triggerVariant="dark"
-                  surface="dark"
-                  fullWidth
-                  menuPlacement="top"
-                  menuAlign="left"
-                  menuWidthClassName="w-full"
-                  className="min-h-11 xl:min-h-9 px-2.5 py-1 text-caption font-medium tabular-nums rounded-control"
-                  value={activeShift?.id || selectedShiftId}
-                  onChange={(nextShiftId) => setSelectedShiftId(nextShiftId)}
-                  options={sortedShifts.map((s) => ({
-                    value: s.id,
-                    label: `${s.name} (${s.startTime})`,
-                  }))}
-                />
-              ) : (
-                <p className="text-caption text-white/50">No shifts configured</p>
-              )}
-            </div>
-            <Link
-              href="/seats"
-              onClick={onClose}
-              className="block group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-tag"
-              title={
-                activeShift
-                  ? `Open Seat Map for ${activeShift.name}`
-                  : "Open Seat Map for current shift"
-              }
-            >
-              <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
-                <div
-                  className="bg-brand h-full transition-all duration-300"
-                  style={{ width: `${occupancyPct}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-caption text-white/65 group-hover:text-white transition-colors mt-1.5">
-                <span>Occupancy Rate</span>
-                <span className="tabular-nums text-brand">
-                  {occupancyPct}% ({occupiedSeatsCount}/{totalSeatsCount})
-                </span>
-              </div>
-            </Link>
-          </div>
-        )}
 
         {/* Staff / Operator Profile Footer */}
         <div className="p-3 lg:px-2 xl:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex lg:flex-col xl:flex-row items-center justify-between gap-2 shrink-0 bg-navy">

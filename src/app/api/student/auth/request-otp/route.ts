@@ -4,6 +4,7 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 import {
   buildNotificationLogEntry,
   dispatchOtpWithChannelFallback,
@@ -114,6 +115,7 @@ export async function POST(request: Request) {
 
       // Match active students AND verified guardians across tenant scope
       const studentMatches = db.students.filter((s) => {
+        if (isSampleRecord(s)) return false;
         if (scopedTenantId && (s.tenantId || "tenant-apex") !== scopedTenantId) return false;
         return normalizeIndianPhone(s.phone) === phone;
       });

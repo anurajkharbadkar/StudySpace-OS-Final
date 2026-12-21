@@ -2115,7 +2115,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       date: expenseData.date || new Date().toISOString().split("T")[0],
       description: expenseData.description,
       reference: expenseData.reference,
-      recordedBy: currentRole === "OWNER" ? "Anuraj (Owner)" : "Rahul (Staff)",
+      recordedBy: sessionUser?.fullName || "Desk Staff",
     };
 
     setExpenses((prev) => [newExp, ...prev]);
@@ -2129,6 +2129,11 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
           throw new Error(data.error || `Failed to record expense (HTTP ${res.status})`);
+        }
+        if (data.expense) {
+          setExpenses((prev) =>
+            prev.map((item) => (item.id === newExp.id ? data.expense : item))
+          );
         }
         return { success: true, message: "Expense recorded successfully", expense: data.expense || newExp };
       })

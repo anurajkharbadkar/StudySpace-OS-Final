@@ -223,12 +223,14 @@ export default function NoticesAndBroadcastsPage() {
 
   return (
     <div className="space-y-2.5 lg:space-y-4">
-      <PageHeader
-        title="Notices & Broadcasts"
-        subtitle="Publish student portal announcements and consent-checked WhatsApp broadcasts."
-        hideOnMobile
-        overflowItems={desktopOverflowItems}
-      />
+      <div data-guide="notices-header">
+        <PageHeader
+          title="Notices & Broadcasts"
+          subtitle="Publish student portal announcements and consent-checked WhatsApp broadcasts."
+          hideOnMobile
+          overflowItems={desktopOverflowItems}
+        />
+      </div>
 
       <SummaryStrip
         mainValue={notices.length}

@@ -35,22 +35,40 @@ function resolveReferenceIso(ref?: ReferencePoint): string | null {
 }
 
 /**
- * Parses leading YYYY-MM-DD date from a date or timestamp string.
+ * Parses YYYY-MM-DD calendar date in IST (+05:30) from date or full ISO timestamp strings.
  */
 export function extractIsoDatePart(input?: string | null): string | null {
   if (!input || typeof input !== "string") return null;
-  const match = input.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  const trimmed = input.trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return getTodayIstDateString(parsed);
+    }
+  }
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
   return match ? match[1] : null;
 }
 
 /**
- * Extracts readable time portion ("11:20 AM" or "09:30") from strings like "2026-09-21 11:20 AM".
+ * Extracts readable time portion ("11:20 AM" or "09:30") in IST from timestamps or date strings.
  */
 export function extractTimePart(input?: string | null): string | null {
   if (!input || typeof input !== "string") return null;
   const trimmed = input.trim();
   const twelve = trimmed.match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
   if (twelve) return twelve[1].toUpperCase();
+  if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      const ist = new Date(parsed.getTime() + IST_OFFSET_MINUTES * 60_000);
+      const h24 = ist.getUTCHours();
+      const mins = String(ist.getUTCMinutes()).padStart(2, "0");
+      const suffix = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${String(h12).padStart(2, "0")}:${mins} ${suffix}`;
+    }
+  }
   const isoTime = trimmed.match(/T(\d{2}:\d{2})/);
   if (isoTime) return isoTime[1];
   return null;

@@ -305,19 +305,21 @@ export default function AttendanceTerminalPage() {
   return (
     <div className="space-y-2.5 lg:space-y-4">
       {/* Terminal Title (Desktop lg+; Mobile uses TopNavbar ⋯) */}
-      <PageHeader
-        title="Attendance Terminal"
-        hideOnMobile
-        overflowItems={desktopOverflowItems}
-        actions={
-          canPunchAttendance ? (
-            <Button onClick={() => setShowQrModal(true)}>
-              <QrCode className="w-3.5 h-3.5" />
-              <span>Scan QR</span>
-            </Button>
-          ) : null
-        }
-      />
+      <div data-guide="attendance-checkin">
+        <PageHeader
+          title="Attendance Terminal"
+          hideOnMobile
+          overflowItems={desktopOverflowItems}
+          actions={
+            canPunchAttendance ? (
+              <Button onClick={() => setShowQrModal(true)}>
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Scan QR</span>
+              </Button>
+            ) : null
+          }
+        />
+      </div>
 
       {/* Error Banner (Non-destructive with Retry) */}
       {(hydrationError || attendanceError) && (

@@ -313,6 +313,7 @@ export function StudentMeTab({
     a.download = `${student.studentCode}-my-data.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setStatusNote(`Downloaded ${student.studentCode}-my-data.json.`);
   };
 
   const handleErasureSubmit = async (e: React.FormEvent) => {
@@ -364,7 +365,15 @@ export function StudentMeTab({
               <span className="font-mono">{student.studentCode}</span> {student.maskedPhone}
             </p>
             {student.examTarget && (
-              <p className="text-caption text-fg-2 mt-0.5">{student.examTarget}</p>
+              <p className="text-caption text-fg-2 mt-0.5">
+                {student.examTarget.includes("_")
+                  ? student.examTarget
+                      .split("_")
+                      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+                      .join(" ")
+                      .replace(/\bUpsc\b/g, "UPSC")
+                  : student.examTarget}
+              </p>
             )}
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
@@ -758,10 +767,11 @@ export function StudentMeTab({
                 <p className="font-semibold text-fg">
                   {room.name} (Floor {room.floor})
                 </p>
-                <div
-                  className="grid gap-1.5"
-                  style={{ gridTemplateColumns: `repeat(${Math.max(1, room.cols)}, minmax(0, 1fr))` }}
-                >
+                <div className="overflow-x-auto pb-1">
+                  <div
+                    className="grid gap-1.5 min-w-0"
+                    style={{ gridTemplateColumns: `repeat(${Math.max(1, room.cols)}, minmax(28px, 1fr))` }}
+                  >
                   {room.cells.map((cell, idx) => {
                     if (cell.cellType !== "SEAT") {
                       return (
@@ -788,6 +798,7 @@ export function StudentMeTab({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
             ))

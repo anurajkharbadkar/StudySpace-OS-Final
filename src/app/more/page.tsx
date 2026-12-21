@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ChevronRight,
   Clock,
+  ListChecks,
   Lock,
   LogOut,
   MapPin,
@@ -298,6 +299,38 @@ export default function MoreNavigationPage() {
           );
         })
       )}
+
+      {/* Session & Onboarding Footer */}
+      {!isPlatformAdmin &&
+        (sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
+          currentRole === "OWNER") && (
+          <div className="space-y-2">
+            <p className="text-overline uppercase font-semibold tracking-wider text-fg-3 px-1">
+              Onboarding &amp; Setup
+            </p>
+            <Section variant="list" className="divide-y divide-line overflow-hidden">
+              <Link
+                href="/setup"
+                className="min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken active:bg-sunken transition-colors duration-[120ms]"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-control bg-accent-soft border border-line flex items-center justify-center text-accent shrink-0">
+                    <ListChecks className="w-4 h-4" strokeWidth={1.75} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-secondary font-semibold text-fg truncate">
+                      Guided Setup Wizard
+                    </p>
+                    <p className="text-caption text-fg-3 truncate">
+                      Configure branch, seats, shifts, UPI, QR poster &amp; public page
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
+              </Link>
+            </Section>
+          </div>
+        )}
 
       {/* Session Footer */}
       <div className="pt-1">

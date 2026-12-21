@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Section } from "@/components/ui/Section";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Button } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { MyProfileCard } from "@/components/settings/MyProfileCard";
@@ -88,7 +89,14 @@ export default function SettingsPage() {
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    const sec = new URLSearchParams(window.location.search).get("section");
+    const raw = new URLSearchParams(window.location.search).get("section");
+    if (!raw) return;
+    const sectionAliases: Record<string, SettingsSectionId> = {
+      shifts: "plans",
+      team: "staff",
+      payments: "library",
+    };
+    const resolved = sectionAliases[raw] ?? raw;
     const validSections: SettingsSectionId[] = [
       "profile",
       "preferences",
@@ -96,12 +104,13 @@ export default function SettingsPage() {
       "branches",
       "plans",
       "leads",
+      "student-app",
       "staff",
       "roles",
       "security",
     ];
-    if (sec && (validSections as string[]).includes(sec)) {
-      setActiveSection(sec as SettingsSectionId);
+    if ((validSections as string[]).includes(resolved)) {
+      setActiveSection(resolved as SettingsSectionId);
       setMobileDetailOpen(true);
     }
   }, []);
@@ -405,6 +414,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-6 items-start">
         {/* Left Pane: Stacked Library Identity + User Profile + Menu */}
         <div
+          data-guide="settings-tabs"
           role="tablist"
           aria-label="Settings menu"
           className={`space-y-4 ${mobileDetailOpen ? "hidden lg:block" : "block"}`}
@@ -926,55 +936,114 @@ export default function SettingsPage() {
             </Section>
           )}
 
-          {activeSection === "branches" && <BranchManagementCard />}
+          {activeSection === "branches" &&
+            (canModifySettings ? (
+              <BranchManagementCard />
+            ) : (
+              <AccessRestrictedCard
+                title="Branch Settings Restricted"
+                description="Only the library owner or authorized manager can configure branches."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
-          {activeSection === "staff" && (
-            <StaffManagementCard
-              tenantId={currentTenantId}
-              userRole={currentRole}
-              onNotify={showToast}
-            />
-          )}
+          {activeSection === "staff" &&
+            (canViewTeam ? (
+              <StaffManagementCard
+                tenantId={currentTenantId}
+                userRole={currentRole}
+                onNotify={showToast}
+              />
+            ) : (
+              <AccessRestrictedCard
+                title="Team & Staff Restricted"
+                description="Staff directory and invite controls require Team permission."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
-          {activeSection === "roles" && (
-            <RolePermissionsMatrixCard activeRoleLabel={currentRole} />
-          )}
+          {activeSection === "roles" &&
+            (canModifySettings ? (
+              <RolePermissionsMatrixCard activeRoleLabel={currentRole} />
+            ) : (
+              <AccessRestrictedCard
+                title="Roles & Permissions Restricted"
+                description="Permission matrix settings are restricted to the library owner."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
-          {activeSection === "security" && (
-            <OwnerPinSecurityCard
-              tenantId={currentTenantId}
-              userRole={currentRole}
-              onNotify={showToast}
-            />
-          )}
+          {activeSection === "security" &&
+            (sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
+            currentRole === "OWNER" ? (
+              <OwnerPinSecurityCard
+                tenantId={currentTenantId}
+                userRole={currentRole}
+                onNotify={showToast}
+              />
+            ) : (
+              <AccessRestrictedCard
+                title="Owner PIN Security Restricted"
+                description="Owner PIN setup and override governance are restricted to the library owner."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
-          {activeSection === "plans" && (
-            <ShiftsAndPlansCard
-              shifts={shifts}
-              plans={plans}
-              branches={branches}
-              students={students}
-              canModifySettings={canModifySettings}
-              canManagePlans={canManagePlans}
-              currentTenantId={currentTenantId}
-              currentRole={currentRole}
-              onRefresh={retryHydration}
-              showToast={showToast}
-            />
-          )}
+          {activeSection === "plans" &&
+            (canManagePlans || canModifySettings ? (
+              <ShiftsAndPlansCard
+                shifts={shifts}
+                plans={plans}
+                branches={branches}
+                students={students}
+                canModifySettings={canModifySettings}
+                canManagePlans={canManagePlans}
+                currentTenantId={currentTenantId}
+                currentRole={currentRole}
+                onRefresh={retryHydration}
+                showToast={showToast}
+              />
+            ) : (
+              <AccessRestrictedCard
+                title="Shifts & Plans Restricted"
+                description="Editing shifts and fee catalogues requires Plan Catalogue permission."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
-          {activeSection === "leads" && (
-            <LeadsSetupCard canConfigure={canSetupLeads} showToast={showToast} />
-          )}
+          {activeSection === "leads" &&
+            (canSetupLeads ? (
+              <LeadsSetupCard canConfigure={canSetupLeads} showToast={showToast} />
+            ) : (
+              <AccessRestrictedCard
+                title="Leads Playbook Setup Restricted"
+                description="Pipeline stage and playbook configuration requires Leads Setup permission."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
-          {activeSection === "student-app" && (
-            <StudentAppSettingsCard
-              canConfigure={
-                hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings
-              }
-              showToast={showToast}
-            />
-          )}
+          {activeSection === "student-app" &&
+            (hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings ? (
+              <StudentAppSettingsCard
+                canConfigure={
+                  hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings
+                }
+                showToast={showToast}
+              />
+            ) : (
+              <AccessRestrictedCard
+                title="Student App Settings Restricted"
+                description="Portal toggles and payment gateway keys require Student App Settings permission."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
         </div>
       </div>
     </div>

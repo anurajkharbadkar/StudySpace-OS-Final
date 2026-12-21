@@ -130,8 +130,9 @@ export function TrialOnboardingWizard({
   const [branchCount, setBranchCount] = useState<string>("1 Branch");
   const [currentSystem, setCurrentSystem] = useState<string>("Paper Register");
 
-  // Step 3: Plan Selection (Last Page)
+  // Step 3: Plan Selection & Starting Mode
   const [planInterest, setPlanInterest] = useState<PlanInterestCode>(initialPlan);
+  const [startWithSample, setStartWithSample] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -207,7 +208,12 @@ export function TrialOnboardingWizard({
           phone: parsedContact.phone,
           password,
           seatCount,
+          shiftPattern,
+          customShiftText: shiftPattern === "OTHER" ? customShiftText.trim() : "",
+          branchCount,
+          currentSystem,
           planInterest,
+          startWithSample,
         }),
       });
       if (!result.ok || !result.data?.success) {
@@ -662,6 +668,47 @@ export function TrialOnboardingWizard({
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-secondary font-semibold text-fg mb-2">
+                    How do you want to start?
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setStartWithSample(false)}
+                      className={`min-h-14 p-3 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                        !startWithSample
+                          ? "border-accent bg-accent-soft ring-2 ring-accent/15"
+                          : "border-line bg-surface hover:border-line-strong"
+                      }`}
+                    >
+                      <div className="text-secondary font-semibold text-fg">
+                        Start with my own library
+                      </div>
+                      <div className="text-overline text-fg-2">
+                        Launch the 8-step setup checklist for your real rooms &amp; students
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setStartWithSample(true)}
+                      className={`min-h-14 p-3 rounded-container border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                        startWithSample
+                          ? "border-accent bg-accent-soft ring-2 ring-accent/15"
+                          : "border-line bg-surface hover:border-line-strong"
+                      }`}
+                    >
+                      <div className="text-secondary font-semibold text-fg">
+                        Explore with sample data first
+                      </div>
+                      <div className="text-overline text-fg-2">
+                        Pre-loads 12 labelled sample students you can remove in one tap
+                      </div>
+                    </button>
                   </div>
                 </div>
 

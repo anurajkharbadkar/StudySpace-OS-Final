@@ -6,6 +6,7 @@ import {
   scopeDatabaseToTenant,
 } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
+import { maskLeadPhone } from "@/lib/domain/student-leads";
 
 export async function GET(request?: Request) {
   try {
@@ -25,8 +26,29 @@ export async function GET(request?: Request) {
       ? tenantDb.students
       : tenantDb.students.map((s) => ({
           ...s,
+          phone: s.phone ? maskLeadPhone(s.phone) : "",
           emergencyContact: s.emergencyContact ? "******" : undefined,
           guardianPhone: s.guardianPhone ? "******" : undefined,
+        }));
+    const maskedSeats = canUnmaskPii
+      ? tenantDb.seats
+      : tenantDb.seats.map((s) => ({
+          ...s,
+          currentStudentPhone: s.currentStudentPhone
+            ? maskLeadPhone(s.currentStudentPhone)
+            : undefined,
+        }));
+    const maskedPayments = canUnmaskPii
+      ? tenantDb.payments
+      : tenantDb.payments.map((p) => ({
+          ...p,
+          studentPhone: p.studentPhone ? maskLeadPhone(p.studentPhone) : "",
+        }));
+    const maskedWaitlist = canUnmaskPii
+      ? tenantDb.waitlist ?? []
+      : (tenantDb.waitlist ?? []).map((w) => ({
+          ...w,
+          phone: w.phone ? maskLeadPhone(w.phone) : "",
         }));
 
     // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)
@@ -42,12 +64,12 @@ export async function GET(request?: Request) {
           }
         : null,
       branches: tenantDb.branches ?? [],
-      seats: tenantDb.seats,
+      seats: maskedSeats,
       shifts: tenantDb.shifts,
       plans: tenantDb.plans,
       students: maskedStudents,
       memberships: tenantDb.memberships,
-      payments: tenantDb.payments,
+      payments: maskedPayments,
       attendance: tenantDb.attendance,
       attendances: tenantDb.attendances,
       activeSessions: tenantDb.activeSessions,
@@ -55,7 +77,7 @@ export async function GET(request?: Request) {
       expenses: tenantDb.expenses ?? [],
       roomLayouts: tenantDb.roomLayouts ?? [],
       lockers: tenantDb.lockers ?? [],
-      waitlist: tenantDb.waitlist ?? [],
+      waitlist: maskedWaitlist,
       consentRecords: tenantDb.consentRecords ?? [],
       auditLogs: contextHasPermission(sec, "AUDIT_VIEW")
         ? tenantDb.auditLogs ?? []

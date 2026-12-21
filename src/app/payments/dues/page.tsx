@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Banknote, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -157,6 +157,12 @@ export default function DuesAndRemindersPage() {
           onClick: () => router.push("/payments"),
         },
         {
+          id: "daily-closings",
+          label: "Daily Cash Closings",
+          icon: Banknote,
+          onClick: () => router.push("/payments/closings"),
+        },
+        {
           id: "verify-utr",
           label: "Verify UPI UTR",
           icon: ShieldCheck,
@@ -173,6 +179,12 @@ export default function DuesAndRemindersPage() {
       label: "Payments Ledger",
       icon: ArrowLeft,
       onClick: () => router.push("/payments"),
+    },
+    {
+      id: "daily-closings",
+      label: "Daily Cash Closings",
+      icon: Banknote,
+      onClick: () => router.push("/payments/closings"),
     },
     {
       id: "verify-utr",

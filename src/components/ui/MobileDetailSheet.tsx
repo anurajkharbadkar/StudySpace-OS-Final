@@ -155,7 +155,7 @@ export function MobileDetailSheet({
               onClick={onClose}
               onPointerDown={(e) => e.stopPropagation()}
               aria-label="Close"
-              className="hidden sm:flex w-10 h-10 -mt-1 -mr-2 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex w-10 h-10 -mt-1 -mr-2 items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken transition-colors shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <X className="w-5 h-5" strokeWidth={1.75} />
             </button>

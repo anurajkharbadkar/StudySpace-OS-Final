@@ -12,28 +12,29 @@ import {
   Download,
   X,
   RefreshCw,
-  CheckCircle2,
-  EyeOff,
   MessageCircle,
   ShieldCheck,
+  Banknote,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
-import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
-import { Drawer } from "@/components/ui/Drawer";
-import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import {
+  DailyClosingDrawer,
+  getIstTodayDate,
+} from "@/components/payments/DailyClosingDrawer";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortPayments, type PaymentSortKey } from "@/lib/domain/sorting";
-import { CashDenominations, DailyClosingRecord, PaymentMethod } from "@/types";
+import { PaymentMethod } from "@/types";
 import {
   extractTimePart,
   formatDayGroupLabel,
@@ -42,42 +43,20 @@ import {
   formatShortDateTime,
 } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
-import {
-  calculateDenominationsTotalPaise,
-  computeSystemCashBreakdownPaise,
-  DENOMINATION_VALUES_RUPEES,
-} from "@/lib/domain/daily-closing";
-import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
-
-const INITIAL_DENOMINATIONS: CashDenominations = {
-  d500: 0,
-  d200: 0,
-  d100: 0,
-  d50: 0,
-  d20: 0,
-  d10: 0,
-};
-
-function getIstTodayDate(): string {
-  return new Date(Date.now() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
-}
+import { computeSystemCashBreakdownPaise } from "@/lib/domain/daily-closing";
 
 export default function PaymentsPage() {
   const router = useRouter();
   const {
     payments,
     students,
-    dailyClosings,
     currentTenantId,
     sessionUser,
-    currentRole,
     isHydrating,
     isAuthReady,
     hydrationError,
     retryHydration,
     dailyClosingMeta,
-    refreshDailyClosing,
-    submitServerDailyClosing,
     todayCollectionTotalPaise,
     todayCashTotalPaise,
     todayUpiTotalPaise,
@@ -85,21 +64,12 @@ export default function PaymentsPage() {
     setActiveReceipt,
     exportCsv,
     hasUserPermission,
-    showToast,
   } = useStudySpace();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [methodFilter, setMethodFilter] = useState<"ALL" | PaymentMethod>("ALL");
   const [visibleLimit, setVisibleLimit] = useState(25);
-  const [selectedClosing, setSelectedClosing] = useState<DailyClosingRecord | null>(null);
-
-  // Daily Closing Modal state
   const [showClosingModal, setShowClosingModal] = useState(false);
-  const [showOwnerPinModal, setShowOwnerPinModal] = useState(false);
-  const [denominations, setDenominations] = useState<CashDenominations>(INITIAL_DENOMINATIONS);
-  const [varianceReason, setVarianceReason] = useState("");
-  const [closingError, setClosingError] = useState<string | null>(null);
-  const [isSubmittingClosing, setIsSubmittingClosing] = useState(false);
   const [targetDate, setTargetDate] = useState<string>("");
 
   useEffect(() => {
@@ -138,76 +108,12 @@ export default function PaymentsPage() {
         }
       : fallbackBreakdown;
 
-  const countedCashPaise = calculateDenominationsTotalPaise(denominations);
-  const variancePaise = countedCashPaise - expectedBreakdown.systemCashPaise;
-
   const handleOpenClosingModal = () => {
     const resolvedDate = targetDate || getIstTodayDate();
     if (!targetDate) {
       setTargetDate(resolvedDate);
     }
-    setDenominations(INITIAL_DENOMINATIONS);
-    setVarianceReason("");
-    setClosingError(null);
     setShowClosingModal(true);
-    void refreshDailyClosing(resolvedDate);
-  };
-
-  const handleDenominationChange = (key: keyof CashDenominations, rawValue: string) => {
-    const parsed = Number(rawValue);
-    const clamped =
-      Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
-    setDenominations((prev) => ({
-      ...prev,
-      [key]: clamped,
-    }));
-    if (closingError) setClosingError(null);
-  };
-
-  const executeClosingSubmission = async (ownerOverrideToken?: string) => {
-    setIsSubmittingClosing(true);
-    try {
-      const resolvedDate = targetDate || getIstTodayDate();
-      const result = await submitServerDailyClosing({
-        date: resolvedDate,
-        denominations,
-        reason: varianceReason.trim() || undefined,
-        ownerOverrideToken,
-      });
-
-      if (!result.success || !result.closing) {
-        if (result.requiresOwnerPin) {
-          setShowOwnerPinModal(true);
-          return;
-        }
-        setClosingError(result.error || "Failed to commit daily cash closing.");
-        return;
-      }
-
-      setShowClosingModal(false);
-      showToast(
-        `Daily cash closing committed (${result.closing.status}) with variance ${formatPaise(
-          result.closing.variancePaise ?? 0
-        )}.`,
-        "success"
-      );
-    } finally {
-      setIsSubmittingClosing(false);
-    }
-  };
-
-  const handleClosingSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setClosingError(null);
-
-    if (!isBlindMode && variancePaise !== 0 && varianceReason.trim().length < 10) {
-      setClosingError(
-        "Variance explanation of at least 10 characters is required when counted cash differs from system cash."
-      );
-      return;
-    }
-
-    await executeClosingSubmission();
   };
 
   const {
@@ -256,6 +162,12 @@ export default function PaymentsPage() {
       menuItems:
         authReady && !isPlatformAdmin
           ? [
+              {
+                id: "daily-closings",
+                label: "Daily Cash Closings",
+                icon: Banknote,
+                onClick: () => router.push("/payments/closings"),
+              },
               {
                 id: "dues-reminders",
                 label: "Dues & Reminders",
@@ -311,6 +223,12 @@ export default function PaymentsPage() {
 
   const desktopOverflowItems: PageHeaderOverflowItem[] = [
     {
+      id: "daily-closings",
+      label: "Daily Cash Closings",
+      icon: Banknote,
+      onClick: () => router.push("/payments/closings"),
+    },
+    {
       id: "dues-reminders",
       label: "Dues & Reminders",
       icon: MessageCircle,
@@ -337,26 +255,19 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-2.5 lg:space-y-4">
       {/* Desktop Header (Mobile uses TopNavbar ⋯ + calm closing status line below) */}
-      <PageHeader
-        title="Payments & Daily Closing"
-        hideOnMobile
-        overflowItems={desktopOverflowItems}
-        actions={
-          <div className="flex items-center gap-2">
-            <Link
-              href="/payments/dues"
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>Dues &amp; Reminders</span>
-            </Link>
+      <div data-guide="payments-header">
+        <PageHeader
+          title="Payments & Ledger"
+          hideOnMobile
+          overflowItems={desktopOverflowItems}
+          actions={
             <Button onClick={handleOpenClosingModal}>
               <Lock className="w-3.5 h-3.5" />
               <span>Perform Daily Cash Closing</span>
             </Button>
-          </div>
-        }
-      />
+          }
+        />
+      </div>
 
       {/* Hydration Error Banner */}
       {hydrationError && (
@@ -453,13 +364,21 @@ export default function PaymentsPage() {
             )}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={handleOpenClosingModal}
-          className={buttonClasses({ variant: "link", size: "sm" })}
-        >
-          {dailyClosingMeta?.alreadyClosed ? "View closing" : "Start closing"}
-        </button>
+        <div className="flex items-center gap-3 shrink-0">
+          <Link
+            href="/payments/closings"
+            className={buttonClasses({ variant: "link", size: "sm" })}
+          >
+            View closings
+          </Link>
+          <button
+            type="button"
+            onClick={handleOpenClosingModal}
+            className={buttonClasses({ variant: "link", size: "sm" })}
+          >
+            {dailyClosingMeta?.alreadyClosed ? "View closing" : "Start closing"}
+          </button>
+        </div>
       </div>
 
       {/* Layer 3: Controls Row */}
@@ -515,23 +434,45 @@ export default function PaymentsPage() {
             {/* Mobile & Tablet Grouped 2-Line Receipt Rows (no avatars on Payments) */}
             <div className="lg:hidden">
               {filteredPayments.length === 0 ? (
-                <div className="py-12 px-4 text-center text-fg-3 space-y-3">
-                  <p className="text-sm font-medium text-fg">
-                    No receipts match the selected filter.
-                  </p>
-                  {(searchQuery || methodFilter !== "ALL") && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setMethodFilter("ALL");
-                      }}
-                      className={buttonClasses({ variant: "link", size: "md" })}
-                    >
-                      Clear filters
-                    </button>
-                  )}
-                </div>
+                <EmptyState
+                  icon={IndianRupee}
+                  title={
+                    payments.length === 0
+                      ? "No payments recorded yet"
+                      : "No receipts match the selected filter"
+                  }
+                  description={
+                    payments.length === 0
+                      ? "Fee collections and digital receipts will appear here as soon as you admit or collect from a student."
+                      : "Try clearing your search query or payment method filter."
+                  }
+                  primaryAction={
+                    searchQuery || methodFilter !== "ALL"
+                      ? {
+                          label: "Clear filters",
+                          variant: "secondary",
+                          onClick: () => {
+                            setSearchQuery("");
+                            setMethodFilter("ALL");
+                          },
+                        }
+                      : {
+                          label: students.length > 0 ? "Collect from a student" : "Admit first student",
+                          href: students.length > 0 ? "/students" : "/admissions/new",
+                          icon: IndianRupee,
+                        }
+                  }
+                  examplePreview={
+                    !searchQuery && methodFilter === "ALL" && payments.length === 0
+                      ? {
+                          title: "R-0412 — Aarav Mehta",
+                          subtitle: "Monthly Pass, Today",
+                          badgeLabel: "₹1,200 UPI",
+                          badgeVariant: "upi",
+                        }
+                      : undefined
+                  }
+                />
               ) : (
                 (() => {
                   const sliced = filteredPayments.slice(0, visibleLimit);
@@ -632,24 +573,46 @@ export default function PaymentsPage() {
                 <tbody>
                   {filteredPayments.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 px-6 text-center text-fg-3">
-                        <div className="space-y-3">
-                          <p className="text-sm font-medium text-fg">
-                            No receipts match the selected filter.
-                          </p>
-                          {(searchQuery || methodFilter !== "ALL") && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSearchQuery("");
-                                setMethodFilter("ALL");
-                              }}
-                              className={buttonClasses({ variant: "link", size: "md" })}
-                            >
-                              Clear filters
-                            </button>
-                          )}
-                        </div>
+                      <td colSpan={7} className="p-0">
+                        <EmptyState
+                          icon={IndianRupee}
+                          title={
+                            payments.length === 0
+                              ? "No payments recorded yet"
+                              : "No receipts match the selected filter"
+                          }
+                          description={
+                            payments.length === 0
+                              ? "Fee collections and digital receipts will appear here as soon as you admit or collect from a student."
+                              : "Try clearing your search query or payment method filter."
+                          }
+                          primaryAction={
+                            searchQuery || methodFilter !== "ALL"
+                              ? {
+                                  label: "Clear filters",
+                                  variant: "secondary",
+                                  onClick: () => {
+                                    setSearchQuery("");
+                                    setMethodFilter("ALL");
+                                  },
+                                }
+                              : {
+                                  label: students.length > 0 ? "Collect from a student" : "Admit first student",
+                                  href: students.length > 0 ? "/students" : "/admissions/new",
+                                  icon: IndianRupee,
+                                }
+                          }
+                          examplePreview={
+                            !searchQuery && methodFilter === "ALL" && payments.length === 0
+                              ? {
+                                  title: "R-0412 — Aarav Mehta",
+                                  subtitle: "Monthly Pass, Today",
+                                  badgeLabel: "₹1,200 UPI",
+                                  badgeVariant: "upi",
+                                }
+                              : undefined
+                          }
+                        />
                       </td>
                     </tr>
                   ) : (
@@ -760,371 +723,10 @@ export default function PaymentsPage() {
         </div>
       )}
 
-      {/* Daily Closings History Table */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-accent" strokeWidth={1.75} />
-            <h2 className="text-base font-semibold text-fg">
-              Daily Cash Closings History
-            </h2>
-          </div>
-          <span className="text-caption text-fg-3 tabular-nums">
-            {dailyClosings.length}{" "}
-            {dailyClosings.length === 1 ? "record" : "records"}
-          </span>
-        </div>
-
-        <Section variant="list">
-          {/* Mobile & Tablet Closings Rows */}
-          <div className="lg:hidden">
-            {dailyClosings.length === 0 ? (
-              <div className="py-10 px-4 text-center text-fg-3 space-y-2.5">
-                <p className="text-sm font-medium text-fg">
-                  No daily cash closings committed yet.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleOpenClosingModal}
-                  className={buttonClasses({ variant: "secondary", size: "md" })}
-                >
-                  <Lock className="w-4 h-4" strokeWidth={1.75} />
-                  <span>Close Today&apos;s Drawer</span>
-                </button>
-              </div>
-            ) : (
-              dailyClosings.map((dc, idx) => {
-                const cntPaise =
-                  dc.countedCashPaise ?? rupeesToPaise(dc.countedCash);
-                const varPaise = dc.variancePaise ?? rupeesToPaise(dc.variance);
-                const isReconciled = dc.status === "RECONCILED";
-                return (
-                  <RecordRow
-                    key={dc.id}
-                    title={formatShortDate(dc.date, targetDate || undefined)}
-                    status={{
-                      tone: isReconciled ? "ok" : "warn",
-                      label: isReconciled ? "Reconciled" : "Variance flagged",
-                    }}
-                    context={[`Counted ${formatPaise(cntPaise)}`]}
-                    keyMetric={formatPaise(varPaise)}
-                    keyUnit="variance"
-                    keyTone={varPaise === 0 ? "ok" : "warn"}
-                    onPress={() => setSelectedClosing(dc)}
-                    pressAriaLabel={`Inspect cash closing for ${formatShortDate(
-                      dc.date,
-                      targetDate || undefined
-                    )}`}
-                    showDivider={idx > 0}
-                  />
-                );
-              })
-            )}
-          </div>
-
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="h-10 bg-page sticky top-0 z-20 text-overline font-semibold text-fg-3 uppercase tracking-[0.06em] border-b border-line">
-                  <th className="py-2 px-4">Closing Date</th>
-                  <th className="py-2 px-4 text-right">System Cash</th>
-                  <th className="py-2 px-4 text-right">Counted Cash</th>
-                  <th className="py-2 px-4 text-right">Variance</th>
-                  <th className="py-2 px-4">Status</th>
-                  <th className="py-2 px-4">Closed By</th>
-                  <th className="py-2 px-4">Audit Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dailyClosings.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-10 px-6 text-center text-fg-3">
-                      <div className="space-y-2.5">
-                        <p className="text-sm font-medium text-fg">
-                          No daily cash closings committed yet.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleOpenClosingModal}
-                          className={buttonClasses({ variant: "secondary", size: "md" })}
-                        >
-                          <Lock className="w-4 h-4" strokeWidth={1.75} />
-                          <span>Close Today&apos;s Drawer</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  dailyClosings.map((dc) => {
-                    const sysPaise =
-                      dc.systemCashPaise ?? rupeesToPaise(dc.systemCash);
-                    const cntPaise =
-                      dc.countedCashPaise ?? rupeesToPaise(dc.countedCash);
-                    const varPaise =
-                      dc.variancePaise ?? rupeesToPaise(dc.variance);
-                    const isReconciled = dc.status === "RECONCILED";
-
-                    return (
-                      <tr
-                        key={dc.id}
-                        onClick={() => setSelectedClosing(dc)}
-                        className="h-[52px] border-b border-line hover:bg-sunken transition-colors duration-[120ms] cursor-pointer"
-                      >
-                        <td className="py-2 px-4 tabular-nums font-semibold text-sm text-fg">
-                          {formatShortDate(dc.date, targetDate || undefined)}
-                        </td>
-                        <td className="py-2 px-4 text-right tabular-nums text-secondary text-fg-2">
-                          {formatPaise(sysPaise)}
-                        </td>
-                        <td className="py-2 px-4 text-right tabular-nums text-secondary font-semibold text-fg">
-                          {formatPaise(cntPaise)}
-                        </td>
-                        <td
-                          className={`py-2 px-4 text-right tabular-nums text-secondary font-semibold ${
-                            varPaise === 0 ? "text-ok" : "text-warn"
-                          }`}
-                        >
-                          {formatPaise(varPaise)}
-                        </td>
-                        <td className="py-2 px-4">
-                          <Badge variant={isReconciled ? "active" : "expiring"} dot>
-                            {isReconciled ? "Reconciled" : "Variance flagged"}
-                          </Badge>
-                        </td>
-                        <td className="py-2 px-4 text-secondary text-fg-2">
-                          {dc.closedBy}
-                        </td>
-                        <td className="py-2 px-4 text-secondary text-fg-3 max-w-xs truncate">
-                          {dc.reason || "Matched exact drawer balance"}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-      </div>
-
-      {selectedClosing && (
-        <MobileDetailSheet
-          isOpen={true}
-          onClose={() => setSelectedClosing(null)}
-          title={formatShortDate(selectedClosing.date, targetDate || undefined)}
-          subtitle={`Closed by ${selectedClosing.closedBy}`}
-          fields={[
-            {
-              label: "Status",
-              value: selectedClosing.status === "RECONCILED" ? "Reconciled" : "Variance flagged",
-            },
-            {
-              label: "System Cash",
-              value: formatPaise(
-                selectedClosing.systemCashPaise ?? rupeesToPaise(selectedClosing.systemCash)
-              ),
-              mono: true,
-            },
-            {
-              label: "Counted Cash",
-              value: formatPaise(
-                selectedClosing.countedCashPaise ?? rupeesToPaise(selectedClosing.countedCash)
-              ),
-              mono: true,
-            },
-            {
-              label: "Variance",
-              value: formatPaise(
-                selectedClosing.variancePaise ?? rupeesToPaise(selectedClosing.variance)
-              ),
-              mono: true,
-            },
-            {
-              label: "Audit Note",
-              value: selectedClosing.reason || "Matched exact drawer balance",
-            },
-          ]}
-        />
-      )}
-
-      {/* Daily Cash Closing Drawer */}
-      <Drawer
+      <DailyClosingDrawer
         isOpen={showClosingModal}
         onClose={() => setShowClosingModal(false)}
-        title="Daily Drawer Cash Closing"
-        subtitle={`Closing Date: ${targetDate}`}
-        width="max-w-[480px]"
-      >
-        <form onSubmit={handleClosingSubmit} className="space-y-4">
-
-            {isBlindMode ? (
-              <div className="p-3.5 rounded-control bg-info-tint border border-line text-secondary text-info flex items-start gap-2">
-                <EyeOff className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
-                <div>
-                  <p className="font-semibold">Blind Closing Mode Active</p>
-                  <p className="mt-0.5">
-                    Expected system cash is hidden for front-desk operators until you submit the physical denomination count.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="p-4 rounded-container bg-sunken border border-line text-secondary space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-fg-3">Cash Admissions / Renewals</span>
-                  <span className="tabular-nums text-fg">
-                    {formatPaise(expectedBreakdown.cashAdmissionsPaise)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-fg-3">Cash Dues Collected</span>
-                  <span className="tabular-nums text-fg">
-                    {formatPaise(expectedBreakdown.cashDuesPaise)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-fg-3">Cash Refunds Issued</span>
-                  <span className="tabular-nums text-bad">
-                    - {formatPaise(expectedBreakdown.cashRefundsPaise)}
-                  </span>
-                </div>
-                <div className="flex justify-between pt-2 border-t border-line font-semibold">
-                  <span className="text-fg">System Recorded Cash</span>
-                  <span className="text-fg tabular-nums">
-                    {formatPaise(expectedBreakdown.systemCashPaise)}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* 6-Denomination Physical Note Counter */}
-            <div className="space-y-2">
-              <p className="text-overline font-semibold text-fg-3 uppercase tracking-[0.06em]">
-                Physical Currency Denominations
-              </p>
-              <div className="divide-y divide-line border border-line rounded-container overflow-hidden">
-                {DENOMINATION_VALUES_RUPEES.map(([key, rupeeValue]) => {
-                  const count = denominations[key];
-                  const linePaise = count * rupeeValue * 100;
-                  const inputId = `denom-${rupeeValue}`;
-
-                  return (
-                    <div
-                      key={key}
-                      className="px-3.5 py-2 flex items-center justify-between gap-3 bg-surface"
-                    >
-                      <label
-                        htmlFor={inputId}
-                        className="text-secondary font-semibold text-fg tabular-nums w-24"
-                      >
-                        ₹{rupeeValue} Notes
-                      </label>
-                      <input
-                        id={inputId}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        step={1}
-                        value={count}
-                        onChange={(e) => handleDenominationChange(key, e.target.value)}
-                        className="w-24 min-h-10 px-2.5 py-1.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm tabular-nums font-semibold text-right text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
-                      />
-                      <span className="text-secondary tabular-nums font-medium text-fg-2 w-28 text-right">
-                        {formatPaise(linePaise)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Grand Counted Cash & Variance Indicator */}
-            <div className="p-3.5 rounded-container bg-sunken border border-line space-y-2 text-secondary">
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-fg">Total Counted Cash</span>
-                <span className="tabular-nums text-base font-semibold text-accent">
-                  {formatPaise(countedCashPaise)}
-                </span>
-              </div>
-
-              {!isBlindMode && (
-                <div
-                  className={`p-2.5 rounded-control font-semibold flex justify-between items-center ${
-                    variancePaise === 0
-                      ? "bg-ok-tint text-ok"
-                      : "bg-warn-tint text-warn"
-                  }`}
-                >
-                  <span>Cash Variance</span>
-                  <span className="tabular-nums text-sm font-semibold">
-                    {formatPaise(variancePaise)}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Variance Reason */}
-            {(isBlindMode || variancePaise !== 0) && (
-              <div>
-                <label
-                  htmlFor="closing-variance-reason"
-                  className="block text-secondary font-medium text-fg mb-1.5"
-                >
-                  Variance Explanation Note{" "}
-                  {!isBlindMode && variancePaise !== 0 && "(required)"}
-                </label>
-                <textarea
-                  id="closing-variance-reason"
-                  rows={2}
-                  value={varianceReason}
-                  onChange={(e) => {
-                    setVarianceReason(e.target.value);
-                    if (closingError) setClosingError(null);
-                  }}
-                  placeholder="Enter variance explanation or drawer audit note (minimum 10 characters if variance exists)..."
-                  className="w-full px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
-                />
-              </div>
-            )}
-
-            {closingError && (
-              <div
-                role="alert"
-                className="p-3 rounded-control bg-bad-tint border border-bad/25 text-bad text-secondary flex items-start gap-2"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
-                <span>{closingError}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowClosingModal(false)}
-                className={buttonClasses({ variant: "secondary", size: "md" })}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmittingClosing}
-                className={buttonClasses({ variant: "primary", size: "md" })}
-              >
-                <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
-                <span>{isSubmittingClosing ? "Committing..." : "Lock & Reconcile Day"}</span>
-              </button>
-            </div>
-          </form>
-      </Drawer>
-
-      <OwnerPinPromptModal
-        isOpen={showOwnerPinModal}
-        onClose={() => setShowOwnerPinModal(false)}
-        tenantId={currentTenantId}
-        userRole={currentRole}
-        scope="CASH_VARIANCE_OVERRIDE"
-        title="Approve Cash Variance Override"
-        description="Counted drawer cash differs from system total. Enter the Owner Security PIN to commit this daily closing."
-        onApproved={(overrideToken) => executeClosingSubmission(overrideToken)}
+        targetDate={targetDate}
       />
     </div>
   );

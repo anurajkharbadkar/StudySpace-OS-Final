@@ -27,6 +27,8 @@ import type {
 import type { RequestSecurityContext } from "@/lib/auth";
 import { contextHasPermission } from "@/lib/auth";
 import { rupeesToPaise } from "@/lib/money";
+import { getOnboardingState, getSampleBatchMeta, getStudentAppSettings } from "./tenant-meta";
+import { isSampleRecord } from "./sample-data";
 import {
   IST_OFFSET_MINUTES,
   calculateSessionOverstay,
@@ -58,9 +60,27 @@ export interface FocusItem {
   oldestTimestampMs: number;
 }
 
+export type SetupStepId =
+  | "account_created"
+  | "branch_details"
+  | "add_seats"
+  | "shifts_plans"
+  | "payment_method"
+  | "add_student"
+  | "first_payment"
+  | "first_checkin"
+  | "reminders"
+  | "team_invited"
+  | "gate_qr"
+  | "public_page";
+
 export interface SetupStepItem {
-  id: "add_plans" | "add_seats" | "add_student" | "first_payment";
+  id: SetupStepId;
+  group: "Start" | "Earn" | "Run" | "Grow";
   label: string;
+  weight: number;
+  estimateMinutes: number;
+  required: boolean;
   completed: boolean;
   href: string;
 }
@@ -68,6 +88,16 @@ export interface SetupStepItem {
 export interface SetupChecklistPayload {
   completedCount: number;
   totalCount: number;
+  percentComplete: number;
+  requiredCompletedCount: number;
+  requiredTotalCount: number;
+  roleMode: "OWNER" | "READ_ONLY" | "HIDDEN";
+  isDismissed: boolean;
+  nextAction: SetupStepItem | null;
+  currentSystem?: string;
+  branchCountPreset?: string;
+  shiftPattern?: string;
+  seatCountPreset?: string;
   steps: SetupStepItem[];
 }
 
@@ -593,46 +623,229 @@ export function computeDashboardPayload(params: {
       ? "MORNING"
       : "DAY";
 
-  // 1. Setup checklist (Account state dimension)
+  // 1. Setup checklist (Account state dimension — weighted from 20% base, role-filtered, strictly real records)
+  const onboarding = getOnboardingState(db, sec.tenantId);
+  const sampleBatch = getSampleBatchMeta(db, sec.tenantId);
+  const appSettings = getStudentAppSettings(db, sec.tenantId);
+  const targetBranch = activeBranch || defaultBranch;
+  const activePlans = scopedPlans.filter((p) => p.isActive !== false);
+  const realStudents = scopedStudents.filter((s) => !isSampleRecord(s));
   const nonRefundPayments = scopedPayments.filter(
     (p) => p.transactionType !== "REFUND"
   );
+  const realNonRefundPayments = nonRefundPayments.filter(
+    (p) => !isSampleRecord(p) && !isSampleRecord(p.studentId)
+  );
+  const realAttendances = scopedAttendances.filter(
+    (a) => !isSampleRecord(a) && !isSampleRecord(a.studentId)
+  );
+  const tenantTeamMembers = (db.users ?? []).filter(
+    (u) =>
+      (u.tenantId || "") === sec.tenantId &&
+      u.id !== sec.userId &&
+      u.status !== "INACTIVE"
+  );
+
+  const hasAddressAndHours = Boolean(
+    targetBranch?.address?.trim() &&
+      targetBranch?.phone?.trim() &&
+      targetBranch?.openingHours?.trim()
+  );
+  const branchDetailsDone =
+    hasAddressAndHours &&
+    (!onboarding ||
+      Boolean(onboarding.launchStepsConfirmed?.branchDetails) ||
+      Boolean(targetBranch?.mapUrl?.trim()) ||
+      realStudents.length > 0);
+  const shiftsPlansDone =
+    scopedShifts.length > 0 &&
+    activePlans.length > 0 &&
+    (!onboarding ||
+      Boolean(onboarding.launchStepsConfirmed?.shiftsAndFees) ||
+      realStudents.length > 0);
+
   const setupSteps: SetupStepItem[] = [
     {
-      id: "add_plans",
-      label: "Add study plans",
-      completed: scopedPlans.length > 0,
-      href: "/settings?section=plans",
+      id: "account_created",
+      group: "Start",
+      label: "Account created",
+      weight: 20,
+      estimateMinutes: 0,
+      required: false,
+      completed: true,
+      href: "/dashboard",
+    },
+    {
+      id: "branch_details",
+      group: "Start",
+      label: "Confirm branch address, hours & phone",
+      weight: 10,
+      estimateMinutes: 2,
+      required: true,
+      completed: branchDetailsDone,
+      href: "/settings?section=branches",
     },
     {
       id: "add_seats",
-      label: "Add library seats",
+      group: "Start",
+      label: "Build rooms & seats",
+      weight: 10,
+      estimateMinutes: 3,
+      required: true,
       completed: scopedSeats.length > 0,
-      href: "/seats/builder",
+      href: "/seats/builder?from=launch",
+    },
+    {
+      id: "shifts_plans",
+      group: "Start",
+      label: "Confirm shifts & plan rates",
+      weight: 10,
+      estimateMinutes: 2,
+      required: true,
+      completed: shiftsPlansDone,
+      href: "/settings?section=shifts",
+    },
+    {
+      id: "payment_method",
+      group: "Earn",
+      label: "Save UPI ID for fee collection",
+      weight: 5,
+      estimateMinutes: 1,
+      required: false,
+      completed: Boolean(
+        appSettings.paymentGateway.upiId?.trim() || appSettings.paymentGateway.enabled
+      ),
+      href: "/settings?section=payments",
     },
     {
       id: "add_student",
-      label: "Admit first student",
-      completed: scopedStudents.length > 0,
-      href: "/admissions/new",
+      group: "Earn",
+      label:
+        onboarding?.currentSystem === "Excel / Sheets"
+          ? "Add or import first student"
+          : "Admit first student",
+      weight: 15,
+      estimateMinutes: 2,
+      required: false,
+      completed: realStudents.length > 0,
+      href:
+        onboarding?.currentSystem === "Excel / Sheets"
+          ? "/students?import=1"
+          : "/admissions/new",
     },
     {
       id: "first_payment",
-      label: "Record first payment",
-      completed: nonRefundPayments.length > 0,
+      group: "Earn",
+      label: "Record first fee payment",
+      weight: 10,
+      estimateMinutes: 1,
+      required: false,
+      completed: realNonRefundPayments.length > 0,
       href: "/payments",
     },
+    {
+      id: "first_checkin",
+      group: "Run",
+      label: "Record first attendance check-in",
+      weight: 5,
+      estimateMinutes: 1,
+      required: false,
+      completed: realAttendances.length > 0,
+      href: "/attendance",
+    },
+    {
+      id: "reminders",
+      group: "Run",
+      label: "Enable fee reminders",
+      weight: 5,
+      estimateMinutes: 1,
+      required: false,
+      completed: Boolean(
+        onboarding?.remindersConfiguredAt ||
+          (db.reminderLogs ?? []).some((r) => (r.tenantId || "") === sec.tenantId)
+      ),
+      href: "/notices",
+    },
+    {
+      id: "team_invited",
+      group: "Run",
+      label: "Invite desk or team staff",
+      weight: 5,
+      estimateMinutes: 1,
+      required: false,
+      completed: tenantTeamMembers.length > 0,
+      href: "/settings?section=team",
+    },
+    {
+      id: "gate_qr",
+      group: "Grow",
+      label: "Open Gate QR poster",
+      weight: 2,
+      estimateMinutes: 1,
+      required: false,
+      completed: Boolean(
+        onboarding?.gateQrOpenedAt ||
+          realAttendances.some((a) => a.source === "QR_SCAN")
+      ),
+      href: "/settings?section=branches",
+    },
+    {
+      id: "public_page",
+      group: "Grow",
+      label: "Publish library public page",
+      weight: 3,
+      estimateMinutes: 2,
+      required: false,
+      completed: targetBranch?.publicStatus === "PUBLISHED",
+      href: "/settings?section=branches",
+    },
   ];
+
   const completedStepsCount = setupSteps.filter((s) => s.completed).length;
+  const percentComplete = Math.min(
+    100,
+    setupSteps.reduce((sum, s) => sum + (s.completed ? s.weight : 0), 0)
+  );
+  const requiredSteps = setupSteps.filter((s) => s.required);
+  const requiredCompletedCount = requiredSteps.filter((s) => s.completed).length;
+  const nextAction =
+    requiredSteps.find((s) => !s.completed) ||
+    setupSteps.find((s) => !s.completed) ||
+    null;
+
+  const isDismissed = Boolean(
+    onboarding?.checklistDismissedUntil &&
+      Date.parse(onboarding.checklistDismissedUntil) > now.getTime()
+  );
+
+  const checklistRoleMode: SetupChecklistPayload["roleMode"] =
+    sec.canonicalRole === "FRONT_DESK_OPERATOR"
+      ? "HIDDEN"
+      : isOwnerOrAdmin
+      ? "OWNER"
+      : "READ_ONLY";
+
   const isNewCoreIncomplete =
-    scopedPlans.length === 0 ||
-    scopedSeats.length === 0 ||
-    scopedStudents.length === 0;
+    (scopedPlans.length === 0 ||
+      scopedSeats.length === 0 ||
+      realStudents.length === 0) &&
+    !sampleBatch;
+
   const setupChecklist: SetupChecklistPayload | undefined =
-    completedStepsCount < setupSteps.length
+    checklistRoleMode !== "HIDDEN" && completedStepsCount < setupSteps.length
       ? {
           completedCount: completedStepsCount,
           totalCount: setupSteps.length,
+          percentComplete,
+          requiredCompletedCount,
+          requiredTotalCount: requiredSteps.length,
+          roleMode: checklistRoleMode,
+          isDismissed,
+          nextAction,
+          ...(onboarding?.currentSystem ? { currentSystem: onboarding.currentSystem } : {}),
+          ...(onboarding?.branchCountPreset ? { branchCountPreset: onboarding.branchCountPreset } : {}),
+          ...(onboarding?.shiftPattern ? { shiftPattern: onboarding.shiftPattern } : {}),
+          ...(onboarding?.seatCountPreset ? { seatCountPreset: onboarding.seatCountPreset } : {}),
           steps: setupSteps,
         }
       : undefined;
@@ -810,18 +1023,17 @@ export function computeDashboardPayload(params: {
     });
   }
 
-  // Rule 5: setup_incomplete (High, new accounts only)
-  if (isRuleEnabled(focusConfig, "setup_incomplete") && isNewCoreIncomplete) {
-    const nextStep = setupSteps.find((s) => !s.completed) || setupSteps[0];
+  // Rule 5: setup_incomplete (High, new accounts only — owner/manager)
+  if (isRuleEnabled(focusConfig, "setup_incomplete") && isNewCoreIncomplete && nextAction) {
     rawFocus.push({
       rule: "setup_incomplete",
       priority: "high",
       count: setupSteps.length - completedStepsCount,
       title: "Finish library setup",
-      message: `${nextStep.label} (${completedStepsCount}/${setupSteps.length} complete)`,
+      message: `${nextAction.label} (${percentComplete}% complete)`,
       actionLabel: "Continue setup",
       actionKind: "navigate",
-      link: nextStep.href,
+      link: nextAction.href,
       dismissible: false,
       oldestTimestampMs: now.getTime(),
     });
@@ -1444,7 +1656,10 @@ export function computeDashboardPayload(params: {
     quickActions.push({ id: "check_in", label: "Check in", href: "/attendance" });
   }
 
-  const branchName = activeBranch?.name || tenant?.name || "Study Library";
+  const branchName =
+    effectiveBranchId === null && tenantBranches.length > 1
+      ? `All Branches (${tenantBranches.length})`
+      : activeBranch?.name || tenant?.name || "Study Library";
 
   const payload: DashboardPayload = {
     asOf: clock.isoTimestamp,

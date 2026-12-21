@@ -8,6 +8,7 @@ import {
   buildDailyBranchSummary,
 } from "@/lib/domain/dashboard-engine";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
 import type { ActiveMembership, AuditLog, DailyBranchSummary } from "@/types";
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
   const newLogs: AuditLog[] = [];
 
   for (const student of db.students ?? []) {
+    if (isSampleRecord(student)) continue;
     const m = student.activeMembership;
     if (!m) continue;
 
@@ -327,6 +329,7 @@ export async function POST(request: Request) {
   let prunedDocsCount = 0;
 
   for (const st of db.students ?? []) {
+    if (isSampleRecord(st)) continue;
     const tId = st.tenantId || "tenant-apex";
     const settings = getStudentAppSettings(db, tId);
 

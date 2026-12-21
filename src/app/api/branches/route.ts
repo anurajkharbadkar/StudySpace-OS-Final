@@ -16,6 +16,7 @@ import type {
 } from "@/types";
 import {
   isPreviousSlugActive,
+  normalizePublicImageUrl,
   validatePublicBranchSlug,
 } from "@/lib/domain/public-branch-catalog";
 
@@ -48,26 +49,70 @@ function checkSlugCollision(
   });
 }
 
-function sanitizeSafetyProofs(input: unknown): Record<string, BranchSafetyProof> | undefined {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return undefined;
+function sanitizeSafetyProofs(
+  input: unknown,
+  options?: {
+    isPlatformAdmin?: boolean;
+    existingProofs?: Record<string, BranchSafetyProof>;
+    allowedIds?: string[];
+  }
+): Record<string, BranchSafetyProof> | undefined {
+  const existing = options?.existingProofs ?? {};
+  const allowedSet = options?.allowedIds ? new Set(options.allowedIds) : null;
   const out: Record<string, BranchSafetyProof> = {};
-  for (const [key, val] of Object.entries(input)) {
-    if (!key || !val || typeof val !== "object") continue;
-    const raw = val as Partial<BranchSafetyProof>;
-    const level: SafetyProofLevel = VALID_SAFETY_LEVELS.has(raw.level as SafetyProofLevel)
-      ? (raw.level as SafetyProofLevel)
-      : "OWNER_SAYS";
-    out[key.slice(0, 48)] = {
-      level,
-      ...(raw.note ? { note: String(raw.note).trim().slice(0, 140) } : {}),
-      ...(raw.photoUrl ? { photoUrl: sanitizeSafeUrl(String(raw.photoUrl)) } : {}),
-      ...(raw.certNumber ? { certNumber: String(raw.certNumber).trim().slice(0, 64) } : {}),
-      ...(raw.issuer ? { issuer: String(raw.issuer).trim().slice(0, 80) } : {}),
-      ...(raw.expiresAt && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiresAt) ? { expiresAt: raw.expiresAt } : {}),
-      ...(raw.verifiedAt ? { verifiedAt: String(raw.verifiedAt).slice(0, 40) } : {}),
-      ...(typeof raw.reportCount === "number" ? { reportCount: Math.max(0, Math.round(raw.reportCount)) } : {}),
-      ...(raw.hidden ? { hidden: true } : {}),
-    };
+
+  // Always preserve moderated/hidden flags even if a signal was toggled off.
+  for (const [key, prev] of Object.entries(existing)) {
+    if (prev && (prev.hidden || (prev.reportCount ?? 0) >= 3)) {
+      out[key] = prev;
+    }
+  }
+
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    for (const [key, val] of Object.entries(input)) {
+      const cleanKey = key.slice(0, 48);
+      if (!cleanKey || !val || typeof val !== "object") continue;
+      if (allowedSet && !allowedSet.has(cleanKey) && !out[cleanKey]) continue;
+
+      const raw = val as Partial<BranchSafetyProof>;
+      const prev = existing[cleanKey];
+      const photoUrl = raw.photoUrl ? normalizePublicImageUrl(String(raw.photoUrl)) : "";
+      const requestedLevel = VALID_SAFETY_LEVELS.has(raw.level as SafetyProofLevel)
+        ? (raw.level as SafetyProofLevel)
+        : undefined;
+
+      // Only PLATFORM_ADMIN may mark or preserve CHECKED (when server-verified); owners get PHOTO_SHOWN or OWNER_SAYS.
+      let level: SafetyProofLevel;
+      if (options?.isPlatformAdmin && requestedLevel) {
+        level = requestedLevel;
+      } else if (prev?.level === "CHECKED") {
+        level = "CHECKED";
+      } else if (photoUrl) {
+        level = "PHOTO_SHOWN";
+      } else {
+        level = "OWNER_SAYS";
+      }
+
+      out[cleanKey] = {
+        level,
+        ...(raw.note ? { note: String(raw.note).trim().slice(0, 140) } : {}),
+        ...(photoUrl ? { photoUrl } : {}),
+        ...(raw.certNumber ? { certNumber: String(raw.certNumber).trim().slice(0, 64) } : {}),
+        ...(raw.issuer ? { issuer: String(raw.issuer).trim().slice(0, 80) } : {}),
+        ...(raw.expiresAt && /^\d{4}-\d{2}-\d{2}$/.test(raw.expiresAt) ? { expiresAt: raw.expiresAt } : {}),
+        ...(prev?.verifiedAt
+          ? { verifiedAt: prev.verifiedAt }
+          : options?.isPlatformAdmin && raw.verifiedAt
+          ? { verifiedAt: String(raw.verifiedAt).slice(0, 40) }
+          : {}),
+        ...(typeof prev?.reportCount === "number"
+          ? { reportCount: prev.reportCount }
+          : typeof raw.reportCount === "number"
+          ? { reportCount: Math.max(0, Math.round(raw.reportCount)) }
+          : {}),
+        ...(prev?.hidden || raw.hidden ? { hidden: true } : {}),
+      };
+    }
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -117,9 +162,7 @@ function sanitizePhotos(input: unknown): BranchPhoto[] | undefined {
     if (!item || typeof item !== "object") continue;
     const rawUrl = String((item as { url?: unknown }).url || "").trim();
     const caption = String((item as { caption?: unknown }).caption || "").trim().slice(0, 80);
-    const validHttps = sanitizeSafeUrl(rawUrl);
-    const isSmallRelative = rawUrl.startsWith("/") && !rawUrl.startsWith("//") ? rawUrl.slice(0, 240) : "";
-    const url = validHttps || isSmallRelative;
+    const url = normalizePublicImageUrl(rawUrl);
     if (url) {
       clean.push({ url, ...(caption ? { caption } : {}) });
     }
@@ -242,7 +285,14 @@ export async function POST(request: Request) {
       Number.isFinite(pendingHoursRaw) && pendingHoursRaw >= 1 && pendingHoursRaw <= 168
         ? Math.round(pendingHoursRaw)
         : 24;
-    const safetyProofs = sanitizeSafetyProofs((body as { safetyProofs?: unknown })?.safetyProofs);
+    const cleanPostSafety = sanitizeStringList(body?.safetyBadges);
+    const safetyProofs = sanitizeSafetyProofs(
+      (body as { safetyProofs?: unknown })?.safetyProofs,
+      {
+        isPlatformAdmin: sec.role === "PLATFORM_ADMIN",
+        allowedIds: cleanPostSafety,
+      }
+    );
     const ownerPhoneVerified = Boolean((body as { ownerPhoneVerified?: boolean })?.ownerPhoneVerified);
     const mapPinConfirmed =
       Boolean((body as { mapPinConfirmed?: boolean })?.mapPinConfirmed) ||
@@ -441,8 +491,15 @@ export async function PATCH(request: Request) {
         ? body.availabilityDisplay
         : before.availabilityDisplay;
     const nextSafetyProofs =
-      body.safetyProofs !== undefined
-        ? sanitizeSafetyProofs(body.safetyProofs)
+      body.safetyProofs !== undefined || body.safetyBadges !== undefined
+        ? sanitizeSafetyProofs(
+            body.safetyProofs !== undefined ? body.safetyProofs : before.safetyProofs,
+            {
+              isPlatformAdmin: sec.role === "PLATFORM_ADMIN",
+              existingProofs: before.safetyProofs,
+              allowedIds: nextSafety,
+            }
+          )
         : before.safetyProofs;
 
     const updated: Branch = {

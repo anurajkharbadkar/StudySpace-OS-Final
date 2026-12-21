@@ -81,7 +81,7 @@ export default function ExpensesPage() {
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
-        setFormDate(new Date().toISOString().split("T")[0]);
+        setFormDate(getTodayIstDateString());
       }
     });
     return () => {

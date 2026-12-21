@@ -3,6 +3,7 @@ import { getTenantDatabase } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { createCsvResponse, type CsvCellValue } from "@/lib/csv";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 import { rupeesToPaise } from "@/lib/money";
 import type { PaymentMethod } from "@/types";
 
@@ -80,6 +81,7 @@ export async function GET(request: Request) {
     const db = await getTenantDatabase(context.tenantId);
 
     const filteredPayments = (db.payments || []).filter((p) => {
+      if (isSampleRecord(p) || isSampleRecord(p.studentId)) return false;
       const txnDate = typeof p.date === "string" ? p.date.slice(0, 10) : "";
       if (startDate && txnDate < startDate) return false;
       if (endDate && txnDate > endDate) return false;

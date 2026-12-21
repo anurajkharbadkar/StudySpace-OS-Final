@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTenantDatabase } from "@/lib/db";
 import { authorizeRequest } from "@/lib/auth";
 import { rupeesToPaise } from "@/lib/money";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 
 export async function GET(request: Request) {
   const auth = await authorizeRequest(request, "REPORTS_FINANCIAL_VIEW");
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
   const shiftOccupancy = db.shifts.map((sh) => {
     const activeInShift = db.students.filter(
       (s) =>
+        !isSampleRecord(s) &&
         s.activeMembership &&
         (s.activeMembership.shiftId === sh.id || s.activeMembership.shiftName === sh.name) &&
         (s.status === "ACTIVE" || s.status === "EXPIRING" || s.status === "GRACE")
@@ -53,6 +55,7 @@ export async function GET(request: Request) {
   // RPT-06: Member Cohort Retention (by join YYYY-MM)
   const cohortMap = new Map<string, { month: string; totalJoined: number; stillActive: number }>();
   for (const s of db.students) {
+    if (isSampleRecord(s)) continue;
     const m = (s.joinDate || "").slice(0, 7) || "unknown";
     const row = cohortMap.get(m) || { month: m, totalJoined: 0, stillActive: 0 };
     row.totalJoined++;

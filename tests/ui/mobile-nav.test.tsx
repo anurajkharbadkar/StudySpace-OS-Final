@@ -93,6 +93,7 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
       "/waitlist",
       "/attendance",
       "/payments",
+      "/payments/closings",
       "/payments/dues",
       "/payments/controls",
       "/expenses",

@@ -9,6 +9,7 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { WorkspaceGuideKit } from "@/components/onboarding/WorkspaceGuideKit";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
   TopbarActionsProvider,
@@ -100,6 +101,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const hideBottomChrome = isFullscreen || isFocusedMobile || isDetailSubpage;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const {
     activeReceipt,
     setActiveReceipt,
@@ -147,8 +149,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <TopNavbar
               onMenuClick={() => setSidebarOpen(true)}
               onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+              onOpenHelp={() => setHelpOpen(true)}
             />
           </div>
+        )}
+
+        {!isFullscreen && !isPlatformAdmin && (
+          <WorkspaceGuideKit
+            helpOpen={helpOpen}
+            onCloseHelp={() => setHelpOpen(false)}
+            onOpenHelp={() => setHelpOpen(true)}
+          />
         )}
 
         <main

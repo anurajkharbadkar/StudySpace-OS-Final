@@ -37,6 +37,7 @@ import {
 } from "@/lib/domain/sorting";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
@@ -631,6 +632,7 @@ export default function MembershipsPage() {
       />
 
       {/* Controls Row */}
+      <div data-guide="passes-controls">
       <ControlsRow
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -675,24 +677,39 @@ export default function MembershipsPage() {
           { key: "name_asc", label: "Name (A to Z)" },
         ]}
       />
+      </div>
 
       <Section variant="list">
         {/* Mobile & Tablet Text-Led 2-Line Rows (no avatars on Passes) */}
         <div className="lg:hidden">
           {groupedItems.length === 0 ? (
-            <div className="py-10 px-4 text-center text-fg-3 text-secondary space-y-3">
-              <p>No passes match the current filter.</p>
-              {canManageMembership && (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateSheet(true)}
-                  className={buttonClasses({ variant: "primary", size: "md" })}
-                >
-                  <Plus className="w-4 h-4" strokeWidth={1.75} />
-                  <span>New pass</span>
-                </button>
-              )}
-            </div>
+            <EmptyState
+              icon={CreditCard}
+              title={withPass.length === 0 ? "No passes yet" : "No passes match the current filter"}
+              description={
+                withPass.length === 0
+                  ? "Assign a monthly or quarterly study pass to track expiry dates and renewals."
+                  : "Try clearing your search or status filter."
+              }
+              primaryAction={
+                searchQuery || statusFilter !== "ALL"
+                  ? {
+                      label: "Clear filters",
+                      variant: "secondary",
+                      onClick: () => {
+                        setSearchQuery("");
+                        setStatusFilter("ALL");
+                      },
+                    }
+                  : canManageMembership
+                  ? {
+                      label: "New pass",
+                      icon: Plus,
+                      onClick: () => setShowCreateSheet(true),
+                    }
+                  : undefined
+              }
+            />
           ) : (
             groupedItems.map((group) => (
               <div key={group.key}>
@@ -779,8 +796,36 @@ export default function MembershipsPage() {
             <tbody>
               {groupedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-fg-3 text-secondary">
-                    No passes match the current filter.
+                  <td colSpan={7} className="p-0">
+                    <EmptyState
+                      icon={CreditCard}
+                      title={
+                        withPass.length === 0 ? "No passes yet" : "No passes match the current filter"
+                      }
+                      description={
+                        withPass.length === 0
+                          ? "Assign a monthly or quarterly study pass to track expiry dates and renewals."
+                          : "Try clearing your search or status filter."
+                      }
+                      primaryAction={
+                        searchQuery || statusFilter !== "ALL"
+                          ? {
+                              label: "Clear filters",
+                              variant: "secondary",
+                              onClick: () => {
+                                setSearchQuery("");
+                                setStatusFilter("ALL");
+                              },
+                            }
+                          : canManageMembership
+                          ? {
+                              label: "New pass",
+                              icon: Plus,
+                              onClick: () => setShowCreateSheet(true),
+                            }
+                          : undefined
+                      }
+                    />
                   </td>
                 </tr>
               ) : (

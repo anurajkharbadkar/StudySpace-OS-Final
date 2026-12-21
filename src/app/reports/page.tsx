@@ -319,24 +319,26 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <PageHeader
-        title="Reports & Data Exports"
-        subtitle="Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports."
-        hideOnMobile
-        overflowItems={desktopOverflowItems}
-        actions={
-          <Link
-            href="/payments/dues"
-            className={buttonClasses({ variant: "secondary" })}
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>
-              Dues &amp; Reminders
-              {duesAgeing.items.length > 0 ? ` (${duesAgeing.items.length})` : ""}
-            </span>
-          </Link>
-        }
-      />
+      <div data-guide="reports-header">
+        <PageHeader
+          title="Reports & Data Exports"
+          subtitle="Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports."
+          hideOnMobile
+          overflowItems={desktopOverflowItems}
+          actions={
+            <Link
+              href="/payments/dues"
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>
+                Dues &amp; Reminders
+                {duesAgeing.items.length > 0 ? ` (${duesAgeing.items.length})` : ""}
+              </span>
+            </Link>
+          }
+        />
+      </div>
 
       <SegmentedControl
         variant="underline"
@@ -567,11 +569,12 @@ export default function ReportsPage() {
                       size="sm"
                       onClick={() => {
                         if (row.key === "memberships") {
-                          window.open(
-                            "/api/reports/memberships/export",
-                            "_blank",
-                            "noopener,noreferrer"
-                          );
+                          const a = document.createElement("a");
+                          a.href = "/api/reports/memberships/export";
+                          a.download = `studyspace-memberships-${todayIso}.csv`;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
                         } else {
                           exportCsv(row.key);
                         }

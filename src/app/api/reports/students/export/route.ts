@@ -3,6 +3,7 @@ import { getTenantDatabase } from "@/lib/db";
 import { authorizeRequest } from "@/lib/auth";
 import { createCsvResponse, type CsvCellValue } from "@/lib/csv";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 import { rupeesToPaise } from "@/lib/money";
 import type { StudentStatus } from "@/types";
 
@@ -44,6 +45,7 @@ export async function GET(request: Request) {
     const db = await getTenantDatabase(context.tenantId);
 
     const filteredStudents = (db.students || []).filter((s) => {
+      if (isSampleRecord(s)) return false;
       if (statusParam && s.status !== statusParam) return false;
       return true;
     });

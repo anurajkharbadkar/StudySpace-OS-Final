@@ -561,7 +561,14 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   {result.receiptNo ? "Receipt No" : "Admission Status"}
                 </p>
                 <p className="font-mono font-semibold text-accent">
-                  {result.receiptNo || result.paymentStatus}
+                  {result.receiptNo ||
+                    (result.paymentStatus === "PAID"
+                      ? "Paid"
+                      : result.paymentStatus === "PENDING_DESK"
+                        ? "Pending Cash at Desk"
+                        : result.paymentStatus === "PENDING_VERIFICATION"
+                          ? "UPI Verification Pending"
+                          : result.paymentStatus)}
                 </p>
               </div>
             </div>
@@ -659,7 +666,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                         disabled={phone.replace(/\D/g, "").length < 10 || otpBusy}
                         onClick={() => void handleSendOtp()}
                       >
-                        {otpSent ? "Resend" : "Verify OTP"}
+                        {otpSent ? "Resend OTP" : "Send OTP"}
                       </Button>
                     )}
                   </div>
@@ -812,12 +819,13 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 2. Select Plan, Shift &amp; Seat
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                <div className="min-w-0">
                   <label className="block text-caption font-semibold text-fg mb-1">
                     Study Plan
                   </label>
                   <Dropdown
+                    fullWidth
                     triggerVariant="field"
                     value={planId}
                     onChange={(nextPlanId) => {
@@ -841,11 +849,12 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-caption font-semibold text-fg mb-1">
                     Shift Timing
                   </label>
                   <Dropdown
+                    fullWidth
                     triggerVariant="field"
                     disabled={Boolean(selectedPlan?.shiftId)}
                     value={shiftId}

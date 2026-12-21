@@ -197,7 +197,7 @@ export async function POST(
       }));
     const existingMatchesCount = existingStudents.length;
 
-    const verifiedToken = createJoinVerifiedToken(phone, branch.code);
+    const verifiedToken = createJoinVerifiedToken(phone, branch.id);
     const res = NextResponse.json({
       success: true,
       verifiedPhoneMasked: `******${phone.slice(-4)}`,

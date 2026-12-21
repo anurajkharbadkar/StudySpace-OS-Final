@@ -3,6 +3,7 @@ import { getTenantDatabase } from "@/lib/db";
 import { authorizeRequest } from "@/lib/auth";
 import { createCsvResponse, type CsvCellValue } from "@/lib/csv";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 
 function isValidIsoCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -57,6 +58,7 @@ export async function GET(request: Request) {
     const records = db.attendance || db.attendances || [];
 
     const filtered = records.filter((a) => {
+      if (isSampleRecord(a) || isSampleRecord(a.studentId)) return false;
       if (startDate && a.date < startDate) return false;
       if (endDate && a.date > endDate) return false;
       return true;

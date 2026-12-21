@@ -396,6 +396,7 @@ export interface ActiveMembership {
     | 'ENQUIRY';
   studentId?: string;
   studentName?: string;
+  isSample?: boolean;
 }
 
 export interface PastMembership {
@@ -463,11 +464,13 @@ export interface Student {
   pendingPaymentOption?: 'PAY_AT_DESK' | 'UPI_DIRECT' | 'ONLINE_SANDBOX';
   pendingSubmittedAt?: string;
   documents?: StudentDocument[];
+  isSample?: boolean;
 }
 
 export interface PaymentTransaction {
   id: string;
   tenantId?: string;
+  branchId?: string;
   receiptNo: string; // e.g. "APX-2026-084"
   studentId: string;
   studentName: string;
@@ -485,6 +488,7 @@ export interface PaymentTransaction {
   notes?: string;
   planName: string;
   seatCode: string;
+  isSample?: boolean;
 }
 
 export interface AttendanceRecord {
@@ -504,6 +508,7 @@ export interface AttendanceRecord {
   source?: 'MANUAL' | 'QR_SCAN';
   operatorId?: string;
   idempotencyKey?: string;
+  isSample?: boolean;
 }
 
 export interface DailyClosing {
@@ -908,6 +913,7 @@ export interface StudentLead {
   createdByName?: string;
   createdAt: string;
   updatedAt: string;
+  isSample?: boolean;
 }
 
 export interface LeadActivity {
@@ -940,6 +946,7 @@ export interface LeadTask {
   notes?: string;
   createdAt: string;
   updatedAt: string;
+  isSample?: boolean;
 }
 
 export type OtpChannel = 'WHATSAPP' | 'SMS';
@@ -1056,6 +1063,7 @@ export interface StudentRequest {
   linkedTicketId?: string;
   createdAt: string;
   updatedAt: string;
+  isSample?: boolean;
 }
 
 export interface StudentAppFeatureToggles {
@@ -1196,6 +1204,7 @@ export interface PaymentOrder {
   reconciliationTaskCreated?: boolean;
   createdAt: string;
   updatedAt: string;
+  isSample?: boolean;
 }
 
 export interface GuardianLink {

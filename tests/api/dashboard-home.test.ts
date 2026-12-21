@@ -157,11 +157,30 @@ describe("StudySpace OS — Dashboard (Home) Engine, API, RBAC & Personalisation
       },
     });
 
-    expect(payload.setupChecklist?.completedCount).toBe(0);
-    expect(payload.setupChecklist?.totalCount).toBe(4);
+    expect(payload.setupChecklist?.completedCount).toBe(1);
+    expect(payload.setupChecklist?.totalCount).toBe(12);
+    expect(payload.setupChecklist?.percentComplete).toBe(20);
+    expect(payload.setupChecklist?.requiredCompletedCount).toBe(0);
+    expect(payload.setupChecklist?.requiredTotalCount).toBe(3);
+    expect(payload.setupChecklist?.roleMode).toBe("OWNER");
     expect(payload.tiles).toBeUndefined();
     expect(payload.trend).toBeUndefined();
     expect(payload.focus[0]?.rule).toBe("setup_incomplete");
+
+    // Front desk never sees setup checklist
+    const deskPayload = computeDashboardPayload({
+      db: emptyTenantDb,
+      securityContext: {
+        tenantId: "tenant-fresh",
+        userId: "usr-desk",
+        userName: "Front Desk",
+        role: "RECEPTIONIST",
+        canonicalRole: "FRONT_DESK_OPERATOR",
+        isOwnerOrAdmin: false,
+        isAuthorized: true,
+      },
+    });
+    expect(deskPayload.setupChecklist).toBeUndefined();
   });
 
   it("applies IST time-of-day re-ranking and month-end dues ageing summary", async () => {

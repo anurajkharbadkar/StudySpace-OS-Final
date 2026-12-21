@@ -19,6 +19,7 @@ import {
   Clock,
   MessageCircle,
   SlidersHorizontal,
+  Banknote,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
 
@@ -180,7 +181,7 @@ export function getAppNavItems(params: {
     },
     {
       name: locale === "en" ? "Payments & Ledger" : labels.money,
-      description: "Fee collections, receipts, refunds, and daily cash closing",
+      description: "Fee collections, receipts, and refunds",
       href: "/payments",
       icon: CreditCard,
       group: "finance",
@@ -190,6 +191,14 @@ export function getAppNavItems(params: {
         duesOutstandingCount > 0
           ? `${duesOutstandingCount} pending dues`
           : undefined,
+    },
+    {
+      name: "Daily Cash Closings",
+      description: "End-of-day drawer cash counts, variances, and closing history",
+      href: "/payments/closings",
+      icon: Banknote,
+      group: "finance",
+      visible: true,
     },
     {
       name: "Dues & Reminders",

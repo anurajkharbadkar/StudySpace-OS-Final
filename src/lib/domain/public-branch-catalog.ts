@@ -76,6 +76,54 @@ export const ACOUSTIC_MODE_LABELS: Record<AcousticZoneMode, string> = {
   DISCUSSION: "Discussion / Revision",
 };
 
+export const ACOUSTIC_MODE_OPTIONS: Array<{
+  value: AcousticZoneMode;
+  label: string;
+}> = [
+  { value: "SILENT", label: ACOUSTIC_MODE_LABELS.SILENT },
+  { value: "AUDIO_EARPHONES", label: ACOUSTIC_MODE_LABELS.AUDIO_EARPHONES },
+  { value: "DISCUSSION", label: ACOUSTIC_MODE_LABELS.DISCUSSION },
+];
+
+/**
+ * Normalizes a pasted image link (including Google Drive share/view/open links
+ * and Dropbox links) into a direct renderable HTTPS or relative URL. Rejects
+ * unsafe schemes (`javascript:`, `data:`).
+ */
+export function normalizePublicImageUrl(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed.slice(0, 240);
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "";
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "drive.google.com" || host === "docs.google.com") {
+      const pathMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]{10,80})/);
+      const queryId = parsed.searchParams.get("id");
+      const fileId =
+        pathMatch?.[1] ||
+        (queryId && /^[a-zA-Z0-9_-]{10,80}$/.test(queryId) ? queryId : "");
+      if (fileId) {
+        return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
+      }
+    }
+    if (host === "www.dropbox.com" || host === "dropbox.com") {
+      parsed.searchParams.set("raw", "1");
+      parsed.searchParams.delete("dl");
+      return parsed.toString().slice(0, 500);
+    }
+    return trimmed.slice(0, 500);
+  } catch {
+    return "";
+  }
+}
+
 export const RESERVED_PUBLIC_SLUGS = new Set([
   "admin",
   "api",

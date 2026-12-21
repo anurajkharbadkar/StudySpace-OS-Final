@@ -17,6 +17,8 @@ import {
   Star,
   RefreshCw,
   AlertTriangle,
+  Camera,
+  Trash2,
   X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -27,15 +29,19 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { Section } from "@/components/ui/Section";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
 import {
+  ACOUSTIC_MODE_OPTIONS,
   AVAILABILITY_DISPLAY_OPTIONS,
   BRANCH_AMENITIES,
   BRANCH_SAFETY_BADGES,
+  normalizePublicImageUrl,
   PUBLIC_BRANCH_STATUS_OPTIONS,
   SELF_ADMISSION_MODE_OPTIONS,
 } from "@/lib/domain/public-branch-catalog";
 import type {
+  AcousticZoneMode,
   AvailabilityDisplayMode,
   Branch,
+  BranchAcousticZone,
   PublicBranchStatus,
   SelfAdmissionMode,
 } from "@/types";
@@ -64,8 +70,10 @@ interface BranchFormState {
   refundPolicy: string;
   amenities: string[];
   safetyBadges: string[];
+  safetyProofInputs: Record<string, { note: string; photoUrl: string }>;
+  acousticZones: BranchAcousticZone[];
   publicRulesText: string;
-  photoUrlsText: string;
+  photos: Array<{ url: string; caption: string }>;
   gracePeriodDays: string;
   expiringWindowDays: string;
   seatHoldMinutes: string;
@@ -93,10 +101,12 @@ const EMPTY_FORM: BranchFormState = {
   receiptPrefix: "",
   gstin: "",
   refundPolicy: "",
-  amenities: ["High-Speed Wi-Fi", "AC Study Hall", "Desk Power Socket", "RO Drinking Water"],
+  amenities: ["High-Speed Wi-Fi", "Central AC", "Power Socket", "RO Drinking Water"],
   safetyBadges: [],
+  safetyProofInputs: {},
+  acousticZones: [],
   publicRulesText: "",
-  photoUrlsText: "",
+  photos: [{ url: "", caption: "" }],
   gracePeriodDays: "3",
   expiringWindowDays: "7",
   seatHoldMinutes: "10",
@@ -108,6 +118,7 @@ export function BranchManagementCard() {
     currentRole,
     currentBranchId,
     setCurrentBranchId,
+    tenantMeta,
     branches,
     refreshBranches,
     hasUserPermission,
@@ -123,6 +134,7 @@ export function BranchManagementCard() {
   const [form, setForm] = useState<BranchFormState>(EMPTY_FORM);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [failedPreviewUrls, setFailedPreviewUrls] = useState<Record<string, boolean>>({});
   const [qrBranch, setQrBranch] = useState<Branch | null>(null);
   const [qrTarget, setQrTarget] = useState<"SHOWCASE" | "ENQUIRE">("SHOWCASE");
   const [qrSvg, setQrSvg] = useState<string>("");
@@ -190,6 +202,7 @@ export function BranchManagementCard() {
   const openCreateModal = () => {
     setForm(EMPTY_FORM);
     setFormError(null);
+    setFailedPreviewUrls({});
     setEditingBranch(null);
     setModalMode("create");
   };
@@ -197,6 +210,18 @@ export function BranchManagementCard() {
   const openEditModal = (branch: Branch) => {
     setEditingBranch(branch);
     const fireProof = branch.safetyProofs?.FIRE_SAFETY;
+    const initialSafetyProofInputs: Record<string, { note: string; photoUrl: string }> = {};
+    for (const badgeId of (branch.safetyBadges || []).filter((id) => id !== "SAFE_WALK")) {
+      const p = branch.safetyProofs?.[badgeId];
+      initialSafetyProofInputs[badgeId] = {
+        note: p?.note || "",
+        photoUrl: p?.photoUrl || "",
+      };
+    }
+    const existingPhotos = (branch.photos || []).map((p) => ({
+      url: p.url || "",
+      caption: p.caption || "",
+    }));
     setForm({
       name: branch.name,
       code: branch.code,
@@ -221,13 +246,16 @@ export function BranchManagementCard() {
       refundPolicy: branch.refundPolicy || "",
       amenities: branch.amenities || [],
       safetyBadges: (branch.safetyBadges || []).filter((id) => id !== "SAFE_WALK"),
+      safetyProofInputs: initialSafetyProofInputs,
+      acousticZones: (branch.acousticZones || []).map((z) => ({ ...z })),
       publicRulesText: (branch.publicRules || []).join("\n"),
-      photoUrlsText: (branch.photos || []).map((p) => p.url).join("\n"),
+      photos: existingPhotos.length > 0 ? existingPhotos : [{ url: "", caption: "" }],
       gracePeriodDays: String(branch.gracePeriodDays ?? 3),
       expiringWindowDays: String(branch.expiringWindowDays ?? 7),
       seatHoldMinutes: String(branch.seatHoldMinutes ?? 10),
     });
     setFormError(null);
+    setFailedPreviewUrls({});
     setModalMode("edit");
   };
 
@@ -246,6 +274,63 @@ export function BranchManagementCard() {
       return;
     }
 
+    const parsedPhotos: Array<{ url: string; caption?: string }> = [];
+    for (const item of form.photos.slice(0, 6)) {
+      const rawUrl = item.url.trim();
+      if (!rawUrl) continue;
+      const normalized = normalizePublicImageUrl(rawUrl);
+      if (!normalized) {
+        setFormError(
+          `Invalid image link: "${rawUrl}". Paste a Google Drive share link or an https:// image URL.`
+        );
+        return;
+      }
+      const caption = item.caption.trim().slice(0, 80);
+      parsedPhotos.push({ url: normalized, ...(caption ? { caption } : {}) });
+    }
+
+    const nextProofs: Branch["safetyProofs"] = {};
+    for (const id of form.safetyBadges) {
+      const existing = editingBranch?.safetyProofs?.[id];
+      const proofInput = form.safetyProofInputs[id];
+      const rawProofUrl = (proofInput?.photoUrl || "").trim();
+      let normalizedProofUrl = "";
+      if (rawProofUrl) {
+        normalizedProofUrl = normalizePublicImageUrl(rawProofUrl);
+        if (!normalizedProofUrl) {
+          setFormError(
+            `Invalid safety proof image link for ${id}: paste a Google Drive share link or https:// URL.`
+          );
+          return;
+        }
+      }
+      const note = (proofInput?.note || "").trim().slice(0, 140);
+      const level =
+        existing?.level === "CHECKED"
+          ? "CHECKED"
+          : normalizedProofUrl
+          ? "PHOTO_SHOWN"
+          : "OWNER_SAYS";
+
+      nextProofs[id] = {
+        ...(existing || {}),
+        level,
+        ...(note ? { note } : {}),
+        ...(normalizedProofUrl ? { photoUrl: normalizedProofUrl } : { photoUrl: undefined }),
+        ...(id === "FIRE_SAFETY" && form.fireCertNumber.trim()
+          ? { certNumber: form.fireCertNumber.trim() }
+          : {}),
+        ...(id === "FIRE_SAFETY" && form.fireCertExpiry.trim()
+          ? { expiresAt: form.fireCertExpiry.trim() }
+          : {}),
+      };
+    }
+
+    const cleanedZones = form.acousticZones
+      .map((z) => ({ name: z.name.trim().slice(0, 60), mode: z.mode }))
+      .filter((z) => z.name.length > 0)
+      .slice(0, 8);
+
     setIsSaving(true);
     try {
       const headers = {
@@ -257,27 +342,6 @@ export function BranchManagementCard() {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean);
-      const parsedPhotos = form.photoUrlsText
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .slice(0, 6)
-        .map((url) => ({ url }));
-
-      const nextProofs: Branch["safetyProofs"] = { ...(editingBranch?.safetyProofs || {}) };
-      for (const id of form.safetyBadges) {
-        const existing = nextProofs[id];
-        if (id === "FIRE_SAFETY" && form.fireCertNumber.trim()) {
-          nextProofs[id] = {
-            ...existing,
-            level: existing?.level || "CHECKED",
-            certNumber: form.fireCertNumber.trim(),
-            expiresAt: form.fireCertExpiry.trim() || undefined,
-          };
-        } else if (!existing) {
-          nextProofs[id] = { level: "OWNER_SAYS" };
-        }
-      }
 
       const payload = {
         ...(modalMode === "edit" && editingBranch ? { id: editingBranch.id } : {}),
@@ -305,6 +369,7 @@ export function BranchManagementCard() {
         refundPolicy: form.refundPolicy.trim(),
         amenities: form.amenities,
         safetyBadges: form.safetyBadges,
+        acousticZones: cleanedZones,
         publicRules: parsedRules,
         photos: parsedPhotos,
         gracePeriodDays: Number(form.gracePeriodDays || 3),
@@ -391,6 +456,17 @@ export function BranchManagementCard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {tenantMeta?.code && branches.filter((b) => b.isActive).length >= 2 && (
+            <Link
+              href={`/c/${encodeURIComponent(tenantMeta.code.toLowerCase())}`}
+              prefetch={false}
+              target="_blank"
+              className={buttonClasses({ variant: "secondary", size: "md" })}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Chain Directory</span>
+            </Link>
+          )}
           <Button
             variant="secondary"
             onClick={() => void loadBranches()}
@@ -542,6 +618,15 @@ export function BranchManagementCard() {
                         onClick={() => {
                           setQrTarget("SHOWCASE");
                           setQrBranch(branch);
+                          void fetch("/api/onboarding/state", {
+                            method: "PATCH",
+                            headers: {
+                              "Content-Type": "application/json",
+                              "x-tenant-id": currentTenantId,
+                              "x-user-role": currentRole,
+                            },
+                            body: JSON.stringify({ markGateQrOpened: true }),
+                          }).catch(() => {});
                         }}
                       >
                         <QrCode className="w-3.5 h-3.5 text-accent" />
@@ -939,7 +1024,7 @@ export function BranchManagementCard() {
 
                 <div>
                   <p className="font-semibold text-fg-2 mb-1.5">
-                    Safety &amp; Parental Trust Signals (shown as &ldquo;Owner says&rdquo; unless backed by photo or StudySpace check)
+                    Safety &amp; Parental Trust Signals (shown as &ldquo;Owner says&rdquo; unless a proof photo link is attached)
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {BRANCH_SAFETY_BADGES.map((sb) => {
@@ -949,12 +1034,24 @@ export function BranchManagementCard() {
                           key={sb.id}
                           type="button"
                           onClick={() =>
-                            setForm((p) => ({
-                              ...p,
-                              safetyBadges: active
+                            setForm((p) => {
+                              const nextBadges = active
                                 ? p.safetyBadges.filter((x) => x !== sb.id)
-                                : [...p.safetyBadges, sb.id],
-                            }))
+                                : [...p.safetyBadges, sb.id];
+                              const nextInputs = { ...p.safetyProofInputs };
+                              if (!active && !nextInputs[sb.id]) {
+                                const existing = editingBranch?.safetyProofs?.[sb.id];
+                                nextInputs[sb.id] = {
+                                  note: existing?.note || "",
+                                  photoUrl: existing?.photoUrl || "",
+                                };
+                              }
+                              return {
+                                ...p,
+                                safetyBadges: nextBadges,
+                                safetyProofInputs: nextInputs,
+                              };
+                            })
                           }
                           className={`min-h-9 px-2.5 rounded-control border text-caption font-medium cursor-pointer ${
                             active
@@ -967,6 +1064,7 @@ export function BranchManagementCard() {
                       );
                     })}
                   </div>
+
                   {form.safetyBadges.includes("FIRE_SAFETY") && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2.5">
                       <input
@@ -976,7 +1074,7 @@ export function BranchManagementCard() {
                           setForm((p) => ({ ...p, fireCertNumber: e.target.value }))
                         }
                         placeholder="Fire Safety Certificate No."
-                        className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-caption"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm"
                       />
                       <input
                         type="date"
@@ -984,10 +1082,65 @@ export function BranchManagementCard() {
                         onChange={(e) =>
                           setForm((p) => ({ ...p, fireCertExpiry: e.target.value }))
                         }
-                        className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-caption"
+                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm"
                       />
                     </div>
                   )}
+
+                  {form.safetyBadges.length > 0 && (
+                    <div className="mt-3 space-y-2.5">
+                      {form.safetyBadges.map((badgeId) => {
+                        const meta = BRANCH_SAFETY_BADGES.find((b) => b.id === badgeId);
+                        const proof = form.safetyProofInputs[badgeId] || {
+                          note: "",
+                          photoUrl: "",
+                        };
+                        return (
+                          <div
+                            key={badgeId}
+                            className="p-3 rounded-control bg-sunken border border-line space-y-2"
+                          >
+                            <p className="text-caption font-semibold text-fg">
+                              {meta?.label || badgeId} — Optional note &amp; proof image link
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                value={proof.note}
+                                onChange={(e) =>
+                                  setForm((p) => ({
+                                    ...p,
+                                    safetyProofInputs: {
+                                      ...p.safetyProofInputs,
+                                      [badgeId]: { ...proof, note: e.target.value },
+                                    },
+                                  }))
+                                }
+                                placeholder="Short note (e.g. Corridors only, lit till 11 PM)"
+                                className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm"
+                              />
+                              <input
+                                type="url"
+                                value={proof.photoUrl}
+                                onChange={(e) =>
+                                  setForm((p) => ({
+                                    ...p,
+                                    safetyProofInputs: {
+                                      ...p.safetyProofInputs,
+                                      [badgeId]: { ...proof, photoUrl: e.target.value },
+                                    },
+                                  }))
+                                }
+                                placeholder="Google Drive / photo URL (sets Photo shown)"
+                                className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {form.safetyBadges.length > 0 && (
                     <label className="mt-2.5 flex items-start gap-2 text-caption text-fg-2 cursor-pointer">
                       <input
@@ -1002,6 +1155,89 @@ export function BranchManagementCard() {
                         I confirm these facility and safety statements are accurate at this branch today.
                       </span>
                     </label>
+                  )}
+                </div>
+
+                {/* Acoustic Noise Zones Editor */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-fg-2">Study Zones &amp; Acoustics</p>
+                      <p className="text-overline text-fg-3">
+                        Optional. Leave empty to derive automatically from your Seat Map zones.
+                      </p>
+                    </div>
+                    {form.acousticZones.length < 8 && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            acousticZones: [
+                              ...p.acousticZones,
+                              { name: "", mode: "SILENT" as AcousticZoneMode },
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Zone</span>
+                      </Button>
+                    )}
+                  </div>
+                  {form.acousticZones.length > 0 && (
+                    <div className="space-y-2">
+                      {form.acousticZones.map((zone, idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-1 sm:grid-cols-[1fr_190px_auto] gap-2 items-center"
+                        >
+                          <input
+                            type="text"
+                            value={zone.name}
+                            onChange={(e) =>
+                              setForm((p) => ({
+                                ...p,
+                                acousticZones: p.acousticZones.map((item, i) =>
+                                  i === idx ? { ...item, name: e.target.value } : item
+                                ),
+                              }))
+                            }
+                            placeholder="Zone name (e.g. Silent Cabins)"
+                            className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm"
+                          />
+                          <Dropdown
+                            triggerVariant="field"
+                            value={zone.mode}
+                            onChange={(v) =>
+                              setForm((p) => ({
+                                ...p,
+                                acousticZones: p.acousticZones.map((item, i) =>
+                                  i === idx ? { ...item, mode: v as AcousticZoneMode } : item
+                                ),
+                              }))
+                            }
+                            options={ACOUSTIC_MODE_OPTIONS}
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label="Remove zone"
+                            onClick={() =>
+                              setForm((p) => ({
+                                ...p,
+                                acousticZones: p.acousticZones.filter((_, i) => i !== idx),
+                              }))
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-bad" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
 
@@ -1036,19 +1272,135 @@ export function BranchManagementCard() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-fg-2 mb-1">
-                    Gallery Photo URLs (one per line, max 6)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.photoUrlsText}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, photoUrlsText: e.target.value }))
-                    }
-                    placeholder="https://example.com/study-hall.webp"
-                    className="w-full p-2.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg font-mono focus:outline-none focus:border-accent"
-                  />
+                {/* Gallery Photos via Google Drive / Direct Image Links (Max 6) */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-fg-2">
+                        Gallery Photo Links (Google Drive or Image URLs, max 6)
+                      </p>
+                      <p className="text-overline text-fg-3">
+                        Paste a public Google Drive file link (set sharing to &ldquo;Anyone with the link&rdquo;) or any direct HTTPS image URL. File uploads are disabled.
+                      </p>
+                    </div>
+                    {form.photos.length < 6 && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            photos: [...p.photos, { url: "", caption: "" }],
+                          }))
+                        }
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Photo</span>
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {form.photos.map((photo, idx) => {
+                      const previewUrl = normalizePublicImageUrl(photo.url);
+                      const hasFailed = Boolean(previewUrl && failedPreviewUrls[previewUrl]);
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-control bg-sunken border border-line space-y-2"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <div className="w-16 h-12 rounded-control border border-line bg-surface shrink-0 overflow-hidden flex items-center justify-center">
+                              {previewUrl && !hasFailed ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={previewUrl}
+                                  alt={photo.caption || `Preview ${idx + 1}`}
+                                  onError={() =>
+                                    setFailedPreviewUrls((prev) => ({
+                                      ...prev,
+                                      [previewUrl]: true,
+                                    }))
+                                  }
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Camera className="w-4 h-4 text-fg-3" strokeWidth={1.75} />
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0 space-y-2">
+                              <input
+                                type="url"
+                                value={photo.url}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setForm((p) => ({
+                                    ...p,
+                                    photos: p.photos.map((item, i) =>
+                                      i === idx ? { ...item, url: val } : item
+                                    ),
+                                  }));
+                                }}
+                                onBlur={(e) => {
+                                  const normalized = normalizePublicImageUrl(e.target.value);
+                                  if (normalized && normalized !== e.target.value.trim()) {
+                                    setForm((p) => ({
+                                      ...p,
+                                      photos: p.photos.map((item, i) =>
+                                        i === idx ? { ...item, url: normalized } : item
+                                      ),
+                                    }));
+                                  }
+                                }}
+                                placeholder="https://drive.google.com/file/d/.../view or direct image link"
+                                className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface font-mono text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                              />
+                              <input
+                                type="text"
+                                value={photo.caption}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setForm((p) => ({
+                                    ...p,
+                                    photos: p.photos.map((item, i) =>
+                                      i === idx ? { ...item, caption: val } : item
+                                    ),
+                                  }));
+                                }}
+                                placeholder="Optional caption (e.g. Silent Cabins, Morning Hall)"
+                                className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
+                              />
+                            </div>
+
+                            {form.photos.length > 1 && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                aria-label="Remove photo"
+                                onClick={() =>
+                                  setForm((p) => ({
+                                    ...p,
+                                    photos: p.photos.filter((_, i) => i !== idx),
+                                  }))
+                                }
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-bad" />
+                              </Button>
+                            )}
+                          </div>
+
+                          {hasFailed && (
+                            <p className="text-overline text-bad">
+                              Could not load preview — ensure Google Drive file sharing is set to &ldquo;Anyone with the link&rdquo;.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

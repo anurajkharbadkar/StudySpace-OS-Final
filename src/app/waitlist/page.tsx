@@ -30,7 +30,7 @@ import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { useModuleSort } from "@/hooks/useModuleSort";
-import { getTodayIstDateString } from "@/lib/domain/formatters";
+import { diffCalendarDays, extractIsoDatePart, getTodayIstDateString } from "@/lib/domain/formatters";
 import { formatZoneLabel } from "@/lib/domain/seat-layout";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import {
@@ -52,14 +52,8 @@ const ZONE_OPTIONS: Array<{ value: "" | SeatZone; label: string }> = [
 ];
 
 function formatWaitDuration(createdAt: string, todayIso: string): string {
-  const createdDay = createdAt.slice(0, 10);
-  const diffDays = Math.max(
-    0,
-    Math.floor(
-      (Date.parse(`${todayIso}T00:00:00Z`) - Date.parse(`${createdDay}T00:00:00Z`)) /
-        86_400_000
-    )
-  );
+  const createdDay = extractIsoDatePart(createdAt) || createdAt.slice(0, 10);
+  const diffDays = Math.max(0, diffCalendarDays(todayIso, createdDay));
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "1d";
   return `${diffDays}d`;

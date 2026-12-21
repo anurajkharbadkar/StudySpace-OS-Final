@@ -4,22 +4,27 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   MoreHorizontal,
   Plus,
   RefreshCw,
   SlidersHorizontal,
-  AlertTriangle,
   Smartphone,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
+import { Badge, type BadgeVariant } from "@/components/ui/Badge";
+import { SummaryBar, type SummaryBarTone } from "@/components/ui/SummaryBar";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import type { DashboardPayload, FocusItem } from "@/lib/domain/dashboard-engine";
 import { DashboardTrendChart } from "@/components/dashboard/DashboardTrendChart";
+import { SetupChecklistPanel } from "@/components/dashboard/SetupChecklistPanel";
 import {
   CollectDueSheet,
   CustomizeTilesDrawer,
@@ -36,7 +41,7 @@ import type {
 } from "@/types";
 
 function formatRelativeAge(fetchedAtMs: number | null, nowMs: number): string {
-  if (!fetchedAtMs) return "Updating...";
+  if (!fetchedAtMs) return "Updating";
   const diffSec = Math.max(0, Math.floor((nowMs - fetchedAtMs) / 1000));
   if (diffSec < 60) return "Updated just now";
   const mins = Math.floor(diffSec / 60);
@@ -64,6 +69,29 @@ function formatIstHeaderDate(nowMs: number): string {
   });
 }
 
+function DotDivider() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
+    />
+  );
+}
+
+function mapToneToBadge(tone: "ok" | "warn" | "bad" | "neutral"): BadgeVariant {
+  if (tone === "ok") return "active";
+  if (tone === "warn") return "expiring";
+  if (tone === "bad") return "overdue";
+  return "neutral";
+}
+
+function mapSummaryTone(
+  tone: "default" | "ok" | "warn" | "bad" | "neutral"
+): SummaryBarTone {
+  if (tone === "ok" || tone === "warn" || tone === "bad") return tone;
+  return "default";
+}
+
 function DashboardSkeleton() {
   return (
     <div
@@ -71,30 +99,35 @@ function DashboardSkeleton() {
       aria-busy="true"
       className="space-y-6 animate-pulse motion-reduce:animate-none"
     >
-      <div className="h-8 w-56 rounded-control bg-sunken" />
+      <div className="space-y-2 pb-4 border-b border-line">
+        <div className="h-7 w-52 rounded-control bg-sunken" />
+        <div className="h-4 w-64 rounded-tag bg-sunken" />
+      </div>
+      <div className="-mx-4 sm:mx-0 rounded-none sm:rounded-container border-y sm:border border-line bg-surface p-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="space-y-2">
+            <div className="h-3 w-20 bg-sunken rounded-tag" />
+            <div className="h-7 w-24 bg-sunken rounded-control" />
+            <div className="h-3 w-16 bg-sunken rounded-tag" />
+          </div>
+        ))}
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 space-y-6">
-          <div className="h-52 rounded-container border border-line bg-surface p-4 space-y-3">
-            <div className="h-4 w-32 bg-sunken rounded-tag" />
+        <div className="lg:col-span-7 space-y-6">
+          <div className="h-56 rounded-container border border-line bg-surface p-5 space-y-3">
+            <div className="h-4 w-36 bg-sunken rounded-tag" />
             <div className="h-12 bg-sunken rounded-control" />
             <div className="h-12 bg-sunken rounded-control" />
           </div>
-          <div className="h-36 rounded-container border border-line bg-surface p-4 space-y-3">
-            <div className="h-4 w-28 bg-sunken rounded-tag" />
-            <div className="h-3 w-full bg-sunken rounded-full" />
-            <div className="h-4 w-48 bg-sunken rounded-tag" />
+          <div className="h-52 rounded-container border border-line bg-surface p-5 space-y-3">
+            <div className="h-6 w-28 bg-sunken rounded-tag" />
+            <div className="h-2.5 w-full bg-sunken rounded-full" />
+            <div className="h-10 w-full bg-sunken rounded-control" />
           </div>
         </div>
-        <div className="lg:col-span-7 space-y-6">
-          <div className="h-28 rounded-container border border-line bg-surface p-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="space-y-2">
-                <div className="h-3 w-16 bg-sunken rounded-tag" />
-                <div className="h-6 w-20 bg-sunken rounded-tag" />
-              </div>
-            ))}
-          </div>
-          <div className="h-44 rounded-container border border-line bg-surface p-4" />
+        <div className="lg:col-span-5 space-y-6">
+          <div className="h-56 rounded-container border border-line bg-surface p-5" />
+          <div className="h-32 rounded-container border border-line bg-surface p-5" />
         </div>
       </div>
     </div>
@@ -133,7 +166,6 @@ export default function DashboardPage() {
     pendingRequestsCount: number;
   } | null>(null);
 
-  // Sheet / menu states
   const [openMenuRule, setOpenMenuRule] = useState<FocusRuleId | null>(null);
   const [showCustomizeTiles, setShowCustomizeTiles] = useState(false);
   const [showAllFocus, setShowAllFocus] = useState(false);
@@ -156,7 +188,11 @@ export default function DashboardPage() {
   }, []);
 
   const fetchDashboard = useCallback(
-    async (opts?: { silent?: boolean; rangeOverride?: DashboardRange; trendOverride?: "attendance" | "collection" }) => {
+    async (opts?: {
+      silent?: boolean;
+      rangeOverride?: DashboardRange;
+      trendOverride?: "attendance" | "collection";
+    }) => {
       const reqSeq = ++requestSeqRef.current;
       if (!opts?.silent) {
         setIsLoading((prev) => (dashboard ? prev : true));
@@ -250,7 +286,6 @@ export default function DashboardPage() {
     ]
   );
 
-  // Initial load + reload when branch/range/trendMetric/role changes
   useEffect(() => {
     if (!authReady || isPlatformAdmin) return;
     const scopeChanged =
@@ -264,7 +299,6 @@ export default function DashboardPage() {
     void fetchDashboard();
   }, [authReady, isPlatformAdmin, currentBranchId, selectedRange, trendMetric, currentRole, currentTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 30-second live refresh while tab is visible (spec p. 3)
   useEffect(() => {
     if (!authReady || isPlatformAdmin) return;
     const tickClock = setInterval(() => {
@@ -291,7 +325,6 @@ export default function DashboardPage() {
     };
   }, [authReady, isPlatformAdmin, fetchDashboard]);
 
-  // Close rule menu on Escape / click outside
   useEffect(() => {
     if (!openMenuRule) return;
     const onKey = (e: KeyboardEvent) => {
@@ -341,6 +374,17 @@ export default function DashboardPage() {
     }
   };
 
+  const studentsWithDues = useMemo(
+    () =>
+      students.filter((s) => {
+        const m = s.activeMembership;
+        if (!m) return false;
+        const duePaise = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue || 0);
+        return duePaise > 0;
+      }),
+    [students]
+  );
+
   const handleRunFocusAction = (item: FocusItem) => {
     void trackFocusEvent(item.rule, "ACTIONED", item.count);
     if (item.actionKind === "collect_dues" && studentsWithDues.length > 0) {
@@ -378,7 +422,7 @@ export default function DashboardPage() {
       });
       if (!res.ok) {
         const d = (await res.json().catch(() => ({}))) as { error?: string };
-        showToast(d.error || "Could not update focus card.", "error");
+        showToast(d.error || "Could not update focus item.", "error");
         return;
       }
       showToast(
@@ -420,7 +464,7 @@ export default function DashboardPage() {
       showToast(d.error || "Failed to save tile layout.", "error");
       return;
     }
-    showToast("Dashboard tiles updated.", "success");
+    showToast("Dashboard metrics updated.", "success");
     await fetchDashboard({ silent: true });
   };
 
@@ -460,17 +504,6 @@ export default function DashboardPage() {
     }
   };
 
-  const studentsWithDues = useMemo(
-    () =>
-      students.filter((s) => {
-        const m = s.activeMembership;
-        if (!m) return false;
-        const duePaise = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue || 0);
-        return duePaise > 0;
-      }),
-    [students]
-  );
-
   if (!authReady) {
     return <DashboardSkeleton />;
   }
@@ -492,16 +525,18 @@ export default function DashboardPage() {
 
   if (!dashboard) {
     return (
-      <div className="p-6 rounded-container border border-line bg-bad-tint flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm text-bad">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{refreshError || "Unable to load dashboard right now."}</span>
+      <Section variant="bleed">
+        <div className="p-5 bg-bad-tint flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm text-bad">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{refreshError || "Unable to load dashboard right now."}</span>
+          </div>
+          <Button variant="danger" size="sm" onClick={() => void fetchDashboard()}>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </Button>
         </div>
-        <Button variant="danger" onClick={() => void fetchDashboard()}>
-          <RefreshCw className="w-3.5 h-3.5" />
-          Retry
-        </Button>
-      </div>
+      </Section>
     );
   }
 
@@ -510,37 +545,74 @@ export default function DashboardPage() {
   const headerDate = formatIstHeaderDate(clockMs);
   const updatedText = formatRelativeAge(fetchedAtMs, clockMs);
 
-  const toneTextColor = (tone: "default" | "ok" | "warn" | "bad" | "neutral") => {
-    if (tone === "ok") return "text-ok";
-    if (tone === "warn") return "text-warn";
-    if (tone === "bad") return "text-bad";
-    if (tone === "neutral") return "text-fg-2";
-    return "text-fg";
-  };
+  const hasUpcoming = Boolean(
+    (dashboard.upcoming && dashboard.upcoming.length > 0) ||
+      dashboard.monthEndSummary
+  );
+  const hasActivity = Boolean(dashboard.activity && dashboard.activity.length > 0);
+  const hasAppSummary = Boolean(
+    appSummary && (appSummary.enabled || appSummary.pendingRequestsCount > 0)
+  );
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {/* Block 1: Header */}
-      <header className="flex items-center justify-between gap-3 pb-3 border-b border-line">
+    <div className="space-y-5 lg:space-y-7">
+      {/* Tier 1: Calm Editorial Header */}
+      <header className="flex items-start sm:items-center justify-between gap-3 pt-0.5">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl sm:leading-7 font-semibold tracking-tight text-fg truncate">
+          <h1 className="text-page-title sm:text-figure-lg font-semibold tracking-tight text-fg truncate">
             {greeting}
           </h1>
-          <p className="text-caption text-fg-3 tabular-nums truncate mt-0.5">
-            {headerDate} | {dashboard.branchName} | {updatedText}
+          <div className="text-caption text-fg-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+            <span>{headerDate}</span>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <DotDivider />
+              <span className="text-fg-2 font-medium truncate">
+                {dashboard.branchName}
+              </span>
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-2 whitespace-nowrap">
+              <DotDivider />
+              <span>{updatedText}</span>
+            </span>
+          </div>
+          <p className="sm:hidden text-caption text-fg-3 tabular-nums mt-0.5">
+            {updatedText}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {dashboard.setupChecklist?.isDismissed &&
+            dashboard.setupChecklist.roleMode === "OWNER" && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void fetch("/api/onboarding/state", {
+                    method: "PATCH",
+                    headers: {
+                      "Content-Type": "application/json",
+                      "x-tenant-id": currentTenantId,
+                      "x-user-role": currentRole,
+                    },
+                    body: JSON.stringify({ reopenChecklist: true }),
+                  }).then(() => fetchDashboard());
+                }}
+              >
+                <span className="tabular-nums">
+                  Setup {dashboard.setupChecklist.percentComplete}%
+                </span>
+              </Button>
+            )}
+
           {refreshError && (
-            <button
-              type="button"
+            <Button
+              variant="danger-outline"
+              size="sm"
               onClick={() => void fetchDashboard()}
-              className="min-h-11 inline-flex items-center gap-1 px-2.5 text-caption font-semibold text-bad hover:underline cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
-            </button>
+            </Button>
           )}
 
           {quickActions.length > 0 && (
@@ -549,7 +621,7 @@ export default function DashboardPage() {
                 variant="secondary"
                 onClick={() => setShowQuickActions(true)}
               >
-                <Plus className="w-3.5 h-3.5 text-accent" />
+                <Plus className="w-4 h-4 text-accent" strokeWidth={1.75} />
                 <span>Quick action</span>
               </Button>
             </div>
@@ -557,72 +629,93 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* Responsive Split: Mobile single column | Desktop 1024px+ two columns */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-        {/* LEFT COLUMN (Focus + Live now + Student App) */}
-        <div className="lg:col-span-5 space-y-6">
-          {appSummary && (appSummary.enabled || appSummary.pendingRequestsCount > 0) && (
-            <section
-              aria-labelledby="student-app-overview-heading"
-              className="pb-4 border-b border-line space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2
-                  id="student-app-overview-heading"
-                  className="text-sm font-semibold text-fg tracking-tight flex items-center gap-1.5"
-                >
-                  <Smartphone className="w-4 h-4 text-accent" />
-                  Student App
-                </h2>
-                <Link
-                  href="/settings?section=student-app"
-                  className="text-caption font-semibold text-accent hover:underline"
-                >
-                  Settings
-                </Link>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-fg-2 tabular-nums">
-                <span>
-                  Activated{" "}
-                  <strong className="text-fg">
-                    {appSummary.activatedCount}/{appSummary.totalStudents}
-                  </strong>{" "}
-                  | Active 7d: <strong className="text-fg">{appSummary.signedIn7dCount}</strong>
-                </span>
-                <Link
-                  href="/requests"
-                  className={`font-semibold hover:underline ${
-                    appSummary.pendingRequestsCount > 0 ? "text-warn" : "text-accent"
-                  }`}
-                >
-                  {appSummary.pendingRequestsCount > 0
-                    ? `${appSummary.pendingRequestsCount} pending request${
-                        appSummary.pendingRequestsCount === 1 ? "" : "s"
-                      }`
-                    : "Review requests"}
-                </Link>
-              </div>
-            </section>
-          )}
+      {/* Setup Guidance (Slim 1-row bar for launched libraries; 3-step launch card only when incomplete) */}
+      {dashboard.setupChecklist && (
+        <SetupChecklistPanel
+          checklist={dashboard.setupChecklist}
+          tenantId={currentTenantId}
+          userRole={currentRole}
+          onRefreshDashboard={() => fetchDashboard()}
+        />
+      )}
 
-          {/* Block 2: Today's focus (Visual anchor) */}
+      {/* Tier 2: Full-Width Overview KPI Strip */}
+      {dashboard.tiles && dashboard.tiles.length > 0 && (
+        <section aria-labelledby="key-numbers-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="key-numbers-heading"
+              className="text-section font-semibold text-fg tracking-tight"
+            >
+              Key numbers
+            </h2>
+
+            <div className="flex items-center gap-2">
+              <SegmentedControl
+                ariaLabel="Date range"
+                value={dashboard.range}
+                onChange={(r) => void handleRangeChange(r)}
+                options={[
+                  { value: "today", label: "Today" },
+                  { value: "7d", label: "7D" },
+                  { value: "30d", label: "30D" },
+                ]}
+              />
+
+              {dashboard.availableTileIds &&
+                dashboard.availableTileIds.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    onClick={() => setShowCustomizeTiles(true)}
+                    aria-label="Customize key numbers tiles"
+                  >
+                    <SlidersHorizontal className="w-4 h-4 text-fg-2" strokeWidth={1.75} />
+                  </Button>
+                )}
+            </div>
+          </div>
+
+          <SummaryBar
+            items={dashboard.tiles.map((tile) => ({
+              label: tile.label,
+              value:
+                tile.kind === "money"
+                  ? formatPaise(tile.value)
+                  : tile.kind === "percent"
+                    ? `${tile.value}%`
+                    : tile.value.toLocaleString("en-IN"),
+              subLabel: tile.subLabel,
+              tone: mapSummaryTone(tile.tone),
+              href: tile.link,
+            }))}
+          />
+        </section>
+      )}
+
+      {/* Tier 3: Primary Operational Workspace (7 / 5 Grid) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Main Stream: Today's focus + Live floor by shift */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Today's focus */}
           <section
+            data-guide="dashboard-focus"
             aria-labelledby="focus-heading"
             aria-live="polite"
-            className="pb-5 border-b border-line"
+            className="space-y-3"
           >
-            <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h2
                   id="focus-heading"
-                  className="text-sm font-semibold text-fg tracking-tight"
+                  className="text-section font-semibold text-fg tracking-tight"
                 >
                   Today&apos;s focus
                 </h2>
                 {dashboard.totalFocusCount > 0 && (
-                  <span className="text-overline font-semibold text-accent tabular-nums">
-                    ({dashboard.totalFocusCount})
-                  </span>
+                  <Badge variant="neutral">
+                    <span className="tabular-nums">{dashboard.totalFocusCount} open</span>
+                  </Badge>
                 )}
               </div>
 
@@ -631,210 +724,267 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setShowAllFocus(true)}
-                  className="min-h-11 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline px-1 cursor-pointer"
+                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline px-1 cursor-pointer"
                 >
                   <span>See all</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>
               )}
             </div>
 
             {dashboard.focus.length === 0 ? (
-              <div className="py-5 px-4 rounded-container border border-line bg-surface flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-ok shrink-0" />
-                <div>
-                  <p className="text-sm font-semibold text-fg">All caught up</p>
-                  <p className="text-caption text-fg-3">
-                    Nothing urgent needs your attention right now.
-                  </p>
+              <Section variant="bleed">
+                <div className="py-5 px-4 sm:px-5 flex items-center gap-3 bg-surface">
+                  <CheckCircle2 className="w-5 h-5 text-ok shrink-0" strokeWidth={1.75} />
+                  <div>
+                    <p className="text-row font-semibold text-fg">All caught up</p>
+                    <p className="text-caption text-fg-3">
+                      Nothing urgent needs your attention right now.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </Section>
             ) : (
               <Section variant="bleed">
-                {dashboard.focus.map((item, idx) => {
-                  const isTopAction = idx === 0;
-                  const priorityColor =
-                    item.priority === "high"
-                      ? "text-bad"
-                      : item.priority === "medium"
-                        ? "text-warn"
-                        : "text-fg-2";
+                <div className="divide-y divide-line">
+                  {dashboard.focus.map((item, idx) => {
+                    const isTopAction = idx === 0;
+                    const dotColor =
+                      item.priority === "high"
+                        ? "bg-bad-dot"
+                        : item.priority === "medium"
+                          ? "bg-warn-dot"
+                          : "bg-neutral-dot";
+                    const priorityVariant: BadgeVariant =
+                      item.priority === "high"
+                        ? "overdue"
+                        : item.priority === "medium"
+                          ? "expiring"
+                          : "neutral";
+                    const priorityWord =
+                      item.priority === "high"
+                        ? "Action needed"
+                        : item.priority === "medium"
+                          ? "Follow up"
+                          : "Heads up";
 
-                  return (
-                    <div
-                      key={item.rule}
-                      className={`px-4 py-3.5 flex items-center justify-between gap-3 bg-surface ${
-                        idx > 0 ? "border-t border-line" : ""
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                    return (
+                      <div
+                        key={item.rule}
+                        className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-surface"
+                      >
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
                           <span
-                            className={`text-overline font-semibold uppercase tracking-wider ${priorityColor}`}
-                          >
-                            {item.priority === "high"
-                              ? "Needs action"
-                              : item.priority}
-                          </span>
-                          <span className="text-overline tabular-nums text-fg-3">
-                            | {item.count}
-                          </span>
-                        </div>
-                        <p className="text-sm font-semibold text-fg mt-0.5 leading-snug">
-                          {item.message}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0 relative">
-                        {item.dismissible && (
-                          <div className="relative">
-                            <button
-                              type="button"
-                              aria-label={`Options for ${item.title}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenMenuRule((prev) =>
-                                  prev === item.rule ? null : item.rule
-                                );
-                              }}
-                              className="min-w-11 min-h-11 flex items-center justify-center rounded-control text-fg-3 hover:bg-sunken cursor-pointer"
-                            >
-                              <MoreHorizontal className="w-4 h-4" />
-                            </button>
-
-                            {openMenuRule === item.rule && (
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-11 z-40 w-40 rounded-control border border-line bg-surface elevation-2 py-1 text-caption"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleSnoozeOrDismiss(
-                                      item.rule,
-                                      "snooze1",
-                                      item.count
-                                    )
-                                  }
-                                  className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
-                                >
-                                  Snooze 1 day
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleSnoozeOrDismiss(
-                                      item.rule,
-                                      "snooze7",
-                                      item.count
-                                    )
-                                  }
-                                  className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
-                                >
-                                  Snooze 7 days
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleSnoozeOrDismiss(
-                                      item.rule,
-                                      "dismiss",
-                                      item.count
-                                    )
-                                  }
-                                  className="w-full min-h-10 px-3 text-left text-bad hover:bg-bad-tint cursor-pointer"
-                                >
-                                  Dismiss
-                                </button>
-                              </div>
-                            )}
+                            aria-hidden="true"
+                            className={`w-2 h-2 rounded-full ${dotColor} shrink-0 mt-2`}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-row font-semibold text-fg leading-snug">
+                              {item.message}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-caption text-fg-3">
+                              <Badge variant={priorityVariant} appearance="inline">
+                                {priorityWord}
+                              </Badge>
+                              <DotDivider />
+                              <span className="tabular-nums">
+                                {item.count} {item.count === 1 ? "item" : "items"}
+                              </span>
+                            </div>
                           </div>
-                        )}
+                        </div>
 
-                        <Button
-                          variant={isTopAction ? "primary" : "secondary"}
-                          onClick={() => handleRunFocusAction(item)}
-                        >
-                          {item.actionLabel}
-                        </Button>
+                        <div className="flex items-center gap-1.5 shrink-0 relative">
+                          {item.dismissible && (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                aria-label={`Options for ${item.title}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenMenuRule((prev) =>
+                                    prev === item.rule ? null : item.rule
+                                  );
+                                }}
+                                className="w-10 h-10 flex items-center justify-center rounded-control text-fg-3 hover:text-fg hover:bg-sunken cursor-pointer"
+                              >
+                                <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
+                              </button>
+
+                              {openMenuRule === item.rule && (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="absolute right-0 top-11 z-40 w-40 rounded-control border border-line bg-surface elevation-2 py-1 text-caption"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleSnoozeOrDismiss(
+                                        item.rule,
+                                        "snooze1",
+                                        item.count
+                                      )
+                                    }
+                                    className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
+                                  >
+                                    Snooze 1 day
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleSnoozeOrDismiss(
+                                        item.rule,
+                                        "snooze7",
+                                        item.count
+                                      )
+                                    }
+                                    className="w-full min-h-10 px-3 text-left text-fg hover:bg-sunken cursor-pointer"
+                                  >
+                                    Snooze 7 days
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleSnoozeOrDismiss(
+                                        item.rule,
+                                        "dismiss",
+                                        item.count
+                                      )
+                                    }
+                                    className="w-full min-h-10 px-3 text-left text-bad hover:bg-bad-tint cursor-pointer"
+                                  >
+                                    Dismiss
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          <Button
+                            size="sm"
+                            variant={isTopAction ? "primary" : "secondary"}
+                            onClick={() => handleRunFocusAction(item)}
+                          >
+                            {item.actionLabel}
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </Section>
             )}
           </section>
 
-          {/* Block 3: Live now (Always shown) */}
+          {/* Live now: Floor Occupancy + Shift Segmented Meters (HTML design grammar) */}
           <section
+            data-guide="dashboard-live"
             aria-labelledby="live-now-heading"
             aria-live="polite"
-            className="pb-5 border-b border-line space-y-3"
+            className="space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="live-now-heading"
-                className="text-sm font-semibold text-fg tracking-tight"
+                className="text-section font-semibold text-fg tracking-tight"
               >
                 Live now
               </h2>
               <div className="flex items-center gap-3 text-caption">
                 <Link
                   href="/attendance"
-                  className="min-h-11 inline-flex items-center font-semibold text-accent hover:underline"
+                  className="min-h-10 inline-flex items-center font-semibold text-accent hover:underline"
                 >
                   Attendance
                 </Link>
                 <Link
                   href="/seats"
-                  className="min-h-11 inline-flex items-center font-semibold text-fg hover:underline"
+                  className="min-h-10 inline-flex items-center font-semibold text-fg-2 hover:text-fg hover:underline"
                 >
                   Seat matrix
                 </Link>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-figure-lg font-semibold tabular-nums text-fg">
-                  {dashboard.live.inside}
-                  <span className="text-sm font-normal text-fg-3 ml-1.5">
-                    / {dashboard.live.capacity} inside
-                  </span>
-                </p>
-                <div className="flex items-center gap-2">
-                  {dashboard.live.overstayCount > 0 && (
-                    <span className="text-overline font-semibold uppercase tracking-wider text-warn tabular-nums">
-                      {dashboard.live.overstayCount} OVERSTAY
+            <Section variant="bleed">
+              <div className="px-4 sm:px-5 py-4 space-y-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-figure-xl font-semibold tabular-nums tracking-tight text-fg">
+                    {dashboard.live.inside}
+                    <span className="text-sm font-normal text-fg-3 ml-1.5">
+                      / {dashboard.live.capacity} inside
                     </span>
-                  )}
-                  <span className="text-caption font-semibold text-accent tabular-nums">
-                    {dashboard.live.occupancyPercent}%
-                  </span>
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {dashboard.live.overstayCount > 0 && (
+                      <Badge variant="overstay">
+                        <span className="tabular-nums">
+                          {dashboard.live.overstayCount} overstay
+                        </span>
+                      </Badge>
+                    )}
+                    <span className="text-caption font-semibold text-accent tabular-nums">
+                      {dashboard.live.occupancyPercent}% full
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="h-2 rounded-full bg-sunken overflow-hidden">
-                <div
-                  className="h-full bg-brand rounded-full transition-[width] duration-300 motion-reduce:transition-none"
-                  style={{ width: `${dashboard.live.occupancyPercent}%` }}
+                <SegmentedMeter
+                  value={dashboard.live.inside}
+                  max={Math.max(1, dashboard.live.capacity)}
+                  segments={24}
+                  tone={dashboard.live.occupancyPercent >= 90 ? "warn" : "accent"}
+                  heightClass="h-2"
                 />
               </div>
 
               {dashboard.live.shifts.length > 0 && (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-caption text-fg-2 tabular-nums">
-                  {dashboard.live.shifts.map((sh) => (
-                    <span key={sh.shiftId}>
-                      <strong className="font-semibold text-fg">
-                        {sh.freeSeats}
-                      </strong>{" "}
-                      free {sh.shiftName.toLowerCase()}
-                    </span>
-                  ))}
+                <div className="divide-y divide-line border-t border-line">
+                  {dashboard.live.shifts.map((sh) => {
+                    const freeClass =
+                      sh.freeSeats === 0
+                        ? "text-bad"
+                        : sh.freeSeats <= 5
+                          ? "text-warn"
+                          : "text-ok";
+                    const shiftTone =
+                      sh.freeSeats === 0
+                        ? "bad"
+                        : sh.freeSeats <= 5
+                          ? "warn"
+                          : "accent";
+
+                    return (
+                      <div key={sh.shiftId} className="px-4 sm:px-5 py-3 space-y-2">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-sm font-semibold text-fg truncate">
+                            {sh.shiftName}
+                          </span>
+                          <div className="flex items-center gap-2 text-caption tabular-nums shrink-0">
+                            <span className={`font-semibold ${freeClass}`}>
+                              {sh.freeSeats} free
+                            </span>
+                            <DotDivider />
+                            <span className="text-fg-3">
+                              {sh.occupiedSeats}/{sh.totalSeats} occupied
+                            </span>
+                          </div>
+                        </div>
+
+                        <SegmentedMeter
+                          value={sh.occupiedSeats}
+                          max={Math.max(1, sh.totalSeats)}
+                          segments={20}
+                          tone={shiftTone}
+                          heightClass="h-1.5"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-overline text-fg-3 pt-0.5">
+              <div className="px-4 sm:px-5 py-2.5 bg-sunken/40 border-t border-line flex items-center justify-between text-caption text-fg-3">
                 <span className="tabular-nums">{updatedText}</span>
                 {refreshError && (
                   <button
@@ -842,171 +992,16 @@ export default function DashboardPage() {
                     onClick={() => void fetchDashboard()}
                     className="font-semibold text-bad hover:underline cursor-pointer"
                   >
-                    Refresh failed | Retry
+                    Refresh failed, retry
                   </button>
                 )}
               </div>
-            </div>
+            </Section>
           </section>
         </div>
 
-        {/* RIGHT COLUMN (Setup OR Key numbers, Trend, Upcoming, Activity) */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Phase 3: Setup checklist for new libraries */}
-          {dashboard.setupChecklist && (
-            <section
-              aria-labelledby="setup-heading"
-              className="pb-5 border-b border-line space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2
-                    id="setup-heading"
-                    className="text-sm font-semibold text-fg tracking-tight"
-                  >
-                    Library setup
-                  </h2>
-                  <p className="text-caption text-fg-3">
-                    Complete these steps to unlock live metrics and trends.
-                  </p>
-                </div>
-                <span className="text-caption font-semibold text-accent tabular-nums">
-                  {dashboard.setupChecklist.completedCount}/
-                  {dashboard.setupChecklist.totalCount}
-                </span>
-              </div>
-
-              <div className="h-2 rounded-full bg-sunken overflow-hidden">
-                <div
-                  className="h-full bg-brand rounded-full transition-[width] duration-300 motion-reduce:transition-none"
-                  style={{
-                    width: `${Math.round(
-                      (dashboard.setupChecklist.completedCount /
-                        dashboard.setupChecklist.totalCount) *
-                        100
-                    )}%`,
-                  }}
-                />
-              </div>
-
-              <Section variant="bleed">
-                {dashboard.setupChecklist.steps.map((step, idx) => (
-                  <Link
-                    key={step.id}
-                    href={step.href}
-                    className={`min-h-[48px] px-4 py-2.5 flex items-center justify-between gap-3 bg-surface hover:bg-sunken transition-colors ${
-                      idx > 0 ? "border-t border-line" : ""
-                    }`}
-                  >
-                    <span
-                      className={`text-sm font-medium ${
-                        step.completed
-                          ? "line-through text-fg-3"
-                          : "text-fg font-semibold"
-                      }`}
-                    >
-                      {step.label}
-                    </span>
-                    <span
-                      className={`text-overline font-semibold uppercase tracking-wider ${
-                        step.completed ? "text-ok" : "text-accent"
-                      }`}
-                    >
-                      {step.completed ? "Done" : "Start"}
-                    </span>
-                  </Link>
-                ))}
-              </Section>
-            </section>
-          )}
-
-          {/* Block 4: Key numbers (Omitted for front-desk money tiles and new setup accounts) */}
-          {dashboard.tiles && dashboard.tiles.length > 0 && (
-            <section
-              aria-labelledby="key-numbers-heading"
-              className="pb-5 border-b border-line space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2
-                  id="key-numbers-heading"
-                  className="text-sm font-semibold text-fg tracking-tight"
-                >
-                  Key numbers
-                </h2>
-
-                <div className="flex items-center gap-2">
-                  <div
-                    role="group"
-                    aria-label="Date range"
-                    className="inline-flex items-center rounded-control border border-line bg-sunken p-0.5 text-caption"
-                  >
-                    {(["today", "7d", "30d"] as const).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => void handleRangeChange(r)}
-                        className={`min-h-8 px-2.5 rounded-tag font-semibold uppercase tracking-wider text-overline transition-colors cursor-pointer ${
-                          dashboard.range === r
-                            ? "bg-surface text-fg"
-                            : "text-fg-3 hover:text-fg"
-                        }`}
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-
-                  {dashboard.availableTileIds &&
-                    dashboard.availableTileIds.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowCustomizeTiles(true)}
-                        aria-label="Customize key numbers tiles"
-                        className="min-w-11 min-h-11 inline-flex items-center justify-center rounded-control border border-line bg-surface hover:bg-sunken text-fg-2 cursor-pointer"
-                      >
-                        <SlidersHorizontal className="w-4 h-4" />
-                      </button>
-                    )}
-                </div>
-              </div>
-
-              <Section variant="bleed">
-                <div className="grid grid-cols-2 divide-x divide-y divide-line">
-                  {dashboard.tiles.map((tile) => {
-                    const displayValue =
-                      tile.kind === "money"
-                        ? formatPaise(tile.value)
-                        : tile.kind === "percent"
-                          ? `${tile.value}%`
-                          : tile.value.toLocaleString("en-IN");
-                    return (
-                      <Link
-                        key={tile.id}
-                        href={tile.link}
-                        className="px-4 py-3.5 bg-surface hover:bg-sunken transition-colors flex flex-col justify-between gap-1 min-w-0"
-                      >
-                        <span className="text-overline font-semibold uppercase tracking-wider text-fg-3 truncate">
-                          {tile.label}
-                        </span>
-                        <span
-                          className={`text-figure-lg font-semibold tabular-nums tracking-tight truncate ${toneTextColor(
-                            tile.tone
-                          )}`}
-                        >
-                          {displayValue}
-                        </span>
-                        <span className="text-overline text-fg-3 truncate">
-                          {tile.subLabel}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </Section>
-            </section>
-          )}
-
-          {/* Block 5: Trend */}
+        {/* Right Supporting Rail: Trend Chart + Student Portal */}
+        <div className="lg:col-span-5 space-y-6">
           {dashboard.trend && (
             <DashboardTrendChart
               trend={dashboard.trend}
@@ -1014,143 +1009,219 @@ export default function DashboardPage() {
             />
           )}
 
-          {/* Block 6: Upcoming (Hidden when empty and no month-end summary) */}
-          {((dashboard.upcoming && dashboard.upcoming.length > 0) ||
-            dashboard.monthEndSummary) && (
+          {hasAppSummary && appSummary && (
             <section
-              aria-labelledby="upcoming-heading"
-              className="pb-5 border-b border-line space-y-3"
+              aria-labelledby="student-app-overview-heading"
+              className="space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2
-                  id="upcoming-heading"
-                  className="text-sm font-semibold text-fg tracking-tight"
+                  id="student-app-overview-heading"
+                  className="text-section font-semibold text-fg tracking-tight flex items-center gap-2"
                 >
-                  Upcoming
+                  <Smartphone className="w-4 h-4 text-accent" strokeWidth={1.75} />
+                  <span>Student portal</span>
                 </h2>
                 <Link
-                  href="/memberships?filter=expiring"
-                  className="min-h-11 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+                  href="/settings?section=student-app"
+                  className="min-h-10 inline-flex items-center text-caption font-semibold text-accent hover:underline"
                 >
-                  <span>Passes</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              {dashboard.monthEndSummary && (
-                <div className="border-y border-line py-3 space-y-2">
-                  <div className="flex items-center justify-between text-caption">
-                    <span className="font-semibold uppercase tracking-wider text-fg">
-                      Month-end summary ({dashboard.monthEndSummary.monthLabel})
-                    </span>
-                    <span className="tabular-nums font-semibold text-ok">
-                      Collected{" "}
-                      {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-caption tabular-nums">
-                    {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
-                      <div key={b} className="text-fg-2">
-                        <span className="uppercase font-semibold text-overline">{b}: </span>
-                        <span className="font-semibold text-fg">
-                          {formatPaise(
-                            dashboard.monthEndSummary!.standardBuckets[b].totalPaise
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {dashboard.upcoming && dashboard.upcoming.length > 0 && (
-                <Section variant="bleed">
-                  {dashboard.upcoming.map((item, idx) => (
-                    <Link
-                      key={item.id}
-                      href={item.link}
-                      className={`min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken transition-colors ${
-                        idx > 0 ? "border-t border-line" : ""
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-fg truncate">
-                          {item.title}
-                        </p>
-                        <p className="text-caption text-fg-2 truncate mt-0.5">
-                          {item.subtitle}
-                          {typeof item.duePaise === "number" && item.duePaise > 0
-                            ? ` | Due ${formatPaise(item.duePaise)}`
-                            : ""}
-                        </p>
-                      </div>
-                      <span
-                        className={`text-overline font-semibold uppercase tracking-wider shrink-0 ${toneTextColor(
-                          item.tone
-                        )}`}
-                      >
-                        {item.badgeLabel}
-                      </span>
-                    </Link>
-                  ))}
-                </Section>
-              )}
-            </section>
-          )}
-
-          {/* Block 7: Recent activity (Hidden when empty) */}
-          {dashboard.activity && dashboard.activity.length > 0 && (
-            <section aria-labelledby="activity-heading" className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2
-                  id="activity-heading"
-                  className="text-sm font-semibold text-fg tracking-tight"
-                >
-                  Recent activity
-                </h2>
-                <Link
-                  href="/payments"
-                  className="min-h-11 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
-                >
-                  <span>Full log</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  Settings
                 </Link>
               </div>
 
               <Section variant="bleed">
-                {dashboard.activity.map((act, idx) => (
-                  <Link
-                    key={act.id}
-                    href={act.link}
-                    className={`min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken transition-colors ${
-                      idx > 0 ? "border-t border-line" : ""
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-fg truncate">
-                        {act.title}
-                      </p>
-                      <p className="text-caption text-fg-2 truncate mt-0.5">
-                        {act.context}
-                        {typeof act.amountPaise === "number"
-                          ? ` | ${formatPaise(act.amountPaise)}`
-                          : ""}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-overline font-semibold uppercase tracking-wider shrink-0 ${toneTextColor(
-                        act.tone
-                      )}`}
-                    >
-                      {act.statusLabel}
-                    </span>
-                  </Link>
-                ))}
+                <div className="grid grid-cols-2 gap-px bg-line border-b border-line">
+                  <div className="bg-surface px-4 py-3">
+                    <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                      Activated
+                    </p>
+                    <p className="text-figure-lg font-semibold tabular-nums text-fg mt-0.5">
+                      {appSummary.activatedCount}
+                      <span className="text-sm font-normal text-fg-3 ml-1">
+                        / {appSummary.totalStudents}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="bg-surface px-4 py-3">
+                    <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                      Active 7d
+                    </p>
+                    <p className="text-figure-lg font-semibold tabular-nums text-fg mt-0.5">
+                      {appSummary.signedIn7dCount}
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href="/requests"
+                  className="px-4 py-3 bg-surface hover:bg-sunken/70 transition-colors flex items-center justify-between gap-3 text-caption"
+                >
+                  <span className="font-semibold text-fg">
+                    {appSummary.pendingRequestsCount > 0
+                      ? "Pending student requests"
+                      : "Review student requests"}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {appSummary.pendingRequestsCount > 0 && (
+                      <Badge variant="expiring">
+                        <span className="tabular-nums">
+                          {appSummary.pendingRequestsCount} pending
+                        </span>
+                      </Badge>
+                    )}
+                    <ArrowRight className="w-4 h-4 text-fg-3" strokeWidth={1.75} />
+                  </div>
+                </Link>
               </Section>
             </section>
           )}
         </div>
       </div>
+
+      {/* Tier 4: Balanced Bottom Operational Pair */}
+      {(hasUpcoming || hasActivity) && (
+        <div
+          className={`grid grid-cols-1 ${
+            hasUpcoming && hasActivity ? "lg:grid-cols-2" : ""
+          } gap-6 items-start`}
+        >
+          {hasUpcoming && (
+            <section aria-labelledby="upcoming-heading" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="upcoming-heading"
+                  className="text-section font-semibold text-fg tracking-tight"
+                >
+                  Upcoming
+                </h2>
+                <Link
+                  href="/memberships?filter=expiring"
+                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+                >
+                  <span>Passes</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </Link>
+              </div>
+
+              {dashboard.monthEndSummary && (
+                <Section variant="bleed">
+                  <div className="p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+                      <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
+                        Month-end ageing ({dashboard.monthEndSummary.monthLabel})
+                      </span>
+                      <span className="tabular-nums font-semibold text-ok">
+                        Collected{" "}
+                        {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border border-line rounded-control overflow-hidden">
+                      {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
+                        <div key={b} className="bg-surface px-3 py-2">
+                          <p className="text-overline uppercase font-semibold text-fg-3">
+                            {b}
+                          </p>
+                          <p className="text-sm font-semibold tabular-nums text-fg mt-0.5">
+                            {formatPaise(
+                              dashboard.monthEndSummary!.standardBuckets[b].totalPaise
+                            )}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </Section>
+              )}
+
+              {dashboard.upcoming && dashboard.upcoming.length > 0 && (
+                <Section variant="bleed">
+                  <div className="divide-y divide-line">
+                    {dashboard.upcoming.slice(0, 5).map((item) => (
+                      <Link
+                        key={item.id}
+                        href={item.link}
+                        className="min-h-14 px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/70 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-row font-semibold text-fg truncate">
+                            {item.title}
+                          </p>
+                          <div className="text-caption text-fg-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                            <span className="truncate">{item.subtitle}</span>
+                            {typeof item.duePaise === "number" && item.duePaise > 0 && (
+                              <>
+                                <DotDivider />
+                                <span className="font-semibold text-bad tabular-nums">
+                                  Due {formatPaise(item.duePaise)}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <Badge variant={mapToneToBadge(item.tone)}>
+                          {item.badgeLabel}
+                        </Badge>
+                      </Link>
+                    ))}
+                  </div>
+                </Section>
+              )}
+            </section>
+          )}
+
+          {hasActivity && dashboard.activity && (
+            <section aria-labelledby="activity-heading" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="activity-heading"
+                  className="text-section font-semibold text-fg tracking-tight"
+                >
+                  Recent activity
+                </h2>
+                <Link
+                  href="/payments"
+                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+                >
+                  <span>Full log</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </Link>
+              </div>
+
+              <Section variant="bleed">
+                <div className="divide-y divide-line">
+                  {dashboard.activity.slice(0, 5).map((act) => (
+                    <Link
+                      key={act.id}
+                      href={act.link}
+                      className="min-h-14 px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/70 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-row font-semibold text-fg truncate">
+                          {act.title}
+                        </p>
+                        <p className="text-caption text-fg-3 truncate mt-0.5">
+                          {act.context}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-0.5 shrink-0">
+                        {typeof act.amountPaise === "number" && (
+                          <span className="text-sm font-semibold tabular-nums text-fg">
+                            {formatPaise(act.amountPaise)}
+                          </span>
+                        )}
+                        <Badge variant={mapToneToBadge(act.tone)} appearance="inline">
+                          {act.statusLabel}
+                        </Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </Section>
+            </section>
+          )}
+        </div>
+      )}
 
       {/* Interactive Action Drawers / Sheets */}
       {dashboard.availableTileIds && dashboard.selectedTileIds && (

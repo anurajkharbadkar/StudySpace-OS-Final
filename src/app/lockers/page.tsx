@@ -422,20 +422,22 @@ export default function LockersPage() {
 
   return (
     <div className="space-y-2.5 lg:space-y-4">
-      <PageHeader
-        title="Lockers"
-        subtitle="Manage floor-wise storage lockers, rentals, key status, and maintenance."
-        hideOnMobile
-        overflowItems={desktopOverflowItems}
-        actions={
-          canConfigureLockers ? (
-            <Button onClick={() => setShowCreateDrawer(true)}>
-              <Plus className="w-4 h-4" />
-              <span>Create Lockers</span>
-            </Button>
-          ) : undefined
-        }
-      />
+      <div data-guide="lockers-header">
+        <PageHeader
+          title="Lockers"
+          subtitle="Manage floor-wise storage lockers, rentals, key status, and maintenance."
+          hideOnMobile
+          overflowItems={desktopOverflowItems}
+          actions={
+            canConfigureLockers ? (
+              <Button onClick={() => setShowCreateDrawer(true)}>
+                <Plus className="w-4 h-4" />
+                <span>Create Lockers</span>
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
 
       <SummaryStrip
         mainLabel="Available lockers"

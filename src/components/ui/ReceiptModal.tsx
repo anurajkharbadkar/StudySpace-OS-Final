@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Printer, X, CheckCircle2, MessageCircle, User } from "lucide-react";
 import { PaymentTransaction } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { formatShortDateTime } from "@/lib/domain/formatters";
 import { buildReceiptWhatsAppLink } from "@/lib/whatsapp";
 import { useOptionalStudySpace } from "@/context/StudySpaceContext";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
@@ -150,9 +151,9 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-fg-3">Date & time</p>
+              <p className="text-fg-3">Date &amp; time</p>
               <p className="tabular-nums font-medium text-fg-2">
-                {receipt.date}
+                {formatShortDateTime(receipt.date)}
               </p>
             </div>
           </div>

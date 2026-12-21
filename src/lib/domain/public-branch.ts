@@ -6,6 +6,7 @@ import {
   isPreviousSlugActive,
 } from "@/lib/domain/public-branch-catalog";
 import { isSeatHeldForShift, pruneExpiredHolds } from "@/lib/domain/seat-holds";
+import { isSampleRecord } from "@/lib/domain/sample-data";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { getStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
@@ -194,11 +195,13 @@ export function findBranchAndRedirectBySlugOrCode(
 
   const direct =
     (db.branches || []).find(
-      (b) =>
-        b.isActive !== false &&
-        ((b.slug || "").toLowerCase() === query ||
-          b.code.toLowerCase() === query ||
-          b.id.toLowerCase() === query)
+      (b) => b.isActive !== false && (b.slug || "").toLowerCase() === query
+    ) ||
+    (db.branches || []).find(
+      (b) => b.isActive !== false && b.id.toLowerCase() === query
+    ) ||
+    (db.branches || []).find(
+      (b) => b.isActive !== false && b.code.toLowerCase() === query
     ) ||
     (db.branches || []).find(
       (b) => b.isActive !== false && b.isDefault && b.receiptPrefix.toLowerCase() === query
@@ -253,6 +256,7 @@ function filterStudentsForDate(
   todayIst: string
 ): Student[] {
   return students.filter((s) => {
+    if (isSampleRecord(s)) return false;
     if ((s.tenantId || "tenant-apex") !== tenantId) return false;
     const m = s.activeMembership;
     if (!m) return false;

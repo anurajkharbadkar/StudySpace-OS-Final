@@ -61,6 +61,17 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
         expect.objectContaining({ method: "POST" })
       );
     });
+    const postInit = fetchSpy.mock.calls[0]?.[1] as { body?: string } | undefined;
+    const postedBody = JSON.parse(postInit?.body || "{}") as {
+      shiftPattern?: string;
+      customShiftText?: string;
+      branchCount?: string;
+      currentSystem?: string;
+    };
+    expect(postedBody.shiftPattern).toBe("OTHER");
+    expect(postedBody.customShiftText).toBe("4 shifts 6am-10pm");
+    expect(postedBody.branchCount).toBe("1 Branch");
+    expect(postedBody.currentSystem).toBe("Paper Register");
   });
 
   it("renders dedicated /request-demo page and submits to /api/leads", async () => {

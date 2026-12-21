@@ -7,7 +7,9 @@ import {
   hashPassword,
   signSessionToken,
 } from "@/lib/auth/session";
-import { STARTER_PLANS, STARTER_SHIFTS } from "@/lib/domain/starter-catalog";
+import { buildStarterShiftsForPattern, STARTER_PLANS } from "@/lib/domain/starter-catalog";
+import { createSampleBatchInDb } from "@/lib/domain/sample-data";
+import { setOnboardingState } from "@/lib/domain/tenant-meta";
 import type {
   AuditLog,
   Branch,
@@ -41,7 +43,12 @@ export async function POST(request: Request) {
     phone?: string;
     password?: string;
     seatCount?: string;
+    shiftPattern?: string;
+    customShiftText?: string;
+    branchCount?: string;
+    currentSystem?: string;
     planInterest?: string;
+    startWithSample?: boolean;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -61,6 +68,14 @@ export async function POST(request: Request) {
   const email = hasValidEmail ? rawEmail : hasValidPhone ? normalizedPhone : "";
   const password = typeof body.password === "string" ? body.password : "";
   const seatCount = typeof body.seatCount === "string" ? body.seatCount.trim() : "1-50";
+  const shiftPattern =
+    typeof body.shiftPattern === "string" ? body.shiftPattern.trim().slice(0, 32) : "3_SHIFTS";
+  const customShiftText =
+    typeof body.customShiftText === "string" ? body.customShiftText.trim().slice(0, 120) : "";
+  const branchCount =
+    typeof body.branchCount === "string" ? body.branchCount.trim().slice(0, 32) : "1 Branch";
+  const currentSystem =
+    typeof body.currentSystem === "string" ? body.currentSystem.trim().slice(0, 48) : "Paper Register";
   const planInterest =
     typeof body.planInterest === "string" ? body.planInterest.trim() : "DEMO";
 
@@ -171,14 +186,27 @@ export async function POST(request: Request) {
       createdAt: now.toISOString().slice(0, 10),
     };
 
+    const usedSlugs = new Set(
+      (db.branches || [])
+        .map((b) => (b.slug || b.code || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const baseBranchSlug = `${slug}-main`;
+    const mainBranchSlug = !usedSlugs.has(baseBranchSlug)
+      ? baseBranchSlug
+      : `${slug}-${suffix}`;
+    const mainBranchCode = `${receiptPrefix}-01`;
+
     const mainBranch: Branch = {
       id: `branch-${tenantId}-main`,
       tenantId,
       name: "Main Branch",
-      code: "MAIN",
+      code: mainBranchCode,
+      slug: mainBranchSlug,
+      publicStatus: "DRAFT",
       address: city,
       phone: rawPhone,
-      openingHours: "06:00 AM - 11:00 PM",
+      openingHours: shiftPattern === "24X7" ? "24x7" : "06:00 AM - 11:00 PM",
       receiptPrefix,
       gracePeriodDays: 3,
       expiringWindowDays: 7,
@@ -188,7 +216,7 @@ export async function POST(request: Request) {
       createdAt: now.toISOString(),
     };
 
-    const starterShifts: Shift[] = STARTER_SHIFTS.map((s) => ({
+    const starterShifts: Shift[] = buildStarterShiftsForPattern(shiftPattern).map((s) => ({
       ...s,
       id: `${s.id}-${suffix}`,
       tenantId,
@@ -249,12 +277,32 @@ export async function POST(request: Request) {
 
     db.tenants = [newTenant, ...(db.tenants ?? [])];
     db.branches = [...(db.branches ?? []), mainBranch];
+    setOnboardingState(db, tenantId, () => ({
+      seatCountPreset: seatCount,
+      shiftPattern,
+      ...(customShiftText ? { customShiftText } : {}),
+      branchCountPreset: branchCount,
+      currentSystem,
+      launchStepsConfirmed: {
+        branchDetails: false,
+        shiftsAndFees: false,
+      },
+      startedAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    }));
     db.shifts = [...db.shifts, ...starterShifts];
     db.plans = [...db.plans, ...starterPlans];
     db.seats = [...db.seats, ...starterSeats];
     db.users = [ownerUser, ...users];
     db.leads = [trialLead, ...(db.leads ?? [])];
     db.auditLogs = [auditEntry, ...(db.auditLogs ?? [])];
+    if (body.startWithSample === true) {
+      createSampleBatchInDb({
+        db,
+        tenantId,
+        branchId: mainBranch.id,
+      });
+    }
     await saveDatabase(db);
 
     const token = signSessionToken({

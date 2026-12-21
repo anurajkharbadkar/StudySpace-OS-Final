@@ -68,7 +68,7 @@ export async function POST(
       );
     }
 
-    const verified = verifyJoinVerifiedToken(request, branch.code);
+    const verified = verifyJoinVerifiedToken(request, branch.id);
     if (!verified) {
       return NextResponse.json(
         {
@@ -282,7 +282,7 @@ export async function DELETE(
     if (!branch) {
       return NextResponse.json({ success: true, released: 0 });
     }
-    const verified = verifyJoinVerifiedToken(request, branch.code);
+    const verified = verifyJoinVerifiedToken(request, branch.id);
     if (!verified) {
       return NextResponse.json({ success: true, released: 0 });
     }
