@@ -35,15 +35,15 @@ const SAMPLE_LIVE: LiveNowPayload = {
     {
       shiftId: "shift-fullday",
       shiftName: "Full Day Pass",
-      freeSeats: 73,
-      occupiedSeats: 2,
+      freeSeats: 70,
+      occupiedSeats: 10,
       totalSeats: 80,
     },
   ],
 };
 
 describe("LiveNowSection", () => {
-  it("renders hall capacity, interactive overstay trigger, 2-column shift cards, and retry control", () => {
+  it("renders hall donut gauge, interactive overstay trigger, shift tabs with mini seat matrix, and retry control", () => {
     const onOpenOverstay = vi.fn();
     const onRetryRefresh = vi.fn();
 
@@ -59,8 +59,14 @@ describe("LiveNowSection", () => {
 
     expect(screen.getByText("8% full")).toBeDefined();
     expect(screen.getByText("74 open")).toBeDefined();
-    expect(screen.getByText("Morning Shift")).toBeDefined();
-    expect(screen.getByText("Full Day Pass")).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Morning Shift" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Full Day Pass" })).toBeDefined();
+    expect(screen.getByText("2 / 80 seats booked")).toBeDefined();
+    expect(screen.getByText("73 free")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Full Day Pass" }));
+    expect(screen.getByText("10 / 80 seats booked")).toBeDefined();
+    expect(screen.getByText("70 free")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /6 overstay/i }));
     expect(onOpenOverstay).toHaveBeenCalledTimes(1);

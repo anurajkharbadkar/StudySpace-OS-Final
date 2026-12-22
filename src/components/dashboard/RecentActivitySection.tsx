@@ -31,26 +31,21 @@ function getActivityVisual(act: DashboardActivityItem): {
   iconBoxClass: string;
 } {
   if (act.kind === "PAYMENT") {
-    return act.tone === "bad"
-      ? {
-          Icon: RotateCcw,
-          iconBoxClass: "bg-sunken text-bad border border-line",
-        }
-      : {
-          Icon: IndianRupee,
-          iconBoxClass: "bg-sunken text-accent border border-line",
-        };
+    return {
+      Icon: act.tone === "bad" ? RotateCcw : IndianRupee,
+      iconBoxClass: "bg-sunken text-fg-2 border border-line",
+    };
   }
   if (act.kind === "ADMISSION") {
     return {
       Icon: UserPlus,
-      iconBoxClass: "bg-sunken text-accent border border-line",
+      iconBoxClass: "bg-sunken text-fg-2 border border-line",
     };
   }
   if (act.kind === "CHECK_IN") {
     return {
       Icon: LogIn,
-      iconBoxClass: "bg-sunken text-accent border border-line",
+      iconBoxClass: "bg-sunken text-fg-2 border border-line",
     };
   }
   if (act.kind === "CHECK_OUT") {
@@ -143,7 +138,7 @@ export function RecentActivitySection({
         <div className="flex items-center gap-2.5 min-w-0">
           <h2
             id="activity-heading"
-            className="text-section font-semibold text-fg tracking-tight"
+            className="font-sans text-row font-medium text-fg tracking-tight"
           >
             Recent activity
           </h2>

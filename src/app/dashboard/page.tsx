@@ -553,7 +553,7 @@ export default function DashboardPage() {
       {/* Tier 1: Calm Editorial Header */}
       <header className="flex items-start sm:items-center justify-between gap-2.5 pt-0.5">
         <div className="min-w-0">
-          <h1 className="font-display text-price sm:text-figure-lg font-bold tracking-tight text-ink truncate">
+          <h1 className="font-sans text-row sm:text-section font-normal tracking-tight text-ink truncate">
             {greeting}
           </h1>
           <div className="text-caption sm:text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 sm:mt-1">
@@ -637,7 +637,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="key-numbers-heading"
-              className="text-section font-semibold text-fg tracking-tight"
+              className="font-sans text-row font-medium text-fg tracking-tight"
             >
               Key numbers
             </h2>
@@ -732,7 +732,7 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="student-app-overview-heading"
-                  className="text-section font-semibold text-fg tracking-tight flex items-center gap-2"
+                  className="font-sans text-row font-medium text-fg tracking-tight flex items-center gap-2"
                 >
                   <Smartphone className="w-4 h-4 text-accent" strokeWidth={1.75} />
                   <span>Student portal</span>
@@ -806,7 +806,7 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="upcoming-heading"
-                  className="text-section font-semibold text-fg tracking-tight"
+                  className="font-sans text-row font-medium text-fg tracking-tight"
                 >
                   Upcoming
                 </h2>

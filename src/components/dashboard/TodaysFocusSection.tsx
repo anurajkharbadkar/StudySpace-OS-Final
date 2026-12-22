@@ -54,12 +54,12 @@ export const PRIORITY_META: Record<
   }
 > = {
   high: {
-    iconTone: "bg-sunken text-accent border border-line",
+    iconTone: "bg-sunken text-fg-2 border border-line",
     badgeVariant: "overdue",
     label: "Urgent",
   },
   medium: {
-    iconTone: "bg-sunken text-accent border border-line",
+    iconTone: "bg-sunken text-fg-2 border border-line",
     badgeVariant: "expiring",
     label: "Follow up",
   },
@@ -263,7 +263,7 @@ export function TodaysFocusSection({
         <div className="flex items-center gap-2.5 min-w-0">
           <h2
             id="focus-heading"
-            className="text-section font-semibold text-fg tracking-tight"
+            className="font-sans text-row font-medium text-fg tracking-tight"
           >
             Today&apos;s focus
           </h2>

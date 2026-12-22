@@ -53,7 +53,7 @@ export function DashboardTrendChart({
       <div className="flex items-center justify-between gap-2">
         <h2
           id="dashboard-trend-heading"
-          className="text-section font-semibold text-fg tracking-tight"
+          className="font-sans text-row font-medium text-fg tracking-tight"
         >
           {barCount}-day trend
         </h2>

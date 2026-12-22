@@ -93,15 +93,15 @@
   --night-2: #081625;
   --ok: #34D399;
   --warn: #FACC15;
-  --bad: #FB923C;
+  --bad: #FDA4AF;
   --ok-bg: #0F2922;
   --warn-bg: #24200E;
-  --bad-bg: #281910;
+  --bad-bg: #2B1722;
 
-  --danger-hover: #F97316;
+  --danger-hover: #FB7185;
   --ok-dot: #34D399;
   --warn-dot: #FACC15;
-  --bad-dot: #F97316;
+  --bad-dot: #FB7185;
   --shadow-lift: 0 1px 2px rgba(2, 6, 23, 0.45), 0 12px 32px rgba(2, 6, 23, 0.55);
 }
 

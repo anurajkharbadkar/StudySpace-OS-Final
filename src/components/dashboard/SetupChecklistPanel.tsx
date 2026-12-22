@@ -300,11 +300,11 @@ export function SetupChecklistPanel({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2
                     id="setup-heading"
-                    className="font-display text-section font-bold text-white tracking-tight"
+                    className="font-sans text-row sm:text-section font-medium text-white tracking-tight"
                   >
                     Finish setting up
                   </h2>
-                  <span className="font-display text-figure-xl font-extrabold text-white tabular-nums">
+                  <span className="font-sans text-section sm:text-price font-medium text-white tabular-nums">
                     {checklist.percentComplete}%
                   </span>
                 </div>
@@ -454,14 +454,14 @@ export function SetupChecklistPanel({
         <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white px-4 sm:px-5 py-3.5 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
-              <span className="font-display text-figure-lg sm:text-figure-xl font-extrabold text-white tabular-nums shrink-0">
+              <span className="font-sans text-section sm:text-price font-medium text-white tabular-nums shrink-0">
                 {checklist.percentComplete}%
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between sm:justify-start gap-2">
                   <h2
                     id="setup-heading"
-                    className="font-display text-secondary sm:text-section font-bold text-white truncate"
+                    className="font-sans text-caption sm:text-row font-medium text-white truncate"
                   >
                     {nextStep
                       ? `Up next: ${nextStep.label}`

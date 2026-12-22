@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { LiveNowPayload } from "@/lib/domain/dashboard-engine";
 
 export interface LiveNowSectionProps {
@@ -14,9 +15,15 @@ export interface LiveNowSectionProps {
   onOpenOverstay: () => void;
 }
 
+const RING_SIZE = 84;
+const RING_STROKE = 7;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const SEAT_MATRIX_CELLS = 24;
+
 /**
- * Redesigned Live Now card: pairs a single stacked on-time/overstay hall capacity bar
- * with a clean hairline-divided 2-column shift grid and one-tap overstay checkout trigger.
+ * Live Now telemetry card: replaces stacked horizontal progress bars with a
+ * multi-segment SVG floor presence ring and a shift-tabbed 2x12 mini seat block matrix.
  */
 export function LiveNowSection({
   live,
@@ -25,22 +32,58 @@ export function LiveNowSection({
   onRetryRefresh,
   onOpenOverstay,
 }: LiveNowSectionProps) {
+  const [selectedShiftId, setSelectedShiftId] = useState<string>(
+    () => live.shifts[0]?.shiftId ?? ""
+  );
+
   const safeCap = Math.max(1, live.capacity);
   const inside = Math.max(0, live.inside);
   const overstay = Math.min(inside, Math.max(0, live.overstayCount));
   const onTimeInside = Math.max(0, inside - overstay);
+  const freeSeatsHall = Math.max(0, live.capacity - inside);
 
-  const onTimePct = Math.min(100, (onTimeInside / safeCap) * 100);
-  const overstayPct = Math.min(100 - onTimePct, (overstay / safeCap) * 100);
-  const overstayBarPct =
-    overstay > 0 ? Math.max(3, Math.round(overstayPct)) : 0;
-  const onTimeBarPct =
-    onTimeInside > 0
-      ? Math.min(100 - overstayBarPct, Math.max(3, Math.round(onTimePct)))
+  const onTimeRatio = Math.min(1, onTimeInside / safeCap);
+  const overstayRatio = Math.min(1 - onTimeRatio, overstay / safeCap);
+  const onTimeArcLen =
+    onTimeInside > 0 ? Math.max(6, onTimeRatio * RING_CIRCUMFERENCE) : 0;
+  const overstayArcLen =
+    overstay > 0
+      ? Math.max(6, Math.min(RING_CIRCUMFERENCE - onTimeArcLen, overstayRatio * RING_CIRCUMFERENCE))
       : 0;
 
-  const freeSeatsHall = Math.max(0, live.capacity - inside);
-  const needsOddSpacer = live.shifts.length % 2 === 1;
+  const activeShift =
+    live.shifts.find((sh) => sh.shiftId === selectedShiftId) ?? live.shifts[0] ?? null;
+
+  const activeShiftTotal = activeShift ? Math.max(1, activeShift.totalSeats) : 1;
+  const activeShiftPct = activeShift
+    ? Math.round((activeShift.occupiedSeats / activeShiftTotal) * 100)
+    : 0;
+  const activeLitCells =
+    activeShift && activeShift.occupiedSeats > 0
+      ? Math.max(
+          1,
+          Math.min(
+            SEAT_MATRIX_CELLS,
+            Math.round((activeShift.occupiedSeats / activeShiftTotal) * SEAT_MATRIX_CELLS)
+          )
+        )
+      : 0;
+
+  const shiftFreeClass = !activeShift
+    ? "text-ok bg-ok-bg border-ok/15"
+    : activeShift.freeSeats === 0
+      ? "text-bad bg-bad-bg border-bad/15"
+      : activeShift.freeSeats <= 5
+        ? "text-warn bg-warn-bg border-warn/20"
+        : "text-ok bg-ok-bg border-ok/15";
+
+  const shiftTileClass = !activeShift
+    ? "bg-accent"
+    : activeShift.freeSeats === 0
+      ? "bg-bad-dot"
+      : activeShift.freeSeats <= 5
+        ? "bg-warn-dot"
+        : "bg-accent";
 
   return (
     <section
@@ -57,7 +100,7 @@ export function LiveNowSection({
           />
           <h2
             id="live-now-heading"
-            className="text-section font-semibold text-fg tracking-tight"
+            className="font-sans text-row font-medium text-fg tracking-tight"
           >
             Live now
           </h2>
@@ -85,124 +128,173 @@ export function LiveNowSection({
       </div>
 
       <div className="-mx-3.5 sm:mx-0 bg-surface border-y sm:border border-line sm:rounded-card overflow-hidden">
-        {/* Top Floor Capacity Meter */}
-        <div className="px-4 sm:px-5 py-4 sm:py-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <p className="text-price sm:text-page-title font-semibold tabular-nums tracking-tight text-fg">
+        {/* Top Floor Presence Gauge (Radial Donut Ring + Live Breakdown) */}
+        <div className="px-4 sm:px-5 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="relative w-21 h-21 shrink-0 flex items-center justify-center">
+              <svg
+                width={RING_SIZE}
+                height={RING_SIZE}
+                viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
+                aria-hidden="true"
+                className="-rotate-90"
+              >
+                <circle
+                  cx={RING_SIZE / 2}
+                  cy={RING_SIZE / 2}
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="var(--sunken)"
+                  strokeWidth={RING_STROKE}
+                />
+                {onTimeArcLen > 0 && (
+                  <circle
+                    cx={RING_SIZE / 2}
+                    cy={RING_SIZE / 2}
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke={live.occupancyPercent >= 90 ? "var(--warn-dot)" : "var(--accent)"}
+                    strokeWidth={RING_STROKE}
+                    strokeLinecap="round"
+                    strokeDasharray={`${onTimeArcLen} ${RING_CIRCUMFERENCE}`}
+                  />
+                )}
+                {overstayArcLen > 0 && (
+                  <circle
+                    cx={RING_SIZE / 2}
+                    cy={RING_SIZE / 2}
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke="var(--warn-dot)"
+                    strokeWidth={RING_STROKE}
+                    strokeLinecap="round"
+                    strokeDasharray={`${overstayArcLen} ${RING_CIRCUMFERENCE}`}
+                    strokeDashoffset={-onTimeArcLen}
+                  />
+                )}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                <span className="text-row font-semibold text-fg tabular-nums">
+                  {live.occupancyPercent}%
+                </span>
+                <span className="text-overline text-fg-3 uppercase mt-0.5">
+                  used
+                </span>
+              </div>
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <p className="text-price sm:text-page-title font-semibold tabular-nums tracking-tight text-fg leading-none">
                 {inside}
                 <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
                   / {live.capacity} inside
                 </span>
               </p>
-              <span className="text-caption text-fg-3 tabular-nums">
-                {freeSeatsHall} open
-              </span>
+
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-caption text-fg-2 tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="w-2 h-2 rounded-full bg-accent shrink-0"
+                  />
+                  <span>{onTimeInside} on time</span>
+                </span>
+                {overstay > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-warn-dot shrink-0"
+                    />
+                    <span>{overstay} late</span>
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 text-fg-3">
+                  <span
+                    aria-hidden="true"
+                    className="w-2 h-2 rounded-full bg-sunken border border-line-strong shrink-0"
+                  />
+                  <span>{freeSeatsHall} open</span>
+                </span>
+              </div>
             </div>
-
-            {overstay > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={onOpenOverstay}
-                className="!min-h-7 !px-2.5 !py-0.5 !rounded-pill !bg-warn-bg hover:!bg-warn-bg/80 !border !border-warn/25 !text-warn !text-caption !font-semibold shrink-0"
-              >
-                <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                <span className="tabular-nums">{overstay} overstay</span>
-              </Button>
-            )}
           </div>
 
-          <div
-            aria-hidden="true"
-            className="h-2 w-full rounded-pill bg-sunken overflow-hidden flex gap-0.5"
-          >
-            {onTimeBarPct > 0 && (
-              <div
-                className={`h-full rounded-pill transition-[width] duration-300 motion-reduce:transition-none ${
-                  live.occupancyPercent >= 90 ? "bg-warn-dot" : "bg-accent"
-                }`}
-                style={{ width: `${onTimeBarPct}%` }}
-              />
-            )}
-            {overstayBarPct > 0 && (
-              <div
-                className="h-full rounded-pill bg-warn-dot transition-[width] duration-300 motion-reduce:transition-none"
-                style={{ width: `${overstayBarPct}%` }}
-              />
-            )}
-          </div>
+          {overstay > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onOpenOverstay}
+              className="!min-h-8 !px-3 !py-1 !rounded-pill !bg-warn-bg hover:!bg-warn-bg/80 !border !border-warn/25 !text-warn !text-caption !font-semibold shrink-0"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              <span className="tabular-nums">{overstay} overstay</span>
+            </Button>
+          )}
         </div>
 
-        {/* Hairline 2-Column Shift Occupancy Grid */}
-        {live.shifts.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-line border-t border-line">
-            {live.shifts.map((sh) => {
-              const safeTotal = Math.max(1, sh.totalSeats);
-              const rawPct = Math.round((sh.occupiedSeats / safeTotal) * 100);
-              const fillWidthPct =
-                sh.occupiedSeats > 0 ? Math.min(100, Math.max(4, rawPct)) : 0;
-              const freeClass =
-                sh.freeSeats === 0
-                  ? "text-bad"
-                  : sh.freeSeats <= 5
-                    ? "text-warn"
-                    : "text-ok";
-              const barClass =
-                sh.freeSeats === 0
-                  ? "bg-bad-dot"
-                  : sh.freeSeats <= 5
-                    ? "bg-warn-dot"
-                    : "bg-accent";
+        {/* Interactive Shift Explorer (Single Tabbed Shift + 2x12 Micro Desk Grid) */}
+        {live.shifts.length > 0 && activeShift && (
+          <div className="border-t border-line px-4 sm:px-5 pt-2.5 pb-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <SegmentedControl
+                ariaLabel="Shift capacity view"
+                variant="underline"
+                value={activeShift.shiftId}
+                onChange={setSelectedShiftId}
+                options={live.shifts.map((sh) => ({
+                  value: sh.shiftId,
+                  label: sh.shiftName,
+                }))}
+              />
+            </div>
 
-              return (
-                <Link
-                  key={sh.shiftId}
-                  href="/seats"
-                  className="bg-surface hover:bg-sunken/45 transition-colors duration-[120ms] px-4 sm:px-5 py-3.5 space-y-2.5 block group"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 min-w-0">
-                      <span className="text-secondary font-semibold text-fg truncate">
-                        {sh.shiftName}
-                      </span>
-                      <ChevronRight
-                        className="w-3.5 h-3.5 text-fg-3 opacity-0 group-hover:opacity-100 transition-opacity duration-[120ms] shrink-0"
-                        strokeWidth={1.75}
-                      />
-                    </span>
-                    <span
-                      className={`text-caption font-semibold tabular-nums shrink-0 ${freeClass}`}
-                    >
-                      {sh.freeSeats} free
-                    </span>
-                  </div>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2 text-caption tabular-nums">
+                  <span className="text-secondary font-semibold text-fg">
+                    {activeShift.occupiedSeats} / {activeShift.totalSeats} seats booked
+                  </span>
+                  <span className="text-fg-3">{activeShiftPct}%</span>
+                </div>
 
-                  <div
-                    aria-hidden="true"
-                    className="h-1.5 w-full rounded-pill bg-sunken overflow-hidden"
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-pill border text-caption font-semibold tabular-nums ${shiftFreeClass}`}
                   >
-                    {fillWidthPct > 0 && (
-                      <div
-                        className={`h-full rounded-pill transition-[width] duration-300 motion-reduce:transition-none ${barClass}`}
-                        style={{ width: `${fillWidthPct}%` }}
-                      />
-                    )}
-                  </div>
+                    {activeShift.freeSeats} free
+                  </span>
+                  <Link
+                    href="/seats"
+                    className="inline-flex items-center gap-0.5 text-caption font-semibold text-accent hover:underline"
+                  >
+                    <span>Open grid</span>
+                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </Link>
+                </div>
+              </div>
 
-                  <div className="flex items-center justify-between text-caption text-fg-3 tabular-nums">
-                    <span>
-                      {sh.occupiedSeats} / {sh.totalSeats} seats
-                    </span>
-                    <span>{rawPct}%</span>
-                  </div>
-                </Link>
-              );
-            })}
-            {needsOddSpacer && (
-              <div aria-hidden="true" className="hidden sm:block bg-surface" />
-            )}
+              <div
+                role="img"
+                aria-label={`${activeShift.shiftName}: ${activeShift.occupiedSeats} of ${activeShift.totalSeats} seats booked, ${activeShift.freeSeats} free`}
+                className="grid grid-cols-12 gap-1.5"
+              >
+                {Array.from({ length: SEAT_MATRIX_CELLS }, (_, idx) => {
+                  const isOccupied = idx < activeLitCells;
+                  return (
+                    <span
+                      key={idx}
+                      aria-hidden="true"
+                      className={`h-3.5 sm:h-4 rounded-seat-sm transition-colors duration-150 ${
+                        isOccupied
+                          ? shiftTileClass
+                          : "bg-sunken border border-line"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
 
