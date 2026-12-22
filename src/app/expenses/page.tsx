@@ -224,7 +224,7 @@ export default function ExpensesPage() {
   }
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       {/* Header (Desktop lg+; Mobile uses TopNavbar + FAB) */}
       <PageHeader
         title="Operating Expenses"

@@ -6,8 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
-  MoreHorizontal,
   Plus,
   RefreshCw,
   SlidersHorizontal,
@@ -20,11 +18,13 @@ import { Button } from "@/components/ui/Button";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { SummaryBar, type SummaryBarTone } from "@/components/ui/SummaryBar";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import type { DashboardPayload, FocusItem } from "@/lib/domain/dashboard-engine";
 import { DashboardTrendChart } from "@/components/dashboard/DashboardTrendChart";
 import { SetupChecklistPanel } from "@/components/dashboard/SetupChecklistPanel";
+import { TodaysFocusSection } from "@/components/dashboard/TodaysFocusSection";
+import { LiveNowSection } from "@/components/dashboard/LiveNowSection";
+import { RecentActivitySection } from "@/components/dashboard/RecentActivitySection";
 import {
   CollectDueSheet,
   CustomizeTilesDrawer,
@@ -97,7 +97,7 @@ function DashboardSkeleton() {
     <div
       data-testid="loading-skeleton"
       aria-busy="true"
-      className="space-y-6 animate-pulse motion-reduce:animate-none"
+      className="space-y-6 sm:space-y-8 lg:space-y-9 animate-pulse motion-reduce:animate-none"
     >
       <div className="space-y-2 pb-4 border-b border-line">
         <div className="h-7 w-52 rounded-control bg-sunken" />
@@ -112,8 +112,8 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 lg:gap-8">
+        <div className="lg:col-span-7 space-y-6 sm:space-y-7 lg:space-y-8">
           <div className="h-56 rounded-container border border-line bg-surface p-5 space-y-3">
             <div className="h-4 w-36 bg-sunken rounded-tag" />
             <div className="h-12 bg-sunken rounded-control" />
@@ -125,7 +125,7 @@ function DashboardSkeleton() {
             <div className="h-10 w-full bg-sunken rounded-control" />
           </div>
         </div>
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-6 sm:space-y-7 lg:space-y-8">
           <div className="h-56 rounded-container border border-line bg-surface p-5" />
           <div className="h-32 rounded-container border border-line bg-surface p-5" />
         </div>
@@ -549,7 +549,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="space-y-5 sm:space-y-6 lg:space-y-7">
+    <div className="space-y-6 sm:space-y-8 lg:space-y-9">
       {/* Tier 1: Calm Editorial Header */}
       <header className="flex items-start sm:items-center justify-between gap-2.5 pt-0.5">
         <div className="min-w-0">
@@ -633,7 +633,7 @@ export default function DashboardPage() {
 
       {/* Tier 2: Full-Width Overview KPI Strip */}
       {dashboard.tiles && dashboard.tiles.length > 0 && (
-        <section aria-labelledby="key-numbers-heading" className="space-y-3">
+        <section aria-labelledby="key-numbers-heading" className="space-y-3.5 sm:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="key-numbers-heading"
@@ -686,325 +686,37 @@ export default function DashboardPage() {
       )}
 
       {/* Tier 3: Primary Operational Workspace (7 / 5 Grid) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 lg:gap-8 items-start">
         {/* Left Main Stream: Today's focus + Live floor by shift */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-6 sm:space-y-7 lg:space-y-8">
           {/* Today's focus */}
-          <section
-            data-guide="dashboard-focus"
-            aria-labelledby="focus-heading"
-            aria-live="polite"
-            className="space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-2.5">
-                <h2
-                  id="focus-heading"
-                  className="text-section font-semibold text-fg tracking-tight"
-                >
-                  Today&apos;s focus
-                </h2>
-                {dashboard.totalFocusCount > 0 && (
-                  <span className="text-caption font-medium text-fg-3 tabular-nums">
-                    {dashboard.totalFocusCount} open
-                  </span>
-                )}
-              </div>
+          <TodaysFocusSection
+            items={dashboard.focus}
+            totalFocusCount={dashboard.totalFocusCount}
+            hasHiddenRules={(dashboard.snoozedOrDismissedRules ?? []).length > 0}
+            openMenuRule={openMenuRule}
+            onToggleMenu={(rule) =>
+              setOpenMenuRule((prev) => (prev === rule ? null : rule))
+            }
+            onRunAction={handleRunFocusAction}
+            onSnoozeOrDismiss={(ruleId, mode, count) =>
+              void handleSnoozeOrDismiss(ruleId, mode, count)
+            }
+            onOpenSeeAll={() => setShowAllFocus(true)}
+          />
 
-              {((dashboard.totalFocusCount ?? 0) > 3 ||
-                (dashboard.snoozedOrDismissedRules ?? []).length > 0) && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={() => setShowAllFocus(true)}
-                >
-                  <span>See all</span>
-                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </Button>
-              )}
-            </div>
-
-            {dashboard.focus.length === 0 ? (
-              <Section variant="bleed">
-                <div className="py-5 px-4 sm:px-5 flex items-center gap-3 bg-surface">
-                  <CheckCircle2 className="w-5 h-5 text-ok shrink-0" strokeWidth={1.75} />
-                  <div>
-                    <p className="text-row font-semibold text-fg">All caught up</p>
-                    <p className="text-caption text-fg-3">
-                      Nothing urgent needs your attention right now.
-                    </p>
-                  </div>
-                </div>
-              </Section>
-            ) : (
-              <Section variant="bleed">
-                <div className="divide-y divide-line">
-                  {dashboard.focus.map((item, idx) => {
-                    const isTopAction = idx === 0;
-                    const dotColor =
-                      item.priority === "high"
-                        ? "bg-bad-dot"
-                        : item.priority === "medium"
-                          ? "bg-warn-dot"
-                          : "bg-neutral-dot";
-                    const priorityVariant: BadgeVariant =
-                      item.priority === "high"
-                        ? "overdue"
-                        : item.priority === "medium"
-                          ? "expiring"
-                          : "neutral";
-                    const priorityWord =
-                      item.priority === "high"
-                        ? "Action needed"
-                        : item.priority === "medium"
-                          ? "Follow up"
-                          : "Heads up";
-
-                    return (
-                      <div
-                        key={item.rule}
-                        className="px-4 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 bg-surface"
-                      >
-                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-                          <span
-                            aria-hidden="true"
-                            className={`w-2 h-2 rounded-full ${dotColor} shrink-0 mt-1.5 sm:mt-2`}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-secondary sm:text-row font-semibold text-fg leading-snug">
-                              {item.message}
-                            </p>
-                            <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-1.5 sm:gap-2 text-caption text-fg-3">
-                              <Badge variant={priorityVariant} appearance="inline">
-                                {priorityWord}
-                              </Badge>
-                              <DotDivider />
-                              <span className="tabular-nums">
-                                {item.count} {item.count === 1 ? "item" : "items"}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0 relative">
-                          {item.dismissible && (
-                            <div className="relative">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Options for ${item.title}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenMenuRule((prev) =>
-                                    prev === item.rule ? null : item.rule
-                                  );
-                                }}
-                                className="!w-10 !h-10"
-                              >
-                                <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
-                              </Button>
-
-                              {openMenuRule === item.rule && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-11 z-40 w-44 rounded-control border border-line bg-surface shadow-lift p-1.5 text-caption space-y-0.5"
-                                >
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                      void handleSnoozeOrDismiss(
-                                        item.rule,
-                                        "snooze1",
-                                        item.count
-                                      )
-                                    }
-                                    className="w-full !justify-start !border-0 !text-ink hover:!bg-sunken"
-                                  >
-                                    Snooze 1 day
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                      void handleSnoozeOrDismiss(
-                                        item.rule,
-                                        "snooze7",
-                                        item.count
-                                      )
-                                    }
-                                    className="w-full !justify-start !border-0 !text-ink hover:!bg-sunken"
-                                  >
-                                    Snooze 7 days
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="danger"
-                                    size="sm"
-                                    onClick={() =>
-                                      void handleSnoozeOrDismiss(
-                                        item.rule,
-                                        "dismiss",
-                                        item.count
-                                      )
-                                    }
-                                    className="w-full !justify-start !border-0 !bg-transparent hover:!bg-bad-bg !text-bad"
-                                  >
-                                    Dismiss
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          <Button
-                            size="sm"
-                            variant={isTopAction ? "primary" : "secondary"}
-                            onClick={() => handleRunFocusAction(item)}
-                          >
-                            {item.actionLabel}
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Section>
-            )}
-          </section>
-
-          {/* Live now: Floor Occupancy + Shift Segmented Meters (HTML design grammar) */}
-          <section
-            data-guide="dashboard-live"
-            aria-labelledby="live-now-heading"
-            aria-live="polite"
-            className="space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                id="live-now-heading"
-                className="text-section font-semibold text-fg tracking-tight"
-              >
-                Live now
-              </h2>
-              <div className="flex items-center gap-3 text-caption">
-                <Link
-                  href="/attendance"
-                  className="min-h-8 sm:min-h-10 inline-flex items-center font-semibold text-accent hover:underline"
-                >
-                  Attendance
-                </Link>
-                <Link
-                  href="/seats"
-                  className="min-h-8 sm:min-h-10 inline-flex items-center font-semibold text-fg-2 hover:text-fg hover:underline"
-                >
-                  Seat matrix
-                </Link>
-              </div>
-            </div>
-
-            <Section variant="bleed">
-              <div className="px-3.5 sm:px-5 py-3 sm:py-4 space-y-2.5 sm:space-y-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-figure-lg sm:text-figure-xl font-semibold tabular-nums tracking-tight text-fg">
-                    {dashboard.live.inside}
-                    <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
-                      / {dashboard.live.capacity} inside
-                    </span>
-                  </p>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {dashboard.live.overstayCount > 0 && (
-                      <Badge variant="overstay">
-                        <span className="tabular-nums">
-                          {dashboard.live.overstayCount} overstay
-                        </span>
-                      </Badge>
-                    )}
-                    <span className="text-caption font-semibold text-accent tabular-nums">
-                      {dashboard.live.occupancyPercent}% full
-                    </span>
-                  </div>
-                </div>
-
-                <SegmentedMeter
-                  value={dashboard.live.inside}
-                  max={Math.max(1, dashboard.live.capacity)}
-                  segments={24}
-                  tone={dashboard.live.occupancyPercent >= 90 ? "warn" : "accent"}
-                  heightClass="h-2"
-                />
-              </div>
-
-              {dashboard.live.shifts.length > 0 && (
-                <div className="divide-y divide-line border-t border-line">
-                  {dashboard.live.shifts.map((sh) => {
-                    const freeClass =
-                      sh.freeSeats === 0
-                        ? "text-bad"
-                        : sh.freeSeats <= 5
-                          ? "text-warn"
-                          : "text-ok";
-                    const shiftTone =
-                      sh.freeSeats === 0
-                        ? "bad"
-                        : sh.freeSeats <= 5
-                          ? "warn"
-                          : "accent";
-
-                    return (
-                      <div key={sh.shiftId} className="px-3.5 sm:px-5 py-2.5 sm:py-3 space-y-1.5 sm:space-y-2">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="text-secondary sm:text-sm font-semibold text-fg truncate">
-                            {sh.shiftName}
-                          </span>
-                          <div className="flex items-center gap-2 text-caption tabular-nums shrink-0">
-                            <span className={`font-semibold ${freeClass}`}>
-                              {sh.freeSeats} free
-                            </span>
-                            <DotDivider />
-                            <span className="text-fg-3">
-                              {sh.occupiedSeats}/{sh.totalSeats} occupied
-                            </span>
-                          </div>
-                        </div>
-
-                        <SegmentedMeter
-                          value={sh.occupiedSeats}
-                          max={Math.max(1, sh.totalSeats)}
-                          segments={20}
-                          tone={shiftTone}
-                          heightClass="h-1.5"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="px-3.5 sm:px-5 py-2 sm:py-2.5 bg-sunken/40 border-t border-line flex items-center justify-between text-caption text-fg-3">
-                <span className="tabular-nums">{updatedText}</span>
-                {refreshError && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={() => void fetchDashboard()}
-                    className="!text-bad"
-                  >
-                    Refresh failed, retry
-                  </Button>
-                )}
-              </div>
-            </Section>
-          </section>
+          {/* Live now: Floor Capacity + Shift Grid */}
+          <LiveNowSection
+            live={dashboard.live}
+            updatedText={updatedText}
+            refreshError={Boolean(refreshError)}
+            onRetryRefresh={() => void fetchDashboard()}
+            onOpenOverstay={() => setShowOverstaySheet(true)}
+          />
         </div>
 
         {/* Right Supporting Rail: Trend Chart + Student Portal */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-6 sm:space-y-7 lg:space-y-8">
           {dashboard.trend && (
             <DashboardTrendChart
               trend={dashboard.trend}
@@ -1015,7 +727,7 @@ export default function DashboardPage() {
           {hasAppSummary && appSummary && (
             <section
               aria-labelledby="student-app-overview-heading"
-              className="space-y-3"
+              className="space-y-3.5 sm:space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2
@@ -1039,7 +751,7 @@ export default function DashboardPage() {
                     <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                       Activated
                     </p>
-                    <p className="text-figure-lg font-semibold tabular-nums text-fg mt-0.5">
+                    <p className="text-price font-semibold tabular-nums text-fg mt-0.5">
                       {appSummary.activatedCount}
                       <span className="text-sm font-normal text-fg-3 ml-1">
                         / {appSummary.totalStudents}
@@ -1050,7 +762,7 @@ export default function DashboardPage() {
                     <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                       Active 7d
                     </p>
-                    <p className="text-figure-lg font-semibold tabular-nums text-fg mt-0.5">
+                    <p className="text-price font-semibold tabular-nums text-fg mt-0.5">
                       {appSummary.signedIn7dCount}
                     </p>
                   </div>
@@ -1087,10 +799,10 @@ export default function DashboardPage() {
         <div
           className={`grid grid-cols-1 ${
             hasUpcoming && hasActivity ? "lg:grid-cols-2" : ""
-          } gap-6 items-start`}
+          } gap-6 sm:gap-7 lg:gap-8 items-start`}
         >
           {hasUpcoming && (
-            <section aria-labelledby="upcoming-heading" className="space-y-3">
+            <section aria-labelledby="upcoming-heading" className="space-y-3.5 sm:space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="upcoming-heading"
@@ -1144,7 +856,7 @@ export default function DashboardPage() {
                       <Link
                         key={item.id}
                         href={item.link}
-                        className="min-h-14 px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/70 transition-colors"
+                        className="min-h-[60px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/70 transition-colors"
                       >
                         <div className="min-w-0">
                           <p className="text-row font-semibold text-fg truncate">
@@ -1174,54 +886,10 @@ export default function DashboardPage() {
           )}
 
           {hasActivity && dashboard.activity && (
-            <section aria-labelledby="activity-heading" className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2
-                  id="activity-heading"
-                  className="text-section font-semibold text-fg tracking-tight"
-                >
-                  Recent activity
-                </h2>
-                <Link
-                  href="/payments"
-                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
-                >
-                  <span>Full log</span>
-                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </Link>
-              </div>
-
-              <Section variant="bleed">
-                <div className="divide-y divide-line">
-                  {dashboard.activity.slice(0, 5).map((act) => (
-                    <Link
-                      key={act.id}
-                      href={act.link}
-                      className="min-h-14 px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/70 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-row font-semibold text-fg truncate">
-                          {act.title}
-                        </p>
-                        <p className="text-caption text-fg-3 truncate mt-0.5">
-                          {act.context}
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-0.5 shrink-0">
-                        {typeof act.amountPaise === "number" && (
-                          <span className="text-sm font-semibold tabular-nums text-fg">
-                            {formatPaise(act.amountPaise)}
-                          </span>
-                        )}
-                        <Badge variant={mapToneToBadge(act.tone)} appearance="inline">
-                          {act.statusLabel}
-                        </Badge>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </Section>
-            </section>
+            <RecentActivitySection
+              items={dashboard.activity}
+              referenceNowMs={clockMs}
+            />
           )}
         </div>
       )}

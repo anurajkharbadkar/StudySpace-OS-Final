@@ -7,6 +7,7 @@ import type {
   WaitlistEntry,
 } from "@/types";
 import { diffCalendarDays, extractIsoDatePart } from "./formatters";
+import { parseTimeToMinutes } from "./overstay";
 import { rupeesToPaise } from "../money";
 
 /**
@@ -322,6 +323,58 @@ export type AttendanceSortKey =
   | "seat_number"
   | "check_in_time";
 
+export type AttendanceLedgerSortKey =
+  | "newest"
+  | "oldest"
+  | "name_asc"
+  | "seat_number";
+
+/**
+ * Resolves an attendance record's calendar date + 12h/24h time label into comparable
+ * pseudo-epoch milliseconds so ledger sorting works reliably across "08:15 AM" & ISO dates.
+ */
+export function getAttendanceTimestampMs(
+  dateStr?: string | null,
+  timeStr?: string | null
+): number | null {
+  const iso = extractIsoDatePart(dateStr);
+  if (!iso) return parseDateMs(timeStr);
+
+  if (timeStr && timeStr.trim()) {
+    const cleanTime = timeStr.trim();
+    if (/^\d{1,2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(cleanTime)) {
+      const combinedMs = parseDateMs(`${iso}T${cleanTime}`);
+      if (combinedMs !== null) return combinedMs;
+    }
+  }
+
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return null;
+
+  let minutesFromMidnight = 0;
+  if (timeStr && timeStr.trim()) {
+    try {
+      minutesFromMidnight = parseTimeToMinutes(timeStr.trim());
+    } catch {
+      const parsedTimeMs = parseDateMs(timeStr);
+      if (parsedTimeMs !== null) return parsedTimeMs;
+    }
+  }
+  return Date.UTC(year, month - 1, day, 0, minutesFromMidnight);
+}
+
+function compareAttendanceChronology(
+  a: Pick<AttendanceRecord, "date" | "timestamp">,
+  b: Pick<AttendanceRecord, "date" | "timestamp">,
+  dir: "asc" | "desc"
+): number {
+  return compareNullableNumber(
+    getAttendanceTimestampMs(a.date, a.timestamp),
+    getAttendanceTimestampMs(b.date, b.timestamp),
+    dir
+  );
+}
+
 export function sortAttendance(
   list: AttendanceRecord[],
   sortKey: AttendanceSortKey
@@ -333,23 +386,54 @@ export function sortAttendance(
       const bInside = b.type === "CHECK_IN" ? 0 : 1;
       cmp = aInside - bInside;
       if (cmp === 0) {
-        if (aInside === 0) {
-          cmp = compareDates(`${a.date}T${a.timestamp}`, `${b.date}T${b.timestamp}`, "asc");
-        } else {
-          cmp = compareDates(`${a.date}T${a.timestamp}`, `${b.date}T${b.timestamp}`, "desc");
-        }
+        cmp = compareAttendanceChronology(a, b, aInside === 0 ? "asc" : "desc");
       }
     } else if (sortKey === "name_asc") {
       cmp = compareNames(a.studentName, b.studentName);
     } else if (sortKey === "seat_number") {
       cmp = compareCodes(a.seatCode, b.seatCode);
     } else if (sortKey === "check_in_time") {
-      cmp = compareDates(`${a.date}T${a.timestamp}`, `${b.date}T${b.timestamp}`, "desc");
+      cmp = compareAttendanceChronology(a, b, "desc");
     }
 
     if (cmp !== 0) return cmp;
     const nameCmp = compareNames(a.studentName, b.studentName);
     return nameCmp !== 0 ? nameCmp : a.id.localeCompare(b.id);
+  });
+}
+
+/**
+ * Sorts immutable attendance ledger events cleanly across 12h/24h timestamps,
+ * placing CHECK_OUT right ahead of CHECK_IN when two events share the exact minute.
+ */
+export function sortAttendanceLedger(
+  list: AttendanceRecord[],
+  sortKey: AttendanceLedgerSortKey
+): AttendanceRecord[] {
+  return [...list].sort((a, b) => {
+    let cmp = 0;
+    if (sortKey === "newest" || sortKey === "oldest") {
+      const dir = sortKey === "newest" ? "desc" : "asc";
+      cmp = compareAttendanceChronology(a, b, dir);
+      if (cmp === 0 && a.type !== b.type) {
+        // Check-out happened after check-in within the same minute
+        const aWeight = a.type === "CHECK_OUT" ? 1 : 0;
+        const bWeight = b.type === "CHECK_OUT" ? 1 : 0;
+        cmp = dir === "desc" ? bWeight - aWeight : aWeight - bWeight;
+      }
+    } else if (sortKey === "name_asc") {
+      cmp = compareNames(a.studentName, b.studentName);
+    } else if (sortKey === "seat_number") {
+      cmp = compareCodes(a.seatCode, b.seatCode);
+    }
+
+    if (cmp !== 0) return cmp;
+    if (sortKey !== "newest" && sortKey !== "oldest") {
+      const timeCmp = compareAttendanceChronology(a, b, "desc");
+      if (timeCmp !== 0) return timeCmp;
+    }
+    const nameCmp = compareNames(a.studentName, b.studentName);
+    return nameCmp !== 0 ? nameCmp : b.id.localeCompare(a.id);
   });
 }
 

@@ -10,8 +10,11 @@ import {
   Lock,
   MoreVertical,
   HelpCircle,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
@@ -37,6 +40,9 @@ export default function TopNavbar({
     sessionUser,
     showToast,
   } = useStudySpace();
+  const { theme, resolvedTheme, setTheme } = useTheme();
+  const isDarkTheme =
+    (resolvedTheme ?? (theme === "dark" ? "dark" : "light")) === "dark";
   const topbarActions = useOptionalTopbarActions();
   const mobileMenuItems = topbarActions?.config.menuItems ?? [];
   const hideMobileSearch = Boolean(topbarActions?.config.hideMobileSearch);
@@ -262,6 +268,23 @@ export default function TopNavbar({
             <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </Button>
         )}
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => setTheme(isDarkTheme ? "light" : "dark")}
+          aria-label={isDarkTheme ? "Switch to Light theme" : "Switch to Dark theme"}
+          aria-pressed={isDarkTheme}
+          title={isDarkTheme ? "Switch to Light theme" : "Switch to Dark theme"}
+          className="relative !w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1 lg:after:hidden"
+        >
+          {isDarkTheme ? (
+            <Sun className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          ) : (
+            <Moon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+          )}
+        </Button>
 
         {mobileMenuItems.length > 0 && (
           <div ref={menuRef} className="relative lg:hidden">

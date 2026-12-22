@@ -99,10 +99,40 @@ describe("Shared Dropdown & SelectDropdown components", () => {
     const trigger = screen.getByRole("button", { name: "Current Shift" });
     fireEvent.click(trigger);
     const menu = screen.getByRole("menu", { name: "Current Shift" });
-    expect(menu.className).toContain("bottom-full");
+    expect(menu.getAttribute("data-placement")).toBe("top");
     expect(menu.className).toContain("bg-navy");
 
     fireEvent.click(screen.getByRole("menuitemradio", { name: /EVE \(14:00\)/i }));
     expect(onChange).toHaveBeenCalledWith("s2");
+  });
+
+  it("portals menus to document.body with compact rounded-tag corners so overflow-x-auto rails never clip them", () => {
+    const onChange = vi.fn();
+    render(
+      <div className="overflow-x-auto">
+        <SelectDropdown
+          aria-label="Filter by status"
+          variant="compact"
+          value="ALL"
+          onChange={(e) => onChange(e.target.value)}
+          options={[
+            { value: "ALL", label: "All Statuses" },
+            { value: "AVAILABLE", label: "Vacant" },
+          ]}
+        />
+      </div>
+    );
+
+    const trigger = screen.getByRole("button", { name: "Filter by status" });
+    expect(trigger.className).toContain("!rounded-tag");
+
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu", { name: "Filter by status" });
+    expect(menu.parentElement).toBe(document.body);
+    expect(menu.className).toContain("rounded-tag");
+    expect(menu.style.position).toBe("fixed");
+
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Vacant" }));
+    expect(onChange).toHaveBeenCalledWith("AVAILABLE");
   });
 });

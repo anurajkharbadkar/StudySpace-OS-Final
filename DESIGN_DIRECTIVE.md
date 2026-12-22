@@ -42,7 +42,7 @@ Every colour is a token. No screen uses a raw hex value, and no component carrie
 | --- | --- | --- | --- |
 | `bg` (`--bg-page`) | #FFFFFF | #0B1120 | Page ground behind the app column |
 | `surface` | #FFFFFF | #111827 | Rows, cards, sheets, inputs |
-| `sunken` | #F1F5F9 | #1E293B | Quiet fills: grey buttons, tiles, unselected tabs, preview boxes |
+| `sunken` | #E8EFED | #1E293B | Quiet fills: grey buttons, tiles, unselected tabs, preview boxes |
 | `ink` (`--fg`) | #0D2137 | #F8FAFC | Headings and primary text |
 | `ink-2` (`--fg-2`) | #475569 | #CBD5E1 | Body text in rows, labels |
 | `ink-3` (`--fg-3`) | #5B6B7D | #94A3B8 | Captions, hints, meta lines |

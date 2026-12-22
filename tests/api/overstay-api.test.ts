@@ -186,8 +186,17 @@ describe('Epic 2.1: Attendance & Server-Authoritative Overstay API', () => {
       })
     );
     expect(checkOutRes.status).toBe(200);
+    const checkOutJson = (await checkOutRes.json()) as {
+      success: boolean;
+      record?: { type?: string; durationMinutes?: number; branchId?: string };
+    };
+    expect(checkOutJson.record?.type).toBe('CHECK_OUT');
+    expect(typeof checkOutJson.record?.durationMinutes).toBe('number');
 
     const dbAfter = await getDatabase();
+    const stuAttendance = (dbAfter.attendance || []).filter((a) => a.studentId === 'stu-7');
+    expect(stuAttendance.some((a) => a.type === 'CHECK_IN')).toBe(true);
+    expect(stuAttendance.some((a) => a.type === 'CHECK_OUT' && typeof a.durationMinutes === 'number')).toBe(true);
     const auditActions = (dbAfter.auditLogs || [])
       .filter((a) => a.entityId === 'stu-7')
       .map((a) => a.action);

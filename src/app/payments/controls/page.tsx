@@ -107,7 +107,7 @@ export default function FinanceControlsPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Reconciliation & Finance Controls"
         subtitle="Verify student UPI UTR submissions, log bank settlements and cash handovers, manage promo codes, and lock accounting periods."

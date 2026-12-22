@@ -497,6 +497,7 @@ export interface PaymentTransaction {
 export interface AttendanceRecord {
   id: string;
   tenantId?: string;
+  branchId?: string;
   studentId: string;
   studentName: string;
   studentPhone: string;
@@ -506,6 +507,7 @@ export interface AttendanceRecord {
   type: AttendanceType;
   timestamp: string; // e.g. "08:15 AM"
   date: string;      // YYYY-MM-DD
+  durationMinutes?: number;
   overstayStatus?: OverstayStatus;
   overstayMinutes?: number;
   source?: 'MANUAL' | 'QR_SCAN';

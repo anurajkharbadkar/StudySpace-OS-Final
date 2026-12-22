@@ -358,7 +358,7 @@ function LeadsContent() {
     searchQuery.trim().length > 0;
 
   return (
-    <div className="space-y-3 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <div data-guide="leads-header">
         <PageHeader
           title="Leads"

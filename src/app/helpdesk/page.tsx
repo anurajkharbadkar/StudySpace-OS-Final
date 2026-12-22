@@ -128,7 +128,7 @@ export default function HelpdeskPage() {
   }, [tickets, statusFilter, searchQuery]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Helpdesk"
         subtitle="Manage member issues, Wi-Fi and power maintenance tickets, and billing support."

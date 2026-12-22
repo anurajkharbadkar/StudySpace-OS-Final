@@ -421,7 +421,7 @@ export default function LockersPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <div data-guide="lockers-header">
         <PageHeader
           title="Lockers"

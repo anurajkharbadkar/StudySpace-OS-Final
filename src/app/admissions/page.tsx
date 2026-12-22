@@ -273,7 +273,7 @@ export default function AdmissionsQueuePage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Admissions & Approvals"
         subtitle="Verify self-registration payments, release expired holds, or start a walk-in admission."

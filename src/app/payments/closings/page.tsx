@@ -247,7 +247,7 @@ export default function DailyCashClosingsPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Daily Cash Closings"
         subtitle="Count end-of-day physical drawer cash, track variances, and inspect immutable closing records."

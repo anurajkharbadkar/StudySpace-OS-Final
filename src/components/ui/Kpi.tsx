@@ -44,7 +44,7 @@ export function Kpi({
           {label}
         </p>
         <p
-          className={`font-display text-figure-lg font-extrabold tracking-tight tabular-nums ${VALUE_TONE_CLASSES[tone]}`}
+          className={`font-sans text-page-title font-semibold tracking-tight tabular-nums ${VALUE_TONE_CLASSES[tone]}`}
         >
           {value}
         </p>

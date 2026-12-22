@@ -65,11 +65,13 @@ describe('Tier 1 & 2: Attendance Tracking Workflow Tests', () => {
     expect(res.message).toContain(`Checked out ${student.fullName}`);
     expect(result.current.currentlyInsideCount).toBe(insideBefore - 1);
 
-    // Verify active CHECK_IN was cleared and CHECK_OUT record added
-    const stillInside = result.current.attendance.some(
-      (a) => a.studentId === student.id && a.type === 'CHECK_IN'
+    // Verify active session was cleared while immutable CHECK_OUT ledger record was prepended
+    const stillInside = result.current.activeSessions.some(
+      (s) => s.studentId === student.id
     );
     expect(stillInside).toBe(false);
+    expect(result.current.attendance[0]?.type).toBe('CHECK_OUT');
+    expect(result.current.attendance[0]?.studentId).toBe(student.id);
   });
 
   it('[Tier 1] W3.3 Universal Search: matches across name, phone, student ID, and seat code', () => {

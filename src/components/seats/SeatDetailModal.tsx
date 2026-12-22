@@ -6,6 +6,8 @@ import { Seat, Shift, Student } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
+import { SelectDropdown } from "@/components/ui/Dropdown";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { getSeatZoneAndAmenities } from "./SeatCard";
 import {
   Phone,
@@ -19,7 +21,10 @@ import {
   Armchair,
   Clock,
   Check,
+  ChevronDown,
   Minus,
+  UserPlus,
+  AlertCircle,
 } from "lucide-react";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { useOptionalStudySpace } from "@/context/StudySpaceContext";
@@ -35,7 +40,16 @@ interface SeatDetailModalProps {
   seat: Seat | null;
   shift: Shift;
   occupantStudent?: Student;
+  students?: Student[];
+  getSeatForShift?: (seat: Seat, shiftId?: string) => Seat;
   onOpenReassign: () => void;
+  onAssignExisting?: (
+    studentId: string,
+    seatId: string,
+    options?: { reason?: string }
+  ) =>
+    | { success: boolean; message: string }
+    | Promise<{ success: boolean; message: string }>;
   onOpenMaintenance: () => void;
 }
 
@@ -52,12 +66,17 @@ export function SeatDetailModal({
   seat,
   shift,
   occupantStudent,
+  students: studentsProp,
+  getSeatForShift: getSeatForShiftProp,
   onOpenReassign,
+  onAssignExisting,
   onOpenMaintenance,
 }: SeatDetailModalProps) {
   const studySpace = useOptionalStudySpace();
   const attendance = studySpace?.attendance ?? [];
   const activeSessions = studySpace?.activeSessions ?? [];
+  const allStudents = studentsProp ?? studySpace?.students ?? [];
+  const resolveSeatForShift = getSeatForShiftProp ?? studySpace?.getSeatForShift;
   const canAllocateSeat = studySpace
     ? studySpace.hasUserPermission("SEAT_ALLOCATE")
     : true;
@@ -68,6 +87,15 @@ export function SeatDetailModal({
     ? studySpace.hasUserPermission("ADMISSION_CREATE")
     : true;
   const [referenceNowMs, setReferenceNowMs] = React.useState<number>(0);
+  const [memberSearch, setMemberSearch] = React.useState("");
+  const [selectedAssignee, setSelectedAssignee] = React.useState<string>("");
+  const [assignBusy, setAssignBusy] = React.useState(false);
+  const [assignError, setAssignError] = React.useState<string | null>(null);
+  const [amenitiesOpen, setAmenitiesOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    setAmenitiesOpen(false);
+  }, [isOpen, seat?.id]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -82,7 +110,78 @@ export function SeatDetailModal({
     };
   }, [isOpen]);
 
+  const eligibleMembers = React.useMemo(() => {
+    if (!seat || seat.status !== "AVAILABLE") return [];
+    const q = memberSearch.trim().toLowerCase();
+    return allStudents
+      .filter((s) => {
+        if (!s.activeMembership) return false;
+        if (seat.branchId && s.branchId && s.branchId !== seat.branchId) return false;
+        if (s.activeMembership.seatId === seat.id) return false;
+        if (resolveSeatForShift) {
+          const view = resolveSeatForShift(seat, s.activeMembership.shiftId);
+          if (view.status !== "AVAILABLE") return false;
+        }
+        if (!q) return true;
+        return (
+          s.fullName.toLowerCase().includes(q) ||
+          s.studentCode.toLowerCase().includes(q) ||
+          (s.activeMembership.seatCode || "").toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const aFloat =
+          !a.activeMembership?.seatId ||
+          a.activeMembership.seatId === "FLEXIBLE" ||
+          a.activeMembership.seatCode === "FLEXIBLE"
+            ? 0
+            : 1;
+        const bFloat =
+          !b.activeMembership?.seatId ||
+          b.activeMembership.seatId === "FLEXIBLE" ||
+          b.activeMembership.seatCode === "FLEXIBLE"
+            ? 0
+            : 1;
+        if (aFloat !== bFloat) return aFloat - bFloat;
+        return a.fullName.localeCompare(b.fullName);
+      });
+  }, [seat, allStudents, memberSearch, resolveSeatForShift]);
+
+  React.useEffect(() => {
+    if (!isOpen || !seat || seat.status !== "AVAILABLE") return;
+    setAssignError(null);
+    if (eligibleMembers.length > 0 && canAllocateSeat && onAssignExisting) {
+      setSelectedAssignee((prev) =>
+        eligibleMembers.some((m) => m.id === prev) || (canAdmitStudent && prev === "__NEW__")
+          ? prev
+          : eligibleMembers[0].id
+      );
+    } else if (canAdmitStudent) {
+      setSelectedAssignee("__NEW__");
+    } else {
+      setSelectedAssignee("");
+    }
+  }, [isOpen, seat, eligibleMembers, canAllocateSeat, canAdmitStudent, onAssignExisting]);
+
   if (!seat) return null;
+
+  const handleAssignSubmit = async () => {
+    if (!selectedAssignee || selectedAssignee === "__NEW__" || !onAssignExisting) {
+      return;
+    }
+    setAssignError(null);
+    setAssignBusy(true);
+    try {
+      const res = await onAssignExisting(selectedAssignee, seat.id, {
+        reason: "Assigned from Seat Matrix",
+      });
+      if (!res.success) {
+        setAssignError(res.message || "Could not assign seat.");
+      }
+    } finally {
+      setAssignBusy(false);
+    }
+  };
 
   const isOccupied = seat.status === "OCCUPIED";
   const isExpiring = seat.status === "EXPIRING";
@@ -96,6 +195,14 @@ export function SeatDetailModal({
     hasErgonomicChair,
     hasLockerAttached,
   } = getSeatZoneAndAmenities(seat.seatCode, seat.floor, seat.zone);
+
+  const amenityItems = [
+    { key: "power", label: "Power Socket", enabled: hasPowerSocket, Icon: Zap, iconTone: "text-warn" },
+    { key: "lamp", label: "Desk Lamp", enabled: hasDeskLamp, Icon: Lamp, iconTone: "text-info" },
+    { key: "chair", label: "Ergonomic Chair", enabled: hasErgonomicChair, Icon: Armchair, iconTone: "text-ok" },
+    { key: "locker", label: "Attached Locker", enabled: hasLockerAttached, Icon: Archive, iconTone: "text-accent" },
+  ] as const;
+  const availableAmenityCount = amenityItems.filter((item) => item.enabled).length;
 
   const studentName = occupantStudent?.fullName || seat.currentStudentName;
   const studentPhone = occupantStudent?.phone || seat.currentStudentPhone;
@@ -186,56 +293,52 @@ export function SeatDetailModal({
           </div>
         </div>
 
-        {/* Station Amenities */}
+        {/* Station Amenities (collapsed by default) */}
         <div className="space-y-2">
-          <h4 className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
-            Desk Amenities
-          </h4>
-          <div className="grid grid-cols-2 gap-2 text-caption">
-            <div
-              className={`p-2.5 rounded-control border flex items-center gap-2 ${
-                hasPowerSocket
-                  ? "bg-sunken border-line text-fg"
-                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-testid="toggle-desk-amenities"
+            aria-expanded={amenitiesOpen}
+            aria-controls="seat-desk-amenities"
+            onClick={() => setAmenitiesOpen((prev) => !prev)}
+            className="!w-full !justify-between !px-2 !-mx-2 !py-1.5 !border-0 !rounded-tag !text-fg-3 hover:!bg-sunken/70"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
+                Desk Amenities
+              </span>
+              <span className="text-caption font-medium text-fg-3 tabular-nums">
+                {availableAmenityCount}/{amenityItems.length}
+              </span>
+            </span>
+            <ChevronDown
+              strokeWidth={1.75}
+              className={`w-4 h-4 shrink-0 text-fg-3 transition-transform duration-[120ms] ${
+                amenitiesOpen ? "rotate-180" : ""
               }`}
-            >
-              <Zap className={`w-4 h-4 shrink-0 ${hasPowerSocket ? "text-warn" : "text-fg-3"}`} />
-              <span className="font-medium">Power Socket</span>
+            />
+          </Button>
+          {amenitiesOpen && (
+            <div id="seat-desk-amenities" className="grid grid-cols-2 gap-2 text-caption">
+              {amenityItems.map(({ key, label, enabled, Icon, iconTone }) => (
+                <div
+                  key={key}
+                  className={`p-2.5 rounded-control border flex items-center gap-2 ${
+                    enabled
+                      ? "bg-sunken border-line text-fg"
+                      : "bg-sunken/50 border-line text-fg-3 opacity-60"
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${enabled ? iconTone : "text-fg-3"}`}
+                  />
+                  <span className="font-medium">{label}</span>
+                </div>
+              ))}
             </div>
-
-            <div
-              className={`p-2.5 rounded-control border flex items-center gap-2 ${
-                hasDeskLamp
-                  ? "bg-sunken border-line text-fg"
-                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
-              }`}
-            >
-              <Lamp className={`w-4 h-4 shrink-0 ${hasDeskLamp ? "text-info" : "text-fg-3"}`} />
-              <span className="font-medium">Desk Lamp</span>
-            </div>
-
-            <div
-              className={`p-2.5 rounded-control border flex items-center gap-2 ${
-                hasErgonomicChair
-                  ? "bg-sunken border-line text-fg"
-                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
-              }`}
-            >
-              <Armchair className={`w-4 h-4 shrink-0 ${hasErgonomicChair ? "text-ok" : "text-fg-3"}`} />
-              <span className="font-medium">Ergonomic Chair</span>
-            </div>
-
-            <div
-              className={`p-2.5 rounded-control border flex items-center gap-2 ${
-                hasLockerAttached
-                  ? "bg-sunken border-line text-fg"
-                  : "bg-sunken/50 border-line text-fg-3 opacity-60"
-              }`}
-            >
-              <Archive className={`w-4 h-4 shrink-0 ${hasLockerAttached ? "text-accent" : "text-fg-3"}`} />
-              <span className="font-medium">Attached Locker</span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Occupant Information if Occupied or Expiring */}
@@ -411,20 +514,97 @@ export function SeatDetailModal({
               </p>
             </div>
 
-            {canAdmitStudent && (
-              <Link
-                href={`/admissions/new?preselectSeat=${encodeURIComponent(
-                  seat.id
-                )}&preselectShift=${encodeURIComponent(shift.id)}`}
-                className={buttonClasses({
-                  variant: "primary",
-                  size: "lg",
-                  className: "w-full",
-                })}
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                Admit Student to Seat <span className="font-mono">{seat.seatCode}</span>
-              </Link>
+            {((canAllocateSeat && onAssignExisting) || canAdmitStudent) && (
+              <div className="space-y-2.5">
+                <p className="text-overline uppercase font-semibold text-fg-3">
+                  Assign to Member
+                </p>
+                {canAllocateSeat && onAssignExisting && (
+                  <SearchBar
+                    variant="default"
+                    size="sm"
+                    surface="outline"
+                    value={memberSearch}
+                    onChange={setMemberSearch}
+                    placeholder="Filter active members..."
+                    ariaLabel="Filter active members"
+                  />
+                )}
+                <SelectDropdown
+                  fullWidth
+                  data-testid="assign-seat-member-select"
+                  aria-label="Select member or add new student"
+                  value={selectedAssignee}
+                  onChange={(e) => {
+                    setSelectedAssignee(e.target.value);
+                    setAssignError(null);
+                  }}
+                >
+                  {eligibleMembers.map((st) => {
+                    const seatHint =
+                      !st.activeMembership?.seatId ||
+                      st.activeMembership.seatId === "FLEXIBLE" ||
+                      st.activeMembership.seatCode === "FLEXIBLE"
+                        ? "Floating"
+                        : st.activeMembership.seatCode;
+                    return (
+                      <option key={st.id} value={st.id}>
+                        {st.fullName} ({st.studentCode}) | {seatHint}
+                      </option>
+                    );
+                  })}
+                  {canAdmitStudent && (
+                    <option value="__NEW__">+ Add new student (New admission)</option>
+                  )}
+                  {eligibleMembers.length === 0 && !canAdmitStudent && (
+                    <option value="">No eligible members available</option>
+                  )}
+                </SelectDropdown>
+
+                {assignError && (
+                  <div
+                    role="alert"
+                    className="p-2.5 rounded-control bg-bad-tint border border-line text-bad text-caption font-medium flex items-center gap-2"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 text-bad" />
+                    <span>{assignError}</span>
+                  </div>
+                )}
+
+                {selectedAssignee === "__NEW__" ? (
+                  <Link
+                    href={`/admissions/new?preselectSeat=${encodeURIComponent(
+                      seat.id
+                    )}&preselectShift=${encodeURIComponent(shift.id)}`}
+                    onClick={onClose}
+                    data-testid="assign-seat-confirm-btn"
+                    className={buttonClasses({
+                      variant: "primary",
+                      size: "lg",
+                      className: "w-full",
+                    })}
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>
+                      Admit New Student to Seat <span className="font-mono">{seat.seatCode}</span>
+                    </span>
+                  </Link>
+                ) : (
+                  <Button
+                    size="lg"
+                    loading={assignBusy}
+                    disabled={!selectedAssignee}
+                    data-testid="assign-seat-confirm-btn"
+                    onClick={() => void handleAssignSubmit()}
+                    className="w-full"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>
+                      Assign Seat <span className="font-mono">{seat.seatCode}</span>
+                    </span>
+                  </Button>
+                )}
+              </div>
             )}
 
             {canEditLayout && (

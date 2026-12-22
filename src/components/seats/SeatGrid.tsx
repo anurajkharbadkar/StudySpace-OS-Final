@@ -177,13 +177,13 @@ export function SeatGrid({
         clock === "12" ? 0 : clock === "3" ? 90 : clock === "6" ? 180 : 270;
       return (
         <div
-          className="w-11 h-11 rounded-control flex items-center justify-center select-none hover:bg-sunken transition-colors"
+          className="w-8 h-8 rounded-seat flex items-center justify-center select-none hover:bg-sunken transition-colors"
           title={`Door (${clock} o'clock) | Click to rotate, drag to move`}
         >
           <svg
             viewBox="0 0 32 32"
             style={{ transform: `rotate(${deg}deg)` }}
-            className="w-8 h-8 overflow-visible transition-transform duration-200 text-fg-3"
+            className="w-7 h-7 overflow-visible transition-transform duration-200 text-fg-3"
             aria-label={`Door at ${clock} o'clock`}
           >
             {/* Subtle low-curvature architectural door arc */}
@@ -221,10 +221,10 @@ export function SeatGrid({
 
     return (
       <div
-        className="w-11 h-11 rounded-control border border-dashed border-line-strong bg-sunken flex items-center justify-center text-fg-2 select-none"
+        className="w-8 h-8 rounded-seat border border-dashed border-line-strong bg-sunken flex items-center justify-center text-fg-2 select-none"
         title={label || "Desk"}
       >
-        <Monitor className="w-4 h-4 text-info" />
+        <Monitor className="w-3.5 h-3.5 text-accent" />
       </div>
     );
   };
@@ -256,7 +256,7 @@ export function SeatGrid({
       )}
       <div
         data-testid="seat-grid"
-        className="flex flex-col items-start gap-7 [--seat-w:44px]"
+        className="flex flex-col items-start gap-6 [--seat-w:32px]"
       >
         {floorRooms.map((room) => {
           const isActiveRoom = !activeRoomId || activeRoomId === room.id;
@@ -543,7 +543,7 @@ export function SeatGrid({
                     <div
                       key={r}
                       className={`flex items-center ${
-                        isEditing ? "gap-2 sm:gap-3" : "gap-4 sm:gap-6"
+                        isEditing ? "gap-2 sm:gap-3" : "gap-3 sm:gap-4"
                       }`}
                     >
                       {/* View Mode: Row Alphabet | Customize Mode: Google Sheets Hover (+) Row Indicator */}
@@ -574,7 +574,7 @@ export function SeatGrid({
                             }
                             setDragSource(null);
                           }}
-                          className="group/row w-5 h-11 flex items-center justify-center shrink-0"
+                          className="group/row w-5 h-8 flex items-center justify-center shrink-0"
                         >
                           {onInsertRow && (
                             <Button
@@ -596,7 +596,7 @@ export function SeatGrid({
                         </div>
                       )}
                       <div
-                        className="grid gap-2"
+                        className="grid gap-1.5"
                         style={{
                           gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
                         }}
@@ -679,7 +679,7 @@ export function SeatGrid({
                                 key={`${r}-${c}`}
                                 {...dropHandlers}
                                 aria-hidden={!canEditThisRoom}
-                                className={`w-11 h-11 rounded-control flex items-center justify-center transition-colors ${
+                                className={`w-8 h-8 rounded-seat flex items-center justify-center transition-colors ${
                                   canEditThisRoom
                                     ? `border border-dashed cursor-pointer ${
                                         isDropTarget
@@ -746,7 +746,7 @@ export function SeatGrid({
                               <div
                                 key={`${r}-${c}`}
                                 {...dropHandlers}
-                                className="w-11 h-11"
+                                className="w-8 h-8"
                               />
                             );
                           }
@@ -756,7 +756,7 @@ export function SeatGrid({
                               <div
                                 key={seat.id}
                                 aria-hidden="true"
-                                className="w-11 h-11 rounded-control"
+                                className="w-8 h-8 rounded-seat"
                               />
                             );
                           }
@@ -819,7 +819,7 @@ export function SeatGrid({
                                     : `${seat.seatCode} (${seat.type}) | Drag to move or click to edit`
                                 }
                                 aria-label={`Seat ${seat.seatCode}, ${seat.type}`}
-                                className={`!min-w-[40px] !min-h-[40px] !w-11 !h-11 !p-0 !rounded-seat border !font-mono !text-caption !font-semibold tabular-nums select-none ${
+                                className={`!min-w-8 !min-h-8 !w-8 !h-8 !p-0 !rounded-seat border-[1.5px] !font-mono !text-caption !font-semibold tabular-nums select-none ${
                                   isFlexible ? "border-dashed" : "border-solid"
                                 } ${
                                   canEditThisRoom && isTypeBrush

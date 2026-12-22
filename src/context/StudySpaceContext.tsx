@@ -275,7 +275,32 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(() =>
     TEST_SEED ? TEST_SEED.INITIAL_ATTENDANCE : []
   );
-  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
+  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>(() => {
+    if (!TEST_SEED) return [];
+    const seen = new Set<string>();
+    const sessions: ActiveSession[] = [];
+    for (const rec of TEST_SEED.INITIAL_ATTENDANCE) {
+      if (seen.has(rec.studentId)) continue;
+      seen.add(rec.studentId);
+      if (rec.type === "CHECK_IN") {
+        sessions.push({
+          tenantId: rec.tenantId || "tenant-apex",
+          studentId: rec.studentId,
+          studentName: rec.studentName,
+          seatCode: rec.seatCode,
+          shiftId: rec.shiftId,
+          shiftName: rec.shiftName,
+          checkInTime: rec.timestamp,
+          date: rec.date,
+        });
+      }
+    }
+    return sessions;
+  });
+  const activeSessionsRef = useRef<ActiveSession[]>(activeSessions);
+  useEffect(() => {
+    activeSessionsRef.current = activeSessions;
+  }, [activeSessions]);
   const [overstaySummary, setOverstaySummary] = useState<OverstaySummary>({
     totalActive: 0,
     graceCount: 0,
@@ -765,9 +790,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       return createActionPromise(fail, Promise.resolve(fail));
     }
 
-    const isAlreadyInside = attendance.some(
-      (a) => a.studentId === studentId && a.type === "CHECK_IN" && a.date === new Date().toISOString().split("T")[0]
-    );
+    const isAlreadyInside = activeSessionsRef.current.some((s) => s.studentId === studentId);
 
     if (isAlreadyInside) {
       const fail = { success: false, message: `${student.fullName} is already checked in.` };
@@ -780,6 +803,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
     const tempRecord: AttendanceRecord = {
       id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      ...(student.branchId ? { branchId: student.branchId } : {}),
       studentId: student.id,
       studentName: student.fullName,
       studentPhone: student.phone,
@@ -807,6 +831,10 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     };
 
     mutationEpochRef.current += 1;
+    activeSessionsRef.current = [
+      tempSession,
+      ...activeSessionsRef.current.filter((s) => s.studentId !== student.id),
+    ];
     setAttendance((prev) => [tempRecord, ...prev]);
     setActiveSessions((prev) => [
       tempSession,
@@ -876,6 +904,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
 
     const tempRecord: AttendanceRecord = {
       id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      ...(student.branchId ? { branchId: student.branchId } : {}),
       studentId: student.id,
       studentName: student.fullName,
       studentPhone: student.phone,
@@ -888,12 +917,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     };
 
     mutationEpochRef.current += 1;
-    let removedCheckInRecord: AttendanceRecord | undefined;
     let removedSession: ActiveSession | undefined;
-    setAttendance((prev) => {
-      removedCheckInRecord = prev.find((a) => a.studentId === studentId && a.type === "CHECK_IN");
-      return [tempRecord, ...prev.filter((a) => !(a.studentId === studentId && a.type === "CHECK_IN"))];
-    });
+    activeSessionsRef.current = activeSessionsRef.current.filter(
+      (s) => s.studentId !== studentId
+    );
+    // Append-only ledger: preserve prior CHECK_IN records when appending CHECK_OUT
+    setAttendance((prev) => [tempRecord, ...prev]);
     setActiveSessions((prev) => {
       removedSession = prev.find((s) => s.studentId === studentId);
       return prev.filter((s) => s.studentId !== studentId);
@@ -926,10 +955,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         };
       })
       .catch((err) => {
-        setAttendance((current) => {
-          const withoutTemp = current.filter((a) => a.id !== tempRecord.id);
-          return removedCheckInRecord ? [removedCheckInRecord, ...withoutTemp] : withoutTemp;
-        });
+        setAttendance((current) => current.filter((a) => a.id !== tempRecord.id));
         if (removedSession) {
           setActiveSessions((current) => [removedSession!, ...current]);
         }
@@ -1559,9 +1585,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       )
     );
 
+    const hadPhysicalSeat = Boolean(oldSeatId && seats.some((s) => s.id === oldSeatId));
     const syncSuccess = {
       success: true,
-      message: `Reassigned ${student.fullName} to Seat ${newSeat.seatCode}.`,
+      message: hadPhysicalSeat
+        ? `Reassigned ${student.fullName} to Seat ${newSeat.seatCode}.`
+        : `Assigned ${student.fullName} to Seat ${newSeat.seatCode}.`,
     };
 
     const asyncWork = fetch("/api/seats/reassign", {
@@ -1627,6 +1656,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
                   activeMembership: {
                     ...s.activeMembership,
                     seatId: oldSeatId || s.activeMembership.seatId,
+                    seatCode: student.activeMembership?.seatCode || s.activeMembership.seatCode,
                   },
                 }
               : s
@@ -2099,7 +2129,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   }).length;
   const totalSeatsCount = activeScopedSeats.length;
   const expiringMembershipsCount = scopedStudents.filter((s) => s.status === "EXPIRING").length;
-  const currentlyInsideCount = scopedAttendance.filter((a) => a.type === "CHECK_IN").length;
+  const currentlyInsideCount = scopedActiveSessions.length;
 
   const addExpense = (expenseData: {
     category: ExpenseCategory;

@@ -83,7 +83,7 @@ export function SummaryStrip({
         <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 truncate">
           {mainLabel}
         </p>
-        <p className="mt-0.5 font-display text-page-title sm:text-figure-lg font-bold tabular-nums tracking-tight text-ink truncate">
+        <p className="mt-0.5 font-sans text-section sm:text-page-title font-semibold tabular-nums tracking-tight text-ink truncate">
           {mainValue}
         </p>
         {visibleSecondary.length > 0 && (
@@ -160,7 +160,7 @@ export function SummaryStrip({
             <p className="text-caption text-fg-3 truncate">{item.label}</p>
             <p
               className={`mt-1 font-semibold tabular-nums tracking-tight truncate ${
-                idx === 0 ? "text-figure-lg" : "text-xl leading-7"
+                idx === 0 ? "text-page-title" : "text-price"
               } ${TONE_TEXT_CLASSES[item.tone ?? "default"]}`}
             >
               {item.value}

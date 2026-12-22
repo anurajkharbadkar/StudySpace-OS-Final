@@ -381,7 +381,7 @@ export default function StudentsDirectoryPage() {
   }
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       {/* Page Title & Minimal Actions (Desktop lg+; Mobile uses TopNavbar ⋯ + FAB) */}
       <PageHeader
         title="Student Registry"

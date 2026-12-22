@@ -181,7 +181,7 @@ export default function StudentRequestsPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Student Requests"
         subtitle="Review pause, seat change, shift change, and privacy erasure requests from the student portal."

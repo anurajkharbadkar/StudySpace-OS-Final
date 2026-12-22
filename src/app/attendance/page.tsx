@@ -33,9 +33,15 @@ import {
 } from "@/lib/domain/sorting";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { AttendanceLedgerTab } from "@/components/attendance/AttendanceLedgerTab";
 import { QrTerminalModal } from "@/components/attendance/QrTerminalModal";
 import { ActiveSession, OverstayStatus, Student } from "@/types";
-import { formatCompactDuration, formatShortDate } from "@/lib/domain/formatters";
+import {
+  formatCompactDuration,
+  formatShortDate,
+  getTodayIstDateString,
+} from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 import { buildOverstayAlertWhatsAppLink } from "@/lib/whatsapp";
 
@@ -95,6 +101,7 @@ export default function AttendanceTerminalPage() {
     checkOutStudent,
     occupiedSeatsCount,
     totalSeatsCount,
+    currentBranchId,
     currentTenantId,
     sessionUser,
     tenantMeta,
@@ -117,11 +124,13 @@ export default function AttendanceTerminalPage() {
     userId: sessionUser?.id || currentTenantId,
   });
 
+  const [activeTab, setActiveTab] = useState<"inside" | "ledger">("inside");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterFloor, setFilterFloor] = useState<number | "ALL">("ALL");
   const [onlyOverstaying, setOnlyOverstaying] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [todayReadable, setTodayReadable] = useState("");
+  const [todayIso, setTodayIso] = useState("");
   const [selectedSession, setSelectedSession] = useState<ActiveSession | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(25);
 
@@ -129,14 +138,22 @@ export default function AttendanceTerminalPage() {
     let active = true;
     Promise.resolve().then(() => {
       if (!active) return;
+      const now = new Date();
+      setTodayIso(getTodayIstDateString(now));
       setTodayReadable(
-        new Date().toLocaleDateString("en-IN", {
+        now.toLocaleDateString("en-IN", {
           weekday: "short",
           day: "2-digit",
           month: "short",
           year: "numeric",
         })
       );
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("tab") === "ledger") {
+          setActiveTab("ledger");
+        }
+      }
     });
     return () => {
       active = false;
@@ -303,7 +320,7 @@ export default function AttendanceTerminalPage() {
     : [];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       {/* Terminal Title (Desktop lg+; Mobile uses TopNavbar ⋯) */}
       <div data-guide="attendance-checkin">
         <PageHeader
@@ -346,7 +363,42 @@ export default function AttendanceTerminalPage() {
         </div>
       )}
 
-      {/* Layer 1: Summary Strip */}
+      {/* Primary View Switcher: Inside Now (live floor) vs Attendance Ledger (immutable history) */}
+      <SegmentedControl<"inside" | "ledger">
+        variant="underline"
+        ariaLabel="Attendance terminal views"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          {
+            value: "inside",
+            label: "Inside Now",
+            count: resolvedSessions.length,
+          },
+          {
+            value: "ledger",
+            label: "Attendance Ledger",
+            count: attendance.length,
+          },
+        ]}
+      />
+
+      {activeTab === "ledger" ? (
+        <AttendanceLedgerTab
+          attendance={attendance}
+          students={students}
+          seats={seats}
+          currentBranchId={currentBranchId}
+          userId={sessionUser?.id || currentTenantId}
+          todayIso={todayIso}
+          isHydrating={isHydrating}
+          canExportCsv={canExportCsv}
+          onExportCsv={() => exportCsv("attendance")}
+          onSwitchToInside={() => setActiveTab("inside")}
+        />
+      ) : (
+        <>
+          {/* Layer 1: Summary Strip */}
       <SummaryStrip
         mainLabel="Inside now"
         mainValue={resolvedSessions.length}
@@ -749,6 +801,8 @@ export default function AttendanceTerminalPage() {
             </table>
           </div>
           </Section>
+      )}
+        </>
       )}
 
       {/* Dynamic Rotating QR Terminal Modal */}

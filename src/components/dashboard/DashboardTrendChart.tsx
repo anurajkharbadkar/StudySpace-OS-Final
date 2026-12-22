@@ -49,7 +49,7 @@ export function DashboardTrendChart({
   const barCount = trend.points.length;
 
   return (
-    <section aria-labelledby="dashboard-trend-heading" className="space-y-3">
+    <section aria-labelledby="dashboard-trend-heading" className="space-y-3.5 sm:space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2
           id="dashboard-trend-heading"
@@ -73,7 +73,7 @@ export function DashboardTrendChart({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-baseline gap-2">
-              <span className="text-figure-lg font-semibold tabular-nums tracking-tight text-fg">
+              <span className="text-price font-semibold tabular-nums tracking-tight text-fg">
                 {isCollection ? formatPaise(totalVal) : Math.round(avgVal)}
               </span>
               <span className="text-caption text-fg-3">

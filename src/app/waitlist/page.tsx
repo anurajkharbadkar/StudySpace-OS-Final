@@ -478,7 +478,7 @@ export default function WaitlistPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Seat Waitlist"
         subtitle="Track FIFO demand by shift, match newly freed seats, and convert into admissions."

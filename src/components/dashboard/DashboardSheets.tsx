@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { FilterChips } from "@/components/ui/FilterChips";
+import {
+  FOCUS_RULE_ICON,
+  FocusRow,
+} from "@/components/dashboard/TodaysFocusSection";
 import type {
   DashboardQuickAction,
   FocusItem,
@@ -184,6 +189,53 @@ export function FocusAllDrawer({
   onSnoozeOrDismiss: (ruleId: FocusRuleId, mode: "snooze1" | "snooze7" | "dismiss", count: number) => void;
   onRestoreRule: (ruleId: FocusRuleId) => void;
 }) {
+  const [priorityFilter, setPriorityFilter] = useState<
+    "all" | "high" | "medium" | "low"
+  >("all");
+  const [openMenuRule, setOpenMenuRule] = useState<FocusRuleId | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setOpenMenuRule(null);
+      setPriorityFilter("all");
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!openMenuRule) return;
+    const closeMenu = () => setOpenMenuRule(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpenMenuRule(null);
+      }
+    };
+    window.addEventListener("click", closeMenu);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("click", closeMenu);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [openMenuRule]);
+
+  const highCount = items.filter((i) => i.priority === "high").length;
+  const mediumCount = items.filter((i) => i.priority === "medium").length;
+  const lowCount = items.filter((i) => i.priority === "low").length;
+
+  const filteredItems =
+    priorityFilter === "all"
+      ? items
+      : items.filter((i) => i.priority === priorityFilter);
+
+  const priorityFilterOptions = [
+    { value: "all" as const, label: "All", count: items.length },
+    ...(highCount > 0 ? [{ value: "high" as const, label: "Urgent", count: highCount }] : []),
+    ...(mediumCount > 0
+      ? [{ value: "medium" as const, label: "Follow up", count: mediumCount }]
+      : []),
+    ...(lowCount > 0 ? [{ value: "low" as const, label: "Heads up", count: lowCount }] : []),
+  ];
+
   return (
     <Drawer
       isOpen={isOpen}
@@ -192,100 +244,91 @@ export function FocusAllDrawer({
       subtitle="Ranked by priority, dues impact, and age."
       mobileMode="sheet"
     >
-      <div className="space-y-5">
-        {items.length === 0 ? (
-          <p className="text-sm text-fg-3 py-6 text-center">
-            All caught up. No active focus items right now.
-          </p>
-        ) : (
-          <div className="divide-y divide-line border-y border-line">
-            {items.map((item) => (
-              <div key={item.rule} className="py-3.5 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <span
-                      className={`text-overline font-semibold uppercase tracking-wider ${
-                        item.priority === "high"
-                          ? "text-bad"
-                          : item.priority === "medium"
-                            ? "text-warn"
-                            : "text-fg-2"
-                      }`}
-                    >
-                      {item.priority}
-                    </span>
-                    <p className="text-sm font-semibold text-fg mt-0.5">
-                      {item.message}
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      onClose();
-                      onRunAction(item);
-                    }}
-                    className="shrink-0"
-                  >
-                    {item.actionLabel}
-                  </Button>
-                </div>
+      <div className="space-y-4">
+        {items.length > 0 && priorityFilterOptions.length > 2 && (
+          <FilterChips
+            ariaLabel="Filter focus actions by urgency"
+            value={priorityFilter}
+            onChange={setPriorityFilter}
+            options={priorityFilterOptions}
+          />
+        )}
 
-                {item.dismissible && (
-                  <div className="flex flex-wrap items-center gap-3 text-caption text-ink-3">
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={() => onSnoozeOrDismiss(item.rule, "snooze1", item.count)}
-                      className="!text-ink-2 hover:!text-ink"
-                    >
-                      Snooze 1 day
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={() => onSnoozeOrDismiss(item.rule, "snooze7", item.count)}
-                      className="!text-ink-2 hover:!text-ink"
-                    >
-                      Snooze 7 days
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={() => onSnoozeOrDismiss(item.rule, "dismiss", item.count)}
-                      className="!text-bad"
-                    >
-                      Dismiss
-                    </Button>
-                  </div>
-                )}
-              </div>
+        {filteredItems.length === 0 ? (
+          <div className="py-6 px-4 rounded-card border border-line bg-surface flex items-center gap-3">
+            <div className="w-9 h-9 rounded-tag bg-ok-bg border border-ok/15 text-ok flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="text-row font-semibold text-fg">All caught up</p>
+              <p className="text-caption text-fg-3">
+                No active focus items match this view right now.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="border border-line rounded-card divide-y divide-line bg-surface">
+            {filteredItems.map((item, idx) => (
+              <FocusRow
+                key={item.rule}
+                item={item}
+                isPrimary={priorityFilter === "all" && idx === 0}
+                isMenuOpen={openMenuRule === item.rule}
+                menuPlacement={
+                  filteredItems.length > 2 && idx >= filteredItems.length - 2
+                    ? "top"
+                    : "bottom"
+                }
+                rowPaddingClassName="px-3.5 sm:px-4 py-3"
+                onToggleMenu={(rule) =>
+                  setOpenMenuRule((prev) => (prev === rule ? null : rule))
+                }
+                onRunAction={(chosen) => {
+                  onClose();
+                  onRunAction(chosen);
+                }}
+                onSnoozeOrDismiss={(ruleId, mode, count) => {
+                  setOpenMenuRule(null);
+                  onSnoozeOrDismiss(ruleId, mode, count);
+                }}
+              />
             ))}
           </div>
         )}
 
         {snoozedOrDismissedRules.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-2 pt-1">
             <h3 className="text-overline font-semibold uppercase tracking-wider text-fg-3">
               Snoozed or dismissed
             </h3>
-            <div className="divide-y divide-line border border-line rounded-control">
-              {snoozedOrDismissedRules.map((ruleId) => (
-                <div
-                  key={ruleId}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-caption"
-                >
-                  <span className="font-medium text-fg capitalize">
-                    {ruleId.replace(/_/g, " ")}
-                  </span>
-                  <Button variant="link" size="sm" onClick={() => onRestoreRule(ruleId)}>
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Restore
-                  </Button>
-                </div>
-              ))}
+            <div className="divide-y divide-line border border-line rounded-card bg-surface">
+              {snoozedOrDismissedRules.map((ruleId) => {
+                const RuleIcon = FOCUS_RULE_ICON[ruleId] ?? RotateCcw;
+                return (
+                  <div
+                    key={ruleId}
+                    className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-caption"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-7 h-7 rounded-tag bg-sunken border border-line text-fg-3 flex items-center justify-center shrink-0">
+                        <RuleIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      </span>
+                      <span className="font-medium text-fg capitalize truncate">
+                        {ruleId.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="!rounded-tag !min-h-8 shrink-0"
+                      onClick={() => onRestoreRule(ruleId)}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <span>Restore</span>
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

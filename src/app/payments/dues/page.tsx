@@ -195,7 +195,7 @@ export default function DuesAndRemindersPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <PageHeader
         title="Dues & Reminders"
         subtitle="Track overdue balances by ageing bucket and send localized one-tap WhatsApp reminders."

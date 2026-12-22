@@ -170,9 +170,12 @@ export async function POST(request: Request) {
         }
       }
 
+      const recordBranchId =
+        membershipSeat?.branchId || student.branchId || undefined;
       const record: AttendanceRecord = {
         id: `att-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
         tenantId: effectiveTenantId,
+        ...(recordBranchId ? { branchId: recordBranchId } : {}),
         studentId: student.id,
         studentName: student.fullName,
         studentPhone: student.phone,

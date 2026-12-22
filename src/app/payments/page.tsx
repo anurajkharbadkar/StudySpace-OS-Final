@@ -253,7 +253,7 @@ export default function PaymentsPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       {/* Desktop Header (Mobile uses TopNavbar ⋯ + calm closing status line below) */}
       <div data-guide="payments-header">
         <PageHeader

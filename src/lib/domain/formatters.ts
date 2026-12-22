@@ -18,6 +18,15 @@ const MONTHS_SHORT = [
 export type ReferencePoint = Date | string | null | undefined;
 
 /**
+ * Masks sensitive phone digits for list views and seat drawers (`******4321`).
+ */
+export function maskPhone(phone?: string | null): string {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length < 4) return "******";
+  return `******${digits.slice(-4)}`;
+}
+
+/**
  * Returns today's YYYY-MM-DD calendar date in IST (+05:30).
  * Call inside event handlers or useEffect hooks (not during SSR component render).
  */

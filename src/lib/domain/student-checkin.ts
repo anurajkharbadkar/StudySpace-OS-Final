@@ -13,7 +13,11 @@ import {
   verifyReceptionCheckInCode,
   verifyStaticBranchQrToken,
 } from "./qr-token";
-import { IST_OFFSET_MINUTES, calculateSessionOverstay } from "./overstay";
+import {
+  IST_OFFSET_MINUTES,
+  calculateSessionOverstay,
+  parseTimeToMinutes,
+} from "./overstay";
 import { validateAttendanceCheckIn } from "./attendance-validation";
 
 export function getIstTodayDateString(nowMs = Date.now()): string {
@@ -373,12 +377,28 @@ export function performStudentCheckInOrOut(params: {
           checkInDate: existingSession.date,
           checkInTime: existingSession.checkInTime,
           shift: matchedShift,
+          now: new Date(nowMs),
         })
-      : { status: "ON_TIME" as const, overstayMinutes: 0 };
+      : { status: "ON_TIME" as const, overstayMinutes: 0, elapsedMinutes: undefined };
 
+    let elapsedMinutes = overstay.elapsedMinutes;
+    if (typeof elapsedMinutes !== "number") {
+      try {
+        const [y, m, d] = existingSession.date.split("-").map(Number);
+        const mins = parseTimeToMinutes(existingSession.checkInTime);
+        const checkInUtcMs =
+          Date.UTC(y, m - 1, d, 0, mins) - IST_OFFSET_MINUTES * 60_000;
+        elapsedMinutes = Math.max(0, Math.round((nowMs - checkInUtcMs) / 60_000));
+      } catch {
+        elapsedMinutes = 0;
+      }
+    }
+
+    const recordBranchId = branch?.id || student.branchId || undefined;
     const record: AttendanceRecord = {
       id: `att-${nowMs}-${crypto.randomUUID().slice(0, 6)}`,
       tenantId,
+      ...(recordBranchId ? { branchId: recordBranchId } : {}),
       studentId: student.id,
       studentName: student.fullName,
       studentPhone: student.phone,
@@ -388,6 +408,7 @@ export function performStudentCheckInOrOut(params: {
       type: "CHECK_OUT",
       timestamp: time12h,
       date: istToday,
+      durationMinutes: elapsedMinutes,
       overstayStatus: overstay.status,
       overstayMinutes: overstay.overstayMinutes,
       source: "QR_SCAN",
@@ -475,9 +496,11 @@ export function performStudentCheckInOrOut(params: {
     date: istToday,
   };
 
+  const recordBranchId = branch?.id || student.branchId || undefined;
   const record: AttendanceRecord = {
     id: `att-${nowMs}-${crypto.randomUUID().slice(0, 6)}`,
     tenantId,
+    ...(recordBranchId ? { branchId: recordBranchId } : {}),
     studentId: student.id,
     studentName: student.fullName,
     studentPhone: student.phone,

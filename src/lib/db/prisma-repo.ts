@@ -553,7 +553,7 @@ function buildAttendancePayload(a: AttendanceRecord, tenantId: string) {
   return {
     id: a.id,
     tenantId,
-    branchId: null,
+    branchId: a.branchId ?? null,
     studentId: a.studentId,
     studentName: a.studentName || "",
     studentPhone: a.studentPhone || "",
@@ -565,7 +565,10 @@ function buildAttendancePayload(a: AttendanceRecord, tenantId: string) {
     source: a.source || "MANUAL",
     date: a.date || "",
     timeLabel: a.timestamp || "",
-    durationMinutes: null,
+    durationMinutes:
+      typeof a.durationMinutes === "number" && Number.isFinite(a.durationMinutes)
+        ? Math.max(0, Math.round(a.durationMinutes))
+        : null,
     overstayStatus: a.overstayStatus ?? null,
     overstayMinutes: a.overstayMinutes ?? null,
     idempotencyKey: a.idempotencyKey ?? null,
@@ -1801,6 +1804,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const a: AttendanceRecord = {
       id: row.id,
       tenantId: row.tenantId,
+      ...(row.branchId ? { branchId: row.branchId } : {}),
       studentId: row.studentId,
       studentName: row.studentName,
       studentPhone: row.studentPhone,
@@ -1810,6 +1814,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       type: row.type,
       timestamp: row.timeLabel || toIsoString(row.timestamp),
       date: row.date || toIsoString(row.timestamp).slice(0, 10),
+      ...(row.durationMinutes !== null ? { durationMinutes: row.durationMinutes } : {}),
       ...(row.overstayStatus ? { overstayStatus: row.overstayStatus as OverstayStatus } : {}),
       ...(row.overstayMinutes !== null ? { overstayMinutes: row.overstayMinutes } : {}),
       source: row.source === "QR_SCAN" ? "QR_SCAN" : "MANUAL",

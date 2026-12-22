@@ -222,7 +222,7 @@ export default function NoticesAndBroadcastsPage() {
   ];
 
   return (
-    <div className="space-y-2.5 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-5">
       <div data-guide="notices-header">
         <PageHeader
           title="Notices & Broadcasts"

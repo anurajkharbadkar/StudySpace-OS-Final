@@ -118,8 +118,19 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
 
     const searchBtn = screen.getByRole("button", { name: /Open quick search/i });
     const helpBtn = screen.getByRole("button", { name: /Open help & guides/i });
+    const themeBtn = screen.getByRole("button", { name: /Switch to Dark theme/i });
     expect(searchBtn.className).toContain("!border-0");
     expect(searchBtn.className).toContain("lg:hidden");
     expect(helpBtn.className).toContain("!border-0");
+    expect(themeBtn.className).toContain("!border-0");
+
+    fireEvent.click(themeBtn);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("studyspace_theme")).toBe("dark");
+
+    const lightBtn = screen.getByRole("button", { name: /Switch to Light theme/i });
+    fireEvent.click(lightBtn);
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    expect(localStorage.getItem("studyspace_theme")).toBe("light");
   });
 });

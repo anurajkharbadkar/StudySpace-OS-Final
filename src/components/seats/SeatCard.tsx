@@ -103,29 +103,30 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   );
 
   let heatStyles =
-    "!bg-accent-soft !border-accent/25 !text-accent hover:!border-accent hover:!bg-accent-soft/80";
+    "!bg-surface !border-ok/70 !text-ok hover:!border-ok hover:!bg-ok-bg/40";
   let statusText = "Vacant";
 
   if (isSelected) {
-    heatStyles = "!bg-accent !border-accent !text-on-accent hover:!bg-accent ring-2 ring-accent ring-offset-1";
+    heatStyles =
+      "!bg-accent !border-accent !text-on-accent hover:!bg-accent-hover ring-2 ring-accent/35 ring-offset-1";
     statusText = isOccupied
       ? `Occupied (${seat.currentStudentName || "Selected"})`
       : "Selected";
   } else if (isOccupied) {
     heatStyles =
-      "!bg-sunken !border-line !text-ink-3 hover:!border-line-strong hover:!bg-sunken";
+      "!bg-line !border-line-strong !text-ink hover:!border-ink-3 hover:!bg-line";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";
   } else if (isExpiring) {
     heatStyles =
-      "!bg-warn-bg !border-warn/30 !text-warn hover:!bg-warn-bg hover:brightness-95";
+      "!bg-warn-bg !border-warn/70 !text-warn hover:!border-warn hover:brightness-95";
     statusText = seat.currentStudentName
       ? `Expiring (${seat.currentStudentName})`
       : "Expiring";
   } else if (isBlocked) {
     heatStyles =
-      "!bg-sunken !border-line-strong !text-ink-3 hover:!bg-sunken seat-blocked-pattern";
+      "!bg-surface !border-line-strong !text-ink-3 hover:!bg-sunken seat-blocked-pattern";
     statusText = seat.blockedReason
       ? `Blocked (${seat.blockedReason})`
       : "Blocked";
@@ -146,12 +147,12 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
       title={`${seat.seatCode} | ${seat.type} | ${zoneName} | ${statusText}`}
       onClick={() => onClick(seat)}
-      className={`relative !min-w-[40px] !min-h-[40px] !w-11 !h-11 !p-0 !rounded-seat border ${borderStyle} !text-caption !font-semibold tabular-nums ${heatStyles}`}
+      className={`relative !min-w-8 !min-h-8 !w-8 !h-8 !p-0 !rounded-seat border-[1.5px] ${borderStyle} !text-caption !font-semibold tabular-nums after:content-[""] after:absolute after:-inset-1 lg:after:hidden ${heatStyles}`}
     >
       {isExpiring && !isSelected && (
         <span
           aria-hidden="true"
-          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-lamp"
+          className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-warn"
         />
       )}
       <span className="leading-none">{displayNum}</span>

@@ -302,7 +302,9 @@ export async function POST(request: Request) {
         action: "SEAT_REASSIGN",
         entityType: "SEAT",
         entityId: destinationSeat.id,
-        details: `Reassigned ${student.fullName} from ${oldSeat?.seatCode || oldSeatId} to ${destinationSeat.seatCode}`,
+        details: oldSeat?.seatCode
+          ? `Reassigned ${student.fullName} from ${oldSeat.seatCode} to ${destinationSeat.seatCode}`
+          : `Assigned ${student.fullName} to Seat ${destinationSeat.seatCode}`,
         beforeState: {
           studentId: student.id,
           oldSeatId,
@@ -319,7 +321,9 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          message: `Reassigned ${student.fullName} to Seat ${destinationSeat.seatCode}.`,
+          message: oldSeat?.seatCode
+            ? `Reassigned ${student.fullName} to Seat ${destinationSeat.seatCode}.`
+            : `Assigned ${student.fullName} to Seat ${destinationSeat.seatCode}.`,
           effectiveDate,
           remainingDays,
           proRataAdjustmentPaise,

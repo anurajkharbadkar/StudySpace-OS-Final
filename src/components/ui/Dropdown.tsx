@@ -1,8 +1,12 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "./Button";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export interface DropdownOption<T extends string = string> {
   value: T;
@@ -63,7 +67,7 @@ export function Dropdown<T extends string = string>({
   dataTestId,
   menuAlign = "left",
   menuPlacement = "bottom",
-  menuWidthClassName = "min-w-full sm:w-56",
+  menuWidthClassName = "w-56",
   triggerVariant = triggerRole === "tab" ? "tab" : "field",
   size = "md",
   surface = triggerVariant === "dark" ? "dark" : "light",
@@ -88,12 +92,100 @@ export function Dropdown<T extends string = string>({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuId = useId();
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
+  const [resolvedPlacement, setResolvedPlacement] = useState<"bottom" | "top">(menuPlacement);
+
+  const updateMenuPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger || typeof window === "undefined") return;
+
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 6;
+    const margin = 8;
+    const hasLayout = rect.width > 0 || rect.height > 0;
+
+    const menuEl = menuRef.current;
+    const spaceBelow = vh - rect.bottom - gap - margin;
+    const spaceAbove = rect.top - gap - margin;
+    const estimatedHeight = menuEl ? Math.min(menuEl.scrollHeight || 200, 240) : 200;
+
+    let placement: "bottom" | "top" = menuPlacement;
+    if (hasLayout) {
+      if (
+        menuPlacement === "bottom" &&
+        spaceBelow < Math.min(estimatedHeight, 160) &&
+        spaceAbove > spaceBelow
+      ) {
+        placement = "top";
+      } else if (
+        menuPlacement === "top" &&
+        spaceAbove < Math.min(estimatedHeight, 160) &&
+        spaceBelow > spaceAbove
+      ) {
+        placement = "bottom";
+      }
+    }
+
+    const availableHeight = placement === "top" ? spaceAbove : spaceBelow;
+    const maxHeight = hasLayout ? Math.max(96, Math.min(240, availableHeight)) : 240;
+
+    const safeMinWidth = Math.min(
+      vw - margin * 2,
+      Math.max(rect.width, fullWidth ? rect.width : 176)
+    );
+    const clampedWidth = fullWidth
+      ? safeMinWidth
+      : Math.min(
+          menuEl ? Math.max(menuEl.offsetWidth, safeMinWidth) : Math.max(208, safeMinWidth),
+          vw - margin * 2
+        );
+
+    let left: number;
+    if (fullWidth) {
+      left = rect.left;
+    } else if (menuAlign === "right") {
+      left = rect.right - clampedWidth;
+    } else if (menuAlign === "responsive" && vw < 640) {
+      left = margin;
+    } else {
+      left = rect.left;
+    }
+    left = Math.max(margin, Math.min(left, vw - clampedWidth - margin));
+
+    setResolvedPlacement(placement);
+    setMenuStyle({
+      position: "fixed",
+      left: Math.round(left),
+      top: placement === "bottom" ? Math.round(rect.bottom + gap) : "auto",
+      bottom: placement === "top" ? Math.round(vh - rect.top + gap) : "auto",
+      minWidth: Math.round(safeMinWidth),
+      ...(fullWidth ? { width: Math.round(safeMinWidth) } : {}),
+      maxWidth: `calc(100vw - ${margin * 2}px)`,
+      maxHeight: Math.round(maxHeight),
+    });
+  }, [fullWidth, menuAlign, menuPlacement]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!open) {
+      setMenuStyle(null);
+      setResolvedPlacement(menuPlacement);
+      return;
+    }
+    updateMenuPosition();
+  }, [open, menuPlacement, updateMenuPosition, options.length]);
 
   useEffect(() => {
     if (!open) return;
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        rootRef.current &&
+        !rootRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         if (controlledOpen === undefined) setUncontrolledOpen(false);
         onOpenChange?.(false);
       }
@@ -108,15 +200,24 @@ export function Dropdown<T extends string = string>({
       }
     };
 
+    const handleViewportChange = (event: Event) => {
+      if (event.target === menuRef.current) return;
+      updateMenuPosition();
+    };
+
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("touchstart", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
     };
-  }, [open, controlledOpen, onOpenChange]);
+  }, [open, controlledOpen, onOpenChange, updateMenuPosition]);
 
   const selected = options.find((opt) => opt.value === value) ?? options[0];
   const displayLabel = triggerLabel ?? selected?.label ?? "";
@@ -128,38 +229,32 @@ export function Dropdown<T extends string = string>({
 
   const triggerClasses =
     triggerVariant === "tab"
-      ? `min-h-8 px-3 py-1 rounded-control text-secondary font-semibold inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+      ? `min-h-8 px-3 py-1 !rounded-tag text-secondary font-semibold inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active
             ? "bg-accent text-on-accent"
             : "text-fg-3 hover:text-fg hover:bg-sunken"
         }`
       : triggerVariant === "dark"
-      ? `min-h-8 px-2.5 py-1 rounded-control border border-white/15 bg-navy text-secondary font-semibold text-white hover:bg-white/10 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+      ? `min-h-8 px-2.5 py-1 !rounded-tag border border-white/15 bg-navy text-secondary font-semibold text-white hover:bg-white/10 inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           active ? "border-accent" : ""
         }`
       : triggerVariant === "ghost"
-      ? `min-h-8 px-2 py-1 rounded-tag text-secondary font-semibold border-b border-dashed inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+      ? `min-h-8 px-2 py-1 !rounded-tag text-secondary font-semibold border-b border-dashed inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           surface === "dark"
             ? "text-white bg-transparent border-white/25 hover:bg-white/10"
             : "text-secondary font-semibold text-fg bg-transparent border-line-strong hover:bg-sunken/70"
         } ${active ? "border-accent" : ""}`
       : isSmall
-      ? `min-h-[34px] lg:min-h-[32px] px-2.5 py-1 rounded-control border border-line bg-surface text-caption sm:text-secondary font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+      ? `min-h-[34px] lg:min-h-[32px] px-2.5 py-1 !rounded-tag border border-line bg-surface text-caption sm:text-secondary font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active ? "border-accent" : ""
         }`
-      : `${fieldHeightClass} px-3.5 py-1.5 rounded-control border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+      : `${fieldHeightClass} px-3.5 py-1.5 !rounded-tag border border-line-strong bg-surface text-sm font-semibold text-fg hover:bg-sunken inline-flex items-center justify-between gap-1.5 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
           active ? "border-accent" : ""
         }`;
 
-  const menuPositionClasses =
-    menuAlign === "responsive"
-      ? `left-0 right-0 sm:right-auto ${menuWidthClassName}`
-      : menuAlign === "right"
-      ? `right-0 ${menuWidthClassName}`
-      : `left-0 ${menuWidthClassName}`;
-
-  const menuVerticalClasses =
-    menuPlacement === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5";
+  const sanitizedMenuWidthClassName = menuWidthClassName
+    .replace(/\b(?:min-w-full|w-full)\b/g, "")
+    .trim();
 
   const surfaceMenuClasses =
     surface === "dark"
@@ -267,72 +362,84 @@ export function Dropdown<T extends string = string>({
         />
       </Button>
 
-      {open && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={menuAriaLabel || ariaLabel || displayLabel}
-          onKeyDown={handleMenuKeyDown}
-          className={`absolute ${menuVerticalClasses} ${menuPositionClasses} rounded-control border ${surfaceMenuClasses} p-1.5 z-40 space-y-0.5 max-h-60 overflow-y-auto shadow-lift`}
-        >
-          {options.map((opt) => {
-            const OptIcon = opt.icon;
-            const isSelected = opt.value === value && (triggerRole !== "tab" || active);
-            return (
-              <Button
-                key={opt.value}
-                type="button"
-                role="menuitemradio"
-                aria-checked={isSelected}
-                disabled={opt.disabled}
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={`w-full !min-h-10 lg:!min-h-9 !px-2.5 !py-1 !rounded-tag !border-0 !justify-between ${
-                  surface === "dark"
-                    ? isSelected
-                      ? "!bg-white/15 !text-brand"
-                      : "!text-white/90 hover:!bg-white/10"
-                    : isSelected
-                    ? "!bg-accent-soft !text-accent"
-                    : "!text-ink hover:!bg-sunken"
-                }`}
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  {OptIcon && (
-                    <OptIcon
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            data-placement={resolvedPlacement}
+            aria-label={menuAriaLabel || ariaLabel || displayLabel}
+            onKeyDown={handleMenuKeyDown}
+            style={
+              menuStyle ?? {
+                position: "fixed",
+                top: -9999,
+                left: -9999,
+                maxWidth: "calc(100vw - 16px)",
+              }
+            }
+            className={`${sanitizedMenuWidthClassName} rounded-tag border ${surfaceMenuClasses} p-1.5 z-[65] space-y-0.5 max-h-60 overflow-y-auto shadow-lift`}
+          >
+            {options.map((opt) => {
+              const OptIcon = opt.icon;
+              const isSelected = opt.value === value && (triggerRole !== "tab" || active);
+              return (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isSelected}
+                  disabled={opt.disabled}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full !min-h-10 lg:!min-h-9 !px-2.5 !py-1 !rounded-seat-sm !border-0 !justify-between ${
+                    surface === "dark"
+                      ? isSelected
+                        ? "!bg-white/15 !text-brand"
+                        : "!text-white/90 hover:!bg-white/10"
+                      : isSelected
+                      ? "!bg-accent-soft !text-accent"
+                      : "!text-ink hover:!bg-sunken"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {OptIcon && (
+                      <OptIcon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isSelected
+                            ? surface === "dark"
+                              ? "text-brand"
+                              : "text-accent"
+                            : surface === "dark"
+                            ? "text-white/70"
+                            : "text-fg-3"
+                        }`}
+                      />
+                    )}
+                    <span className="text-secondary font-medium truncate">
+                      {opt.label}
+                    </span>
+                  </span>
+                  {isSelected && (
+                    <Check
+                      strokeWidth={1.75}
                       className={`w-3.5 h-3.5 shrink-0 ${
-                        isSelected
-                          ? surface === "dark"
-                            ? "text-brand"
-                            : "text-accent"
-                          : surface === "dark"
-                          ? "text-white/70"
-                          : "text-fg-3"
+                        surface === "dark" ? "text-brand" : "text-accent"
                       }`}
                     />
                   )}
-                  <span className="text-secondary font-medium truncate">
-                    {opt.label}
-                  </span>
-                </span>
-                {isSelected && (
-                  <Check
-                    strokeWidth={1.75}
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      surface === "dark" ? "text-brand" : "text-accent"
-                    }`}
-                  />
-                )}
-              </Button>
-            );
-          })}
-        </div>
-      )}
+                </Button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
@@ -468,7 +575,7 @@ export function SelectDropdown({
       menuPlacement={menuPlacement}
       menuAlign={menuAlign}
       menuWidthClassName={
-        menuWidthClassName ?? (fullWidth ? "w-full min-w-[200px]" : "min-w-full sm:w-52")
+        menuWidthClassName ?? (fullWidth ? "" : "w-52")
       }
       fullWidth={fullWidth}
       disabled={disabled}

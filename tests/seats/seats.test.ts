@@ -545,4 +545,124 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
     fireEvent.click(unblockBtn);
     expect(handleToggle).toHaveBeenCalledWith('seat-4', 'AC water leakage above desk');
   });
+
+  it('[Component] SeatDetailModal: assigns a vacant seat to an existing student or switches to Add new student in the same dropdown', async () => {
+    const handleAssignExisting = vi.fn().mockResolvedValue({
+      success: true,
+      message: 'Assigned Aarav Sharma to Seat S-015.',
+    });
+    const handleClose = vi.fn();
+
+    const vacantSeat: Seat = {
+      id: 'seat-15',
+      seatCode: 'S-015',
+      floor: 1,
+      type: 'DEDICATED',
+      status: 'AVAILABLE',
+    };
+    const morningShift: Shift = {
+      id: 'shift-morning',
+      code: 'MORN',
+      name: 'Morning Shift',
+      startTime: '06:00',
+      endTime: '14:00',
+      isActive: true,
+    };
+
+    const activeFloatingStudent: Student = {
+      id: 'stu-float',
+      studentCode: 'APX-2001',
+      fullName: 'Aarav Sharma',
+      phone: '+91 98765 43210',
+      email: 'aarav@example.com',
+      status: 'ACTIVE',
+      joinDate: '2026-12-01',
+      activeMembership: {
+        id: 'mem-float',
+        planId: 'plan-m',
+        planName: 'Monthly Pass',
+        shiftId: 'shift-morning',
+        shiftName: 'Morning Shift',
+        seatId: 'FLEXIBLE',
+        seatCode: 'FLEXIBLE',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        fee: 1200,
+        paidAmount: 1200,
+        balanceDue: 0,
+        status: 'ACTIVE',
+      },
+    };
+
+    const conflictedShiftStudent: Student = {
+      id: 'stu-conflict',
+      studentCode: 'APX-2002',
+      fullName: 'Riya Verma',
+      phone: '+91 91111 22222',
+      email: 'riya@example.com',
+      status: 'ACTIVE',
+      joinDate: '2026-12-01',
+      activeMembership: {
+        id: 'mem-conflict',
+        planId: 'plan-e',
+        planName: 'Evening Pass',
+        shiftId: 'shift-evening',
+        shiftName: 'Evening Shift',
+        seatId: 'seat-2',
+        seatCode: 'S-002',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        fee: 1000,
+        paidAmount: 1000,
+        balanceDue: 0,
+        status: 'ACTIVE',
+      },
+    };
+
+    render(
+      React.createElement(SeatDetailModal, {
+        isOpen: true,
+        onClose: handleClose,
+        seat: vacantSeat,
+        shift: morningShift,
+        students: [activeFloatingStudent, conflictedShiftStudent],
+        getSeatForShift: (seat, shiftId) =>
+          shiftId === 'shift-evening' ? { ...seat, status: 'OCCUPIED' } : seat,
+        onOpenReassign: vi.fn(),
+        onAssignExisting: handleAssignExisting,
+        onOpenMaintenance: vi.fn(),
+      })
+    );
+
+    // Conflicted Evening Shift student is excluded; floating Aarav Sharma is selectable
+    const selectTrigger = screen.getByTestId('assign-seat-member-select');
+    fireEvent.click(selectTrigger);
+    expect(screen.queryByRole('menuitemradio', { name: /Riya Verma/i })).toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: /\+ Add new student/i })).toBeDefined();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Aarav Sharma/i }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('assign-seat-confirm-btn'));
+    });
+
+    expect(handleAssignExisting).toHaveBeenCalledWith(
+      'stu-float',
+      'seat-15',
+      expect.objectContaining({ reason: 'Assigned from Seat Matrix' })
+    );
+
+    // Switching dropdown to "+ Add new student" switches CTA to link to new admission
+    fireEvent.click(selectTrigger);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /\+ Add new student/i }));
+    const linkCta = screen.getByTestId('assign-seat-confirm-btn') as HTMLAnchorElement;
+    expect(linkCta.getAttribute('href')).toContain('/admissions/new?preselectSeat=seat-15&preselectShift=shift-morning');
+
+    // Desk Amenities section starts collapsed and expands cleanly on click
+    const amenitiesToggle = screen.getByTestId('toggle-desk-amenities');
+    expect(amenitiesToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Power Socket')).toBeNull();
+    fireEvent.click(amenitiesToggle);
+    expect(amenitiesToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Power Socket')).toBeDefined();
+  });
 });

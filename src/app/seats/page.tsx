@@ -1250,6 +1250,23 @@ function SeatMapContent() {
     return res;
   };
 
+  const handleConfirmAssignExisting = async (
+    studentId: string,
+    targetSeatId: string,
+    options?: { reason?: string }
+  ) => {
+    const res = await Promise.resolve(
+      reassignSeat(studentId, targetSeatId, options)
+    );
+    if (res.success) {
+      showToast(res.message, "success");
+      setInspectedSeatId(targetSeatId);
+    } else {
+      showToast(res.message || "Could not assign seat to student.", "error");
+    }
+    return res;
+  };
+
   const handleFindVacantSlots = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setVacantLoading(true);
@@ -1598,7 +1615,7 @@ function SeatMapContent() {
       <StickyScrollRail>
       <div data-guide="seats-controls" className="space-y-2">
         {/* Bar 1: Floor | Shift, Status, Room, Type, Zone */}
-        <div className="flex items-center gap-2 overflow-x-auto scroll-x pb-0.5 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex items-center gap-2 overflow-x-auto scroll-x py-0.5 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:pr-0 lg:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SelectDropdown
             variant="compact"
             value={String(selectedFloor)}
@@ -2067,7 +2084,9 @@ function SeatMapContent() {
           seat={inspectedSeat}
           shift={currentShift}
           occupantStudent={occupantStudent}
+          students={students}
           onOpenReassign={() => setIsReassignOpen(true)}
+          onAssignExisting={handleConfirmAssignExisting}
           onOpenMaintenance={() => setIsMaintenanceOpen(true)}
         />
       )}
@@ -2279,29 +2298,29 @@ function SeatMapContent() {
             ) : (
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-accent/25 bg-accent-soft inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-ok/70 bg-surface inline-block" />
                   Vacant
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-accent bg-accent inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-accent bg-accent inline-block" />
                   Selected
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-line bg-sunken inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-line-strong bg-line inline-block" />
                   Occupied
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="relative w-3.5 h-3.5 rounded-seat-sm border border-warn/30 bg-warn-bg inline-block">
-                    <span className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-lamp" />
+                  <span className="relative w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-warn/70 bg-warn-bg inline-block">
+                    <span className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-warn" />
                   </span>
                   Expiring
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-line-strong bg-sunken seat-blocked-pattern inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-line-strong bg-surface seat-blocked-pattern inline-block" />
                   Blocked
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border border-dashed border-line-strong bg-surface inline-block" />
+                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-dashed border-line-strong bg-surface inline-block" />
                   Floating
                 </span>
               </>

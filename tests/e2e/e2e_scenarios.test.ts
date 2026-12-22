@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
+import { renderHook, act, cleanup } from '@testing-library/react';
 import React from 'react';
 import { StudySpaceProvider, useStudySpace } from '@/context/StudySpaceContext';
 import { AdmissionFormData } from '@/types';
@@ -14,6 +14,11 @@ describe('Tiers 3 & 4: Cross-Feature Integration & Real-World E2E Scenarios', ()
   beforeEach(async () => {
     localStorage.clear();
     await resetDatabase();
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 100));
   });
 
   afterAll(async () => {

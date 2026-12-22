@@ -228,6 +228,7 @@ export async function POST(request: Request) {
         const record: AttendanceRecord = {
           id: `att-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
           tenantId: effectiveTenantId,
+          ...(student.branchId ? { branchId: student.branchId } : {}),
           studentId: student.id,
           studentName: student.fullName,
           studentPhone: student.phone,
@@ -345,6 +346,7 @@ export async function POST(request: Request) {
       const record: AttendanceRecord = {
         id: `att-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
         tenantId: effectiveTenantId,
+        ...(student.branchId ? { branchId: student.branchId } : {}),
         studentId: student.id,
         studentName: student.fullName,
         studentPhone: student.phone,
@@ -356,6 +358,7 @@ export async function POST(request: Request) {
         type: "CHECK_OUT",
         timestamp: nowTime12h,
         date: todayIst,
+        durationMinutes: elapsedMinutes,
         overstayStatus: finalOverstayStatus,
         overstayMinutes: finalOverstayMinutes,
         source: "QR_SCAN",
