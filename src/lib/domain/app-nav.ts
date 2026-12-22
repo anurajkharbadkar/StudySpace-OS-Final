@@ -20,6 +20,7 @@ import {
   MessageCircle,
   SlidersHorizontal,
   Banknote,
+  Sparkles,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
 
@@ -266,6 +267,14 @@ export function getAppNavItems(params: {
       description: "Facility tickets, Wi-Fi and desk maintenance issues",
       href: "/helpdesk",
       icon: LifeBuoy,
+      group: "workspace",
+      visible: true,
+    },
+    {
+      name: "Subscription & Plans",
+      description: "Plan tier, seat & branch quotas, add-ons, and GST invoices",
+      href: "/subscription",
+      icon: Sparkles,
       group: "workspace",
       visible: true,
     },

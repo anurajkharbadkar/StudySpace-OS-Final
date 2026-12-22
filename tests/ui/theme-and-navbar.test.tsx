@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -101,7 +101,7 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
     expect(defaultTokens).toContain("inline-flex");
   });
 
-  it("renders TopNavbar mobile action icons borderless and hides Quick Jump below lg", () => {
+  it("keeps TopNavbar ultra-minimal with Quick Search, Help, and Theme tucked inside the top-right ProfileMenu", async () => {
     render(
       <ThemeProvider>
         <LanguageProvider>
@@ -116,15 +116,18 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
       </ThemeProvider>
     );
 
-    const searchBtn = screen.getByRole("button", { name: /Open quick search/i });
-    const helpBtn = screen.getByRole("button", { name: /Open help & guides/i });
-    const themeBtn = screen.getByRole("button", { name: /Switch to Dark theme/i });
-    expect(searchBtn.className).toContain("!border-0");
-    expect(searchBtn.className).toContain("lg:hidden");
-    expect(helpBtn.className).toContain("!border-0");
-    expect(themeBtn.className).toContain("!border-0");
+    expect(screen.queryByRole("button", { name: /Open quick search/i })).toBeNull();
+    expect(screen.queryByText(/Quick Jump or Action/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open help & guides/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Switch to Dark theme/i })).toBeNull();
 
-    fireEvent.click(themeBtn);
+    const profileTrigger = await waitFor(() =>
+      screen.getByRole("button", { name: /Open profile menu/i })
+    );
+    fireEvent.click(profileTrigger);
+
+    const darkBtn = screen.getByRole("button", { name: /Switch to Dark theme/i });
+    fireEvent.click(darkBtn);
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(localStorage.getItem("studyspace_theme")).toBe("dark");
 

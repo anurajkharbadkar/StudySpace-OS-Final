@@ -6,8 +6,6 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   ChevronRight,
-  ShieldCheck,
-  LogOut,
   X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -37,7 +35,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentRole,
     hasUserPermission,
     totalSeatsCount,
-    logout,
     showToast,
   } = useStudySpace();
   const { locale, t } = useLanguage();
@@ -62,7 +59,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
   const [leadsDueCount, setLeadsDueCount] = useState(0);
-  const [avatarLoadErrorUrl, setAvatarLoadErrorUrl] = useState<string | null>(null);
   const [logoLoadErrorUrl, setLogoLoadErrorUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -340,67 +336,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             ))
           )}
         </nav>
-
-        {/* Staff / Operator Profile Footer */}
-        <div className="p-3 lg:px-2 xl:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 flex lg:flex-col xl:flex-row items-center justify-between gap-2 shrink-0 bg-night">
-          <Link
-            href="/settings"
-            onClick={onClose}
-            title={sessionUser?.fullName || "Settings"}
-            className="flex lg:justify-center xl:justify-start items-center gap-3 min-w-0 flex-1 rounded-control p-1.5 hover:bg-white/10 transition-colors"
-          >
-            <div className="w-8 h-8 rounded-full bg-white/12 flex items-center justify-center font-semibold text-caption text-white overflow-hidden shrink-0">
-              {!authReady || (isHydrating && !sessionUser) ? (
-                "--"
-              ) : sessionUser?.avatarUrl && avatarLoadErrorUrl !== sessionUser.avatarUrl ? (
-                <img
-                  src={sessionUser.avatarUrl}
-                  alt={sessionUser.fullName || "Profile photo"}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarLoadErrorUrl(sessionUser.avatarUrl || null)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                (sessionUser?.fullName || "Desk")
-                  .trim()
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((p) => p[0] ?? "")
-                  .join("")
-                  .toUpperCase() || "D"
-              )}
-            </div>
-            <div className="min-w-0 block lg:hidden xl:block">
-              {!authReady || (isHydrating && !sessionUser) ? (
-                <div className="space-y-1.5">
-                  <div className="h-3 w-24 rounded-tag bg-white/15 animate-pulse" />
-                  <div className="h-2.5 w-16 rounded-tag bg-white/10 animate-pulse" />
-                </div>
-              ) : (
-                <>
-                  <p className="text-caption font-semibold text-white truncate">
-                    {sessionUser?.fullName || "StudySpace Desk"}
-                  </p>
-                  <p className="text-caption text-white/75 flex items-center gap-1 truncate">
-                    <ShieldCheck className="w-3.5 h-3.5 text-lamp shrink-0" />
-                    <span className="truncate">{currentRole}</span>
-                  </p>
-                </>
-              )}
-            </div>
-          </Link>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => void logout()}
-            aria-label="Sign out"
-            title="Sign out"
-            className="!text-white/80 hover:!text-bad-dot hover:!bg-white/10"
-          >
-            <LogOut className="w-4 h-4" strokeWidth={1.75} />
-          </Button>
-        </div>
       </aside>
     </>
   );

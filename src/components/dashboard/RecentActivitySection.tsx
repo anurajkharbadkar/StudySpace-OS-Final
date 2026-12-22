@@ -34,23 +34,23 @@ function getActivityVisual(act: DashboardActivityItem): {
     return act.tone === "bad"
       ? {
           Icon: RotateCcw,
-          iconBoxClass: "bg-bad-bg text-bad border border-bad/15",
+          iconBoxClass: "bg-sunken text-bad border border-line",
         }
       : {
           Icon: IndianRupee,
-          iconBoxClass: "bg-ok-bg text-ok border border-ok/15",
+          iconBoxClass: "bg-sunken text-accent border border-line",
         };
   }
   if (act.kind === "ADMISSION") {
     return {
       Icon: UserPlus,
-      iconBoxClass: "bg-ok-bg text-ok border border-ok/15",
+      iconBoxClass: "bg-sunken text-accent border border-line",
     };
   }
   if (act.kind === "CHECK_IN") {
     return {
       Icon: LogIn,
-      iconBoxClass: "bg-accent-soft text-accent border border-accent/20",
+      iconBoxClass: "bg-sunken text-accent border border-line",
     };
   }
   if (act.kind === "CHECK_OUT") {

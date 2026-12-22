@@ -70,6 +70,7 @@ export interface TenantExtensionMeta {
   onboardingState?: TenantOnboardingState;
   guideProgressByUser?: Record<string, Record<string, GuideProgressRecord>>;
   sampleBatch?: SampleBatchMeta;
+  subscriptionBilling?: import("./subscription-plans").TenantSubscriptionState;
 }
 
 export interface TenantOnboardingState {
@@ -88,6 +89,27 @@ export interface TenantOnboardingState {
   launchCompletedAt?: string;
   startedAt: string;
   updatedAt: string;
+}
+
+export function getTenantSubscriptionState(
+  db: StudySpaceDatabase,
+  tenantId: string
+): import("./subscription-plans").TenantSubscriptionState | undefined {
+  return getTenantExtensionMeta(db, tenantId).subscriptionBilling;
+}
+
+export function setTenantSubscriptionState(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  updater: (
+    prev: import("./subscription-plans").TenantSubscriptionState | undefined
+  ) => import("./subscription-plans").TenantSubscriptionState
+): import("./subscription-plans").TenantSubscriptionState {
+  const nextMeta = setTenantExtensionMeta(db, tenantId, (prev) => ({
+    ...prev,
+    subscriptionBilling: updater(prev.subscriptionBilling),
+  }));
+  return nextMeta.subscriptionBilling!;
 }
 
 export function getOnboardingState(

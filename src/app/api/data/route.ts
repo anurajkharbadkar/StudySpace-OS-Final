@@ -63,6 +63,7 @@ export async function GET(request?: Request) {
             bannerUrl: currentTenant.bannerUrl,
             logoUrl: currentTenant.logoUrl,
             trialEndsAt: currentTenant.trialEndsAt,
+            subscriptionPlan: currentTenant.subscriptionPlan,
           }
         : null,
       branches: tenantDb.branches ?? [],

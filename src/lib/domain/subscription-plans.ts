@@ -1,0 +1,304 @@
+import type { Tenant } from "@/types";
+import { diffCalendarDays, extractIsoDatePart } from "./formatters";
+
+export type TenantSubscriptionTier = Tenant["subscriptionPlan"];
+export type BillingCycle = "MONTHLY" | "ANNUAL";
+
+export interface SaasPlanDefinition {
+  tier: TenantSubscriptionTier;
+  code: "STARTER_499" | "GROWTH_999" | "SCALE_1999";
+  name: string;
+  tagline: string;
+  monthlyPricePaise: number;
+  annualMonthlyPricePaise: number;
+  maxBranches: number;
+  maxSeats: number;
+  popular?: boolean;
+  highlights: string[];
+}
+
+export type SaasAddonId =
+  | "WHATSAPP_PACK"
+  | "BIOMETRIC_SYNC"
+  | "STUDENT_PORTAL"
+  | "REGISTER_MIGRATION";
+
+export interface SaasAddonDefinition {
+  id: SaasAddonId;
+  name: string;
+  description: string;
+  pricePaise: number;
+  billingKind: "MONTHLY" | "ONE_TIME";
+}
+
+export interface TenantBillingProfile {
+  legalName?: string;
+  gstin?: string;
+  billingEmail?: string;
+}
+
+export interface TenantBillingInvoice {
+  id: string;
+  invoiceNo: string;
+  issuedDate: string;
+  periodLabel: string;
+  planName: string;
+  billingCycle: BillingCycle;
+  subtotalPaise: number;
+  gstPaise: number;
+  totalPaise: number;
+  status: "PAID" | "DUE";
+  paidAt?: string;
+  paymentRef?: string;
+}
+
+export interface TenantSubscriptionState {
+  billingCycle: BillingCycle;
+  addons: SaasAddonId[];
+  autoRenew: boolean;
+  cancelAtPeriodEnd?: boolean;
+  canceledAt?: string;
+  renewalDateIso?: string;
+  billingProfile?: TenantBillingProfile;
+  invoices?: TenantBillingInvoice[];
+  franchiseRequestedAt?: string;
+  franchiseNote?: string;
+  updatedAt?: string;
+}
+
+export const SAAS_PLANS: readonly SaasPlanDefinition[] = [
+  {
+    tier: "BASIC",
+    code: "STARTER_499",
+    name: "Starter",
+    tagline: "Single reading room digitizing paper registers cleanly.",
+    monthlyPricePaise: 49900,
+    annualMonthlyPricePaise: 39900,
+    maxBranches: 1,
+    maxSeats: 100,
+    highlights: [
+      "1 branch, up to 100 seats",
+      "Visual floor and shift overlap lock",
+      "Walk-in admission and pro-rata renewal dues",
+      "UPI, Card, and Cash receipt tracking",
+      "Student contact masking for receptionists",
+    ],
+  },
+  {
+    tier: "PRO",
+    code: "GROWTH_999",
+    name: "Growth",
+    tagline: "Growing library adding shifts, waitlist, and gate QR check-in.",
+    monthlyPricePaise: 99900,
+    annualMonthlyPricePaise: 79900,
+    maxBranches: 1,
+    maxSeats: 300,
+    popular: true,
+    highlights: [
+      "1 branch, up to 300 seats",
+      "Lockers, waitlist matching, and 90s QR gate pass",
+      "Blind daily cash closing and Owner PIN protection",
+      "Public branch showcase and online self-admission",
+      "Full attendance history ledger and CSV exports",
+    ],
+  },
+  {
+    tier: "ENTERPRISE",
+    code: "SCALE_1999",
+    name: "Scale",
+    tagline: "Established operators and multi-branch study chains.",
+    monthlyPricePaise: 199900,
+    annualMonthlyPricePaise: 159900,
+    maxBranches: 5,
+    maxSeats: 1000,
+    highlights: [
+      "Up to 5 branches and 1,000 total seats",
+      "Cross-branch owner console and reconciliation",
+      "CA-ready GST invoices and deposit registers",
+      "Student PWA onboarding with device cap controls",
+      "Immutable PII unmask logs and full audit exports",
+    ],
+  },
+];
+
+export const SAAS_ADDONS: readonly SaasAddonDefinition[] = [
+  {
+    id: "WHATSAPP_PACK",
+    name: "WhatsApp Automation Pack",
+    description: "Automated dues reminders, expiry alerts, and PDF fee receipts.",
+    pricePaise: 29900,
+    billingKind: "MONTHLY",
+  },
+  {
+    id: "BIOMETRIC_SYNC",
+    name: "Biometric / eSSL Sync",
+    description: "Link gate turnstiles or biometric devices to active passes.",
+    pricePaise: 49900,
+    billingKind: "MONTHLY",
+  },
+  {
+    id: "STUDENT_PORTAL",
+    name: "Public Student Portal",
+    description: "Self-serve passbook, digital receipts, pause requests, and notices.",
+    pricePaise: 39900,
+    billingKind: "MONTHLY",
+  },
+  {
+    id: "REGISTER_MIGRATION",
+    name: "Assisted Register Migration",
+    description: "White-glove import of existing spreadsheets and active seat rosters.",
+    pricePaise: 199900,
+    billingKind: "ONE_TIME",
+  },
+];
+
+/**
+ * Resolves a SaaS tier code ("BASIC" | "PRO" | "ENTERPRISE") to its plan definition.
+ */
+export function getSaasPlanByTier(tier?: string | null): SaasPlanDefinition {
+  return (
+    SAAS_PLANS.find((p) => p.tier === tier) ||
+    SAAS_PLANS[1] // PRO / Growth default
+  );
+}
+
+/**
+ * Validates whether a tenant's active branches and seats fit cleanly inside a target tier.
+ */
+export function validatePlanDowngradeQuota(params: {
+  targetTier: TenantSubscriptionTier;
+  activeBranchesCount: number;
+  activeSeatsCount: number;
+}): { allowed: boolean; reason?: string } {
+  const plan = getSaasPlanByTier(params.targetTier);
+  if (params.activeBranchesCount > plan.maxBranches) {
+    return {
+      allowed: false,
+      reason: `${plan.name} supports up to ${plan.maxBranches} branch${
+        plan.maxBranches === 1 ? "" : "es"
+      }, while you currently have ${params.activeBranchesCount} active branches.`,
+    };
+  }
+  if (params.activeSeatsCount > plan.maxSeats) {
+    return {
+      allowed: false,
+      reason: `${plan.name} supports up to ${plan.maxSeats} active seats, while your library currently has ${params.activeSeatsCount} seats.`,
+    };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Computes integer-paise recurring & invoice totals (including 18% GST) for the active configuration.
+ */
+export function computeSubscriptionPricing(params: {
+  tier: TenantSubscriptionTier;
+  billingCycle: BillingCycle;
+  addonIds: SaasAddonId[];
+}): {
+  planMonthlyEquivalentPaise: number;
+  planCycleBasePaise: number;
+  monthlyAddonsPaise: number;
+  recurringMonthlyEquivalentPaise: number;
+  cycleSubtotalPaise: number;
+  gstPaise: number;
+  cycleTotalWithGstPaise: number;
+  annualSavingsPaise: number;
+} {
+  const plan = getSaasPlanByTier(params.tier);
+  const planMonthlyEquivalentPaise =
+    params.billingCycle === "ANNUAL"
+      ? plan.annualMonthlyPricePaise
+      : plan.monthlyPricePaise;
+  const multiplier = params.billingCycle === "ANNUAL" ? 12 : 1;
+  const planCycleBasePaise = planMonthlyEquivalentPaise * multiplier;
+
+  const monthlyAddonsPaise = params.addonIds.reduce((acc, id) => {
+    const addon = SAAS_ADDONS.find((a) => a.id === id);
+    if (!addon || addon.billingKind !== "MONTHLY") return acc;
+    return acc + addon.pricePaise;
+  }, 0);
+
+  const recurringMonthlyEquivalentPaise =
+    planMonthlyEquivalentPaise + monthlyAddonsPaise;
+  const cycleSubtotalPaise = planCycleBasePaise + monthlyAddonsPaise * multiplier;
+  const gstPaise = Math.round((cycleSubtotalPaise * 18) / 100);
+  const cycleTotalWithGstPaise = cycleSubtotalPaise + gstPaise;
+  const annualSavingsPaise =
+    (plan.monthlyPricePaise - plan.annualMonthlyPricePaise) * 12;
+
+  return {
+    planMonthlyEquivalentPaise,
+    planCycleBasePaise,
+    monthlyAddonsPaise,
+    recurringMonthlyEquivalentPaise,
+    cycleSubtotalPaise,
+    gstPaise,
+    cycleTotalWithGstPaise,
+    annualSavingsPaise,
+  };
+}
+
+/**
+ * Summarizes trial expiry status cleanly against an explicit ISO reference date.
+ */
+export function computeTrialStatus(
+  trialEndsAt: string | undefined,
+  referenceDateIso: string
+): {
+  isTrial: boolean;
+  daysLeft: number | null;
+  expired: boolean;
+  endDateIso: string | null;
+} {
+  const endIso = extractIsoDatePart(trialEndsAt);
+  if (!endIso || !referenceDateIso) {
+    return { isTrial: false, daysLeft: null, expired: false, endDateIso: endIso };
+  }
+  const delta = diffCalendarDays(endIso, referenceDateIso);
+  return {
+    isTrial: true,
+    daysLeft: Math.max(0, delta),
+    expired: delta < 0,
+    endDateIso: endIso,
+  };
+}
+
+/**
+ * Builds baseline billing invoices when a tenant has not yet customized billing history.
+ */
+export function buildDefaultInvoicesForTenant(params: {
+  tenantCode: string;
+  tier: TenantSubscriptionTier;
+  billingCycle: BillingCycle;
+  addonIds: SaasAddonId[];
+  referenceDateIso: string;
+}): TenantBillingInvoice[] {
+  const plan = getSaasPlanByTier(params.tier);
+  const pricing = computeSubscriptionPricing({
+    tier: params.tier,
+    billingCycle: params.billingCycle,
+    addonIds: params.addonIds,
+  });
+  const code = (params.tenantCode || "SS").toUpperCase();
+  const dateIso = params.referenceDateIso || "2026-12-01";
+  const currentMonthPrefix = dateIso.slice(0, 7);
+
+  return [
+    {
+      id: `inv-${code.toLowerCase()}-001`,
+      invoiceNo: `SS-${code}-001`,
+      issuedDate: `${currentMonthPrefix}-01`,
+      periodLabel:
+        params.billingCycle === "ANNUAL" ? "Annual cycle" : "Current billing cycle",
+      planName: plan.name,
+      billingCycle: params.billingCycle,
+      subtotalPaise: pricing.cycleSubtotalPaise,
+      gstPaise: pricing.gstPaise,
+      totalPaise: pricing.cycleTotalWithGstPaise,
+      status: "PAID",
+      paidAt: `${currentMonthPrefix}-01`,
+      paymentRef: `UPI/SS/${code}001`,
+    },
+  ];
+}

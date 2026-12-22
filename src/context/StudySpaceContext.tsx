@@ -200,6 +200,7 @@ export interface StudySpaceContextType {
     bannerUrl?: string;
     logoUrl?: string;
     trialEndsAt?: string;
+    subscriptionPlan?: "BASIC" | "PRO" | "ENTERPRISE";
   } | null;
   branches: Branch[];
   currentBranchId: string | "ALL";

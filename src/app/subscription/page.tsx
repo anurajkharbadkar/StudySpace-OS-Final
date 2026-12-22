@@ -1,0 +1,1111 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Building2,
+  Check,
+  CreditCard,
+  Database,
+  FileText,
+  MessageSquare,
+  Printer,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { useStudySpace } from "@/context/StudySpaceContext";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SummaryStrip } from "@/components/ui/SummaryStrip";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Section } from "@/components/ui/Section";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Switch } from "@/components/ui/Switch";
+import { TextField } from "@/components/ui/Field";
+import { Sheet } from "@/components/ui/Sheet";
+import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
+import { formatShortDate, getTodayIstDateString } from "@/lib/domain/formatters";
+import { formatPaise, formatWholeRupees } from "@/lib/money";
+import type {
+  BillingCycle,
+  SaasAddonDefinition,
+  SaasAddonId,
+  SaasPlanDefinition,
+  TenantBillingInvoice,
+  TenantSubscriptionState,
+  TenantSubscriptionTier,
+} from "@/lib/domain/subscription-plans";
+
+interface SubscriptionApiPayload {
+  success: boolean;
+  canManage: boolean;
+  tenant: {
+    id: string;
+    name: string;
+    code: string;
+    status: "ACTIVE" | "SUSPENDED";
+    subscriptionPlan: TenantSubscriptionTier;
+    trialEndsAt: string | null;
+  };
+  currentPlan: SaasPlanDefinition;
+  plans: SaasPlanDefinition[];
+  addonsCatalog: SaasAddonDefinition[];
+  subscription: TenantSubscriptionState;
+  pricing: {
+    planMonthlyEquivalentPaise: number;
+    planCycleBasePaise: number;
+    monthlyAddonsPaise: number;
+    recurringMonthlyEquivalentPaise: number;
+    cycleSubtotalPaise: number;
+    gstPaise: number;
+    cycleTotalWithGstPaise: number;
+    annualSavingsPaise: number;
+  };
+  trial: {
+    isTrial: boolean;
+    daysLeft: number | null;
+    expired: boolean;
+    endDateIso: string | null;
+  };
+  usage: {
+    activeBranchesCount: number;
+    maxBranches: number;
+    activeSeatsCount: number;
+    maxSeats: number;
+    activeStudentsCount: number;
+    staffCount: number;
+  };
+  message?: string;
+  error?: string;
+}
+
+const ADDON_ICONS: Record<SaasAddonId, React.ComponentType<{ className?: string }>> = {
+  WHATSAPP_PACK: MessageSquare,
+  BIOMETRIC_SYNC: ShieldCheck,
+  STUDENT_PORTAL: QrCode,
+  REGISTER_MIGRATION: Database,
+};
+
+function UsageQuotaBar({
+  label,
+  used,
+  max,
+}: {
+  label: string;
+  used: number;
+  max: number;
+}) {
+  const safeMax = Math.max(1, max);
+  const pct = Math.min(100, Math.round((used / safeMax) * 100));
+  const nearLimit = pct >= 85;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-caption">
+        <span className="font-medium text-fg-2">{label}</span>
+        <span className="tabular-nums font-semibold text-fg">
+          {used.toLocaleString("en-IN")} / {max.toLocaleString("en-IN")}
+        </span>
+      </div>
+      <div
+        aria-hidden="true"
+        className="h-2 w-full rounded-pill bg-sunken overflow-hidden"
+      >
+        <div
+          className={`h-full rounded-pill transition-[width] duration-300 ${
+            nearLimit ? "bg-warn-dot" : "bg-accent"
+          }`}
+          style={{ width: `${used > 0 ? Math.max(4, pct) : 0}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function SubscriptionPlansPage() {
+  const {
+    isAuthReady,
+    sessionUser,
+    currentTenantId,
+    currentRole,
+    retryHydration,
+    showToast,
+  } = useStudySpace();
+
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+
+  const [payload, setPayload] = useState<SubscriptionApiPayload | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [todayIso, setTodayIso] = useState("");
+
+  // Billing GST profile form state
+  const [legalName, setLegalName] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [billingEmail, setBillingEmail] = useState("");
+  const [profileDirty, setProfileDirty] = useState(false);
+
+  // Modals / Sheets
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [franchiseOpen, setFranchiseOpen] = useState(false);
+  const [franchiseNote, setFranchiseNote] = useState("");
+  const [selectedInvoice, setSelectedInvoice] =
+    useState<TenantBillingInvoice | null>(null);
+
+  useEffect(() => {
+    setTodayIso(getTodayIstDateString());
+  }, []);
+
+  const syncFormFields = useCallback((data: SubscriptionApiPayload) => {
+    setLegalName(data.subscription.billingProfile?.legalName || data.tenant.name);
+    setGstin(data.subscription.billingProfile?.gstin || "");
+    setBillingEmail(data.subscription.billingProfile?.billingEmail || "");
+    setProfileDirty(false);
+  }, []);
+
+  const fetchSubscription = useCallback(async () => {
+    setIsLoading((prev) => (payload ? prev : true));
+    setLoadError(null);
+    try {
+      const headers: Record<string, string> | undefined =
+        process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie
+          ? {
+              "x-tenant-id": currentTenantId,
+              "x-user-role": currentRole,
+            }
+          : undefined;
+      const res = await fetch("/api/subscription", {
+        cache: "no-store",
+        ...(headers ? { headers } : {}),
+      });
+      const json = (await res.json().catch(() => ({}))) as SubscriptionApiPayload;
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || `Failed to load subscription (HTTP ${res.status})`);
+      }
+      setPayload(json);
+      syncFormFields(json);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : "Could not load subscription details."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentRole, currentTenantId, payload, sessionUser?.authenticatedByCookie, syncFormFields]);
+
+  useEffect(() => {
+    if (!authReady || isPlatformAdmin) return;
+    void fetchSubscription();
+  }, [authReady, isPlatformAdmin, currentTenantId, currentRole]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runMutation = async (
+    actionKey: string,
+    body: Record<string, unknown>,
+    options?: { closeModals?: boolean }
+  ) => {
+    setBusyAction(actionKey);
+    setActionError(null);
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie
+          ? { "x-tenant-id": currentTenantId, "x-user-role": currentRole }
+          : {}),
+      };
+      const res = await fetch("/api/subscription", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => ({}))) as SubscriptionApiPayload;
+      if (!res.ok || !json.success) {
+        const errMsg = json.error || "Could not update subscription.";
+        setActionError(errMsg);
+        showToast(errMsg, "error");
+        return false;
+      }
+      setPayload(json);
+      syncFormFields(json);
+      showToast(json.message || "Subscription updated.", "success");
+      if (options?.closeModals) {
+        setConfirmCancelOpen(false);
+        setFranchiseOpen(false);
+        setFranchiseNote("");
+      }
+      void retryHydration();
+      return true;
+    } catch {
+      const msg = "Network error while updating subscription.";
+      setActionError(msg);
+      showToast(msg, "error");
+      return false;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  if (!authReady || (isLoading && !payload && !loadError)) {
+    return (
+      <div
+        data-testid="subscription-loading-skeleton"
+        aria-busy="true"
+        className="space-y-5 animate-pulse"
+      >
+        <div className="h-8 w-56 rounded-control bg-sunken" />
+        <div className="h-24 rounded-card bg-surface border border-line" />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-64 rounded-card bg-surface border border-line" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (isPlatformAdmin) {
+    return (
+      <AccessRestrictedCard
+        title="Platform Admin Console Scope"
+        description="Tenant SaaS plans and billing overrides are managed per workspace inside the Platform Console."
+        backHref="/admin"
+        backLabel="Back to Platform Console"
+      />
+    );
+  }
+
+  if (loadError || !payload) {
+    return (
+      <Section variant="card" className="p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-bad shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-fg">
+                Unable to load subscription details
+              </p>
+              <p className="text-caption text-fg-3 mt-0.5">
+                {loadError || "Server unavailable."}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void fetchSubscription()}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </Button>
+        </div>
+      </Section>
+    );
+  }
+
+  const {
+    canManage,
+    currentPlan,
+    plans,
+    addonsCatalog,
+    subscription,
+    pricing,
+    trial,
+    usage,
+  } = payload;
+  const activeTierIdx = plans.findIndex((p) => p.tier === currentPlan.tier);
+  const invoices = subscription.invoices ?? [];
+
+  const subscriptionStatusBadge = subscription.cancelAtPeriodEnd
+    ? { variant: "overdue" as const, label: "Canceling at period end" }
+    : trial.isTrial
+    ? {
+        variant: trial.expired ? ("overdue" as const) : ("expiring" as const),
+        label: trial.expired
+          ? "Trial ended"
+          : `Trial (${trial.daysLeft}d left)`,
+      }
+    : { variant: "active" as const, label: "Active" };
+
+  return (
+    <div className="space-y-5 lg:space-y-6">
+      <PageHeader
+        title="Subscription & Plans"
+        subtitle="Manage your StudySpace OS plan, seat capacity, add-ons, and GST billing."
+        actions={
+          <SegmentedControl<BillingCycle>
+            ariaLabel="Billing cycle"
+            value={subscription.billingCycle}
+            disabled={!canManage || Boolean(busyAction)}
+            onChange={(nextCycle) =>
+              void runMutation("SET_BILLING_CYCLE", {
+                action: "SET_BILLING_CYCLE",
+                billingCycle: nextCycle,
+              })
+            }
+            options={[
+              { value: "MONTHLY", label: "Monthly" },
+              { value: "ANNUAL", label: "Annual (-20%)" },
+            ]}
+          />
+        }
+      />
+
+      {!canManage && (
+        <div
+          role="status"
+          className="px-4 py-3 rounded-control bg-sunken border border-line text-secondary text-fg-2 flex items-center gap-2.5"
+        >
+          <ShieldCheck className="w-4 h-4 text-accent shrink-0" />
+          <span>
+            Viewing in read-only mode. Only the library owner can switch plans, toggle add-ons, or update GST billing.
+          </span>
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-control bg-bad-bg border border-bad/25 text-secondary text-bad flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setActionError(null)}
+            className="!text-bad"
+          >
+            Dismiss
+          </Button>
+        </div>
+      )}
+
+      <SummaryStrip
+        mainLabel="Current plan"
+        mainValue={currentPlan.name}
+        secondary={[
+          {
+            label: "monthly eq.",
+            value: formatWholeRupees(pricing.recurringMonthlyEquivalentPaise),
+          },
+          {
+            label: "seats",
+            value: `${usage.activeSeatsCount}/${usage.maxSeats}`,
+          },
+          {
+            label: "branches",
+            value: `${usage.activeBranchesCount}/${usage.maxBranches}`,
+          },
+        ]}
+        desktopItems={[
+          {
+            label: "Current Plan",
+            value: currentPlan.name,
+            tone: subscription.cancelAtPeriodEnd ? "warn" : "ok",
+          },
+          {
+            label:
+              subscription.billingCycle === "ANNUAL"
+                ? "Annual Eq. / Mo"
+                : "Monthly Rate",
+            value: formatWholeRupees(pricing.recurringMonthlyEquivalentPaise),
+          },
+          {
+            label: "Seats Used",
+            value: `${usage.activeSeatsCount} / ${usage.maxSeats}`,
+          },
+          {
+            label: "Branches",
+            value: `${usage.activeBranchesCount} / ${usage.maxBranches}`,
+          },
+        ]}
+        breakdownTitle="Subscription Cost Breakdown"
+        breakdownRows={[
+          {
+            label: `${currentPlan.name} Base`,
+            value: formatPaise(pricing.planCycleBasePaise),
+          },
+          {
+            label: "Monthly Add-ons",
+            value: formatPaise(
+              pricing.monthlyAddonsPaise *
+                (subscription.billingCycle === "ANNUAL" ? 12 : 1)
+            ),
+          },
+          { label: "GST (18%)", value: formatPaise(pricing.gstPaise) },
+          {
+            label: "Cycle Payable",
+            value: formatPaise(pricing.cycleTotalWithGstPaise),
+            tone: "ok",
+          },
+        ]}
+      />
+
+      {/* Current Subscription Overview & Controls */}
+      <Section variant="card" className="p-4 sm:p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-section font-semibold text-fg">
+                {currentPlan.name} Plan
+              </h2>
+              <Badge variant={subscriptionStatusBadge.variant} dot>
+                {subscriptionStatusBadge.label}
+              </Badge>
+              <Badge variant="neutral">
+                {subscription.billingCycle === "ANNUAL" ? "Annual billing" : "Monthly billing"}
+              </Badge>
+            </div>
+            <p className="text-caption text-fg-3 tabular-nums">
+              {subscription.cancelAtPeriodEnd
+                ? `Access remains active until ${formatShortDate(
+                    subscription.renewalDateIso,
+                    todayIso
+                  )}.`
+                : `Next renewal on ${formatShortDate(
+                    subscription.renewalDateIso,
+                    todayIso
+                  )} (Total ${formatPaise(pricing.cycleTotalWithGstPaise)} incl. 18% GST).`}
+            </p>
+          </div>
+
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {subscription.cancelAtPeriodEnd ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={busyAction === "RESUME_SUBSCRIPTION"}
+                  disabled={Boolean(busyAction)}
+                  onClick={() =>
+                    void runMutation("RESUME_SUBSCRIPTION", {
+                      action: "RESUME_SUBSCRIPTION",
+                    })
+                  }
+                >
+                  Resume Auto-Renew
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="danger-outline"
+                  size="sm"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => setConfirmCancelOpen(true)}
+                >
+                  Cancel Plan
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-line">
+          <UsageQuotaBar
+            label="Active Branches"
+            used={usage.activeBranchesCount}
+            max={usage.maxBranches}
+          />
+          <UsageQuotaBar
+            label="Active Seats"
+            used={usage.activeSeatsCount}
+            max={usage.maxSeats}
+          />
+        </div>
+
+        <div className="pt-3 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <Switch
+              checked={subscription.autoRenew}
+              disabled={!canManage || Boolean(busyAction) || Boolean(subscription.cancelAtPeriodEnd)}
+              label="Automatic Cycle Renewal"
+              description="Keep your workspace active seamlessly without gate QR or dashboard interruptions."
+              onChange={(next) =>
+                void runMutation("SET_AUTO_RENEW", {
+                  action: "SET_AUTO_RENEW",
+                  autoRenew: next,
+                })
+              }
+            />
+          </div>
+          <div className="text-caption text-fg-3 tabular-nums shrink-0">
+            {usage.activeStudentsCount} active members across {usage.staffCount} staff accounts
+          </div>
+        </div>
+      </Section>
+
+      {/* Plans Comparison Matrix */}
+      <section aria-labelledby="compare-plans-heading" className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="compare-plans-heading"
+              className="text-section font-semibold text-fg tracking-tight"
+            >
+              Available Plans
+            </h2>
+            <p className="text-caption text-fg-3">
+              Switch tiers anytime; downgrade checks protect existing branches and desks.
+            </p>
+          </div>
+          <Badge variant="neutral">
+            Save {formatWholeRupees(pricing.annualSavingsPaise)}/yr on Annual
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+          {plans.map((plan, idx) => {
+            const isCurrent = plan.tier === currentPlan.tier;
+            const isUpgrade = idx > activeTierIdx;
+            const displayPaise =
+              subscription.billingCycle === "ANNUAL"
+                ? plan.annualMonthlyPricePaise
+                : plan.monthlyPricePaise;
+            const actionLabel = isCurrent
+              ? "Current Plan"
+              : isUpgrade
+              ? `Upgrade to ${plan.name}`
+              : `Switch to ${plan.name}`;
+
+            return (
+              <Section
+                key={plan.tier}
+                variant="card"
+                className={`p-4 sm:p-5 flex flex-col justify-between gap-4 ${
+                  isCurrent
+                    ? "!border-accent ring-1 ring-accent/20"
+                    : plan.popular
+                    ? "!border-line-strong"
+                    : ""
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-row font-semibold text-fg">
+                        {plan.name}
+                      </h3>
+                      <p className="text-caption text-fg-3 mt-0.5">
+                        {plan.tagline}
+                      </p>
+                    </div>
+                    {isCurrent ? (
+                      <Badge variant="active" size="sm">
+                        Current
+                      </Badge>
+                    ) : plan.popular ? (
+                      <Badge variant="expiring" size="sm">
+                        Popular
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-baseline gap-1.5 pt-1">
+                    <span className="text-figure font-semibold tabular-nums tracking-tight text-fg">
+                      {formatWholeRupees(displayPaise)}
+                    </span>
+                    <span className="text-caption text-fg-3">/month</span>
+                  </div>
+
+                  <ul className="space-y-2 pt-2 border-t border-line text-caption text-fg-2">
+                    {plan.highlights.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Check
+                          className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5"
+                          strokeWidth={2}
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Button
+                  type="button"
+                  variant={isCurrent ? "secondary" : isUpgrade ? "primary" : "secondary"}
+                  size="md"
+                  disabled={!canManage || isCurrent || Boolean(busyAction)}
+                  loading={busyAction === `CHANGE_PLAN:${plan.tier}`}
+                  onClick={() =>
+                    void runMutation(`CHANGE_PLAN:${plan.tier}`, {
+                      action: "CHANGE_PLAN",
+                      planTier: plan.tier,
+                      billingCycle: subscription.billingCycle,
+                    })
+                  }
+                  className="w-full"
+                >
+                  {actionLabel}
+                </Button>
+              </Section>
+            );
+          })}
+
+          {/* Franchise Enterprise Card */}
+          <Section
+            variant="card"
+            className="p-4 sm:p-5 flex flex-col justify-between gap-4 bg-sunken/40"
+          >
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-row font-semibold text-fg">Franchise</h3>
+                  <p className="text-caption text-fg-3 mt-0.5">
+                    Large library chains and 6+ branch networks.
+                  </p>
+                </div>
+                <Badge variant="neutral" size="sm">
+                  6+ Branches
+                </Badge>
+              </div>
+
+              <div className="flex items-baseline gap-1.5 pt-1">
+                <span className="text-figure font-semibold tracking-tight text-fg">
+                  Custom
+                </span>
+                <span className="text-caption text-fg-3">annual quote</span>
+              </div>
+
+              <ul className="space-y-2 pt-2 border-t border-line text-caption text-fg-2">
+                {[
+                  "Unlimited seats across 6+ city branches",
+                  "Custom domain / white-label public portals",
+                  "Bulk Excel onboarding & dedicated SLA",
+                  "Custom RBAC & consolidated GST reporting",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <Check
+                      className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5"
+                      strokeWidth={2}
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              disabled={!canManage || Boolean(busyAction)}
+              onClick={() => setFranchiseOpen(true)}
+              className="w-full"
+            >
+              <Sparkles className="w-4 h-4 text-accent" strokeWidth={1.75} />
+              <span>
+                {subscription.franchiseRequestedAt
+                  ? "Update Quote Request"
+                  : "Request Franchise Quote"}
+              </span>
+            </Button>
+          </Section>
+        </div>
+      </section>
+
+      {/* Optional Add-Ons */}
+      <section aria-labelledby="addons-heading" className="space-y-3.5">
+        <div>
+          <h2
+            id="addons-heading"
+            className="text-section font-semibold text-fg tracking-tight"
+          >
+            Modular Add-Ons
+          </h2>
+          <p className="text-caption text-fg-3">
+            Enable automation, hardware access, or migration packs whenever needed.
+          </p>
+        </div>
+
+        <Section variant="bleed">
+          <div className="divide-y divide-line">
+            {addonsCatalog.map((addon) => {
+              const Icon = ADDON_ICONS[addon.id] ?? Building2;
+              const isEnabled = subscription.addons.includes(addon.id);
+              const isBusy = busyAction === `TOGGLE_ADDON:${addon.id}`;
+
+              return (
+                <div
+                  key={addon.id}
+                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-tag bg-sunken border border-line flex items-center justify-center text-accent shrink-0 mt-0.5">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-row font-semibold text-fg">
+                          {addon.name}
+                        </p>
+                        <Badge variant={isEnabled ? "active" : "neutral"} size="sm">
+                          {isEnabled ? "Enabled" : "Optional"}
+                        </Badge>
+                      </div>
+                      <p className="text-caption text-fg-3 mt-0.5">
+                        {addon.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <span className="text-sm font-semibold tabular-nums text-fg">
+                      {formatWholeRupees(addon.pricePaise)}
+                      <span className="text-caption font-normal text-fg-3 ml-1">
+                        {addon.billingKind === "ONE_TIME" ? "one-time" : "/mo"}
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant={isEnabled ? "secondary" : "primary"}
+                      size="sm"
+                      aria-pressed={isEnabled}
+                      disabled={!canManage || Boolean(busyAction)}
+                      loading={isBusy}
+                      onClick={() =>
+                        void runMutation(`TOGGLE_ADDON:${addon.id}`, {
+                          action: "TOGGLE_ADDON",
+                          addonId: addon.id,
+                          enabled: !isEnabled,
+                        })
+                      }
+                    >
+                      {isEnabled ? "Disable" : "Enable"}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      </section>
+
+      {/* Bottom Pair: GST Billing Profile & Billing Invoices */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section
+          aria-labelledby="billing-profile-heading"
+          className="lg:col-span-5 space-y-3.5"
+        >
+          <h2
+            id="billing-profile-heading"
+            className="text-section font-semibold text-fg tracking-tight"
+          >
+            Billing &amp; GST Details
+          </h2>
+
+          <Section variant="card" className="p-4 sm:p-5">
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runMutation("UPDATE_BILLING_PROFILE", {
+                  action: "UPDATE_BILLING_PROFILE",
+                  legalName,
+                  gstin,
+                  billingEmail,
+                });
+              }}
+            >
+              <TextField
+                label="Legal Entity Name"
+                value={legalName}
+                disabled={!canManage}
+                required
+                onChange={(e) => {
+                  setLegalName(e.target.value);
+                  setProfileDirty(true);
+                }}
+              />
+              <TextField
+                label="GSTIN (Optional)"
+                hint="15-character GSTIN for B2B tax credit on invoices"
+                value={gstin}
+                disabled={!canManage}
+                placeholder="27AAACA1234A1Z5"
+                onChange={(e) => {
+                  setGstin(e.target.value.toUpperCase());
+                  setProfileDirty(true);
+                }}
+              />
+              <TextField
+                label="Billing Email"
+                type="email"
+                inputMode="email"
+                value={billingEmail}
+                disabled={!canManage}
+                placeholder="accounts@library.in"
+                onChange={(e) => {
+                  setBillingEmail(e.target.value);
+                  setProfileDirty(true);
+                }}
+              />
+              {canManage && (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  loading={busyAction === "UPDATE_BILLING_PROFILE"}
+                  disabled={Boolean(busyAction) || !profileDirty}
+                  className="w-full sm:w-auto"
+                >
+                  <CreditCard className="w-4 h-4" strokeWidth={1.75} />
+                  <span>Save Billing Details</span>
+                </Button>
+              )}
+            </form>
+          </Section>
+        </section>
+
+        <section
+          aria-labelledby="invoices-heading"
+          className="lg:col-span-7 space-y-3.5"
+        >
+          <h2
+            id="invoices-heading"
+            className="text-section font-semibold text-fg tracking-tight"
+          >
+            Billing History &amp; Invoices
+          </h2>
+
+          <Section variant="bleed">
+            {invoices.length === 0 ? (
+              <div className="p-6 text-center text-caption text-fg-3">
+                No invoices generated yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-line">
+                {invoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-surface"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-secondary font-semibold text-fg">
+                          {inv.invoiceNo}
+                        </span>
+                        <Badge
+                          variant={inv.status === "PAID" ? "active" : "expiring"}
+                          size="sm"
+                        >
+                          {inv.status}
+                        </Badge>
+                      </div>
+                      <p className="text-caption text-fg-3 mt-0.5 tabular-nums">
+                        {inv.periodLabel} ({formatShortDate(inv.issuedDate, todayIso)})
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-sm font-semibold tabular-nums text-fg">
+                        {formatPaise(inv.totalPaise)}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSelectedInvoice(inv)}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>Invoice</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+        </section>
+      </div>
+
+      {/* Cancel Subscription Confirmation Sheet */}
+      <Sheet
+        open={confirmCancelOpen}
+        onClose={() => setConfirmCancelOpen(false)}
+        title="Schedule Plan Cancellation"
+        subtitle="Your workspace stays fully active through the end of the current billing cycle."
+        size="sm"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setConfirmCancelOpen(false)}
+            >
+              Keep Plan
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              loading={busyAction === "CANCEL_SUBSCRIPTION"}
+              onClick={() =>
+                void runMutation(
+                  "CANCEL_SUBSCRIPTION",
+                  { action: "CANCEL_SUBSCRIPTION" },
+                  { closeModals: true }
+                )
+              }
+            >
+              Confirm Cancellation
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-secondary text-fg-2 leading-relaxed">
+          Auto-renewal will turn off and no further charges will occur after{" "}
+          <span className="font-semibold text-fg tabular-nums">
+            {formatShortDate(subscription.renewalDateIso, todayIso)}
+          </span>
+          . Student records and ledgers remain safely preserved.
+        </p>
+      </Sheet>
+
+      {/* Franchise Quote Sheet */}
+      <Sheet
+        open={franchiseOpen}
+        onClose={() => setFranchiseOpen(false)}
+        title="Request Franchise Quote"
+        subtitle="Tailored annual pricing for 6+ branches, custom domain, and bulk onboarding."
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setFranchiseOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              loading={busyAction === "REQUEST_FRANCHISE"}
+              onClick={() =>
+                void runMutation(
+                  "REQUEST_FRANCHISE",
+                  { action: "REQUEST_FRANCHISE", note: franchiseNote },
+                  { closeModals: true }
+                )
+              }
+            >
+              Submit Request
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <TextField
+            label="Branches & Requirements Note"
+            hint="Share planned branch count, seat capacity, or custom domain needs"
+            placeholder="e.g. 8 city branches across Pune, ~1,600 desks"
+            value={franchiseNote}
+            onChange={(e) => setFranchiseNote(e.target.value)}
+          />
+        </div>
+      </Sheet>
+
+      {/* Printable Invoice Sheet */}
+      <Sheet
+        open={Boolean(selectedInvoice)}
+        onClose={() => setSelectedInvoice(null)}
+        title={selectedInvoice ? `Invoice ${selectedInvoice.invoiceNo}` : "Invoice"}
+        subtitle={
+          selectedInvoice
+            ? `Issued ${formatShortDate(selectedInvoice.issuedDate, todayIso)}`
+            : undefined
+        }
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSelectedInvoice(null)}
+            >
+              Close
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                if (typeof window !== "undefined") window.print();
+              }}
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print Invoice</span>
+            </Button>
+          </div>
+        }
+      >
+        {selectedInvoice && (
+          <div className="space-y-4 text-secondary">
+            <div className="p-3.5 rounded-control bg-sunken border border-line space-y-1">
+              <p className="font-semibold text-fg">
+                {subscription.billingProfile?.legalName || payload.tenant.name}
+              </p>
+              {subscription.billingProfile?.gstin && (
+                <p className="font-mono text-caption text-fg-2">
+                  GSTIN: {subscription.billingProfile.gstin}
+                </p>
+              )}
+              {subscription.billingProfile?.billingEmail && (
+                <p className="text-caption text-fg-3">
+                  {subscription.billingProfile.billingEmail}
+                </p>
+              )}
+            </div>
+
+            <div className="divide-y divide-line border border-line rounded-control">
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-fg-2">Plan / Period</span>
+                <span className="font-semibold text-fg">
+                  {selectedInvoice.periodLabel}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-fg-2">Subtotal</span>
+                <span className="tabular-nums font-medium text-fg">
+                  {formatPaise(selectedInvoice.subtotalPaise)}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between">
+                <span className="text-fg-2">GST (18%)</span>
+                <span className="tabular-nums font-medium text-fg">
+                  {formatPaise(selectedInvoice.gstPaise)}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between bg-sunken/50">
+                <span className="font-semibold text-fg">Total Paid</span>
+                <span className="tabular-nums font-semibold text-fg">
+                  {formatPaise(selectedInvoice.totalPaise)}
+                </span>
+              </div>
+            </div>
+
+            {selectedInvoice.paymentRef && (
+              <p className="text-caption text-fg-3 font-mono">
+                Reference: {selectedInvoice.paymentRef}
+              </p>
+            )}
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}

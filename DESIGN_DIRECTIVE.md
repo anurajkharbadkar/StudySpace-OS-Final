@@ -55,11 +55,11 @@ Every colour is a token. No screen uses a raw hex value, and no component carrie
 | `night` (`--navy`) | #0D2137 | #0D2137 | Hero block, sidebar rail, and setup card ground |
 | `night-2` | #132A45 | #081625 | Setup card gradient end |
 | `ok` | #047857 | #34D399 | Active, paid, positive text |
-| `warn` | #B45309 | #FBBF24 | Ending soon, caution text |
-| `bad` | #B91C1C | #F87171 | Overdue, error text |
+| `warn` | #B45309 | #FACC15 | Ending soon, caution text |
+| `bad` | #B91C1C | #FB923C | Overdue, error text |
 | `ok-bg` (`--ok-tint`) | #ECFDF5 | #0F2922 | Fill behind an ok chip |
-| `warn-bg` (`--warn-tint`) | #FFFBEB | #2A1F0D | Fill behind a warn chip, banners, hold timer |
-| `bad-bg` (`--bad-tint`) | #FEF2F2 | #2D1519 | Fill behind a bad chip |
+| `warn-bg` (`--warn-tint`) | #FFFBEB | #24200E | Fill behind a warn chip, banners, hold timer |
+| `bad-bg` (`--bad-tint`) | #FEF2F2 | #281910 | Fill behind a bad chip |
 
 The `lamp` chip uses text `#7A4A00` (`--lamp-ink`) on `warn-bg` in light mode and `#FBBF24` in dark mode.
 

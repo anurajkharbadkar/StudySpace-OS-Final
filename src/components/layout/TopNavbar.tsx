@@ -5,20 +5,16 @@ import { usePathname } from "next/navigation";
 import {
   Menu,
   Building2,
-  Search,
   MapPin,
   Lock,
   MoreVertical,
-  HelpCircle,
-  Sun,
-  Moon,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 import { Button } from "@/components/ui/Button";
+import { ProfileMenu } from "./ProfileMenu";
 
 export default function TopNavbar({
   onMenuClick,
@@ -38,14 +34,12 @@ export default function TopNavbar({
     currentBranchId,
     setCurrentBranchId,
     sessionUser,
+    currentRole,
+    logout,
     showToast,
   } = useStudySpace();
-  const { theme, resolvedTheme, setTheme } = useTheme();
-  const isDarkTheme =
-    (resolvedTheme ?? (theme === "dark" ? "dark" : "light")) === "dark";
   const topbarActions = useOptionalTopbarActions();
   const mobileMenuItems = topbarActions?.config.menuItems ?? [];
-  const hideMobileSearch = Boolean(topbarActions?.config.hideMobileSearch);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -118,6 +112,7 @@ export default function TopNavbar({
     if (pathname.startsWith("/expenses")) return "Operating Expenses";
     if (pathname.startsWith("/reports")) return "Reports & Data Exports";
     if (pathname.startsWith("/setup")) return "Guided Setup";
+    if (pathname.startsWith("/subscription")) return "Subscription & Plans";
     if (pathname.startsWith("/settings")) return "Settings";
     if (pathname.startsWith("/more")) return "More";
     if (pathname.startsWith("/admin")) return "Platform Admin Console";
@@ -144,6 +139,17 @@ export default function TopNavbar({
   const lockedBranch = branches.find(
     (b) => b.id === (sessionUser?.defaultBranchId || currentBranchId)
   );
+  const selectedBranch =
+    currentBranchId && currentBranchId !== "ALL"
+      ? branches.find((b) => b.id === currentBranchId)
+      : branches.find((b) => b.isDefault) || activeBranches[0] || branches[0];
+  const branchScopeLabel = isPlatformAdmin
+    ? "Platform Scope"
+    : isBranchLocked
+    ? lockedBranch?.name || lockedBranch?.code || "Locked Branch"
+    : currentBranchId === "ALL" && activeBranches.length > 1
+    ? `All Branches (${activeBranches.length})`
+    : selectedBranch?.name || "";
 
   return (
     <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
@@ -222,69 +228,22 @@ export default function TopNavbar({
         )}
       </div>
 
-      {/* Right: Spotlight Command Palette Trigger + Help + Mobile Overflow Menu */}
-      <div className="flex items-center gap-0.5 lg:gap-1.5 shrink-0">
-        {authReady && onOpenCommandPalette && (
-          <>
-            <OfflineSyncChip />
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onOpenCommandPalette}
-              className="hidden lg:inline-flex !min-h-10 !px-3.5 !border !border-line-strong !bg-surface hover:!bg-sunken !text-ink-2 hover:!text-ink !text-caption !font-medium group whitespace-nowrap shrink-0"
-            >
-              <span>Quick Jump or Action...</span>
-              <kbd className="px-1.5 py-0.5 rounded-tag bg-sunken border border-line font-mono text-overline text-ink-3 group-hover:text-ink">
-                ⌘K
-              </kbd>
-            </Button>
+      {/* Right: Sync Status + Profile Menu + Mobile Page Overflow */}
+      <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
+        {authReady && <OfflineSyncChip />}
 
-            {!hideMobileSearch && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={onOpenCommandPalette}
-                aria-label="Open quick search"
-                className="lg:hidden relative !w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1"
-              >
-                <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
-              </Button>
-            )}
-          </>
-        )}
-
-        {authReady && onOpenHelp && !isPlatformAdmin && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onOpenHelp}
-            aria-label="Open help & guides"
-            title="Help & Guides"
-            className="relative !w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1 lg:after:hidden"
-          >
-            <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          </Button>
-        )}
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(isDarkTheme ? "light" : "dark")}
-          aria-label={isDarkTheme ? "Switch to Light theme" : "Switch to Dark theme"}
-          aria-pressed={isDarkTheme}
-          title={isDarkTheme ? "Switch to Light theme" : "Switch to Dark theme"}
-          className="relative !w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1 lg:after:hidden"
-        >
-          {isDarkTheme ? (
-            <Sun className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          ) : (
-            <Moon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-          )}
-        </Button>
+        <ProfileMenu
+          sessionUser={sessionUser}
+          currentRole={currentRole}
+          branchScopeLabel={branchScopeLabel}
+          publicBranchSlug={selectedBranch?.slug}
+          subscriptionTier={tenantMeta?.subscriptionPlan}
+          isLoading={!authReady || (isHydrating && !sessionUser && !isPlatformAdmin)}
+          isPlatformAdmin={isPlatformAdmin}
+          onOpenCommandPalette={authReady ? onOpenCommandPalette : undefined}
+          onOpenHelp={authReady ? onOpenHelp : undefined}
+          onLogout={logout}
+        />
 
         {mobileMenuItems.length > 0 && (
           <div ref={menuRef} className="relative lg:hidden">

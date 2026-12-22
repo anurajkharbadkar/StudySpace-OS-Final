@@ -27,6 +27,10 @@ import { POST as seatMaintenancePostHandler } from '@/app/api/seats/maintenance/
 import { GET as dashboardGetHandler } from '@/app/api/dashboard/route';
 import { POST as dashboardPreferencesPostHandler } from '@/app/api/dashboard/preferences/route';
 import { POST as dashboardFocusEventPostHandler } from '@/app/api/dashboard/focus-event/route';
+import {
+  GET as subscriptionGetHandler,
+  PATCH as subscriptionPatchHandler,
+} from '@/app/api/subscription/route';
 
 // Intercept relative fetch calls for Next.js Route Handlers in jsdom test environment
 const originalFetch = global.fetch;
@@ -123,6 +127,10 @@ global.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
     }
     if (basePath === '/api/dashboard/focus-event' && method === 'POST') {
       return dashboardFocusEventPostHandler(req);
+    }
+    if (basePath === '/api/subscription') {
+      if (method === 'GET') return subscriptionGetHandler(req);
+      if (method === 'PATCH') return subscriptionPatchHandler(req);
     }
 
     return new Response(JSON.stringify({ success: true }), {

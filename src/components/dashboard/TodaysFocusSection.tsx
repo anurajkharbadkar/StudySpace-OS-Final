@@ -54,12 +54,12 @@ export const PRIORITY_META: Record<
   }
 > = {
   high: {
-    iconTone: "bg-bad-bg text-bad border border-bad/15",
+    iconTone: "bg-sunken text-accent border border-line",
     badgeVariant: "overdue",
     label: "Urgent",
   },
   medium: {
-    iconTone: "bg-warn-bg text-warn border border-warn/15",
+    iconTone: "bg-sunken text-accent border border-line",
     badgeVariant: "expiring",
     label: "Follow up",
   },
