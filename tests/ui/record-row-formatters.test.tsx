@@ -116,6 +116,7 @@ describe("Domain Formatters & Shared Mobile Record Components", () => {
           onChange={onChipChange}
           options={[
             { value: "ALL", label: "All", count: 6 },
+            { value: "ALERT", label: "Needs action", count: 3, dotTone: "red" },
             { value: "OVER", label: "Past shift", count: 2 },
           ]}
         />
@@ -141,7 +142,15 @@ describe("Domain Formatters & Shared Mobile Record Components", () => {
       </>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Past shift/i }));
+    const allChip = screen.getByRole("button", { name: /^All\s*6$/i });
+    const needsActionChip = screen.getByRole("button", { name: /Needs action/i });
+    const pastShiftChip = screen.getByRole("button", { name: /Past shift/i });
+    expect(allChip.className).toContain("!bg-accent");
+    expect(allChip.className).toContain("!text-on-accent");
+    expect(needsActionChip.className).not.toContain("!bg-bad-bg");
+    expect(needsActionChip.className).toBe(pastShiftChip.className);
+
+    fireEvent.click(pastShiftChip);
     expect(onChipChange).toHaveBeenCalledWith("OVER");
 
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));

@@ -549,7 +549,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="space-y-4 lg:space-y-7">
+    <div className="space-y-5 sm:space-y-6 lg:space-y-7">
       {/* Tier 1: Calm Editorial Header */}
       <header className="flex items-start sm:items-center justify-between gap-2.5 pt-0.5">
         <div className="min-w-0">
@@ -569,9 +569,6 @@ export default function DashboardPage() {
               <span>{updatedText}</span>
             </span>
           </div>
-          <p className="sm:hidden text-overline text-ink-3 tabular-nums mt-0.5">
-            {updatedText}
-          </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -700,7 +697,7 @@ export default function DashboardPage() {
             className="space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-baseline gap-2.5">
                 <h2
                   id="focus-heading"
                   className="text-section font-semibold text-fg tracking-tight"
@@ -708,9 +705,9 @@ export default function DashboardPage() {
                   Today&apos;s focus
                 </h2>
                 {dashboard.totalFocusCount > 0 && (
-                  <Badge variant="neutral">
-                    <span className="tabular-nums">{dashboard.totalFocusCount} open</span>
-                  </Badge>
+                  <span className="text-caption font-medium text-fg-3 tabular-nums">
+                    {dashboard.totalFocusCount} open
+                  </span>
                 )}
               </div>
 
@@ -767,7 +764,7 @@ export default function DashboardPage() {
                     return (
                       <div
                         key={item.rule}
-                        className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 bg-surface"
+                        className="px-4 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 bg-surface"
                       >
                         <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <span

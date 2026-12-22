@@ -22,9 +22,8 @@ export interface FilterChipsProps<T extends string | number = string> {
 
 /**
  * Canonical 28px choice/filter chips:
- * - Selected: `accent-soft` fill, `accent` text, `1.5px accent` border.
- * - Unselected: `sunken` fill, `ink-2` text, `1.5px line-strong` border (3.3:1 control contrast).
- * - Alert count: `bad-bg` fill with `bad` text.
+ * - Selected: solid `accent` fill, `on-accent` text, `1.5px accent` border.
+ * - Unselected: uniform `sunken` fill, `ink-2` text, `1.5px line-strong` border (no priority coloring).
  */
 export function FilterChips<T extends string | number = string>({
   options,
@@ -51,26 +50,25 @@ export function FilterChips<T extends string | number = string>({
     >
       {options.map((opt) => {
         const active = opt.value === value;
-        const isAlertChip = opt.dotTone === "red";
         return (
           <Button
             key={opt.value}
             type="button"
-            variant={active ? "ghost" : "secondary"}
+            variant={active ? "primary" : "secondary"}
             size="sm"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
             className={`relative shrink-0 !min-h-7 sm:!min-h-8 lg:!min-h-7 !px-2.5 sm:!px-3 !py-0.5 lg:!py-1 !rounded-full !border-[1.5px] !text-caption sm:!text-chip !font-semibold inline-flex items-center gap-1.5 whitespace-nowrap after:content-[""] after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden ${
               active
-                ? "!bg-accent-soft !text-accent !border-accent"
-                : isAlertChip
-                ? "!bg-bad-bg !text-bad !border-bad/30 hover:opacity-90"
+                ? "!bg-accent hover:!bg-accent-hover !text-on-accent !border-accent"
                 : "!bg-sunken !text-ink-2 !border-line-strong hover:!text-ink"
             }`}
           >
             <span>{opt.label}</span>
             {opt.count !== undefined && (
-              <span className="tabular-nums opacity-80">{opt.count}</span>
+              <span className={`tabular-nums ${active ? "opacity-90" : "opacity-80"}`}>
+                {opt.count}
+              </span>
             )}
           </Button>
         );

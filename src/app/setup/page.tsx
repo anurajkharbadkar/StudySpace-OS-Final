@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -94,6 +94,18 @@ function SetupWizardContent() {
   }, [searchParams]);
 
   const [step, setStep] = useState<number>(initialStep);
+  const stepRailRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const rail = stepRailRef.current;
+    if (!rail) return;
+    const activeBtn = rail.querySelector<HTMLElement>(`[data-step-idx="${step}"]`);
+    activeBtn?.scrollIntoView?.({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }, [step]);
 
   const goToStep = useCallback((nextStep: number) => {
     const clamped = Math.max(0, Math.min(SETUP_STEPS.length - 1, nextStep));
@@ -291,8 +303,24 @@ function SetupWizardContent() {
   const publicUrl = `${origin}/b/${encodeURIComponent(publicSlug)}`;
   const studentPortalUrl = `${origin}/student`;
 
+  const stepCompletedByIndex = useMemo(() => {
+    const seatCount = snapshot?.summary?.seatCount ?? 0;
+    const teamCount = snapshot?.summary?.teamCount ?? 0;
+    const studentsCount = snapshot?.summary?.studentsCount ?? 0;
+    return [
+      Boolean(address.trim().length >= 4 && phone.replace(/\D/g, "").length >= 10),
+      seatCount > 0,
+      shifts.length > 0 && plans.length > 0,
+      Boolean(upiId.trim()),
+      teamCount > 1,
+      studentsCount > 0,
+      step > 6,
+      publicPublished,
+    ];
+  }, [address, phone, snapshot?.summary?.seatCount, snapshot?.summary?.teamCount, snapshot?.summary?.studentsCount, shifts.length, plans.length, upiId, step, publicPublished]);
+
   return (
-    <div className="max-w-2xl mx-auto pb-28 space-y-5">
+    <div className="max-w-2xl mx-auto pb-28 space-y-3.5 sm:space-y-4">
       <SubpageHeader
         bleed="default"
         onBack={() => router.push("/dashboard")}
@@ -314,27 +342,40 @@ function SetupWizardContent() {
         max={SETUP_STEPS.length}
         segments={SETUP_STEPS.length}
         tone="accent"
-        heightClass="h-1.5"
+        heightClass="h-1"
       />
 
-      {/* Clickable Step Pills for easy resume & jumping */}
-      <div className="flex flex-wrap gap-2" aria-label="Setup steps">
+      {/* Horizontal Stepper Rail: single swipeable row instead of vertical wrapping */}
+      <div
+        ref={stepRailRef}
+        role="tablist"
+        aria-label="Setup steps"
+        className="-mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-0.5 flex items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+      >
         {SETUP_STEPS.map((item, idx) => {
           const active = idx === step;
+          const done = Boolean(stepCompletedByIndex[idx]);
           return (
             <Button
               key={item.id}
               type="button"
-              variant={active ? "ghost" : "secondary"}
+              role="tab"
+              aria-selected={active}
+              data-step-idx={idx}
+              variant={active ? "primary" : "secondary"}
               size="sm"
               onClick={() => goToStep(idx)}
-              className={`!min-h-8 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
+              className={`shrink-0 whitespace-nowrap !min-h-8 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
                 active
-                  ? "!bg-accent-soft !text-accent !border-accent"
-                  : "!bg-surface !border-line-strong !text-ink-2 hover:!text-ink"
+                  ? "!bg-accent hover:!bg-accent-hover !text-on-accent !border-accent"
+                  : "!bg-sunken !border-line-strong !text-ink-2 hover:!text-ink"
               }`}
             >
-              <span className="tabular-nums">{idx + 1}.</span>
+              {done && !active ? (
+                <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} />
+              ) : (
+                <span className="tabular-nums">{idx + 1}.</span>
+              )}
               <span>{item.title}</span>
             </Button>
           );
@@ -350,28 +391,30 @@ function SetupWizardContent() {
         </div>
       )}
 
-      <Section variant="card" className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="font-display text-wizard font-extrabold tracking-tight text-ink">
+      <Section variant="card" className="space-y-4">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="font-display text-wizard font-extrabold tracking-tight text-ink min-w-0">
               {currentMeta.title}
             </h1>
-            <p className="text-secondary text-ink-2 mt-1">
-              {step === 0 && "Appears on fee receipts and your public branch page."}
-              {step === 1 && "Configure floors, silent cabins, and seating capacity."}
-              {step === 2 && "Starter monthly shifts and derived day/week/quarter plans."}
-              {step === 3 && "Student fees settle straight to your own UPI ID and cash drawer."}
-              {step === 4 && "Give managers or front-desk operators branch-scoped logins."}
-              {step === 5 && "Add your first member, import from Excel, or explore sample data."}
-              {step === 6 && "Automate due reminders with 9 pm to 8 am quiet hours built in."}
-              {step === 7 && "Share your Gate QR poster, student app, and live branch showcase."}
-            </p>
+            <div className="shrink-0">
+              {currentMeta.required ? (
+                <Badge variant="occupied">Essential</Badge>
+              ) : (
+                <Badge variant="neutral">Optional</Badge>
+              )}
+            </div>
           </div>
-          {currentMeta.required ? (
-            <Badge variant="occupied">Essential</Badge>
-          ) : (
-            <Badge variant="neutral">Optional</Badge>
-          )}
+          <p className="text-secondary text-ink-2">
+            {step === 0 && "Appears on fee receipts and your public branch page."}
+            {step === 1 && "Configure floors, silent cabins, and seating capacity."}
+            {step === 2 && "Starter monthly shifts and derived day/week/quarter plans."}
+            {step === 3 && "Student fees settle straight to your own UPI ID and cash drawer."}
+            {step === 4 && "Give managers or front-desk operators branch-scoped logins."}
+            {step === 5 && "Add your first member, import from Excel, or explore sample data."}
+            {step === 6 && "Automate due reminders with 9 pm to 8 am quiet hours built in."}
+            {step === 7 && "Share your Gate QR poster, student app, and live branch showcase."}
+          </p>
         </div>
 
         {loading && !snapshot ? (

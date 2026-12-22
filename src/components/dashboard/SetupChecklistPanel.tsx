@@ -304,9 +304,6 @@ export function SetupChecklistPanel({
                   >
                     Finish setting up
                   </h2>
-                  <span className="h-7 px-3 rounded-full inline-flex items-center text-chip font-semibold bg-warn-bg text-lamp-ink">
-                    Setup
-                  </span>
                   <span className="font-display text-figure-xl font-extrabold text-white tabular-nums">
                     {checklist.percentComplete}%
                   </span>
@@ -351,106 +348,125 @@ export function SetupChecklistPanel({
           </div>
 
           <div className="divide-y divide-line bg-surface text-ink">
-            {requiredSteps.map((step, idx) => (
-              <div
-                key={step.id}
-                className="min-h-14 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-surface"
-              >
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  {step.completed ? (
-                    <span className="w-6 h-6 rounded-full bg-ok-bg text-ok inline-flex items-center justify-center shrink-0 mt-0.5">
-                      <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
-                    </span>
-                  ) : (
-                    <span className="w-6 h-6 rounded-full bg-sunken border border-line-strong text-caption font-semibold text-ink-2 inline-flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      {idx + 1}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <p
-                      className={`text-row ${
-                        step.completed
-                          ? "text-ink-3"
-                          : "font-semibold text-ink"
-                      }`}
-                    >
-                      {step.label}
-                    </p>
-                    <p className="text-secondary text-ink-3 mt-0.5">
-                      {STEP_HINTS[step.id] || GROUP_DISPLAY_NAMES[step.group]}
-                      {!step.completed && step.estimateMinutes > 0
-                        ? ` (~${step.estimateMinutes} min)`
-                        : ""}
-                    </p>
+            {requiredSteps.map((step, idx) => {
+              const firstIncompleteIdx = requiredSteps.findIndex((s) => !s.completed);
+              const isNextIncomplete = idx === firstIncompleteIdx;
+              return (
+                <div
+                  key={step.id}
+                  className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-surface"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    {step.completed ? (
+                      <span className="w-6 h-6 rounded-full bg-ok-bg text-ok inline-flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
+                      </span>
+                    ) : (
+                      <span className="w-6 h-6 rounded-full bg-sunken border border-line text-caption font-semibold text-fg-2 inline-flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                        {idx + 1}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p
+                        className={`text-sm leading-snug ${
+                          step.completed
+                            ? "text-ink-3"
+                            : "font-semibold text-fg"
+                        }`}
+                      >
+                        {step.label}
+                      </p>
+                      <p className="text-caption text-fg-3 mt-0.5 inline-flex items-center gap-2">
+                        <span>{GROUP_DISPLAY_NAMES[step.group]}</span>
+                        {!step.completed && step.estimateMinutes > 0 && (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
+                            />
+                            <span className="tabular-nums">
+                              ~{step.estimateMinutes} min
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    {step.completed ? (
+                      <Badge variant="active">Done</Badge>
+                    ) : (
+                      renderStepCta(
+                        step,
+                        isNextIncomplete ? "primary" : "secondary",
+                        "Set up"
+                      )
+                    )}
                   </div>
                 </div>
-                <div className="shrink-0">
-                  {step.completed ? (
-                    <Badge variant="active">Done</Badge>
-                  ) : (
-                    renderStepCta(step, idx === 0 ? "primary" : "secondary")
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <div className="px-4 sm:px-5 py-2.5 bg-sunken border-t border-line text-ink flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="px-4 sm:px-5 py-1.5 sm:py-2 bg-sunken border-t border-line text-ink flex items-center justify-between gap-2 text-caption">
+            <div className="flex items-center gap-3 min-w-0">
               <Button
                 type="button"
                 variant="link"
                 size="sm"
                 icon={ListChecks}
                 onClick={() => setChecklistOpen(true)}
-                className="!min-h-10 !font-semibold"
+                className="!min-h-8 !py-0 !text-caption !font-semibold whitespace-nowrap shrink-0"
               >
                 <span className="tabular-nums">
-                  Full checklist ({checklist.completedCount}/
-                  {checklist.totalCount})
+                  <span className="sm:hidden">
+                    Checklist ({checklist.completedCount}/{checklist.totalCount})
+                  </span>
+                  <span className="hidden sm:inline">
+                    Full checklist ({checklist.completedCount}/{checklist.totalCount})
+                  </span>
                 </span>
               </Button>
 
               <Link
                 href="/setup"
-                className="min-h-10 inline-flex items-center gap-1 text-secondary font-semibold text-ink-2 hover:text-ink hover:underline"
+                aria-label="Open 8-step setup wizard"
+                className="min-h-8 inline-flex items-center gap-1 font-medium text-ink-2 hover:text-ink hover:underline whitespace-nowrap shrink-0"
               >
-                <span>Open 8-step wizard</span>
+                <span className="sm:hidden">Wizard</span>
+                <span className="hidden sm:inline">Open 8-step wizard</span>
                 <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
               </Link>
             </div>
 
             <Link
               href="/request-demo"
-              className="min-h-10 inline-flex items-center gap-1.5 text-secondary font-medium text-ink-2 hover:text-ink"
+              aria-label="Book a 20-min setup call"
+              className="min-h-8 inline-flex items-center gap-1.5 font-medium text-ink-2 hover:text-ink whitespace-nowrap shrink-0"
             >
-              <PhoneCall className="w-3.5 h-3.5 text-accent" />
-              <span>Book a 20-min setup call</span>
+              <PhoneCall className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span className="sm:hidden">Setup call</span>
+              <span className="hidden sm:inline">Book a 20-min setup call</span>
             </Link>
           </div>
         </div>
       ) : (
-        <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white px-3.5 sm:px-5 py-3 sm:py-4 space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white px-4 sm:px-5 py-3.5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
               <span className="font-display text-figure-lg sm:text-figure-xl font-extrabold text-white tabular-nums shrink-0">
                 {checklist.percentComplete}%
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between sm:justify-start gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="h-5 px-2 rounded-full inline-flex items-center text-overline font-semibold bg-warn-bg text-lamp-ink shrink-0">
-                      Setup
-                    </span>
-                    <h2
-                      id="setup-heading"
-                      className="font-display text-secondary sm:text-section font-bold text-white truncate"
-                    >
-                      {nextStep
-                        ? `Up next: ${nextStep.label}`
-                        : "Finish setting up"}
-                    </h2>
-                  </div>
+                  <h2
+                    id="setup-heading"
+                    className="font-display text-secondary sm:text-section font-bold text-white truncate"
+                  >
+                    {nextStep
+                      ? `Up next: ${nextStep.label}`
+                      : "Finish setting up"}
+                  </h2>
                   <Button
                     type="button"
                     variant="ghost"
@@ -463,7 +479,7 @@ export function SetupChecklistPanel({
                     <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                   </Button>
                 </div>
-                <p className="text-caption sm:text-secondary text-white/80 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                <p className="text-caption text-white/75 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                   <span>
                     {remainingSteps.length} remaining
                     {remainingMinutes > 0
@@ -489,7 +505,7 @@ export function SetupChecklistPanel({
                   size="sm"
                   variant="ghost"
                   onClick={() => setChecklistOpen(true)}
-                  className="!border-white/25 !text-white hover:!bg-white/12 whitespace-nowrap shrink-0"
+                  className="!border-0 !bg-white/10 !text-white/90 hover:!bg-white/18 whitespace-nowrap shrink-0"
                 >
                   <ListChecks className="w-3.5 h-3.5" strokeWidth={1.75} />
                   <span className="tabular-nums">
@@ -505,7 +521,7 @@ export function SetupChecklistPanel({
                   aria-label="Hide setup checklist for 14 days"
                   disabled={busyAction}
                   onClick={() => void handleDismissChecklist()}
-                  className="hidden sm:inline-flex !text-white/75 hover:!text-white hover:!bg-white/12"
+                  className="hidden sm:inline-flex !border-0 !text-white/75 hover:!text-white hover:!bg-white/12"
                 >
                   <X className="w-4 h-4" />
                 </Button>
@@ -515,7 +531,7 @@ export function SetupChecklistPanel({
 
           <div
             aria-hidden="true"
-            className="h-2 rounded-full bg-white/12 overflow-hidden"
+            className="h-1.5 rounded-full bg-white/12 overflow-hidden"
           >
             <div
               style={{ width: `${Math.min(100, Math.max(0, checklist.percentComplete))}%` }}

@@ -155,7 +155,7 @@ export default function TopNavbar({
         </Button>
 
         {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
-        <h1 className="lg:hidden min-w-0 flex-1 truncate font-display text-section sm:text-page-title font-bold tracking-tight text-ink">
+        <h1 className="lg:hidden min-w-0 flex-1 truncate text-row font-medium text-ink">
           {isLibraryLoading &&
           (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) ? (
             <span
@@ -176,7 +176,7 @@ export default function TopNavbar({
               aria-label="Loading library"
             />
           ) : (
-            <span className="truncate text-row font-semibold text-ink">
+            <span className="truncate text-row font-medium text-ink">
               {libraryTitle}
             </span>
           )}
