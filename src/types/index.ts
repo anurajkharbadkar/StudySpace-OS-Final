@@ -740,6 +740,7 @@ export interface ReminderLog {
   kind: 'EXPIRY' | 'DUES' | 'OVERSTAY' | 'GENERAL';
   locale: 'en' | 'hi' | 'mr';
   channel: 'WHATSAPP';
+  providerId?: string;
   sentBy: string;
   sentAt: string;
 }

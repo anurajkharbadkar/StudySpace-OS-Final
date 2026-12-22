@@ -32,6 +32,200 @@ export interface OtpAndMessageProvider {
   sendTemplateMessage(input: SendMessageInput): Promise<ProviderDeliveryResult>;
 }
 
+export interface MessagingReadinessStatus {
+  provider: "META_CLOUD_API";
+  senderMode: "PLATFORM_WABA";
+  whatsappConfigured: boolean;
+  smsFallbackConfigured: boolean;
+  webhookVerificationConfigured: boolean;
+}
+
+const DEFAULT_META_GRAPH_VERSION = "v21.0";
+
+/**
+ * Resolves the Meta WhatsApp Cloud API messages URL from explicit `WHATSAPP_API_URL`
+ * or `WHATSAPP_PHONE_NUMBER_ID` + `WHATSAPP_GRAPH_VERSION`.
+ */
+export function resolveWhatsAppEndpointUrl(): string {
+  const direct = process.env.WHATSAPP_API_URL?.trim();
+  if (direct) return direct;
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  if (phoneNumberId) {
+    const version = (process.env.WHATSAPP_GRAPH_VERSION || DEFAULT_META_GRAPH_VERSION).trim();
+    return `https://graph.facebook.com/${version}/${encodeURIComponent(phoneNumberId)}/messages`;
+  }
+  return "";
+}
+
+/**
+ * Returns non-secret readiness flags for WhatsApp Cloud API, MSG91 SMS fallback, and webhook security.
+ */
+export function getMessagingReadinessStatus(): MessagingReadinessStatus {
+  const whatsappConfigured = Boolean(
+    resolveWhatsAppEndpointUrl() && process.env.WHATSAPP_API_TOKEN?.trim()
+  );
+  const smsFallbackConfigured = Boolean(
+    process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_OTP_TEMPLATE_ID?.trim()
+  );
+  const webhookVerificationConfigured = Boolean(
+    process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() &&
+      process.env.META_APP_SECRET?.trim()
+  );
+
+  return {
+    provider: "META_CLOUD_API",
+    senderMode: "PLATFORM_WABA",
+    whatsappConfigured,
+    smsFallbackConfigured,
+    webhookVerificationConfigured,
+  };
+}
+
+/**
+ * Normalizes a phone number into Meta Cloud API `to` digits (`91<10-digit>` for India).
+ */
+export function normalizeMetaWhatsAppRecipient(phone: string): string | null {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
+  if (digits.length >= 11 && digits.length <= 15 && !digits.startsWith("0")) return digits;
+  return null;
+}
+
+/**
+ * Builds deterministic Meta Graph API template payloads for StudySpace OS Platform Sender WABA.
+ * - `OTP_LOGIN`: Meta Authentication template format (body code + URL copy-code button parameter).
+ * - Utility templates: ordered parameters starting with Platform Sender library identifier when applicable.
+ */
+export function buildMetaTemplatePayload(input: SendMessageInput): {
+  messaging_product: "whatsapp";
+  recipient_type: "individual";
+  to: string;
+  type: "template";
+  template: {
+    name: string;
+    language: { code: string };
+    components: Array<Record<string, unknown>>;
+  };
+} {
+  const to =
+    normalizeMetaWhatsAppRecipient(input.phone) ||
+    `91${input.phone.replace(/\D/g, "").slice(-10)}`;
+  const normalizedTemplate = input.template.trim().toUpperCase();
+  const templateName = normalizedTemplate.toLowerCase();
+
+  if (normalizedTemplate === "OTP_LOGIN") {
+    const code = String(input.params.code || "000000");
+    return {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: input.locale || "en" },
+        components: [
+          {
+            type: "body",
+            parameters: [{ type: "text", text: code }],
+          },
+          {
+            type: "button",
+            sub_type: "url",
+            index: "0",
+            parameters: [{ type: "text", text: code }],
+          },
+        ],
+      },
+    };
+  }
+
+  let orderedValues: string[];
+  if (normalizedTemplate === "PAYMENT_RECEIPT") {
+    orderedValues = [
+      input.params.library || "StudySpace Library",
+      input.params.amount || "₹0",
+      input.params.receiptNo || "",
+    ];
+  } else if (normalizedTemplate === "PASS_EXPIRING") {
+    orderedValues = [
+      input.params.library || "StudySpace Library",
+      input.params.endDate || "",
+      input.params.daysLeft || "0",
+    ];
+  } else if (normalizedTemplate === "DUES_REMINDER") {
+    orderedValues = [
+      input.params.library || "StudySpace Library",
+      input.params.amount || "₹0",
+      input.params.seat || input.params.dueDate || "desk",
+    ];
+  } else if (normalizedTemplate === "OVERSTAY_ALERT") {
+    orderedValues = [
+      input.params.library || "StudySpace Library",
+      input.params.shiftName || "Shift",
+      input.params.overstayMinutes || "0",
+    ];
+  } else {
+    const vals = Object.values(input.params).filter((v) => String(v).trim() !== "");
+    orderedValues = vals.length > 0 ? vals.map(String) : [input.bodyText || "Notice"];
+  }
+
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "template",
+    template: {
+      name: templateName,
+      language: { code: input.locale || "en" },
+      components: [
+        {
+          type: "body",
+          parameters: orderedValues.map((val) => ({
+            type: "text",
+            text: String(val),
+          })),
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * Signs raw Meta webhook JSON with `sha256=<hex>` using `META_APP_SECRET` (for verification & tests).
+ */
+export function signMetaWebhookPayload(params: {
+  rawBody: string;
+  appSecret: string;
+}): string {
+  const digest = crypto
+    .createHmac("sha256", params.appSecret)
+    .update(params.rawBody, "utf8")
+    .digest("hex");
+  return `sha256=${digest}`;
+}
+
+/**
+ * Verifies Meta Graph API `x-hub-signature-256` header using constant-time comparison.
+ */
+export function verifyMetaWebhookSignature(params: {
+  rawBody: string;
+  signatureHeader: string | null | undefined;
+  appSecret?: string;
+}): boolean {
+  const secret = (params.appSecret ?? process.env.META_APP_SECRET ?? "").trim();
+  const header = (params.signatureHeader ?? "").trim();
+  if (!secret || !header.startsWith("sha256=")) {
+    return false;
+  }
+
+  const expected = signMetaWebhookPayload({ rawBody: params.rawBody, appSecret: secret });
+  const a = Buffer.from(header, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 /**
  * Approved multi-language notification & OTP text templates (English / Hindi / Marathi).
  */
@@ -73,7 +267,7 @@ export function renderNotificationTemplateText(params: {
       return `${lib}: ${amount} का भुगतान प्राप्त हुआ। रसीद ${receipt} ऐप में सहेजी गई है।`;
     }
     if (locale === "mr") {
-      return `${lib}: ${amount} पेमेंट प्राप्त झाले. पावती ${receipt} अ‍ॅपमध्ये जतन केली आहे.`;
+      return `${lib}: ${amount} पेमेंट प्राप्त झाले. पावती ${receipt} अ‍ॅपमध्ये जतन केली आहे।`;
     }
     return `${lib}: Payment of ${amount} received. Receipt ${receipt} is saved in your app.`;
   }
@@ -103,15 +297,17 @@ class WhatsAppBusinessProvider implements OtpAndMessageProvider {
   }
 
   async sendTemplateMessage(input: SendMessageInput): Promise<ProviderDeliveryResult> {
-    const apiUrl = process.env.WHATSAPP_API_URL?.trim();
+    const apiUrl = resolveWhatsAppEndpointUrl();
     const apiToken = process.env.WHATSAPP_API_TOKEN?.trim();
     if (!apiUrl || !apiToken) {
       return {
         ok: false,
         provider: this.id,
-        error: "WhatsApp Business API credentials not configured.",
+        error: "WhatsApp Business Cloud API credentials not configured.",
       };
     }
+
+    const payload = buildMetaTemplatePayload(input);
 
     try {
       const controller = new AbortController();
@@ -122,24 +318,7 @@ class WhatsAppBusinessProvider implements OtpAndMessageProvider {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiToken}`,
         },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: `91${input.phone.replace(/\D/g, "").slice(-10)}`,
-          type: "template",
-          template: {
-            name: input.template.toLowerCase(),
-            language: { code: input.locale },
-            components: [
-              {
-                type: "body",
-                parameters: Object.values(input.params).map((val) => ({
-                  type: "text",
-                  text: String(val),
-                })),
-              },
-            ],
-          },
-        }),
+        body: JSON.stringify(payload),
         signal: controller.signal,
       });
       clearTimeout(timeout);
@@ -158,7 +337,8 @@ class WhatsAppBusinessProvider implements OtpAndMessageProvider {
       return {
         ok: true,
         provider: this.id,
-        providerId: data.messages?.[0]?.id || data.id || `wa_${crypto.randomUUID().slice(0, 8)}`,
+        providerId:
+          data.messages?.[0]?.id || data.id || `wa_${crypto.randomUUID().slice(0, 8)}`,
       };
     } catch (err: unknown) {
       return {
@@ -283,20 +463,15 @@ export function isLiveOtpConfigured(): boolean {
   if (process.env.NODE_ENV !== "production" || Boolean(process.env.VITEST)) {
     return true;
   }
-  const hasWhatsApp = Boolean(
-    process.env.WHATSAPP_API_URL?.trim() && process.env.WHATSAPP_API_TOKEN?.trim()
-  );
-  const hasSms = Boolean(
-    process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_OTP_TEMPLATE_ID?.trim()
-  );
-  return hasWhatsApp || hasSms;
+  const status = getMessagingReadinessStatus();
+  return status.whatsappConfigured || status.smsFallbackConfigured;
 }
 
 export function resolveMessageProvider(channel: "WHATSAPP" | "SMS"): OtpAndMessageProvider {
-  if (channel === "WHATSAPP" && process.env.WHATSAPP_API_URL && process.env.WHATSAPP_API_TOKEN) {
+  if (channel === "WHATSAPP" && resolveWhatsAppEndpointUrl() && process.env.WHATSAPP_API_TOKEN?.trim()) {
     return whatsAppProvider;
   }
-  if (channel === "SMS" && process.env.MSG91_AUTH_KEY && process.env.MSG91_OTP_TEMPLATE_ID) {
+  if (channel === "SMS" && process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_OTP_TEMPLATE_ID?.trim()) {
     return smsProvider;
   }
   return outboxProvider;

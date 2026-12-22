@@ -65,7 +65,7 @@ export function SummaryBar({
               )}
             </div>
             <p
-              className={`mt-1 font-sans text-section sm:text-page-title font-semibold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
+              className={`mt-1 font-sans text-section sm:text-page-title font-bold tabular-nums tracking-tight truncate ${VALUE_TONE_CLASSES[tone]}`}
             >
               {item.value}
             </p>

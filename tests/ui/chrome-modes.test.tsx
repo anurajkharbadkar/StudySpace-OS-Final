@@ -260,4 +260,26 @@ describe("AppShell chromeMode behavior", () => {
     expect(container.querySelector('nav[aria-label="Mobile bottom navigation"]')).toBeNull();
     expect(screen.getByRole("link", { name: /^Back$/i })).toBeDefined();
   });
+
+  it("shows top-right ProfileMenu on mobile Home (/dashboard) and hides it below lg on opened subpages (/students)", () => {
+    mockPathname.mockReturnValue("/dashboard");
+    const { rerender } = render(
+      <AppShell>
+        <div>Dashboard content</div>
+      </AppShell>
+    );
+
+    const homeProfileBtn = screen.getByRole("button", { name: /Open profile menu/i });
+    expect(homeProfileBtn.parentElement?.parentElement?.className).not.toContain("hidden lg:block");
+
+    mockPathname.mockReturnValue("/students");
+    rerender(
+      <AppShell>
+        <div>Students content</div>
+      </AppShell>
+    );
+
+    const subpageProfileBtn = screen.getByRole("button", { name: /Open profile menu/i });
+    expect(subpageProfileBtn.parentElement?.parentElement?.className).toContain("hidden lg:block");
+  });
 });

@@ -3,149 +3,29 @@ import { NextResponse } from "next/server";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { setTenantSubscriptionState } from "@/lib/domain/tenant-meta";
 import {
-  getTenantSubscriptionState,
-  setTenantSubscriptionState,
-} from "@/lib/domain/tenant-meta";
+  buildSubscriptionResponse,
+  resolveTenantSubscriptionState,
+  VALID_SUBSCRIPTION_ADDON_IDS,
+  VALID_SUBSCRIPTION_TIERS,
+} from "@/lib/domain/subscription-billing";
 import {
   SAAS_ADDONS,
-  SAAS_PLANS,
-  buildDefaultInvoicesForTenant,
   computeSubscriptionPricing,
-  computeTrialStatus,
   getSaasPlanByTier,
+  normalizeRenewalDateIso,
   validatePlanDowngradeQuota,
   type BillingCycle,
   type SaasAddonId,
   type TenantBillingInvoice,
-  type TenantSubscriptionState,
   type TenantSubscriptionTier,
 } from "@/lib/domain/subscription-plans";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
-import type { StudySpaceDatabase, Tenant } from "@/types";
 
-const VALID_TIERS = new Set<TenantSubscriptionTier>(["BASIC", "PRO", "ENTERPRISE"]);
-const VALID_ADDON_IDS = new Set<SaasAddonId>(SAAS_ADDONS.map((a) => a.id));
-const VALID_GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+const VALID_GSTIN_REGEX =
+  /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function normalizeRenewalDateIso(todayIso: string, cycle: BillingCycle): string {
-  const [y, m, d] = todayIso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
-  if (cycle === "ANNUAL") {
-    dt.setUTCFullYear(dt.getUTCFullYear() + 1);
-  } else {
-    dt.setUTCMonth(dt.getUTCMonth() + 1);
-  }
-  return dt.toISOString().slice(0, 10);
-}
-
-function resolveTenantSubscriptionState(
-  db: StudySpaceDatabase,
-  tenant: Tenant,
-  todayIso: string
-): TenantSubscriptionState {
-  const existing = getTenantSubscriptionState(db, tenant.id);
-  const billingCycle: BillingCycle =
-    existing?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
-  const addons: SaasAddonId[] = Array.isArray(existing?.addons)
-    ? existing.addons.filter((id): id is SaasAddonId => VALID_ADDON_IDS.has(id))
-    : [];
-  const invoices =
-    Array.isArray(existing?.invoices) && existing.invoices.length > 0
-      ? existing.invoices
-      : buildDefaultInvoicesForTenant({
-          tenantCode: tenant.code || tenant.receiptPrefix,
-          tier: tenant.subscriptionPlan || "PRO",
-          billingCycle,
-          addonIds: addons,
-          referenceDateIso: todayIso,
-        });
-
-  return {
-    billingCycle,
-    addons,
-    autoRenew: existing?.autoRenew ?? true,
-    cancelAtPeriodEnd: Boolean(existing?.cancelAtPeriodEnd),
-    canceledAt: existing?.canceledAt,
-    renewalDateIso:
-      existing?.renewalDateIso ||
-      tenant.trialEndsAt?.slice(0, 10) ||
-      normalizeRenewalDateIso(todayIso, billingCycle),
-    billingProfile: {
-      legalName: existing?.billingProfile?.legalName || tenant.name,
-      gstin: existing?.billingProfile?.gstin || "",
-      billingEmail: existing?.billingProfile?.billingEmail || tenant.email || "",
-    },
-    invoices,
-    franchiseRequestedAt: existing?.franchiseRequestedAt,
-    franchiseNote: existing?.franchiseNote,
-    updatedAt: existing?.updatedAt,
-  };
-}
-
-function buildSubscriptionResponse(params: {
-  db: StudySpaceDatabase;
-  tenant: Tenant;
-  canManage: boolean;
-}) {
-  const { db, tenant, canManage } = params;
-  const todayIso = getTodayIstDateString();
-  const tier: TenantSubscriptionTier = VALID_TIERS.has(tenant.subscriptionPlan)
-    ? tenant.subscriptionPlan
-    : "PRO";
-  const state = resolveTenantSubscriptionState(db, tenant, todayIso);
-  const currentPlan = getSaasPlanByTier(tier);
-  const pricing = computeSubscriptionPricing({
-    tier,
-    billingCycle: state.billingCycle,
-    addonIds: state.addons,
-  });
-  const trial = computeTrialStatus(tenant.trialEndsAt, todayIso);
-
-  const activeBranchesCount = (db.branches ?? []).filter(
-    (b) => (!b.tenantId || b.tenantId === tenant.id) && b.isActive !== false
-  ).length;
-  const activeSeatsCount = (db.seats ?? []).filter(
-    (s) => (!s.tenantId || s.tenantId === tenant.id) && s.isActive !== false
-  ).length;
-  const activeStudentsCount = (db.students ?? []).filter(
-    (st) =>
-      (!st.tenantId || st.tenantId === tenant.id) &&
-      st.status !== "EXITED" &&
-      st.status !== "INACTIVE"
-  ).length;
-  const staffCount = (db.users ?? []).filter(
-    (u) => u.tenantId === tenant.id && u.status !== "INACTIVE"
-  ).length;
-
-  return {
-    success: true,
-    canManage,
-    tenant: {
-      id: tenant.id,
-      name: tenant.name,
-      code: tenant.code,
-      status: tenant.status,
-      subscriptionPlan: tier,
-      trialEndsAt: tenant.trialEndsAt ?? null,
-    },
-    currentPlan,
-    plans: SAAS_PLANS,
-    addonsCatalog: SAAS_ADDONS,
-    subscription: state,
-    pricing,
-    trial,
-    usage: {
-      activeBranchesCount,
-      maxBranches: currentPlan.maxBranches,
-      activeSeatsCount,
-      maxSeats: currentPlan.maxSeats,
-      activeStudentsCount,
-      staffCount,
-    },
-  };
-}
 
 export async function GET(request: Request) {
   try {
@@ -258,7 +138,9 @@ export async function PATCH(request: Request) {
       const todayIso = getTodayIstDateString();
       const nowIso = new Date().toISOString();
       const prevState = resolveTenantSubscriptionState(db, tenant, todayIso);
-      const prevTier: TenantSubscriptionTier = VALID_TIERS.has(tenant.subscriptionPlan)
+      const prevTier: TenantSubscriptionTier = VALID_SUBSCRIPTION_TIERS.has(
+        tenant.subscriptionPlan
+      )
         ? tenant.subscriptionPlan
         : "PRO";
 
@@ -269,7 +151,7 @@ export async function PATCH(request: Request) {
 
       switch (body.action) {
         case "CHANGE_PLAN": {
-          if (!VALID_TIERS.has(body.planTier)) {
+          if (!VALID_SUBSCRIPTION_TIERS.has(body.planTier)) {
             return NextResponse.json(
               { success: false, error: "Invalid subscription plan tier." },
               { status: 400 }
@@ -363,7 +245,7 @@ export async function PATCH(request: Request) {
         }
 
         case "TOGGLE_ADDON": {
-          if (!VALID_ADDON_IDS.has(body.addonId)) {
+          if (!VALID_SUBSCRIPTION_ADDON_IDS.has(body.addonId)) {
             return NextResponse.json(
               { success: false, error: "Unknown add-on identifier." },
               { status: 400 }

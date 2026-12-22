@@ -52,6 +52,33 @@ export interface TenantBillingInvoice {
   paymentRef?: string;
 }
 
+export type SubscriptionCheckoutIntent =
+  | "CHANGE_PLAN"
+  | "SET_BILLING_CYCLE"
+  | "ENABLE_ADDON"
+  | "RENEW_PLAN";
+
+export interface TenantSubscriptionPaymentOrder {
+  orderId: string;
+  cfOrderId?: string;
+  paymentSessionId?: string;
+  provider: "CASHFREE";
+  mode: "sandbox" | "production";
+  intent: SubscriptionCheckoutIntent;
+  targetTier: TenantSubscriptionTier;
+  targetCycle: BillingCycle;
+  targetAddons: SaasAddonId[];
+  addonId?: SaasAddonId;
+  periodLabel: string;
+  subtotalPaise: number;
+  gstPaise: number;
+  totalPaise: number;
+  status: "PENDING" | "PAID" | "FAILED" | "EXPIRED";
+  createdAt: string;
+  paidAt?: string;
+  paymentRef?: string;
+}
+
 export interface TenantSubscriptionState {
   billingCycle: BillingCycle;
   addons: SaasAddonId[];
@@ -61,6 +88,7 @@ export interface TenantSubscriptionState {
   renewalDateIso?: string;
   billingProfile?: TenantBillingProfile;
   invoices?: TenantBillingInvoice[];
+  pendingOrders?: TenantSubscriptionPaymentOrder[];
   franchiseRequestedAt?: string;
   franchiseNote?: string;
   updatedAt?: string;
@@ -301,4 +329,67 @@ export function buildDefaultInvoicesForTenant(params: {
       paymentRef: `UPI/SS/${code}001`,
     },
   ];
+}
+
+/**
+ * Computes the next billing renewal ISO date string cleanly in UTC calendar days.
+ */
+export function normalizeRenewalDateIso(todayIso: string, cycle: BillingCycle): string {
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  if (cycle === "ANNUAL") {
+    dt.setUTCFullYear(dt.getUTCFullYear() + 1);
+  } else {
+    dt.setUTCMonth(dt.getUTCMonth() + 1);
+  }
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Computes server-authoritative checkout charge (subtotal + 18% GST) for any subscription checkout intent.
+ */
+export function computeCheckoutOrderBreakdown(params: {
+  intent: SubscriptionCheckoutIntent;
+  targetTier: TenantSubscriptionTier;
+  targetCycle: BillingCycle;
+  targetAddons: SaasAddonId[];
+  addonId?: SaasAddonId;
+}): {
+  periodLabel: string;
+  subtotalPaise: number;
+  gstPaise: number;
+  totalPaise: number;
+} {
+  const targetPlan = getSaasPlanByTier(params.targetTier);
+  if (params.intent === "ENABLE_ADDON" && params.addonId) {
+    const addon = SAAS_ADDONS.find((a) => a.id === params.addonId);
+    if (!addon) {
+      throw new Error("Unknown SaaS add-on selected for checkout.");
+    }
+    const multiplier =
+      addon.billingKind === "MONTHLY" && params.targetCycle === "ANNUAL" ? 12 : 1;
+    const subtotalPaise = addon.pricePaise * multiplier;
+    const gstPaise = Math.round((subtotalPaise * 18) / 100);
+    return {
+      periodLabel:
+        addon.billingKind === "ONE_TIME"
+          ? `${addon.name} (One-time)`
+          : `${addon.name} (${params.targetCycle === "ANNUAL" ? "Annual" : "Monthly"})`,
+      subtotalPaise,
+      gstPaise,
+      totalPaise: subtotalPaise + gstPaise,
+    };
+  }
+
+  const pricing = computeSubscriptionPricing({
+    tier: params.targetTier,
+    billingCycle: params.targetCycle,
+    addonIds: params.targetAddons,
+  });
+  return {
+    periodLabel: `${targetPlan.name} (${params.targetCycle === "ANNUAL" ? "Annual" : "Monthly"})`,
+    subtotalPaise: pricing.cycleSubtotalPaise,
+    gstPaise: pricing.gstPaise,
+    totalPaise: pricing.cycleTotalWithGstPaise,
+  };
 }

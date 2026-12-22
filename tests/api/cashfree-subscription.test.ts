@@ -1,0 +1,333 @@
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { getDatabase, resetDatabase, saveDatabase } from "@/lib/db";
+import {
+  formatPaiseForCashfree,
+  parseCashfreeRupeesToPaise,
+  signCashfreeWebhookPayload,
+  verifyCashfreeWebhookSignature,
+} from "@/lib/domain/cashfree";
+import { POST as checkoutPostHandler } from "@/app/api/subscription/checkout/route";
+import { POST as verifyPostHandler } from "@/app/api/subscription/verify/route";
+import { POST as webhookPostHandler } from "@/app/api/subscription/webhook/route";
+
+describe("Cashfree Subscription Payment Gateway Integration", () => {
+  const originalEnv = { ...process.env };
+  const originalFetch = global.fetch;
+
+  beforeEach(async () => {
+    await resetDatabase();
+    process.env.CASHFREE_ENV = "sandbox";
+    process.env.CASHFREE_APP_ID = "TEST_CF_APP_ID";
+    process.env.CASHFREE_SECRET_KEY = "test_cf_secret_key_for_hmac";
+    process.env.CASHFREE_WEBHOOK_SECRET = "test_cf_secret_key_for_hmac";
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.studyspace.in";
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    global.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await resetDatabase();
+  });
+
+  it("verifies Cashfree Base64 HMAC-SHA256 webhook signatures and rejects stale or tampered payloads", () => {
+    const rawBody = JSON.stringify({
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+      data: { order: { order_id: "cfsub_123", order_amount: 1178.82 } },
+    });
+    const nowMs = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const ts = String(nowMs);
+    const sig = signCashfreeWebhookPayload({
+      rawBody,
+      timestamp: ts,
+      secretKey: "test_cf_secret_key_for_hmac",
+    });
+
+    expect(
+      verifyCashfreeWebhookSignature({
+        rawBody,
+        signature: sig,
+        timestamp: ts,
+        secretKey: "test_cf_secret_key_for_hmac",
+        nowMs: nowMs + 10_000,
+      })
+    ).toBe(true);
+
+    // Tampered body fails
+    expect(
+      verifyCashfreeWebhookSignature({
+        rawBody: rawBody.replace("1178.82", "1.00"),
+        signature: sig,
+        timestamp: ts,
+        secretKey: "test_cf_secret_key_for_hmac",
+        nowMs: nowMs + 10_000,
+      })
+    ).toBe(false);
+
+    // Stale replay (>5 min) fails
+    expect(
+      verifyCashfreeWebhookSignature({
+        rawBody,
+        signature: sig,
+        timestamp: ts,
+        secretKey: "test_cf_secret_key_for_hmac",
+        nowMs: nowMs + 6 * 60 * 1000,
+      })
+    ).toBe(false);
+
+    expect(formatPaiseForCashfree(153164)).toBe(1531.64);
+    expect(parseCashfreeRupeesToPaise(1531.64)).toBe(153164);
+  });
+
+  it("fails closed with 503 when Cashfree keys are missing and enforces RBAC + quota", async () => {
+    delete process.env.CASHFREE_APP_ID;
+    delete process.env.CASHFREE_SECRET_KEY;
+
+    const missingKeysRes = await checkoutPostHandler(
+      new Request("http://localhost:3000/api/subscription/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({
+          intent: "CHANGE_PLAN",
+          planTier: "ENTERPRISE",
+          billingCycle: "MONTHLY",
+        }),
+      })
+    );
+    expect(missingKeysRes.status).toBe(503);
+
+    process.env.CASHFREE_APP_ID = "TEST_CF_APP_ID";
+    process.env.CASHFREE_SECRET_KEY = "test_cf_secret_key_for_hmac";
+
+    const blockedRoleRes = await checkoutPostHandler(
+      new Request("http://localhost:3000/api/subscription/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "RECEPTIONIST",
+        },
+        body: JSON.stringify({
+          intent: "CHANGE_PLAN",
+          planTier: "ENTERPRISE",
+        }),
+      })
+    );
+    expect(blockedRoleRes.status).toBe(403);
+
+    // Extra branch blocks downgrade to BASIC
+    const db = await getDatabase();
+    const baseBranch = (db.branches ?? [])[0];
+    db.branches = [
+      ...(db.branches ?? []),
+      {
+        ...baseBranch,
+        id: "branch-cf-quota",
+        tenantId: "tenant-apex",
+        name: "Annex",
+        code: "ANX",
+        receiptPrefix: "ANX",
+        isDefault: false,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    await saveDatabase(db);
+
+    const quotaRes = await checkoutPostHandler(
+      new Request("http://localhost:3000/api/subscription/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({
+          intent: "CHANGE_PLAN",
+          planTier: "BASIC",
+        }),
+      })
+    );
+    expect(quotaRes.status).toBe(409);
+  });
+
+  it("creates Cashfree checkout order, verifies PAID status idempotently, and settles signed webhooks", async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/pg/orders") && init?.method === "POST") {
+        const parsedBody = JSON.parse(String(init.body)) as {
+          order_id: string;
+          order_amount: number;
+          order_meta: { notify_url?: string };
+        };
+        expect(parsedBody.order_amount).toBe(2358.82); // 1999 + 18% GST = 2358.82
+        expect(parsedBody.order_meta.notify_url).toBe(
+          "https://app.studyspace.in/api/subscription/webhook"
+        );
+        return new Response(
+          JSON.stringify({
+            cf_order_id: 987654321,
+            order_id: parsedBody.order_id,
+            payment_session_id: "session_cf_test_abc123",
+            order_status: "ACTIVE",
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/pg/orders/")) {
+        const orderId = url.split("/").pop() || "";
+        return new Response(
+          JSON.stringify({
+            cf_order_id: 987654321,
+            order_id: orderId,
+            order_amount: 2358.82,
+            order_status: "PAID",
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const checkoutRes = await checkoutPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({
+          intent: "CHANGE_PLAN",
+          planTier: "ENTERPRISE",
+          billingCycle: "MONTHLY",
+        }),
+      })
+    );
+    expect(checkoutRes.status).toBe(201);
+    const checkoutJson = (await checkoutRes.json()) as {
+      orderId: string;
+      paymentSessionId: string;
+      totalPaise: number;
+    };
+    expect(checkoutJson.paymentSessionId).toBe("session_cf_test_abc123");
+    expect(checkoutJson.totalPaise).toBe(235882);
+
+    // Cross-tenant verify blocked
+    const wrongTenantVerify = await verifyPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-other",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({ orderId: checkoutJson.orderId }),
+      })
+    );
+    expect(wrongTenantVerify.status).toBe(404);
+
+    // Signed webhook settles plan & invoice atomically
+    const webhookBody = JSON.stringify({
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+      data: {
+        order: { order_id: checkoutJson.orderId, order_amount: 2358.82 },
+        payment: { cf_payment_id: "55443322", payment_status: "SUCCESS" },
+      },
+    });
+    const ts = String(Date.now());
+    const validSig = signCashfreeWebhookPayload({
+      rawBody: webhookBody,
+      timestamp: ts,
+      secretKey: "test_cf_secret_key_for_hmac",
+    });
+
+    // Reject invalid signature
+    const badWebhookRes = await webhookPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-signature": "invalid-signature",
+          "x-webhook-timestamp": ts,
+        },
+        body: webhookBody,
+      })
+    );
+    expect(badWebhookRes.status).toBe(401);
+
+    // Reject tampered amount even with valid signature
+    const tamperedBody = webhookBody.replace("2358.82", "1.00");
+    const tamperedSig = signCashfreeWebhookPayload({
+      rawBody: tamperedBody,
+      timestamp: ts,
+      secretKey: "test_cf_secret_key_for_hmac",
+    });
+    const tamperedRes = await webhookPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-signature": tamperedSig,
+          "x-webhook-timestamp": ts,
+        },
+        body: tamperedBody,
+      })
+    );
+    expect(tamperedRes.status).toBe(400);
+
+    // Valid signed webhook settles order
+    const okWebhookRes = await webhookPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-signature": validSig,
+          "x-webhook-timestamp": ts,
+        },
+        body: webhookBody,
+      })
+    );
+    expect(okWebhookRes.status).toBe(200);
+    const okWebhookJson = (await okWebhookRes.json()) as {
+      settled: boolean;
+      alreadySettled: boolean;
+    };
+    expect(okWebhookJson.settled).toBe(true);
+    expect(okWebhookJson.alreadySettled).toBe(false);
+
+    // Idempotent duplicate verify returns alreadySettled without creating 2nd invoice
+    const verifyRes = await verifyPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({ orderId: checkoutJson.orderId }),
+      })
+    );
+    expect(verifyRes.status).toBe(200);
+    const verifyJson = (await verifyRes.json()) as {
+      settled: boolean;
+      tenant: { subscriptionPlan: string };
+      subscription: { invoices: Array<{ paymentRef?: string; totalPaise: number }> };
+    };
+    expect(verifyJson.settled).toBe(true);
+    expect(verifyJson.tenant.subscriptionPlan).toBe("ENTERPRISE");
+    const matchingInvoices = verifyJson.subscription.invoices.filter(
+      (i) => i.paymentRef === "CF-55443322"
+    );
+    expect(matchingInvoices.length).toBe(1);
+    expect(matchingInvoices[0].totalPaise).toBe(235882);
+  });
+});

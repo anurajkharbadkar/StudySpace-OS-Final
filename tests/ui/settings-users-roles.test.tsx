@@ -22,9 +22,12 @@ describe("Settings Users, Roles & Security UI", () => {
       </ThemeProvider>
     );
 
-    // Defaults to My Profile view with Sign Out action
+    // Defaults to My Profile view with Sign Out action and WhatsApp-style avatar camera button
     expect(screen.getByRole("heading", { name: /StudySpace User/i })).toBeDefined();
     expect(screen.getAllByRole("button", { name: /Sign Out/i }).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole("button", { name: /Edit profile picture/i }));
+    expect(screen.getByRole("dialog", { name: /Profile Picture/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
 
     // Click Staff Directory row
     fireEvent.click(screen.getByRole("tab", { name: /Staff Directory/i }));
@@ -59,18 +62,22 @@ describe("Settings Users, Roles & Security UI", () => {
     await waitFor(() => {
       expect(screen.getByText(/Library & Profile Media/i)).toBeDefined();
     });
-    const bannerInput = screen.getByLabelText(/Library Banner \(Google Drive/i) as HTMLInputElement;
-    fireEvent.click(screen.getAllByRole("button", { name: /Upload via Drive/i })[0]);
+    fireEvent.click(
+      screen.getByRole("button", { name: /(Upload|Change) Library Banner/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Upload via Drive/i }));
     expect(screen.getByText(/Anyone with the link \(Viewer\)/i)).toBeDefined();
-    fireEvent.change(bannerInput, {
+    const bannerDialogInput = screen.getByLabelText(/Image or file link/i) as HTMLInputElement;
+    fireEvent.change(bannerDialogInput, {
       target: {
         value: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing",
       },
     });
-    fireEvent.blur(bannerInput);
-    expect(bannerInput.value).toBe(
-      "https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQr&sz=w1600"
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^Done$/i }));
+    expect(
+      screen.getByRole("button", { name: /Change Library Banner/i })
+    ).toBeDefined();
+    expect(screen.getByText(/Linked via Google Drive/i)).toBeDefined();
 
     expect(container.textContent).not.toMatch(/[·→]/);
   });

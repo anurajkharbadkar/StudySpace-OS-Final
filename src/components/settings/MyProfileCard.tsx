@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { User, KeyRound, LogOut, Save, ShieldCheck, Building2 } from "lucide-react";
+import { User, KeyRound, LogOut, Save, ShieldCheck, Building2, Camera } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
-import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
+import { DriveMediaDialog } from "@/components/ui/DriveMediaInput";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 
@@ -23,6 +23,7 @@ export function MyProfileCard() {
   const [email, setEmail] = useState("");
   const [avatarUrl, setAvatarUrl] = useState(sessionUser?.avatarUrl || "");
   const [avatarPreviewError, setAvatarPreviewError] = useState(false);
+  const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -79,6 +80,28 @@ export function MyProfileCard() {
   const resolvedAvatarUrl =
     normalizePublicImageUrl(avatarUrl) ||
     normalizePublicImageUrl(sessionUser?.avatarUrl || "");
+
+  const handleApplyAvatar = async (next: string) => {
+    setAvatarUrl(next);
+    setAvatarPreviewError(false);
+    if (fullName.trim().length < 2) return;
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: fullName.trim(), avatarUrl: next }),
+      });
+      if (res.ok) {
+        await refreshSessionUser();
+        showToast(
+          next ? "Profile picture updated." : "Profile picture removed.",
+          "success"
+        );
+      }
+    } catch {
+      // Ignore offline/unauthenticated standalone render; Save Profile retains draft
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,19 +189,34 @@ export function MyProfileCard() {
       {/* Identity Overview */}
       <Section variant="card" className="space-y-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-sunken text-fg-2 font-semibold text-lg flex items-center justify-center overflow-hidden shrink-0">
-            {resolvedAvatarUrl && !avatarPreviewError ? (
-              <img
-                src={resolvedAvatarUrl}
-                alt={displayName}
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarPreviewError(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              initials
-            )}
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setAvatarDialogOpen(true)}
+            aria-label="Edit profile picture"
+            className="group relative !w-16 !h-16 !min-h-0 !p-0 !rounded-full bg-sunken border border-line hover:!bg-sunken shrink-0 overflow-visible"
+          >
+            <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center text-fg-2 font-semibold text-lg">
+              {resolvedAvatarUrl && !avatarPreviewError ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={resolvedAvatarUrl}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarPreviewError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                initials
+              )}
+            </span>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-accent text-on-accent border-2 border-surface flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform"
+            >
+              <Camera className="w-3 h-3" strokeWidth={2} />
+            </span>
+          </Button>
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-fg truncate">
               {displayName}
@@ -236,18 +274,6 @@ export function MyProfileCard() {
                 value={email || "Signed-in session"}
                 readOnly
                 className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-sunken text-fg-3 text-base lg:text-sm"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <DriveMediaInput
-                id="profile-avatar-url"
-                label="Profile Picture (Google Drive or HTTPS image link)"
-                value={avatarUrl}
-                onChange={(next) => {
-                  setAvatarUrl(next);
-                  setAvatarPreviewError(false);
-                }}
-                previewShape="circle"
               />
             </div>
           </div>
@@ -335,6 +361,15 @@ export function MyProfileCard() {
           </div>
         </form>
       </Section>
+      <DriveMediaDialog
+        open={avatarDialogOpen}
+        onClose={() => setAvatarDialogOpen(false)}
+        title="Profile Picture"
+        value={avatarUrl}
+        previewShape="circle"
+        inputId="profile-avatar-dialog-url"
+        onApply={(next) => void handleApplyAvatar(next)}
+      />
     </div>
   );
 }

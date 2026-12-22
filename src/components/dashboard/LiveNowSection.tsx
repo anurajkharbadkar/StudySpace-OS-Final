@@ -174,7 +174,7 @@ export function LiveNowSection({
                 )}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-                <span className="text-row font-semibold text-fg tabular-nums">
+                <span className="text-row font-bold text-fg tabular-nums">
                   {live.occupancyPercent}%
                 </span>
                 <span className="text-overline text-fg-3 uppercase mt-0.5">
@@ -184,7 +184,7 @@ export function LiveNowSection({
             </div>
 
             <div className="min-w-0 space-y-2">
-              <p className="text-price sm:text-page-title font-semibold tabular-nums tracking-tight text-fg leading-none">
+              <p className="text-price sm:text-page-title font-bold tabular-nums tracking-tight text-fg leading-none">
                 {inside}
                 <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
                   / {live.capacity} inside

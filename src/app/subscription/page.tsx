@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { load } from "@cashfreepayments/cashfree-js";
 import {
   AlertTriangle,
   Building2,
@@ -41,6 +43,11 @@ import type {
 interface SubscriptionApiPayload {
   success: boolean;
   canManage: boolean;
+  gateway?: {
+    provider: "CASHFREE";
+    configured: boolean;
+    mode: "sandbox" | "production";
+  };
   tenant: {
     id: string;
     name: string;
@@ -134,6 +141,9 @@ export default function SubscriptionPlansPage() {
     showToast,
   } = useStudySpace();
 
+  const router = useRouter();
+  const verifiedReturnOrderRef = useRef<string | null>(null);
+
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
@@ -203,6 +213,140 @@ export default function SubscriptionPlansPage() {
     if (!authReady || isPlatformAdmin) return;
     void fetchSubscription();
   }, [authReady, isPlatformAdmin, currentTenantId, currentRole]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const verifyCashfreeOrder = useCallback(
+    async (orderId: string) => {
+      setBusyAction("VERIFY_PAYMENT");
+      setActionError(null);
+      try {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          ...(process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie
+            ? { "x-tenant-id": currentTenantId, "x-user-role": currentRole }
+            : {}),
+        };
+        const res = await fetch("/api/subscription/verify", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ orderId }),
+        });
+        const json = (await res.json().catch(() => ({}))) as SubscriptionApiPayload & {
+          settled?: boolean;
+        };
+        if (!res.ok) {
+          const msg = json.error || "Could not verify Cashfree payment.";
+          setActionError(msg);
+          showToast(msg, "error");
+          return false;
+        }
+        if (json.settled && json.tenant) {
+          setPayload(json);
+          syncFormFields(json);
+          showToast(json.message || "Payment verified and plan activated.", "success");
+          void retryHydration();
+          return true;
+        }
+        showToast(json.message || "Payment is awaiting confirmation.", "warning");
+        return false;
+      } catch {
+        const msg = "Network error while verifying Cashfree payment.";
+        setActionError(msg);
+        showToast(msg, "error");
+        return false;
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [
+      currentRole,
+      currentTenantId,
+      retryHydration,
+      sessionUser?.authenticatedByCookie,
+      showToast,
+      syncFormFields,
+    ]
+  );
+
+  useEffect(() => {
+    if (!authReady || isPlatformAdmin || typeof window === "undefined") return;
+    const returnOrderId = new URLSearchParams(window.location.search).get("order_id");
+    if (!returnOrderId) return;
+    if (verifiedReturnOrderRef.current === returnOrderId) return;
+    verifiedReturnOrderRef.current = returnOrderId;
+    void verifyCashfreeOrder(returnOrderId).finally(() => {
+      router.replace("/subscription");
+    });
+  }, [authReady, isPlatformAdmin, router, verifyCashfreeOrder]);
+
+  const launchCashfreeCheckout = async (
+    actionKey: string,
+    checkoutBody: {
+      intent: "CHANGE_PLAN" | "SET_BILLING_CYCLE" | "ENABLE_ADDON" | "RENEW_PLAN";
+      planTier?: TenantSubscriptionTier;
+      billingCycle?: BillingCycle;
+      addonId?: SaasAddonId;
+    }
+  ) => {
+    setBusyAction(actionKey);
+    setActionError(null);
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie
+          ? { "x-tenant-id": currentTenantId, "x-user-role": currentRole }
+          : {}),
+      };
+      const res = await fetch("/api/subscription/checkout", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(checkoutBody),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        mode?: "sandbox" | "production";
+        orderId?: string;
+        paymentSessionId?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.success || !json.paymentSessionId || !json.orderId) {
+        const msg = json.error || "Failed to initialize Cashfree checkout.";
+        setActionError(msg);
+        showToast(msg, "error");
+        return false;
+      }
+
+      const cashfree = await load({
+        mode: json.mode === "production" ? "production" : "sandbox",
+      });
+      if (!cashfree) {
+        const msg = "Cashfree payment SDK could not be loaded.";
+        setActionError(msg);
+        showToast(msg, "error");
+        return false;
+      }
+
+      const result = await cashfree.checkout({
+        paymentSessionId: json.paymentSessionId,
+        redirectTarget: "_modal",
+      });
+
+      if (result?.error) {
+        const msg = result.error.message || "Payment checkout was closed before completion.";
+        setActionError(msg);
+        showToast(msg, "warning");
+        return false;
+      }
+
+      return await verifyCashfreeOrder(json.orderId);
+    } catch {
+      const msg = "Network error while starting Cashfree checkout.";
+      setActionError(msg);
+      showToast(msg, "error");
+      return false;
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const runMutation = async (
     actionKey: string,
@@ -310,6 +454,7 @@ export default function SubscriptionPlansPage() {
 
   const {
     canManage,
+    gateway,
     currentPlan,
     plans,
     addonsCatalog,
@@ -318,6 +463,7 @@ export default function SubscriptionPlansPage() {
     trial,
     usage,
   } = payload;
+  const cashfreeConfigured = Boolean(gateway?.configured);
   const activeTierIdx = plans.findIndex((p) => p.tier === currentPlan.tier);
   const invoices = subscription.invoices ?? [];
 
@@ -464,6 +610,13 @@ export default function SubscriptionPlansPage() {
               <Badge variant="neutral">
                 {subscription.billingCycle === "ANNUAL" ? "Annual billing" : "Monthly billing"}
               </Badge>
+              <Badge variant={cashfreeConfigured ? "active" : "neutral"} size="sm">
+                {cashfreeConfigured
+                  ? gateway?.mode === "production"
+                    ? "Cashfree Live"
+                    : "Cashfree Sandbox"
+                  : "Cashfree keys pending"}
+              </Badge>
             </div>
             <p className="text-caption text-fg-3 tabular-nums">
               {subscription.cancelAtPeriodEnd
@@ -480,6 +633,25 @@ export default function SubscriptionPlansPage() {
 
           {canManage && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {cashfreeConfigured && !subscription.cancelAtPeriodEnd && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={busyAction === "RENEW_PLAN"}
+                  disabled={Boolean(busyAction)}
+                  onClick={() =>
+                    void launchCashfreeCheckout("RENEW_PLAN", {
+                      intent: "RENEW_PLAN",
+                      planTier: currentPlan.tier,
+                      billingCycle: subscription.billingCycle,
+                    })
+                  }
+                >
+                  <CreditCard className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
+                  <span>Pay Cycle Now</span>
+                </Button>
+              )}
               {subscription.cancelAtPeriodEnd ? (
                 <Button
                   type="button"
@@ -636,13 +808,21 @@ export default function SubscriptionPlansPage() {
                   size="md"
                   disabled={!canManage || isCurrent || Boolean(busyAction)}
                   loading={busyAction === `CHANGE_PLAN:${plan.tier}`}
-                  onClick={() =>
+                  onClick={() => {
+                    if (cashfreeConfigured) {
+                      void launchCashfreeCheckout(`CHANGE_PLAN:${plan.tier}`, {
+                        intent: "CHANGE_PLAN",
+                        planTier: plan.tier,
+                        billingCycle: subscription.billingCycle,
+                      });
+                      return;
+                    }
                     void runMutation(`CHANGE_PLAN:${plan.tier}`, {
                       action: "CHANGE_PLAN",
                       planTier: plan.tier,
                       billingCycle: subscription.billingCycle,
-                    })
-                  }
+                    });
+                  }}
                   className="w-full"
                 >
                   {actionLabel}
@@ -772,13 +952,20 @@ export default function SubscriptionPlansPage() {
                       aria-pressed={isEnabled}
                       disabled={!canManage || Boolean(busyAction)}
                       loading={isBusy}
-                      onClick={() =>
+                      onClick={() => {
+                        if (cashfreeConfigured && !isEnabled) {
+                          void launchCashfreeCheckout(`TOGGLE_ADDON:${addon.id}`, {
+                            intent: "ENABLE_ADDON",
+                            addonId: addon.id,
+                          });
+                          return;
+                        }
                         void runMutation(`TOGGLE_ADDON:${addon.id}`, {
                           action: "TOGGLE_ADDON",
                           addonId: addon.id,
                           enabled: !isEnabled,
-                        })
-                      }
+                        });
+                      }}
                     >
                       {isEnabled ? "Disable" : "Enable"}
                     </Button>

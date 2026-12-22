@@ -13,6 +13,8 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/signup-trial",
   "/api/health",
   "/api/leads",
+  "/api/subscription/webhook",
+  "/api/whatsapp/webhook",
 ]);
 
 function getEdgeSessionSecret(): string {

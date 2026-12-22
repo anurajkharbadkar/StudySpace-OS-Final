@@ -76,6 +76,8 @@ export default function TopNavbar({
     Boolean(sessionUser?.defaultBranchId);
 
   const pathname = usePathname();
+  const isHomeRoute =
+    !pathname || pathname === "/" || pathname.startsWith("/dashboard");
   const isLibraryLoading =
     !authReady || (isHydrating && !tenantMeta && !isPlatformAdmin);
   const libraryTitle = isPlatformAdmin
@@ -168,8 +170,7 @@ export default function TopNavbar({
 
         {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
         <h1 className="lg:hidden min-w-0 flex-1 truncate text-row font-medium text-ink">
-          {isLibraryLoading &&
-          (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) ? (
+          {isLibraryLoading && isHomeRoute ? (
             <span
               className="inline-block h-4 w-36 rounded-tag bg-sunken animate-pulse align-middle"
               aria-label="Loading library"
@@ -232,18 +233,20 @@ export default function TopNavbar({
       <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
         {authReady && <OfflineSyncChip />}
 
-        <ProfileMenu
-          sessionUser={sessionUser}
-          currentRole={currentRole}
-          branchScopeLabel={branchScopeLabel}
-          publicBranchSlug={selectedBranch?.slug}
-          subscriptionTier={tenantMeta?.subscriptionPlan}
-          isLoading={!authReady || (isHydrating && !sessionUser && !isPlatformAdmin)}
-          isPlatformAdmin={isPlatformAdmin}
-          onOpenCommandPalette={authReady ? onOpenCommandPalette : undefined}
-          onOpenHelp={authReady ? onOpenHelp : undefined}
-          onLogout={logout}
-        />
+        <div className={isHomeRoute ? "shrink-0" : "hidden lg:block shrink-0"}>
+          <ProfileMenu
+            sessionUser={sessionUser}
+            currentRole={currentRole}
+            branchScopeLabel={branchScopeLabel}
+            publicBranchSlug={selectedBranch?.slug}
+            subscriptionTier={tenantMeta?.subscriptionPlan}
+            isLoading={!authReady || (isHydrating && !sessionUser && !isPlatformAdmin)}
+            isPlatformAdmin={isPlatformAdmin}
+            onOpenCommandPalette={authReady ? onOpenCommandPalette : undefined}
+            onOpenHelp={authReady ? onOpenHelp : undefined}
+            onLogout={logout}
+          />
+        </div>
 
         {mobileMenuItems.length > 0 && (
           <div ref={menuRef} className="relative lg:hidden">

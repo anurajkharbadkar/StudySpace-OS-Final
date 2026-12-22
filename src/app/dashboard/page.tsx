@@ -751,7 +751,7 @@ export default function DashboardPage() {
                     <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                       Activated
                     </p>
-                    <p className="text-price font-semibold tabular-nums text-fg mt-0.5">
+                    <p className="text-price font-bold tabular-nums text-fg mt-0.5">
                       {appSummary.activatedCount}
                       <span className="text-sm font-normal text-fg-3 ml-1">
                         / {appSummary.totalStudents}
@@ -762,7 +762,7 @@ export default function DashboardPage() {
                     <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                       Active 7d
                     </p>
-                    <p className="text-price font-semibold tabular-nums text-fg mt-0.5">
+                    <p className="text-price font-bold tabular-nums text-fg mt-0.5">
                       {appSummary.signedIn7dCount}
                     </p>
                   </div>
