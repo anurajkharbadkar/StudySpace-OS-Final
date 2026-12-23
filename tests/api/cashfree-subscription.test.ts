@@ -8,7 +8,10 @@ import {
 } from "@/lib/domain/cashfree";
 import { POST as checkoutPostHandler } from "@/app/api/subscription/checkout/route";
 import { POST as verifyPostHandler } from "@/app/api/subscription/verify/route";
-import { POST as webhookPostHandler } from "@/app/api/subscription/webhook/route";
+import {
+  GET as webhookGetHandler,
+  POST as webhookPostHandler,
+} from "@/app/api/subscription/webhook/route";
 import { PATCH as subscriptionPatchHandler } from "@/app/api/subscription/route";
 import { POST as branchesPostHandler } from "@/app/api/branches/route";
 import { checkSeatQuotaLimit } from "@/lib/domain/subscription-plans";
@@ -375,6 +378,58 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
       })
     );
     expect(blockedBranch.status).toBe(402);
+
+    // Signed Cashfree test_object ping + external order return 200 without mutating state
+    const getProbe = await webhookGetHandler();
+    expect(getProbe.status).toBe(200);
+
+    const testPingBody = JSON.stringify({
+      type: "WEBHOOK",
+      data: { test_object: { test_key: "test_value" } },
+    });
+    const secTs = String(Math.floor(Date.now() / 1000));
+    const pingSig = signCashfreeWebhookPayload({
+      rawBody: testPingBody,
+      timestamp: secTs,
+      secretKey: "test_cf_secret_key_for_hmac",
+    });
+    const pingRes = await webhookPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-signature": pingSig,
+          "x-webhook-timestamp": secTs,
+        },
+        body: testPingBody,
+      })
+    );
+    expect(pingRes.status).toBe(200);
+
+    const otherProductBody = JSON.stringify({
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+      data: {
+        order: { order_id: "epavtibook_external_999", order_amount: 500 },
+        payment: { cf_payment_id: "9988", payment_status: "SUCCESS" },
+      },
+    });
+    const otherSig = signCashfreeWebhookPayload({
+      rawBody: otherProductBody,
+      timestamp: secTs,
+      secretKey: "test_cf_secret_key_for_hmac",
+    });
+    const otherRes = await webhookPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-signature": otherSig,
+          "x-webhook-timestamp": secTs,
+        },
+        body: otherProductBody,
+      })
+    );
+    expect(otherRes.status).toBe(200);
 
     expect(
       checkSeatQuotaLimit({ tier: "BASIC", projectedActiveSeatsCount: 101 }).allowed

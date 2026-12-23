@@ -260,10 +260,12 @@ export function verifyCashfreeWebhookSignature(params: {
     return false;
   }
 
-  const parsedTs = Number(ts);
-  if (!Number.isFinite(parsedTs) || parsedTs <= 0) {
+  const parsedTsRaw = Number(ts);
+  if (!Number.isFinite(parsedTsRaw) || parsedTsRaw <= 0) {
     return false;
   }
+  // Support both 13-digit ms and 10-digit s timestamps while preserving signedPayload exact string.
+  const parsedTs = parsedTsRaw < 1e12 ? parsedTsRaw * 1000 : parsedTsRaw;
   const nowMs = params.nowMs ?? Date.now();
   const maxAgeMs = params.maxAgeMs ?? DEFAULT_WEBHOOK_TOLERANCE_MS;
   if (Math.abs(nowMs - parsedTs) > maxAgeMs) {

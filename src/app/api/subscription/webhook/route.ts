@@ -23,61 +23,75 @@ const FAILED_WEBHOOK_EVENTS = new Set([
   "PAYMENT_USER_DROPPED_WEBHOOK",
 ]);
 
+export async function GET() {
+  return NextResponse.json({ success: true, ok: true }, { status: 200 });
+}
+
+export async function HEAD() {
+  return new Response(null, { status: 200 });
+}
+
 export async function POST(request: Request) {
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-webhook-signature");
+  const timestamp = request.headers.get("x-webhook-timestamp");
+  const cfg = getCashfreeConfig();
+
+  if (!cfg.webhookSecret) {
+    return NextResponse.json(
+      { success: false, error: "Cashfree webhook secret is not configured." },
+      { status: 503 }
+    );
+  }
+
+  const validSig = verifyCashfreeWebhookSignature({
+    rawBody,
+    signature,
+    timestamp,
+    secretKey: cfg.webhookSecret,
+  });
+  if (!validSig) {
+    console.warn("Cashfree webhook rejected: signature check failed", {
+      hasSig: Boolean(signature),
+      hasTs: Boolean(timestamp),
+      bodyLen: rawBody.length,
+    });
+    return NextResponse.json(
+      { success: false, error: "Invalid Cashfree webhook signature." },
+      { status: 401 }
+    );
+  }
+
+  let rawJson: unknown;
+  try {
+    rawJson = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Invalid webhook JSON body." },
+      { status: 400 }
+    );
+  }
+
+  const parsed = parseCashfreeWebhookEvent(rawJson);
+  if (!parsed) {
+    return NextResponse.json(
+      { success: true, ignored: true, message: "No order_id in webhook event." },
+      { status: 200 }
+    );
+  }
+
   return withRouteMutex(async () => {
     try {
-      const rawBody = await request.text();
-      const signature = request.headers.get("x-webhook-signature");
-      const timestamp = request.headers.get("x-webhook-timestamp");
-      const cfg = getCashfreeConfig();
-
-      if (!cfg.webhookSecret) {
-        return NextResponse.json(
-          { success: false, error: "Cashfree webhook secret is not configured." },
-          { status: 503 }
-        );
-      }
-
-      const validSig = verifyCashfreeWebhookSignature({
-        rawBody,
-        signature,
-        timestamp,
-        secretKey: cfg.webhookSecret,
-      });
-      if (!validSig) {
-        return NextResponse.json(
-          { success: false, error: "Invalid Cashfree webhook signature." },
-          { status: 401 }
-        );
-      }
-
-      let rawJson: unknown;
-      try {
-        rawJson = JSON.parse(rawBody);
-      } catch {
-        return NextResponse.json(
-          { success: false, error: "Invalid webhook JSON body." },
-          { status: 400 }
-        );
-      }
-
-      const parsed = parseCashfreeWebhookEvent(rawJson);
-      if (!parsed) {
-        return NextResponse.json(
-          { success: true, ignored: true, message: "No order_id in webhook event." },
-          { status: 200 }
-        );
-      }
-
       const db = await getDatabase();
       const matched = findTenantSubscriptionOrderById(db, parsed.orderId);
       if (!matched) {
         return NextResponse.json(
           {
-            success: false,
-            error: "Matching subscription order not found.",
+            success: true,
+            ignored: true,
+            message: "Order not registered in StudySpace OS.",
           },
-          { status: 404 }
+          { status: 200 }
         );
       }
 
