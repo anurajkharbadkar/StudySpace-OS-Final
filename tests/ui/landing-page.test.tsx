@@ -17,28 +17,22 @@ describe("LandingPage", () => {
     mockPush.mockReset();
   });
 
-  it("renders hero, interactive workspace tabs, ROI estimator, roles, ₹499/₹999/₹1,999 pricing, and avoids forbidden glyphs", () => {
+  it("renders editorial hero, comparison cards, architecture bento, 15-min setup, transparent pricing, FAQ accordion, and avoids forbidden glyphs", () => {
     const { container } = render(<LandingPage />);
 
     expect(
-      screen.getByRole("heading", { name: /Run Every Shift, Seat, and Rupee From One/i })
+      screen.getByRole("heading", {
+        name: /Run Every Shift, Seat, and Rupee From One Calm System/i,
+      })
     ).toBeDefined();
 
-    // Hero workspace preview tabs work interactively
-    fireEvent.click(screen.getByRole("tab", { name: /^Cash Closing$/i }));
-    expect(screen.getByText(/Blind Shift Handover/i)).toBeDefined();
-
-    fireEvent.click(screen.getByRole("tab", { name: /^Public Page$/i }));
-    expect(screen.getByText(/Shareable Google Maps and Gate QR Storefront/i)).toBeDefined();
-
-    // Operational comparison switcher updates detail pane
-    fireEvent.click(screen.getByRole("tab", { name: /End-of-Shift Cash Drawer Drift/i }));
-    expect(screen.getByText(/Blind Shift Reconciliation \+ Owner PIN/i)).toBeDefined();
-
-    // ROI Estimator updates dynamically from presets
-    fireEvent.click(screen.getByRole("button", { name: /^150 seats$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^₹2,000$/i }));
-    expect(screen.getByText(/₹42,000\/mo/i)).toBeDefined();
+    // Comparison & architecture sections present without noisy interactive switchers
+    expect(screen.getByText(/Multi-Shift Seat Collisions/i)).toBeDefined();
+    expect(screen.getByText(/Cash Drawer & Handover Drift/i)).toBeDefined();
+    expect(
+      screen.getByText(/Switch from notebooks to live operations in 15 minutes/i)
+    ).toBeDefined();
+    expect(screen.getByText(/^Front-Desk Staff$/)).toBeDefined();
 
     // Annual pricing shown by default (20% off), toggle to Monthly to verify ₹499 / ₹999 / ₹1,999
     expect(screen.getByText("₹399")).toBeDefined();
@@ -50,14 +44,17 @@ describe("LandingPage", () => {
     expect(screen.getByText("₹999")).toBeDefined();
     expect(screen.getByText("₹1,999")).toBeDefined();
 
-    // Service expansion tiers present
+    // Optional add-ons present
     expect(screen.getByText(/WhatsApp Automation Pack/i)).toBeDefined();
     expect(screen.getByText(/Biometric \/ eSSL Sync/i)).toBeDefined();
 
-    // Switch role tab
-    fireEvent.click(screen.getByRole("tab", { name: /Accountant & Admin/i }));
+    // FAQ accordion expands cleanly on click
+    const faqButton = screen.getByRole("button", {
+      name: /How do I bring my existing students from notebooks or Excel/i,
+    });
+    fireEvent.click(faqButton);
     expect(
-      screen.getByText(/Audit-ready GST exports, expense logs, and immutable history/i)
+      screen.getByText(/Use the built-in CSV bulk importer to map active students/i)
     ).toBeDefined();
 
     // No middot, checkmark, bullet, or unicode arrow glyphs anywhere
@@ -68,6 +65,8 @@ describe("LandingPage", () => {
     render(<LandingPage />);
 
     fireEvent.click(screen.getByRole("button", { name: /Start Growth Trial/i }));
-    expect(mockPush).toHaveBeenCalledWith("/start-trial?plan=GROWTH_999&mode=demo");
+    expect(mockPush).toHaveBeenCalledWith(
+      "/start-trial?plan=GROWTH_999&mode=demo"
+    );
   });
 });

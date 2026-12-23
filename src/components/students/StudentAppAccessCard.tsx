@@ -6,17 +6,19 @@ import {
   CheckCircle2,
   Copy,
   KeyRound,
+  Laptop,
   LogOut,
   MessageCircle,
   Minus,
   Plus,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Smartphone,
   Trash2,
   UserPlus,
 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 
 interface AppAccessPayload {
@@ -64,6 +66,36 @@ interface StudentAppAccessCardProps {
   showToast: (msg: string, tone?: "success" | "error" | "info") => void;
 }
 
+function formatShortDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatShortDateTimeLabel(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function isDesktopDevice(label: string): boolean {
+  return /\b(mac|windows|linux|chrome|firefox|edge|desktop)\b/i.test(label);
+}
+
+/**
+ * Clean flat-section Student Portal access, registered devices, and guardian link controls.
+ */
 export function StudentAppAccessCard({
   studentId,
   studentName,
@@ -153,314 +185,372 @@ export function StudentAppAccessCard({
 
   if (loading) {
     return (
-      <div className="mt-5 pt-4 border-t border-line animate-pulse space-y-2">
-        <div className="h-4 w-32 bg-sunken rounded-tag" />
-        <div className="h-14 bg-sunken rounded-control" />
+      <div className="pt-4 space-y-4 animate-pulse">
+        <div className="h-5 w-40 bg-sunken rounded-tag" />
+        <div className="h-10 bg-sunken rounded-control" />
+        <div className="h-16 bg-sunken rounded-control" />
       </div>
     );
   }
 
   if (!data) return null;
 
+  const effectiveLimit = data.deviceLimit ?? 1;
+  const devices = data.registeredDevices ?? [];
+  const hasCustomLimit =
+    data.maxDevicesAllowed !== null && data.maxDevicesAllowed !== undefined;
+
   return (
-    <div className="mt-6 pt-5 border-t border-line space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-overline font-semibold uppercase tracking-wider text-fg-3 flex items-center gap-1.5">
-            <Smartphone className="w-3.5 h-3.5 text-accent" />
-            Student App Access
-          </h2>
-          <p className="text-caption text-fg-3 mt-0.5 tabular-nums">
-            {data.hasPassword
-              ? "Password configured"
-              : "Password not set yet"}
-            {data.activatedAt
-              ? ` | Activated ${new Date(data.activatedAt).toLocaleDateString("en-IN")}`
-              : ""}
-            {data.lastSignedInAt
-              ? ` | Last active ${new Date(data.lastSignedInAt).toLocaleDateString("en-IN")}`
-              : ""}
-          </p>
+    <div className="pt-4 space-y-6">
+      {/* 1. Portal Status & Security Controls */}
+      <section className="space-y-3.5 pb-5 border-b border-line">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-overline font-semibold uppercase tracking-wider text-fg-3 flex items-center gap-1.5">
+              <Smartphone className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
+              <span>Student App Access</span>
+            </h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-fg-3 tabular-nums">
+              <span className="font-medium text-fg-2">
+                {data.hasPassword ? "Password configured" : "Password not set"}
+              </span>
+              {data.activatedAt && (
+                <span>Activated {formatShortDate(data.activatedAt)}</span>
+              )}
+              {data.lastSignedInAt && (
+                <span>Last active {formatShortDate(data.lastSignedInAt)}</span>
+              )}
+            </div>
+          </div>
+
+          <Badge
+            variant={
+              data.studentAppBlocked
+                ? "overdue"
+                : data.activatedAt
+                  ? "active"
+                  : "neutral"
+            }
+          >
+            {data.studentAppBlocked
+              ? "App Blocked"
+              : data.activatedAt
+                ? "Activated"
+                : "Unactivated"}
+          </Badge>
         </div>
 
-        <Badge variant={data.studentAppBlocked ? "overdue" : data.activatedAt ? "active" : "neutral"}>
-          {data.studentAppBlocked ? "App Blocked" : data.activatedAt ? "Activated" : "Invited / Unactivated"}
-        </Badge>
-      </div>
-
-      {data.studentAppBlocked && data.studentAppBlockedReason && (
-        <div className="p-3 rounded-control bg-bad-tint border border-bad/25 text-caption text-bad">
-          Block reason: {data.studentAppBlockedReason}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {canInvite && (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={Boolean(busyAction)}
-            onClick={() => void runAction({ action: "GENERATE_INVITE" }, "INVITE")}
-          >
-            {busyAction === "INVITE" ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <KeyRound className="w-3.5 h-3.5" />
-            )}
-            <span>Password Setup Link (24h)</span>
-          </Button>
+        {data.studentAppBlocked && data.studentAppBlockedReason && (
+          <div className="p-3 rounded-control bg-bad-tint border border-bad/25 text-caption text-bad">
+            Block reason: {data.studentAppBlockedReason}
+          </div>
         )}
 
-        {canResetSessions && data.sessions.length > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={Boolean(busyAction)}
-            onClick={() => void runAction({ action: "REVOKE_ALL_SESSIONS" }, "REVOKE")}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out all ({data.sessions.length})</span>
-          </Button>
-        )}
-
-        {canBlock && (
-          data.studentAppBlocked ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {canInvite && (
             <Button
+              type="button"
               variant="secondary"
               size="sm"
               disabled={Boolean(busyAction)}
-              onClick={() => void runAction({ action: "UNBLOCK_APP" }, "UNBLOCK")}
+              onClick={() => void runAction({ action: "GENERATE_INVITE" }, "INVITE")}
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-ok" />
-              <span>Unblock App</span>
+              {busyAction === "INVITE" ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <KeyRound className="w-3.5 h-3.5 text-accent" />
+              )}
+              <span>Password Setup Link (24h)</span>
             </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setShowBlockInput((v) => !v)}
-            >
-              <Ban className="w-3.5 h-3.5 text-bad" />
-              <span>Block App</span>
-            </Button>
-          )
-        )}
-      </div>
+          )}
 
-      {inviteUrl && (
-        <div className="p-3 rounded-control bg-sunken border border-line space-y-2 text-caption">
-          <p className="font-semibold text-fg">Single-use 24h Invite Link for {studentName}</p>
-          <p className="font-mono text-fg-2 break-all">{inviteUrl}</p>
-          <div className="flex flex-wrap gap-2">
+          {canResetSessions && data.sessions.length > 0 && (
             <Button
+              type="button"
               variant="secondary"
               size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(inviteUrl);
-                showToast("Invite link copied.", "success");
-              }}
+              disabled={Boolean(busyAction)}
+              onClick={() => void runAction({ action: "REVOKE_ALL_SESSIONS" }, "REVOKE")}
             >
-              <Copy className="w-3.5 h-3.5" />
-              Copy link
+              <LogOut className="w-3.5 h-3.5 text-fg-2" />
+              <span>Sign out all ({data.sessions.length})</span>
             </Button>
-            {whatsappLink && (
-              <a
-                href={whatsappLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-9 px-3 rounded-control border border-line bg-surface text-fg font-semibold inline-flex items-center gap-1.5 hover:bg-sunken"
+          )}
+
+          {canBlock &&
+            (data.studentAppBlocked ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={Boolean(busyAction)}
+                onClick={() => void runAction({ action: "UNBLOCK_APP" }, "UNBLOCK")}
               >
-                <MessageCircle className="w-3.5 h-3.5 text-ok" />
-                Send via WhatsApp
-              </a>
-            )}
-          </div>
+                <CheckCircle2 className="w-3.5 h-3.5 text-ok" />
+                <span>Unblock App</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowBlockInput((v) => !v)}
+                className="!text-bad hover:!bg-bad-tint"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Block App</span>
+              </Button>
+            ))}
         </div>
-      )}
 
-      {showBlockInput && !data.studentAppBlocked && (
-        <div className="p-3 rounded-control bg-sunken border border-line space-y-2.5 text-caption">
-          <label className="block font-semibold text-fg">Reason for blocking app access</label>
-          <input
-            type="text"
-            value={blockReason}
-            onChange={(e) => setBlockReason(e.target.value)}
-            placeholder="e.g. Lost phone reported / dues dispute"
-            className="w-full min-h-11 lg:min-h-9 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
-          />
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setShowBlockInput(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={!blockReason.trim() || Boolean(busyAction)}
-              onClick={() =>
-                void runAction({ action: "BLOCK_APP", reason: blockReason.trim() }, "BLOCK")
-              }
-            >
-              Confirm Block
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {(() => {
-        const effectiveLimit = data.deviceLimit ?? 1;
-        const devices = data.registeredDevices ?? [];
-        const hasCustomLimit = data.maxDevicesAllowed !== null && data.maxDevicesAllowed !== undefined;
-        return (
-          <div className="p-3 rounded-control bg-sunken border border-line space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
-                  Registered Devices
-                </p>
-                <p className="text-caption text-fg-2 tabular-nums">
-                  {devices.length} / {effectiveLimit} {effectiveLimit === 1 ? "device" : "devices"} allowed
-                  {hasCustomLimit ? " (Custom permission)" : " (Library default)"}
-                </p>
-              </div>
-              {canResetSessions && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {effectiveLimit > 1 && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={Boolean(busyAction)}
-                      onClick={() =>
-                        void runAction(
-                          { action: "SET_DEVICE_LIMIT", maxDevicesAllowed: effectiveLimit - 1 },
-                          "LIMIT_DOWN"
-                        )
-                      }
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                      <span>Reduce</span>
-                    </Button>
-                  )}
-                  {effectiveLimit < 10 && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={Boolean(busyAction)}
-                      onClick={() =>
-                        void runAction(
-                          { action: "SET_DEVICE_LIMIT", maxDevicesAllowed: effectiveLimit + 1 },
-                          "LIMIT_UP"
-                        )
-                      }
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Allow Another Device</span>
-                    </Button>
-                  )}
-                  {devices.length > 0 && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={Boolean(busyAction)}
-                      onClick={() => void runAction({ action: "RESET_DEVICES" }, "RESET_DEVICES")}
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reset Devices</span>
-                    </Button>
-                  )}
-                </div>
+        {inviteUrl && (
+          <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2.5 text-caption">
+            <p className="font-semibold text-fg">
+              Single-use 24h setup link for {studentName}
+            </p>
+            <p className="font-mono text-fg-2 break-all">{inviteUrl}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void navigator.clipboard.writeText(inviteUrl);
+                  showToast("Invite link copied.", "success");
+                }}
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy link</span>
+              </Button>
+              {whatsappLink && (
+                <a
+                  href={whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClasses({ variant: "secondary", size: "sm" })}
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-ok" />
+                  <span>Send via WhatsApp</span>
+                </a>
               )}
             </div>
+          </div>
+        )}
 
-            {devices.length === 0 ? (
-              <p className="text-caption text-fg-3">
-                No device bound yet. The first phone that signs in takes slot 1.
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                {devices.map((d) => (
-                  <div
-                    key={d.id}
-                    className="py-2 px-3 rounded-control bg-surface border border-line flex flex-wrap items-center justify-between gap-2 text-caption"
-                  >
+        {showBlockInput && !data.studentAppBlocked && (
+          <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2.5 text-caption">
+            <label className="block font-semibold text-fg">
+              Reason for blocking app access
+            </label>
+            <input
+              type="text"
+              value={blockReason}
+              onChange={(e) => setBlockReason(e.target.value)}
+              placeholder="e.g. Lost phone reported or dues dispute"
+              className="w-full min-h-11 lg:min-h-9 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
+            />
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowBlockInput(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={!blockReason.trim() || Boolean(busyAction)}
+                onClick={() =>
+                  void runAction({ action: "BLOCK_APP", reason: blockReason.trim() }, "BLOCK")
+                }
+              >
+                Confirm Block
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Registered Devices (Flat Hairline List) */}
+      <section className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+              Registered Devices
+            </h2>
+            <p className="text-caption text-fg-2 tabular-nums mt-0.5">
+              {devices.length} / {effectiveLimit}{" "}
+              {effectiveLimit === 1 ? "device" : "devices"} allowed
+              {hasCustomLimit ? " (Custom limit)" : " (Library default)"}
+            </p>
+          </div>
+
+          {canResetSessions && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {effectiveLimit > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={Boolean(busyAction)}
+                  onClick={() =>
+                    void runAction(
+                      { action: "SET_DEVICE_LIMIT", maxDevicesAllowed: effectiveLimit - 1 },
+                      "LIMIT_DOWN"
+                    )
+                  }
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                  <span>Reduce</span>
+                </Button>
+              )}
+              {effectiveLimit < 10 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={Boolean(busyAction)}
+                  onClick={() =>
+                    void runAction(
+                      { action: "SET_DEVICE_LIMIT", maxDevicesAllowed: effectiveLimit + 1 },
+                      "LIMIT_UP"
+                    )
+                  }
+                >
+                  <Plus className="w-3.5 h-3.5 text-accent" />
+                  <span>Allow Another Device</span>
+                </Button>
+              )}
+              {devices.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => void runAction({ action: "RESET_DEVICES" }, "RESET_DEVICES")}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Devices</span>
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {devices.length === 0 ? (
+          <p className="py-3 border-t border-b border-line text-caption text-fg-3">
+            No device bound yet. The first sign-in registers Slot 1 automatically.
+          </p>
+        ) : (
+          <div className="divide-y divide-line border-t border-b border-line">
+            {devices.map((d) => {
+              const DesktopIcon = isDesktopDevice(d.deviceLabel) ? Laptop : Smartphone;
+              return (
+                <div
+                  key={d.id}
+                  className="py-3 flex items-center justify-between gap-3 min-h-[56px]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-control bg-sunken flex items-center justify-center text-fg-2 shrink-0">
+                      <DesktopIcon className="w-4 h-4" strokeWidth={1.75} />
+                    </div>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="font-semibold text-fg truncate">
-                          {d.deviceLabel} {d.sharedDevice ? "(Shared 12h)" : ""}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-fg truncate">
+                          {d.deviceLabel}
+                          {d.sharedDevice ? " (Shared 12h)" : ""}
                         </p>
                         <Badge variant={d.hasActiveSession ? "active" : "neutral"}>
                           {d.hasActiveSession ? "Signed in" : "Slot held"}
                         </Badge>
                       </div>
-                      <p className="text-fg-3 tabular-nums mt-0.5">
-                        Added {new Date(d.firstSeenAt).toLocaleDateString("en-IN")} | Seen{" "}
-                        {new Date(d.lastSeenAt).toLocaleString("en-IN")}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-fg-3 tabular-nums mt-0.5">
+                        <span>Added {formatShortDate(d.firstSeenAt)}</span>
+                        <span>Seen {formatShortDateTimeLabel(d.lastSeenAt)}</span>
+                      </div>
                     </div>
-                    {canResetSessions && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={Boolean(busyAction)}
-                        onClick={() =>
-                          void runAction(
-                            { action: "REMOVE_DEVICE", deviceId: d.id },
-                            `REMOVE_${d.id}`
-                          )
-                        }
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </Button>
-                    )}
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })()}
 
-      <div className="space-y-2 pt-1">
-        <div className="flex items-center justify-between">
-          <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
-            Parent / Guardian Links
-          </p>
+                  {canResetSessions && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={Boolean(busyAction)}
+                      onClick={() =>
+                        void runAction(
+                          { action: "REMOVE_DEVICE", deviceId: d.id },
+                          `REMOVE_${d.id}`
+                        )
+                      }
+                      className="shrink-0 !text-fg-2 hover:!text-bad hover:!bg-bad-tint"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 3. Parent / Guardian Links (Flat Hairline List) */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-overline uppercase tracking-wider font-semibold text-fg-3 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
+            <span>Parent / Guardian Links</span>
+          </h2>
           {canInvite && (
             <Button
+              type="button"
               variant="secondary"
               size="sm"
               onClick={() => setShowGuardianForm((v) => !v)}
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              Link Guardian
+              <UserPlus className="w-3.5 h-3.5 text-accent" />
+              <span>Link Guardian</span>
             </Button>
           )}
         </div>
 
         {data.guardians.length === 0 ? (
-          <p className="text-caption text-fg-3">No parent or guardian linked.</p>
+          <p className="py-3 border-t border-b border-line text-caption text-fg-3">
+            No parent or guardian linked.
+          </p>
         ) : (
-          <div className="space-y-1.5">
+          <div className="divide-y divide-line border-t border-b border-line">
             {data.guardians.map((g) => (
               <div
                 key={g.id}
-                className="py-2 px-3 rounded-control bg-sunken border border-line flex items-center justify-between gap-2 text-caption"
+                className="py-3 flex items-center justify-between gap-3 min-h-[56px] text-caption"
               >
-                <div>
-                  <p className="font-semibold text-fg">
-                    {g.name} ({g.maskedPhone})
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-fg truncate">
+                    {g.name}
                   </p>
-                  <p className="text-fg-3">
-                    {g.canPay ? "Can pay & view" : "View only"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-fg-3 tabular-nums mt-0.5">
+                    <span>{g.maskedPhone}</span>
+                    <span>{g.canPay ? "Can pay & view" : "View only"}</span>
+                  </div>
                 </div>
                 {canBlock && (
                   <Button
-                    variant="secondary"
+                    type="button"
+                    variant="ghost"
                     size="sm"
                     onClick={() =>
-                      void runAction({ action: "UNLINK_GUARDIAN", guardianId: g.id }, "UNLINK")
+                      void runAction(
+                        { action: "UNLINK_GUARDIAN", guardianId: g.id },
+                        "UNLINK"
+                      )
                     }
+                    className="shrink-0 !text-fg-2 hover:!text-bad hover:!bg-bad-tint"
                   >
                     Remove
                   </Button>
@@ -471,7 +561,7 @@ export function StudentAppAccessCard({
         )}
 
         {showGuardianForm && (
-          <div className="p-3 rounded-control bg-sunken border border-line space-y-2 text-caption">
+          <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2.5 text-caption">
             <input
               type="text"
               value={guardianName}
@@ -488,13 +578,21 @@ export function StudentAppAccessCard({
               className="w-full min-h-11 lg:min-h-9 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
             />
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setShowGuardianForm(false)}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowGuardianForm(false)}
+              >
                 Cancel
               </Button>
               <Button
+                type="button"
                 variant="primary"
                 size="sm"
-                disabled={!guardianName.trim() || !guardianPhone.trim() || Boolean(busyAction)}
+                disabled={
+                  !guardianName.trim() || !guardianPhone.trim() || Boolean(busyAction)
+                }
                 onClick={() =>
                   void runAction(
                     {
@@ -513,7 +611,7 @@ export function StudentAppAccessCard({
             </div>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

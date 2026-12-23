@@ -63,6 +63,7 @@ type TabId =
   | "payments"
   | "attendance"
   | "locker"
+  | "app_access"
   | "activity";
 
 interface StudentDetailPayload {
@@ -757,12 +758,16 @@ export default function StudentDetailPage() {
     lockerCode: detail.locker?.lockerCode,
   });
 
+  const canViewAppAccess = hasUserPermission("STUDENT_APP_VIEW");
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
     { id: "membership", label: "Membership" },
     { id: "payments", label: "Payments", count: detail.payments.length },
     { id: "attendance", label: "Attendance", count: detail.attendances.length },
     { id: "locker", label: "Locker & Waitlist" },
+    ...(canViewAppAccess
+      ? [{ id: "app_access" as const, label: "App Access" }]
+      : []),
     { id: "activity", label: "Activity" },
   ];
 
@@ -1235,18 +1240,18 @@ export default function StudentDetailPage() {
                 <div className="py-3 border-b border-line text-secondary text-fg">
                   {pendingNotesQueue ?? (student.notes || "No notes recorded.")}
                 </div>
-
-                {hasUserPermission("STUDENT_APP_VIEW") && (
-                  <StudentAppAccessCard
-                    studentId={student.id}
-                    studentName={student.fullName}
-                    canInvite={hasUserPermission("STUDENT_APP_INVITE")}
-                    canBlock={hasUserPermission("STUDENT_APP_BLOCK")}
-                    canResetSessions={hasUserPermission("STUDENT_APP_RESET")}
-                    showToast={showToast}
-                  />
-                )}
               </div>
+            )}
+
+            {activeTab === "app_access" && canViewAppAccess && (
+              <StudentAppAccessCard
+                studentId={student.id}
+                studentName={student.fullName}
+                canInvite={hasUserPermission("STUDENT_APP_INVITE")}
+                canBlock={hasUserPermission("STUDENT_APP_BLOCK")}
+                canResetSessions={hasUserPermission("STUDENT_APP_RESET")}
+                showToast={showToast}
+              />
             )}
 
             {activeTab === "membership" && (

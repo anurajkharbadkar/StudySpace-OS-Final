@@ -782,11 +782,18 @@ export default function SubscriptionPlansPage() {
                     ) : null}
                   </div>
 
-                  <div className="flex items-baseline gap-1.5 pt-1">
-                    <span className="text-figure font-semibold tabular-nums tracking-tight text-fg">
-                      {formatWholeRupees(displayPaise)}
-                    </span>
-                    <span className="text-caption text-fg-3">/month</span>
+                  <div className="pt-1 space-y-0.5">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-figure font-semibold tabular-nums tracking-tight text-fg">
+                        {formatWholeRupees(displayPaise)}
+                      </span>
+                      <span className="text-caption text-fg-3">/month</span>
+                    </div>
+                    <p className="text-overline text-fg-3 tabular-nums">
+                      {subscription.billingCycle === "ANNUAL"
+                        ? `Billed ${formatWholeRupees(displayPaise * 12)}/yr + 18% GST`
+                        : "Billed monthly + 18% GST"}
+                    </p>
                   </div>
 
                   <ul className="space-y-2 pt-2 border-t border-line text-caption text-fg-2">
@@ -939,12 +946,30 @@ export default function SubscriptionPlansPage() {
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <span className="text-sm font-semibold tabular-nums text-fg">
-                      {formatWholeRupees(addon.pricePaise)}
-                      <span className="text-caption font-normal text-fg-3 ml-1">
-                        {addon.billingKind === "ONE_TIME" ? "one-time" : "/mo"}
+                    <div className="sm:text-right">
+                      <span className="text-sm font-semibold tabular-nums text-fg block">
+                        {formatWholeRupees(addon.pricePaise)}
+                        <span className="text-caption font-normal text-fg-3 ml-1">
+                          {addon.billingKind === "ONE_TIME" ? "one-time" : "/mo"}
+                        </span>
                       </span>
-                    </span>
+                      {!isEnabled && (
+                        <span className="text-overline text-fg-3 tabular-nums block">
+                          {(() => {
+                            const mult =
+                              addon.billingKind === "MONTHLY" &&
+                              subscription.billingCycle === "ANNUAL"
+                                ? 12
+                                : 1;
+                            const sub = addon.pricePaise * mult;
+                            const totalWithGst = sub + Math.round((sub * 18) / 100);
+                            return mult === 12
+                              ? `${formatPaise(totalWithGst)}/yr incl. 18% GST`
+                              : `${formatPaise(totalWithGst)} incl. 18% GST`;
+                          })()}
+                        </span>
+                      )}
+                    </div>
                     <Button
                       type="button"
                       variant={isEnabled ? "secondary" : "primary"}
