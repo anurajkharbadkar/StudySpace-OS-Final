@@ -51,12 +51,39 @@ export async function GET(request: Request) {
         studentId: s.id,
         studentCode: s.studentCode,
         fullName: s.fullName,
+        phone: s.phone,
         phoneMasked: `******${s.phone.replace(/\D/g, "").slice(-4)}`,
+        email: s.email || "",
+        avatarUrl: s.avatarUrl || null,
+        emergencyContact: s.emergencyContact || "",
+        examTarget: s.examTarget || "",
+        kycDocType: s.kycDocType || "",
+        kycDocNumber: s.kycDocNumber || "",
+        documents: (s.documents || []).map((d) => ({
+          id: d.id,
+          kind: d.kind,
+          fileName: d.fileName,
+          mimeType: d.mimeType,
+          dataUrl: d.dataUrl,
+        })),
+        dateOfBirth: s.dateOfBirth || "",
+        gender: s.gender || "",
+        address: s.address || "",
+        guardianName: s.guardianName || "",
+        guardianPhone: s.guardianPhone || "",
+        isMinor: Boolean(s.isMinor),
+        notes: s.notes || "",
         branchId: s.branchId || null,
+        planId: m?.planId || "",
         planName: m?.planName || "Plan",
+        shiftId: m?.shiftId || "",
         shiftName: m?.shiftName || "Shift",
+        seatId: m?.seatId || "",
         seatCode: m?.seatCode || "TBD",
+        startDate: m?.startDate || s.joinDate,
+        endDate: m?.endDate || "",
         feePaise: m?.feePaise ?? 0,
+        depositPaise: s.depositPaise ?? 0,
         paymentOption: s.pendingPaymentOption || "PAY_AT_DESK",
         utrSubmitted: linkedOrder?.utrSubmitted || null,
         pendingSubmittedAt: s.pendingSubmittedAt || s.joinDate,
@@ -82,9 +109,11 @@ export async function PATCH(request: Request) {
       studentId?: string;
       action?: "APPROVE" | "REJECT" | "EXTEND";
       paymentMethod?: PaymentMethod;
+      feeCollectedPaise?: number;
       refId?: string;
       extendHours?: number;
       reason?: string;
+      notes?: string;
     } | null;
 
     if (!body?.studentId || !body.action) {
@@ -228,8 +257,14 @@ export async function PATCH(request: Request) {
         (b) => b.tenantId === sec.tenantId && b.id === student.branchId
       );
       const prefix = branch?.receiptPrefix || tenant?.receiptPrefix || "LIB";
-      const duePaise = student.activeMembership?.balanceDuePaise ?? student.activeMembership?.feePaise ?? 0;
-      if (duePaise > 0) {
+      const totalDuePaise = student.activeMembership?.balanceDuePaise ?? student.activeMembership?.feePaise ?? 0;
+      const requestedCollected =
+        typeof body.feeCollectedPaise === "number" && Number.isFinite(body.feeCollectedPaise)
+          ? Math.max(0, Math.min(totalDuePaise, Math.round(body.feeCollectedPaise)))
+          : totalDuePaise;
+      const remainingBalancePaise = Math.max(0, totalDuePaise - requestedCollected);
+
+      if (requestedCollected > 0 || totalDuePaise > 0) {
         receiptNo = allocateReceiptNumberInDb(db, prefix);
         const payment: PaymentTransaction = {
           id: `pay-desk-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
@@ -238,10 +273,10 @@ export async function PATCH(request: Request) {
           studentId: student.id,
           studentName: student.fullName,
           studentPhone: student.phone,
-          amount: paiseToRupees(duePaise),
-          amountPaise: duePaise,
-          balanceRemaining: 0,
-          balanceRemainingPaise: 0,
+          amount: paiseToRupees(requestedCollected),
+          amountPaise: requestedCollected,
+          balanceRemaining: paiseToRupees(remainingBalancePaise),
+          balanceRemainingPaise: remainingBalancePaise,
           method: body.paymentMethod || "CASH",
           transactionType: "ADMISSION",
           refId: body.refId?.trim() || undefined,
@@ -252,20 +287,25 @@ export async function PATCH(request: Request) {
         };
         db.payments = [payment, ...(db.payments || [])];
       }
-      student.status = "ACTIVE";
+      student.status = remainingBalancePaise > 0 ? "EXPIRING" : "ACTIVE";
+      if (body.notes !== undefined) {
+        student.notes = body.notes.trim() || student.notes;
+      }
       if (student.activeMembership) {
-        student.activeMembership.status = "ACTIVE";
+        student.activeMembership.status = remainingBalancePaise > 0 ? "EXPIRING" : "ACTIVE";
         student.activeMembership.paidAmountPaise =
-          (student.activeMembership.paidAmountPaise ?? 0) + duePaise;
+          (student.activeMembership.paidAmountPaise ?? 0) + requestedCollected;
         student.activeMembership.paidAmount = paiseToRupees(
           student.activeMembership.paidAmountPaise
         );
-        student.activeMembership.balanceDuePaise = 0;
-        student.activeMembership.balanceDue = 0;
+        student.activeMembership.balanceDuePaise = remainingBalancePaise;
+        student.activeMembership.balanceDue = paiseToRupees(remainingBalancePaise);
       }
     }
 
-    student.status = "ACTIVE";
+    if (student.status === "PENDING") {
+      student.status = "ACTIVE";
+    }
     student.pendingExpiresAt = undefined;
     if (!student.digitalIdCard) {
       student.digitalIdCard = issueDigitalIdCard({

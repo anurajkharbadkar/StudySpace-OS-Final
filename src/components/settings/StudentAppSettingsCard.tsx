@@ -15,6 +15,9 @@ import { Section } from "@/components/ui/Section";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { SummaryBar } from "@/components/ui/SummaryBar";
+import { Switch } from "@/components/ui/Switch";
 import type { ErasureRequest, StudentAppFeatureToggles, StudentAppSettings } from "@/types";
 
 interface SanitizedGateway {
@@ -78,6 +81,7 @@ export function StudentAppSettingsCard({
   const [webhookSecretDraft, setWebhookSecretDraft] = useState("");
   const [posterCode, setPosterCode] = useState<{ token: string; svg: string; label: string } | null>(null);
   const [erasureRequests, setErasureRequests] = useState<ErasureRequest[]>([]);
+  const [activeTab, setActiveTab] = useState<"access" | "features" | "payments">("access");
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -243,177 +247,161 @@ export function StudentAppSettingsCard({
     "w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {adoption && (
-        <Section variant="card">
-          <div className="mb-3">
-            <h3 className="text-section font-semibold text-fg">Portal Adoption</h3>
-            <p className="text-caption text-fg-3">Live student portal usage across active members</p>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-line border border-line rounded-control">
-            <div className="p-3.5">
-              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">Activated</p>
-              <p className="text-figure font-semibold tabular-nums text-fg mt-0.5">
-                {adoption.activatedCount} / {adoption.totalStudents}
-              </p>
-            </div>
-            <div className="p-3.5">
-              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">Active (7d)</p>
-              <p className="text-figure font-semibold tabular-nums text-accent mt-0.5">
-                {adoption.signedIn7dCount}
-              </p>
-            </div>
-            <div className="p-3.5">
-              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">Pending Requests</p>
-              <p className="text-figure font-semibold tabular-nums text-warn mt-0.5">
-                {adoption.pendingRequestsCount}
-              </p>
-            </div>
-            <div className="p-3.5">
-              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">Not Activated</p>
-              <p className="text-figure font-semibold tabular-nums text-fg-2 mt-0.5">
-                {adoption.notActivatedCount}
-              </p>
-            </div>
-          </div>
-        </Section>
+        <SummaryBar
+          items={[
+            {
+              label: "Activated",
+              value: `${adoption.activatedCount} / ${adoption.totalStudents}`,
+              subLabel: "Active members",
+            },
+            {
+              label: "Active (7d)",
+              value: adoption.signedIn7dCount,
+              tone: "ok",
+              subLabel: "Recent sign-ins",
+            },
+            {
+              label: "Pending Requests",
+              value: adoption.pendingRequestsCount,
+              tone: adoption.pendingRequestsCount > 0 ? "warn" : "default",
+              subLabel: adoption.pendingRequestsCount > 0 ? "Needs review" : "All caught up",
+              href: "/requests",
+            },
+            {
+              label: "Not Activated",
+              value: adoption.notActivatedCount,
+              subLabel: "Awaiting portal setup",
+            },
+          ]}
+        />
       )}
 
-      <Section variant="card">
-        <div className="mb-3">
-          <h3 className="text-section font-semibold text-fg">Access &amp; Recovery</h3>
-          <p className="text-caption text-fg-3">
-            Students sign in with password after setting up via their 24h invite link. Configure Forgot-Password OTP channels below.
-          </p>
-        </div>
-        <div className="space-y-4 text-secondary">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="font-semibold text-fg flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-accent" />
-                Enable Student Portal
-              </p>
+      <div className="border-b border-line">
+        <SegmentedControl
+          variant="underline"
+          ariaLabel="Student App sections"
+          value={activeTab}
+          onChange={(v) => setActiveTab(v as "access" | "features" | "payments")}
+          options={[
+            { value: "access", label: "Access & QR" },
+            { value: "features", label: "Features & Rules" },
+            { value: "payments", label: "Payments & Privacy" },
+          ]}
+        />
+      </div>
+
+      {activeTab === "access" && (
+        <div className="space-y-5">
+          <Section variant="card">
+            <div className="mb-3">
+              <h3 className="text-section font-semibold text-fg">Access &amp; Recovery</h3>
               <p className="text-caption text-fg-3">
-                Allow admitted students and linked guardians to sign in at /student.
+                Students sign in with password after setting up via their 24h invite link. Configure Forgot-Password OTP channels below.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              role="switch"
-              aria-checked={settings.enabled}
-              disabled={!canConfigure}
-              onClick={() => setSettings({ ...settings, enabled: !settings.enabled })}
-              className={`!min-h-11 !px-3 !rounded-control !text-caption !font-semibold ${
-                settings.enabled
-                  ? "!bg-ok-bg !border-ok/30 !text-ok"
-                  : "!bg-sunken !border-line !text-fg-2"
-              }`}
-            >
-              {settings.enabled ? "Enabled" : "Disabled"}
-            </Button>
-          </div>
-
-          {!settings.enabled && (
-            <div>
-              <label className="block font-semibold text-fg-2 mb-1">
-                Notice shown when disabled
-              </label>
-              <input
-                type="text"
-                value={settings.disabledMessage || ""}
-                onChange={(e) => setSettings({ ...settings, disabledMessage: e.target.value })}
-                placeholder="Student portal is temporarily unavailable."
-                className={inputClass}
+            <div className="space-y-4 text-secondary">
+              <Switch
+                checked={settings.enabled}
+                disabled={!canConfigure}
+                onChange={(checked) => setSettings({ ...settings, enabled: checked })}
+                label="Enable Student Portal"
+                description="Allow admitted students and linked guardians to sign in at /student."
+                onLabel="Enabled"
+                offLabel="Disabled"
               />
-            </div>
-          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
-            <div>
-              <label className="block font-semibold text-fg-2 mb-1">
-                Forgot-Password &amp; Recovery OTP Channels
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {(["WHATSAPP", "SMS"] as const).map((ch) => {
-                  const active = settings.allowedOtpChannels.includes(ch);
-                  return (
-                    <Button
-                      key={ch}
-                      type="button"
-                      variant={active ? "secondary" : "ghost"}
-                      size="sm"
-                      disabled={!canConfigure}
-                      onClick={() => {
-                        const next = active
-                          ? settings.allowedOtpChannels.filter((c) => c !== ch)
-                          : [...settings.allowedOtpChannels, ch];
-                        if (next.length > 0) {
-                          setSettings({ ...settings, allowedOtpChannels: next });
-                        }
-                      }}
-                      className={`!min-h-11 !px-3 !rounded-control !text-caption !font-semibold ${
-                        active
-                          ? "!bg-accent-soft !border-accent/30 !text-accent"
-                          : "!bg-surface !border-line !text-fg-2"
-                      }`}
-                    >
-                      {ch === "WHATSAPP" ? "WhatsApp" : "SMS fallback"}
-                    </Button>
-                  );
-                })}
+              {!settings.enabled && (
+                <div>
+                  <label className="block font-semibold text-fg-2 mb-1">
+                    Notice shown when disabled
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.disabledMessage || ""}
+                    onChange={(e) => setSettings({ ...settings, disabledMessage: e.target.value })}
+                    placeholder="Student portal is temporarily unavailable."
+                    className={inputClass}
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
+                <div>
+                  <label className="block font-semibold text-fg-2 mb-1">
+                    Forgot-Password &amp; Recovery OTP Channels
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {(["WHATSAPP", "SMS"] as const).map((ch) => {
+                      const active = settings.allowedOtpChannels.includes(ch);
+                      return (
+                        <Button
+                          key={ch}
+                          type="button"
+                          variant={active ? "secondary" : "ghost"}
+                          size="sm"
+                          disabled={!canConfigure}
+                          onClick={() => {
+                            const next = active
+                              ? settings.allowedOtpChannels.filter((c) => c !== ch)
+                              : [...settings.allowedOtpChannels, ch];
+                            if (next.length > 0) {
+                              setSettings({ ...settings, allowedOtpChannels: next });
+                            }
+                          }}
+                          className={`!min-h-11 !px-3 !rounded-control !text-caption !font-semibold ${
+                            active
+                              ? "!bg-accent-soft !border-accent/30 !text-accent"
+                              : "!bg-surface !border-line !text-fg-2"
+                          }`}
+                        >
+                          {ch === "WHATSAPP" ? "WhatsApp" : "SMS fallback"}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-fg-2 mb-1">
+                    Default Device Limit
+                  </label>
+                  <Dropdown
+                    disabled={!canConfigure}
+                    triggerVariant="field"
+                    value={String(settings.maxDevicesPerStudent ?? 1)}
+                    onChange={(val) =>
+                      setSettings({
+                        ...settings,
+                        maxDevicesPerStudent: Number(val),
+                      })
+                    }
+                    options={[
+                      { value: "1", label: "1 device (Hard Cap — Recommended)" },
+                      { value: "2", label: "2 devices (Phone + Tablet)" },
+                      { value: "3", label: "3 devices" },
+                      { value: "5", label: "5 devices" },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-line">
+                <Switch
+                  checked={settings.requirePinOrPasskey}
+                  disabled={!canConfigure}
+                  onChange={(checked) =>
+                    setSettings({ ...settings, requirePinOrPasskey: checked })
+                  }
+                  label="Require App PIN / Passkey on reopen"
+                  description="Prompts students to set a 4-digit unlock PIN or biometric lock."
+                />
               </div>
             </div>
+          </Section>
 
-            <div>
-              <label className="block font-semibold text-fg-2 mb-1">
-                Default Device Limit
-              </label>
-              <Dropdown
-                disabled={!canConfigure}
-                triggerVariant="field"
-                value={String(settings.maxDevicesPerStudent ?? 1)}
-                onChange={(val) =>
-                  setSettings({
-                    ...settings,
-                    maxDevicesPerStudent: Number(val),
-                  })
-                }
-                options={[
-                  { value: "1", label: "1 device (Hard Cap — Recommended)" },
-                  { value: "2", label: "2 devices (Phone + Tablet)" },
-                  { value: "3", label: "3 devices" },
-                  { value: "5", label: "5 devices" },
-                ]}
-              />
-            </div>
-          </div>
-
-          <label className="flex items-center justify-between gap-3 pt-2 border-t border-line cursor-pointer">
-            <div>
-              <span className="font-semibold text-fg flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-accent" />
-                Require App PIN / Passkey on reopen
-              </span>
-              <p className="text-caption text-fg-3">
-                Prompts students to set a 4-digit unlock PIN or biometric lock.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.requirePinOrPasskey}
-              disabled={!canConfigure}
-              onChange={(e) =>
-                setSettings({ ...settings, requirePinOrPasskey: e.target.checked })
-              }
-              className="w-5 h-5 accent-teal-700"
-            />
-          </label>
-        </div>
-      </Section>
-
-      <Section variant="card">
+          <Section variant="card">
         <div className="mb-3">
           <h3 className="text-section font-semibold text-fg">QR Check-in &amp; Second Verification</h3>
           <p className="text-caption text-fg-3">
@@ -581,125 +569,118 @@ export function StudentAppSettingsCard({
           )}
         </div>
       </Section>
-
-      <Section variant="card">
-        <div className="mb-3">
-          <h3 className="text-section font-semibold text-fg">Features &amp; Request Rules</h3>
-          <p className="text-caption text-fg-3">Toggle student modules, self-pause rules, and approval limits</p>
         </div>
-        <div className="space-y-4 text-secondary">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {FEATURE_LABELS.map((item) => (
-              <label
-                key={item.key}
-                className="p-3 rounded-control border border-line bg-surface flex items-start justify-between gap-3 cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-fg">{item.label}</p>
-                  <p className="text-caption text-fg-3">{item.desc}</p>
+      )}
+
+      {activeTab === "features" && (
+        <Section variant="card">
+          <div className="mb-3">
+            <h3 className="text-section font-semibold text-fg">Features &amp; Request Rules</h3>
+            <p className="text-caption text-fg-3">Toggle student modules, self-pause rules, and approval limits</p>
+          </div>
+          <div className="space-y-4 text-secondary">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 divide-y md:divide-y-0 divide-line">
+              {FEATURE_LABELS.map((item) => (
+                <div key={item.key} className="py-1.5 border-b border-line last:border-b-0">
+                  <Switch
+                    checked={settings.features[item.key]}
+                    disabled={!canConfigure}
+                    onChange={(checked) =>
+                      setSettings({
+                        ...settings,
+                        features: { ...settings.features, [item.key]: checked },
+                      })
+                    }
+                    label={item.label}
+                    description={item.desc}
+                  />
                 </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-line">
+              <div>
+                <label className="block font-semibold text-fg-2 mb-1">Max auto-pause days</label>
                 <input
-                  type="checkbox"
-                  checked={settings.features[item.key]}
-                  disabled={!canConfigure}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={30}
+                  value={settings.approvalRules.pauseMaxAutoDays}
                   onChange={(e) =>
                     setSettings({
                       ...settings,
-                      features: { ...settings.features, [item.key]: e.target.checked },
+                      approvalRules: {
+                        ...settings.approvalRules,
+                        pauseMaxAutoDays: Math.max(0, Number(e.target.value) || 0),
+                      },
                     })
                   }
-                  className="w-5 h-5 mt-0.5 accent-teal-700 shrink-0"
+                  className={inputClass}
                 />
-              </label>
-            ))}
-          </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-fg-2 mb-1">Front-desk max refund (INR)</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={Math.round((settings.approvalRules.frontDeskMaxRefundPaise || 0) / 100)}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      approvalRules: {
+                        ...settings.approvalRules,
+                        frontDeskMaxRefundPaise: Math.max(0, Number(e.target.value) || 0) * 100,
+                      },
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-fg-2 mb-1">Request SLA (hours)</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={168}
+                  value={settings.requestSlaHours}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      requestSlaHours: Math.max(1, Number(e.target.value) || 24),
+                    })
+                  }
+                  className={inputClass}
+                />
+              </div>
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-line">
-            <div>
-              <label className="block font-semibold text-fg-2 mb-1">Max auto-pause days</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={30}
-                value={settings.approvalRules.pauseMaxAutoDays}
-                onChange={(e) =>
+            <div className="pt-2 border-t border-line">
+              <Switch
+                checked={settings.approvalRules.autoApprovePause}
+                disabled={!canConfigure}
+                onChange={(checked) =>
                   setSettings({
                     ...settings,
                     approvalRules: {
                       ...settings.approvalRules,
-                      pauseMaxAutoDays: Math.max(0, Number(e.target.value) || 0),
+                      autoApprovePause: checked,
                     },
                   })
                 }
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-fg-2 mb-1">Front-desk max refund (INR)</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={Math.round((settings.approvalRules.frontDeskMaxRefundPaise || 0) / 100)}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    approvalRules: {
-                      ...settings.approvalRules,
-                      frontDeskMaxRefundPaise: Math.max(0, Number(e.target.value) || 0) * 100,
-                    },
-                  })
-                }
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-fg-2 mb-1">Request SLA (hours)</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={168}
-                value={settings.requestSlaHours}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    requestSlaHours: Math.max(1, Number(e.target.value) || 24),
-                  })
-                }
-                className={inputClass}
+                label="Auto-approve pause within plan quota"
+                description="Extends end date immediately if student is below plan and auto-pause cap."
               />
             </div>
           </div>
+        </Section>
+      )}
 
-          <label className="flex items-center justify-between gap-3 pt-2 border-t border-line cursor-pointer">
-            <div>
-              <span className="font-semibold text-fg">Auto-approve pause within plan quota</span>
-              <p className="text-caption text-fg-3">
-                Extends end date immediately if student is below plan &amp; auto-pause cap.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.approvalRules.autoApprovePause}
-              disabled={!canConfigure}
-              onChange={(e) =>
-                setSettings({
-                  ...settings,
-                  approvalRules: {
-                    ...settings.approvalRules,
-                    autoApprovePause: e.target.checked,
-                  },
-                })
-              }
-              className="w-5 h-5 accent-teal-700"
-            />
-          </label>
-        </div>
-      </Section>
-
-      <Section variant="card">
+      {activeTab === "payments" && (
+        <div className="space-y-5">
+          <Section variant="card">
         <div className="mb-3">
           <h3 className="text-section font-semibold text-fg">Online Payments &amp; UPI</h3>
           <p className="text-caption text-fg-3">Configure automated payment gateway and optional direct library UPI QR</p>
@@ -781,28 +762,21 @@ export function StudentAppSettingsCard({
           </div>
 
           <div className="pt-3 border-t border-line space-y-3">
-            <label className="flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <span className="font-semibold text-fg">Allow Direct Library UPI QR + UTR Mode</span>
-                <p className="text-caption text-fg-3">
-                  Show branch UPI QR for students to pay and submit UTR for staff confirmation.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.paymentGateway.upiQrDirectEnabled}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    paymentGateway: {
-                      ...settings.paymentGateway,
-                      upiQrDirectEnabled: e.target.checked,
-                    },
-                  })
-                }
-                className="w-5 h-5 accent-teal-700"
-              />
-            </label>
+            <Switch
+              checked={settings.paymentGateway.upiQrDirectEnabled}
+              disabled={!canConfigure}
+              onChange={(checked) =>
+                setSettings({
+                  ...settings,
+                  paymentGateway: {
+                    ...settings.paymentGateway,
+                    upiQrDirectEnabled: checked,
+                  },
+                })
+              }
+              label="Allow Direct Library UPI QR + UTR Mode"
+              description="Show branch UPI QR for students to pay and submit UTR for staff confirmation."
+            />
 
             {settings.paymentGateway.upiQrDirectEnabled && (
               <div>
@@ -833,7 +807,7 @@ export function StudentAppSettingsCard({
           </p>
         </div>
         <div className="space-y-4 text-secondary">
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2">
             {(
               [
                 { key: "en", label: "English" },
@@ -843,30 +817,33 @@ export function StudentAppSettingsCard({
             ).map((lang) => {
               const checked = settings.languages.enabled.includes(lang.key);
               return (
-                <label
+                <Button
                   key={lang.key}
-                  className="min-h-11 px-3 rounded-control border border-line bg-surface inline-flex items-center gap-2 cursor-pointer"
+                  type="button"
+                  variant={checked ? "secondary" : "ghost"}
+                  size="sm"
+                  disabled={lang.key === "en" || !canConfigure}
+                  onClick={() => {
+                    if (lang.key === "en") return;
+                    const next = !checked
+                      ? Array.from(new Set([...settings.languages.enabled, lang.key]))
+                      : settings.languages.enabled.filter((k) => k !== lang.key);
+                    setSettings({
+                      ...settings,
+                      languages: {
+                        ...settings.languages,
+                        enabled: next.length > 0 ? next : ["en"],
+                      },
+                    });
+                  }}
+                  className={`!min-h-11 !px-3.5 !rounded-control !text-caption !font-semibold ${
+                    checked
+                      ? "!bg-accent-soft !border-accent/30 !text-accent"
+                      : "!bg-surface !border-line !text-fg-2"
+                  }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={lang.key === "en"}
-                    onChange={(e) => {
-                      const next = e.target.checked
-                        ? Array.from(new Set([...settings.languages.enabled, lang.key]))
-                        : settings.languages.enabled.filter((k) => k !== lang.key);
-                      setSettings({
-                        ...settings,
-                        languages: {
-                          ...settings.languages,
-                          enabled: next.length > 0 ? next : ["en"],
-                        },
-                      });
-                    }}
-                    className="w-4 h-4 accent-teal-700"
-                  />
-                  <span className="font-medium text-fg">{lang.label}</span>
-                </label>
+                  {lang.label}
+                </Button>
               );
             })}
           </div>
@@ -925,20 +902,6 @@ export function StudentAppSettingsCard({
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end">
-            <Button
-              variant="primary"
-              disabled={saving || !canConfigure}
-              onClick={() => void handleSave()}
-            >
-              {saving ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              <span>{saving ? "Saving..." : "Save Student App Settings"}</span>
-            </Button>
-          </div>
         </div>
       </Section>
 
@@ -960,6 +923,23 @@ export function StudentAppSettingsCard({
           </Link>
         </Section>
       )}
+        </div>
+      )}
+
+      <div className="flex justify-end">
+        <Button
+          variant="primary"
+          disabled={saving || !canConfigure}
+          onClick={() => void handleSave()}
+        >
+          {saving ? (
+            <RefreshCw className="w-4 h-4 animate-spin" />
+          ) : (
+            <Save className="w-4 h-4" />
+          )}
+          <span>{saving ? "Saving..." : "Save Student App Settings"}</span>
+        </Button>
+      </div>
     </div>
   );
 }

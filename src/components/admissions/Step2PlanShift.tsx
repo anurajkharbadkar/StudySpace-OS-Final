@@ -1,13 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Calendar, Clock, Check, Lock } from "lucide-react";
 import { MembershipPlan, Shift } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { FilterChips } from "@/components/ui/FilterChips";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
+
+function getPlanShiftIds(plan?: MembershipPlan | null): string[] {
+  if (!plan) return [];
+  if (plan.shiftIds && plan.shiftIds.length > 0) return plan.shiftIds;
+  return plan.shiftId ? [plan.shiftId] : [];
+}
 
 interface Step2PlanShiftProps {
   plans: MembershipPlan[];
@@ -30,10 +37,18 @@ export function Step2PlanShift({
   startDate,
   onChangeStartDate,
 }: Step2PlanShiftProps) {
+  const [shiftFilter, setShiftFilter] = useState<string>("ALL");
+
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
-  const boundShift = selectedPlan?.shiftId
-    ? shifts.find((s) => s.id === selectedPlan.shiftId)
-    : undefined;
+  const boundShiftIds = getPlanShiftIds(selectedPlan);
+  const boundShifts = shifts.filter((s) => boundShiftIds.includes(s.id));
+
+  const filteredPlans = useMemo(() => {
+    if (shiftFilter === "ALL") return plans;
+    const matching = plans.filter((p) => getPlanShiftIds(p).includes(shiftFilter));
+    return matching.length > 0 ? matching : plans;
+  }, [plans, shiftFilter]);
+
   const effectiveStartDate = startDate || new Date().toISOString().split("T")[0];
   const selectedCharge = selectedPlan
     ? computePlanAdmissionCharge({ plan: selectedPlan, startDate: effectiveStartDate })
@@ -72,19 +87,45 @@ export function Step2PlanShift({
 
       {/* Plan Selection */}
       <div className="space-y-3">
-        <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
-          Choose Duration Pass
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
+            Choose Duration Pass
+          </label>
+          {shifts.length > 1 && (
+            <FilterChips
+              ariaLabel="Filter plans by shift"
+              wrap
+              value={shiftFilter}
+              onChange={(val) => {
+                const next = String(val);
+                setShiftFilter(next);
+                if (next !== "ALL") {
+                  onSelectShift(next);
+                  const firstMatching = plans.find((p) =>
+                    getPlanShiftIds(p).includes(next)
+                  );
+                  if (firstMatching) onSelectPlan(firstMatching.id);
+                }
+              }}
+              options={[
+                { value: "ALL", label: "All Shifts" },
+                ...shifts.map((sh) => ({ value: sh.id, label: sh.name })),
+              ]}
+            />
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {plans.map((p) => {
+          {filteredPlans.map((p) => {
             const isSelected = selectedPlanId === p.id;
             const charge = computePlanAdmissionCharge({
               plan: p,
               startDate: effectiveStartDate,
             });
-            const planShift = p.shiftId
-              ? shifts.find((s) => s.id === p.shiftId)
-              : undefined;
+            const planShiftIds = getPlanShiftIds(p);
+            const planShiftLabels = shifts
+              .filter((s) => planShiftIds.includes(s.id))
+              .map((s) => s.name)
+              .join(", ");
             return (
               <Button
                 key={p.id}
@@ -93,8 +134,11 @@ export function Step2PlanShift({
                 data-testid={`plan-card-${p.id}`}
                 onClick={() => {
                   onSelectPlan(p.id);
-                  if (p.shiftId) {
-                    onSelectShift(p.shiftId);
+                  if (
+                    planShiftIds.length > 0 &&
+                    !planShiftIds.includes(selectedShiftId)
+                  ) {
+                    onSelectShift(planShiftIds[0]);
                   }
                 }}
                 className={`!h-auto !p-3.5 !rounded-control !border !flex !flex-col !items-stretch !text-left !font-normal relative ${
@@ -121,7 +165,7 @@ export function Step2PlanShift({
                   <span>{p.durationDays} days</span>
                   <span>{p.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
                   {p.billingMode === "CALENDAR_MONTH" && <span>Calendar month</span>}
-                  {planShift && <span>{planShift.name}</span>}
+                  {planShiftLabels && <span>{planShiftLabels}</span>}
                 </p>
                 <div className="mt-2 flex items-baseline gap-2 flex-wrap">
                   <span className="text-base font-semibold text-accent tabular-nums">
@@ -155,17 +199,19 @@ export function Step2PlanShift({
           <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
             Operational Shift Slot
           </label>
-          {boundShift && (
+          {boundShifts.length > 0 && (
             <span className="inline-flex items-center gap-1 text-caption text-accent font-medium">
               <Lock className="w-3.5 h-3.5 shrink-0" />
-              Included with {selectedPlan?.name}: {boundShift.name}
+              Included with {selectedPlan?.name}:{" "}
+              {boundShifts.map((s) => s.name).join(", ")}
             </span>
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {shifts.map((sh) => {
             const isSelected = selectedShiftId === sh.id;
-            const isLockedOut = Boolean(selectedPlan?.shiftId && selectedPlan.shiftId !== sh.id);
+            const isLockedOut =
+              boundShiftIds.length > 0 && !boundShiftIds.includes(sh.id);
             return (
               <Button
                 key={sh.id}

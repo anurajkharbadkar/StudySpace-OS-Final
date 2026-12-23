@@ -356,6 +356,7 @@ export interface MembershipPlan {
   basePrice: number;
   basePricePaise?: number;
   shiftId?: string;
+  shiftIds?: string[];
   shiftName?: string;
   seatType?: SeatingType;
   maxPauseDays?: number;
@@ -446,6 +447,7 @@ export interface Student {
   activeMembership?: ActiveMembership;
   pastMemberships?: PastMembership[];
   kycDocType?: string;
+  kycDocNumber?: string;
   emergencyContact?: string;
   dateOfBirth?: string;
   gender?: string;

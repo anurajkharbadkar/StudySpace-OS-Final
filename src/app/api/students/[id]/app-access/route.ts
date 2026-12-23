@@ -172,6 +172,15 @@ export async function POST(
     const student = db.students[stuIdx];
 
     if (body.action === "GENERATE_INVITE") {
+      if (student.status === "PENDING") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Confirm this student's admission in Admissions before allocating Student App access.",
+          },
+          { status: 409 }
+        );
+      }
       const { rawToken, record } = createActivationLinkInDb(db, {
         studentId: student.id,
         tenantId: sec.tenantId,

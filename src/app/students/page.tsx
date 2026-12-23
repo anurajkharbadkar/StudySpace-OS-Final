@@ -36,12 +36,18 @@ import { ControlsRow } from "@/components/ui/ControlsRow";
 import { DismissibleBanner } from "@/components/ui/DismissibleBanner";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
+import {
+  AdmissionActionMenu,
+  AdmissionOptionsSheet,
+} from "@/components/admissions/AdmissionActionMenu";
+import { SelfAdmissionShareDrawer } from "@/components/admissions/SelfAdmissionShareDrawer";
 import { Student } from "@/types";
 import {
   formatRelativeMembershipEnd,
   getTodayIstDateString,
 } from "@/lib/domain/formatters";
 import { deriveStudentRecordState } from "@/lib/domain/student-actions";
+import { isStudentProfileNeedsCompletion } from "@/lib/domain/profile-completeness";
 import { sortStudents, type StudentSortKey } from "@/lib/domain/sorting";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
@@ -91,6 +97,8 @@ export default function StudentsDirectoryPage() {
   };
 
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [showAdmissionSheet, setShowAdmissionSheet] = useState(false);
+  const [showShareLinkDrawer, setShowShareLinkDrawer] = useState(false);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const canViewAppRequests = hasUserPermission("STUDENT_APP_VIEW");
 
@@ -318,8 +326,12 @@ export default function StudentsDirectoryPage() {
       fab: canAdmit
         ? {
             label: "Admit",
-            href: "/admissions/new",
-            hidden: showBulkImport || Boolean(mobileActionStudent),
+            onClick: () => setShowAdmissionSheet(true),
+            hidden:
+              showBulkImport ||
+              showAdmissionSheet ||
+              showShareLinkDrawer ||
+              Boolean(mobileActionStudent),
           }
         : null,
     },
@@ -330,6 +342,8 @@ export default function StudentsDirectoryPage() {
       pendingAdmissionsCount,
       pendingRequestsCount,
       showBulkImport,
+      showAdmissionSheet,
+      showShareLinkDrawer,
       Boolean(mobileActionStudent),
     ]
   );
@@ -399,14 +413,10 @@ export default function StudentsDirectoryPage() {
               </Link>
             )}
             {canAdmit && (
-              <Link
-                href="/admissions/new"
-                data-guide="students-add"
-                className={buttonClasses({ variant: "primary" })}
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>New Admission</span>
-              </Link>
+              <AdmissionActionMenu
+                dataGuide="students-add"
+                onSendSelfJoinLink={() => setShowShareLinkDrawer(true)}
+              />
             )}
           </div>
         }
@@ -716,6 +726,9 @@ export default function StudentsDirectoryPage() {
                     context={[
                       endContextLabel,
                       student.activeMembership?.planName || "No active plan",
+                      isStudentProfileNeedsCompletion(student)
+                        ? "Complete details"
+                        : null,
                     ]}
                     keyMetric={hasDues ? formatWholeRupees(balancePaise) : ""}
                     keyUnit={hasDues ? "due" : undefined}
@@ -866,7 +879,12 @@ export default function StudentsDirectoryPage() {
                       </td>
 
                       <td className="py-2 px-4">
-                        <Badge variant={badgeVariant} dot>{statusLabel}</Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={badgeVariant} dot>{statusLabel}</Badge>
+                          {isStudentProfileNeedsCompletion(student) && (
+                            <Badge variant="neutral">Complete details</Badge>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-2 px-4 text-secondary tabular-nums text-fg-2">
@@ -1107,6 +1125,17 @@ export default function StudentsDirectoryPage() {
           showToast(`Successfully imported ${count} students into registry.`, "success");
           void retryHydration();
         }}
+      />
+
+      <AdmissionOptionsSheet
+        isOpen={showAdmissionSheet}
+        onClose={() => setShowAdmissionSheet(false)}
+        onSendSelfJoinLink={() => setShowShareLinkDrawer(true)}
+      />
+
+      <SelfAdmissionShareDrawer
+        isOpen={showShareLinkDrawer}
+        onClose={() => setShowShareLinkDrawer(false)}
       />
 
     </div>

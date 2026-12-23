@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Menu,
@@ -8,12 +9,17 @@ import {
   MapPin,
   Lock,
   MoreVertical,
+  Sun,
+  Moon,
+  HelpCircle,
+  Settings,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { ProfileMenu } from "./ProfileMenu";
 
 export default function TopNavbar({
@@ -38,6 +44,7 @@ export default function TopNavbar({
     logout,
     showToast,
   } = useStudySpace();
+  const { resolvedTheme, setTheme } = useTheme();
   const topbarActions = useOptionalTopbarActions();
   const mobileMenuItems = topbarActions?.config.menuItems ?? [];
   const [menuOpen, setMenuOpen] = useState(false);
@@ -107,13 +114,14 @@ export default function TopNavbar({
     if (pathname.startsWith("/helpdesk")) return "Helpdesk";
     if (pathname.startsWith("/attendance")) return "Attendance Terminal";
     if (pathname.startsWith("/payments/closings")) return "Daily Cash Closings";
-    if (pathname.startsWith("/payments/dues")) return "Dues & Reminders";
     if (pathname.startsWith("/payments/controls")) return "Finance Controls";
     if (pathname.startsWith("/payments")) return "Payments & Ledger";
     if (pathname.startsWith("/memberships")) return "Membership Lifecycle";
     if (pathname.startsWith("/expenses")) return "Operating Expenses";
     if (pathname.startsWith("/reports")) return "Reports & Data Exports";
     if (pathname.startsWith("/setup")) return "Guided Setup";
+    if (pathname.startsWith("/public-page")) return "Public Page";
+    if (pathname.startsWith("/student-app")) return "Student App";
     if (pathname.startsWith("/subscription")) return "Subscription & Plans";
     if (pathname.startsWith("/settings")) return "Settings";
     if (pathname.startsWith("/more")) return "More";
@@ -154,7 +162,7 @@ export default function TopNavbar({
     : selectedBranch?.name || "";
 
   return (
-    <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-20">
+    <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
       {/* Left section: mobile hamburger + module/library title + branch selector */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <Button
@@ -229,9 +237,65 @@ export default function TopNavbar({
         )}
       </div>
 
-      {/* Right: Sync Status + Profile Menu + Mobile Page Overflow */}
+      {/* Right: Sync Status + Desktop Quick Utilities + Profile Menu + Mobile Page Overflow */}
       <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
         {authReady && <OfflineSyncChip />}
+
+        <div className="hidden lg:flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+            aria-label={
+              resolvedTheme === "dark"
+                ? "Switch to light mode"
+                : "Switch to dark mode"
+            }
+            title={
+              resolvedTheme === "dark"
+                ? "Switch to light mode"
+                : "Switch to dark mode"
+            }
+            className="!w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken"
+          >
+            {resolvedTheme === "dark" ? (
+              <Sun className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            ) : (
+              <Moon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            )}
+          </Button>
+
+          {authReady && onOpenHelp && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onOpenHelp}
+              aria-label="Help and guide"
+              title="Help & Guide"
+              className="!w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken"
+            >
+              <HelpCircle className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            </Button>
+          )}
+
+          {authReady && (
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              title="Settings"
+              className={buttonClasses({
+                variant: "ghost",
+                size: "icon",
+                className:
+                  "!w-9 !h-9 !p-0 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken",
+              })}
+            >
+              <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            </Link>
+          )}
+        </div>
 
         <div className={isHomeRoute ? "shrink-0" : "hidden lg:block shrink-0"}>
           <ProfileMenu

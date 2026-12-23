@@ -105,6 +105,10 @@ export function PublicBranchHeader({
 
   const monogram = (libraryName || "S").trim().charAt(0).toUpperCase();
   const hasContactTiles = Boolean(branch.phone || waHref || branch.mapUrl);
+  const [failedBannerUrl, setFailedBannerUrl] = React.useState<string | null>(null);
+  const [failedLogoUrl, setFailedLogoUrl] = React.useState<string | null>(null);
+  const showBanner = Boolean(showcase.bannerUrl && failedBannerUrl !== showcase.bannerUrl);
+  const showLogo = Boolean(showcase.logoUrl && failedLogoUrl !== showcase.logoUrl);
 
   return (
     <div className="bg-surface">
@@ -121,16 +125,12 @@ export function PublicBranchHeader({
 
       {/* Night-lit Reading Hall Hero */}
       <header className="relative bg-night text-white overflow-hidden">
-        {/* Language Toggle tucked cleanly at top-right */}
-        <div className="relative z-10 flex items-center justify-between px-4 sm:px-6 pt-3">
-          <span className="px-2 py-0.5 rounded-pill text-overline font-mono font-semibold bg-white/10 text-white/90 border border-white/15">
-            {branch.code}
-          </span>
-
+        {/* Language Toggle floating over the top-right edge of the hero */}
+        <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-end px-4 sm:px-6 lg:px-8 pt-3">
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex items-center p-0.5 rounded-control bg-white/10 border border-white/15"
+            className="inline-flex items-center p-0.5 rounded-control bg-night/60 backdrop-blur-sm border border-white/20"
           >
             {PUBLIC_LOCALE_OPTIONS.map((opt) => {
               const active = locale === opt.code;
@@ -155,92 +155,117 @@ export function PublicBranchHeader({
           </div>
         </div>
 
-        {/* Architectural Desk-Lamp Reading Hall SVG Artwork */}
-        <svg
-          viewBox="0 0 640 200"
-          preserveAspectRatio="xMidYMid slice"
-          role="img"
-          aria-label="Illustration of a reading hall lit by desk lamps"
-          className="block w-full h-36 sm:h-44 -mt-3 pointer-events-none select-none"
-        >
-          <defs>
-            <linearGradient id="ss-hero-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#0A2623" />
-              <stop offset="1" stopColor="#0F3A35" />
-            </linearGradient>
-            <radialGradient id="ss-lamp-glow" cx=".5" cy=".5" r=".5">
-              <stop offset="0" stopColor="#F6C469" stopOpacity=".85" />
-              <stop offset=".45" stopColor="#F2B04C" stopOpacity=".22" />
-              <stop offset="1" stopColor="#F2B04C" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="640" height="200" fill="url(#ss-hero-sky)" />
-          {/* Left & right bookshelves */}
-          <g fill="#0D3631">
-            <rect x="20" y="18" width="14" height="92" />
-            <rect x="36" y="34" width="10" height="76" />
-            <rect x="48" y="14" width="16" height="96" />
-            <rect x="66" y="42" width="12" height="68" />
-            <rect x="80" y="24" width="14" height="86" />
-          </g>
-          <g fill="#0D3631">
-            <rect x="536" y="16" width="14" height="94" />
-            <rect x="552" y="36" width="10" height="74" />
-            <rect x="564" y="20" width="16" height="90" />
-            <rect x="582" y="44" width="12" height="66" />
-            <rect x="596" y="26" width="14" height="84" />
-          </g>
-          {/* Central arched reading hall window */}
-          <path
-            d="M270 118V56a50 50 0 0 1 100 0v62z"
-            fill="#0C2F2B"
-            stroke="#1A5A52"
-            strokeWidth="2"
-          />
-          <path
-            d="M285 118V60a35 35 0 0 1 70 0v58z"
-            fill="#0A2623"
-          />
-          {/* Warm lamp pools */}
-          <g fill="url(#ss-lamp-glow)">
-            <circle cx="110" cy="134" r="52" />
-            <circle cx="250" cy="140" r="58" />
-            <circle cx="400" cy="136" r="56" />
-            <circle cx="536" cy="134" r="50" />
-          </g>
-          {/* Reading desks */}
-          <g fill="#143F39">
-            <rect x="60" y="146" width="104" height="8" rx="3" />
-            <rect x="196" y="152" width="116" height="8" rx="3" />
-            <rect x="350" y="148" width="104" height="8" rx="3" />
-            <rect x="490" y="146" width="104" height="8" rx="3" />
-          </g>
-          {/* Brass desk lamps */}
-          <g
-            stroke="#F6C469"
-            strokeWidth="3"
-            strokeLinecap="round"
-            fill="none"
+        {/* Hero Artwork or Uploaded Library Banner */}
+        {showBanner ? (
+          <div className="relative w-full h-44 sm:h-52 overflow-hidden select-none">
+            <img
+              src={showcase.bannerUrl}
+              alt={`${libraryName} banner`}
+              referrerPolicy="no-referrer"
+              onError={() => setFailedBannerUrl(showcase.bannerUrl || null)}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-night/45 via-transparent to-night/85 pointer-events-none" />
+          </div>
+        ) : (
+          <svg
+            viewBox="0 0 640 200"
+            preserveAspectRatio="xMidYMid slice"
+            role="img"
+            aria-label="Illustration of a reading hall lit by desk lamps"
+            className="block w-full h-44 sm:h-52 pointer-events-none select-none"
           >
-            <path d="M96 146v-20l14-8" />
-            <path d="M236 152v-24l16-8" />
-            <path d="M386 148v-22l14-8" />
-            <path d="M526 146v-20l14-8" />
-          </g>
-          <g fill="#F6C469">
-            <path d="M104 114l16 4-6 10z" />
-            <path d="M246 116l18 4-6 10z" />
-            <path d="M396 114l16 4-6 10z" />
-            <path d="M536 114l16 4-6 10z" />
-          </g>
-          <rect y="142" width="640" height="58" fill="#0D2137" opacity=".55" />
-        </svg>
+            <defs>
+              <linearGradient id="ss-hero-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#0A2623" />
+                <stop offset="1" stopColor="#0F3A35" />
+              </linearGradient>
+              <radialGradient id="ss-lamp-glow" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stopColor="#F6C469" stopOpacity=".85" />
+                <stop offset=".45" stopColor="#F2B04C" stopOpacity=".22" />
+                <stop offset="1" stopColor="#F2B04C" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <rect width="640" height="200" fill="url(#ss-hero-sky)" />
+            {/* Left & right bookshelves */}
+            <g fill="#0D3631">
+              <rect x="20" y="18" width="14" height="92" />
+              <rect x="36" y="34" width="10" height="76" />
+              <rect x="48" y="14" width="16" height="96" />
+              <rect x="66" y="42" width="12" height="68" />
+              <rect x="80" y="24" width="14" height="86" />
+            </g>
+            <g fill="#0D3631">
+              <rect x="536" y="16" width="14" height="94" />
+              <rect x="552" y="36" width="10" height="74" />
+              <rect x="564" y="20" width="16" height="90" />
+              <rect x="582" y="44" width="12" height="66" />
+              <rect x="596" y="26" width="14" height="84" />
+            </g>
+            {/* Central arched reading hall window */}
+            <path
+              d="M270 118V56a50 50 0 0 1 100 0v62z"
+              fill="#0C2F2B"
+              stroke="#1A5A52"
+              strokeWidth="2"
+            />
+            <path
+              d="M285 118V60a35 35 0 0 1 70 0v58z"
+              fill="#0A2623"
+            />
+            {/* Warm lamp pools */}
+            <g fill="url(#ss-lamp-glow)">
+              <circle cx="110" cy="134" r="52" />
+              <circle cx="250" cy="140" r="58" />
+              <circle cx="400" cy="136" r="56" />
+              <circle cx="536" cy="134" r="50" />
+            </g>
+            {/* Reading desks */}
+            <g fill="#143F39">
+              <rect x="60" y="146" width="104" height="8" rx="3" />
+              <rect x="196" y="152" width="116" height="8" rx="3" />
+              <rect x="350" y="148" width="104" height="8" rx="3" />
+              <rect x="490" y="146" width="104" height="8" rx="3" />
+            </g>
+            {/* Brass desk lamps */}
+            <g
+              stroke="#F6C469"
+              strokeWidth="3"
+              strokeLinecap="round"
+              fill="none"
+            >
+              <path d="M96 146v-20l14-8" />
+              <path d="M236 152v-24l16-8" />
+              <path d="M386 148v-22l14-8" />
+              <path d="M526 146v-20l14-8" />
+            </g>
+            <g fill="#F6C469">
+              <path d="M104 114l16 4-6 10z" />
+              <path d="M246 116l18 4-6 10z" />
+              <path d="M396 114l16 4-6 10z" />
+              <path d="M536 114l16 4-6 10z" />
+            </g>
+            <rect y="142" width="640" height="58" fill="#0D2137" opacity=".55" />
+          </svg>
+        )}
 
         {/* Identity & Status Overlay Content */}
-        <div className="relative -mt-12 px-4 sm:px-6 pb-5 space-y-3">
-          <div className="w-14 h-14 rounded-card bg-accent text-on-accent flex items-center justify-center font-display font-bold text-page-title border border-white/20">
-            {monogram}
-          </div>
+        <div className="relative -mt-12 px-4 sm:px-6 lg:px-8 pb-5 space-y-3">
+          {showLogo ? (
+            <div className="w-14 h-14 rounded-card bg-surface border border-white/20 overflow-hidden flex items-center justify-center">
+              <img
+                src={showcase.logoUrl}
+                alt={`${libraryName} logo`}
+                referrerPolicy="no-referrer"
+                onError={() => setFailedLogoUrl(showcase.logoUrl || null)}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="w-14 h-14 rounded-card bg-accent text-on-accent flex items-center justify-center font-display font-bold text-page-title border border-white/20">
+              {monogram}
+            </div>
+          )}
 
           <div>
             <h1 className="font-display text-figure-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
@@ -295,7 +320,7 @@ export function PublicBranchHeader({
       {hasContactTiles && (
         <nav
           aria-label="Contact library"
-          className="grid grid-cols-3 gap-2 px-4 sm:px-6 py-3.5 border-b border-line bg-surface"
+          className="grid grid-cols-3 gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8 py-3.5 border-b border-line bg-surface"
         >
           {branch.phone ? (
             <a
@@ -353,7 +378,7 @@ export function PublicBranchHeader({
 
       {/* Multi-Branch Switcher Strip (shown cleanly when >= 2 published branches exist) */}
       {showDirectory && branchDirectory.length >= 2 && (
-        <div className="px-4 sm:px-6 py-3 border-b border-line bg-surface space-y-2">
+        <div className="px-4 sm:px-6 lg:px-8 py-3 border-b border-line bg-surface space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
               {t.branchesLabel} ({branchDirectory.length})

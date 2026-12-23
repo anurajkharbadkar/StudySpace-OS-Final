@@ -5,6 +5,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/Button";
 import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
+import { ACADEMIC_GOALS } from "@/components/admissions/Step1StudentKYC";
 import { paiseToRupees, formatPaise } from "@/lib/money";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import type {
@@ -560,12 +561,21 @@ export function EditStudentModal({
             <label className="block font-medium text-fg mb-1.5">
               Exam Target
             </label>
-            <input
-              type="text"
+            <SelectDropdown
               value={examTarget}
               onChange={(e) => setExamTarget(e.target.value)}
-              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
-            />
+            >
+              <option value="">Select exam target</option>
+              {examTarget &&
+                !ACADEMIC_GOALS.some((g) => g.value === examTarget) && (
+                  <option value={examTarget}>{examTarget}</option>
+                )}
+              {ACADEMIC_GOALS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </SelectDropdown>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

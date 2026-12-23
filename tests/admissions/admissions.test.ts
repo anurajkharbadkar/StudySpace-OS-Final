@@ -471,7 +471,7 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
     );
 
     expect(screen.getByText('Monthly Pass')).toBeDefined();
-    expect(screen.getByText('Morning Shift')).toBeDefined();
+    expect(screen.getAllByText('Morning Shift').length).toBeGreaterThan(0);
 
     // Click quarterly plan
     fireEvent.click(screen.getByTestId('plan-card-plan-quarterly'));

@@ -60,6 +60,7 @@ interface AppAccessPayload {
 interface StudentAppAccessCardProps {
   studentId: string;
   studentName: string;
+  studentStatus?: string;
   canInvite: boolean;
   canBlock: boolean;
   canResetSessions: boolean;
@@ -99,11 +100,32 @@ function isDesktopDevice(label: string): boolean {
 export function StudentAppAccessCard({
   studentId,
   studentName,
+  studentStatus,
   canInvite,
   canBlock,
   canResetSessions,
   showToast,
 }: StudentAppAccessCardProps) {
+  if (studentStatus === "PENDING") {
+    return (
+      <div className="py-5 px-4 rounded-control bg-sunken border border-line space-y-2 text-center">
+        <p className="text-sm font-semibold text-fg">
+          Student App Locked Until Confirmation
+        </p>
+        <p className="text-caption text-fg-2 max-w-md mx-auto">
+          This admission is still pending desk review and fee collection. Confirm the admission in Admissions before allocating Student App access or activation links.
+        </p>
+        <div className="pt-1">
+          <a
+            href="/admissions"
+            className={buttonClasses({ variant: "secondary", size: "sm" })}
+          >
+            Review in Admissions
+          </a>
+        </div>
+      </div>
+    );
+  }
   const [data, setData] = useState<AppAccessPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);

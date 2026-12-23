@@ -16,7 +16,6 @@ import { PaymentMethod, type RoomLayout } from "@/types";
 import { formatPaise, paiseToRupees, rupeesToPaise } from "@/lib/money";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { validateMinorGuardianConsent, CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -33,7 +32,8 @@ function NewAdmissionContent() {
   const preselectShiftId = searchParams.get("preselectShift");
   const preselectLeadId = searchParams.get("leadId");
   const preselectWaitlistId = searchParams.get("waitlistId");
-  const initialMode = searchParams.get("mode") === "quick" ? "quick" : "wizard";
+  const admissionMode: "wizard" | "quick" =
+    searchParams.get("mode") === "quick" ? "quick" : "wizard";
 
   const {
     students,
@@ -52,10 +52,8 @@ function NewAdmissionContent() {
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
-
   const canAdmitStudent = hasUserPermission("ADMISSION_CREATE");
 
-  const [admissionMode, setAdmissionMode] = useState<"wizard" | "quick">(initialMode);
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -341,20 +339,22 @@ function NewAdmissionContent() {
     if (cleanPhone.length < 10) {
       errors.phone = "Please enter a valid 10-digit mobile number.";
     }
-    if (!kycData.emergencyContact.trim()) {
-      errors.emergencyContact = "Please provide an emergency contact / guardian phone number.";
-    }
-    if (kycData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kycData.email.trim())) {
-      errors.email = "Please enter a valid email address.";
-    }
-    const minorCheck = validateMinorGuardianConsent({
-      dateOfBirth: kycData.dateOfBirth,
-      guardianName: kycData.guardianName,
-      guardianPhone: kycData.guardianPhone,
-      guardianConsentGiven: kycData.guardianConsentGiven,
-    });
-    if (!minorCheck.valid && minorCheck.error) {
-      errors.guardian = minorCheck.error;
+    if (admissionMode !== "quick") {
+      if (!kycData.emergencyContact.trim()) {
+        errors.emergencyContact = "Please provide an emergency contact / guardian phone number.";
+      }
+      if (kycData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kycData.email.trim())) {
+        errors.email = "Please enter a valid email address.";
+      }
+      const minorCheck = validateMinorGuardianConsent({
+        dateOfBirth: kycData.dateOfBirth,
+        guardianName: kycData.guardianName,
+        guardianPhone: kycData.guardianPhone,
+        guardianConsentGiven: kycData.guardianConsentGiven,
+      });
+      if (!minorCheck.valid && minorCheck.error) {
+        errors.guardian = minorCheck.error;
+      }
     }
     if (kycData.privacyNoticeAccepted === false) {
       errors.privacyNotice = "Member must accept Library Rules & Privacy Notice before admission.";
@@ -442,22 +442,23 @@ function NewAdmissionContent() {
         return;
       }
 
+      const isQuick = admissionMode === "quick";
       const res = await admitNewStudent({
         fullName: kycData.fullName.trim(),
         phone: cleanPhone,
         email: generatedEmail,
-        kycType: kycData.kycType,
-        kycDocNumber: kycData.kycDocNumber?.trim() || undefined,
-        kycDocUrl: kycData.kycDocUrl?.trim() || undefined,
-        emergencyContact: kycData.emergencyContact,
-        dateOfBirth: kycData.dateOfBirth || undefined,
-        gender: kycData.gender || undefined,
-        address: kycData.address?.trim() || undefined,
-        examTarget: kycData.academicGoal || undefined,
-        avatarUrl: kycData.avatarUrl || undefined,
-        guardianName: kycData.guardianName?.trim() || undefined,
-        guardianPhone: kycData.guardianPhone?.trim() || undefined,
-        guardianConsentGiven: Boolean(kycData.guardianConsentGiven),
+        kycType: isQuick && !kycData.kycDocNumber?.trim() && !kycData.kycDocUrl ? "" : kycData.kycType,
+        kycDocNumber: isQuick ? undefined : kycData.kycDocNumber?.trim() || undefined,
+        kycDocUrl: isQuick ? undefined : kycData.kycDocUrl?.trim() || undefined,
+        emergencyContact: isQuick ? "" : kycData.emergencyContact,
+        dateOfBirth: isQuick ? undefined : kycData.dateOfBirth || undefined,
+        gender: isQuick ? undefined : kycData.gender || undefined,
+        address: isQuick ? undefined : kycData.address?.trim() || undefined,
+        examTarget: isQuick ? undefined : kycData.academicGoal || undefined,
+        avatarUrl: isQuick ? undefined : kycData.avatarUrl || undefined,
+        guardianName: isQuick ? undefined : kycData.guardianName?.trim() || undefined,
+        guardianPhone: isQuick ? undefined : kycData.guardianPhone?.trim() || undefined,
+        guardianConsentGiven: isQuick ? false : Boolean(kycData.guardianConsentGiven),
         allowSharedFamilyPhone,
         privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
         planId: plan.id,
@@ -472,7 +473,7 @@ function NewAdmissionContent() {
         paidAmountPaise,
         paymentMethod,
         paymentRef: paymentRef.trim() || undefined,
-        notes: notesWithGoal,
+        notes: isQuick ? undefined : notesWithGoal,
         ...(convertingLead
           ? {
               leadId: convertingLead.id,
@@ -567,36 +568,21 @@ function NewAdmissionContent() {
         }
       />
 
-      {/* Desktop Module Title & Mode Switcher (Quick Walk-In < 2m vs 5-Step Guided Wizard) */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="hidden lg:block min-w-0">
+      {/* Desktop Module Title */}
+      <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg">
-            {admissionMode === "quick" ? "Quick Walk-In Admission" : "New Student Intake Wizard"}
+            {admissionMode === "quick" ? "Quick Walk-In Admission" : "New Student Admission"}
           </h1>
           <p className="text-caption text-fg-3 mt-0.5">
             {admissionMode === "quick"
-              ? "Single-screen desk flow designed to finish a walk-in admission in under 2 minutes."
-              : "Atomic 5-step guided admission workflow with conflict-free seat locking and thermal receipt generation."}
+              ? "Fast walk-in essentials only — missing KYC and emergency details can be completed later on the profile."
+              : "Guided intake with visual floor-map seat locking and automatic receipt generation."}
           </p>
         </div>
-        <div className="flex items-center gap-2 ml-auto">
-          <SegmentedControl
-            value={admissionMode}
-            onChange={(val) => {
-              setValidationError(null);
-              setAdmissionMode(val as "wizard" | "quick");
-            }}
-            options={[
-              { value: "quick", label: "Quick Walk-In" },
-              { value: "wizard", label: "5-Step Wizard" },
-            ]}
-          />
-          {admissionMode === "wizard" && (
-            <span className="hidden lg:inline-flex">
-              <Badge variant="active">Step {currentStep} of 5</Badge>
-            </span>
-          )}
-        </div>
+        {admissionMode === "wizard" && (
+          <Badge variant="active">Step {currentStep} of 5</Badge>
+        )}
       </div>
 
       {/* Stepper Progress Bar (Wizard Mode only) */}
@@ -669,6 +655,7 @@ function NewAdmissionContent() {
           {/* STEP 1 (or all sections stacked in Quick Walk-In Mode) */}
           {(admissionMode === "quick" || currentStep === 1) && (
             <Step1StudentKYC
+              variant={admissionMode === "quick" ? "quick" : "full"}
               formData={kycData}
               duplicateStudent={duplicateStudentMatch}
               allowSharedFamilyPhone={allowSharedFamilyPhone}

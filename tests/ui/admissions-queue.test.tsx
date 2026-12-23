@@ -46,7 +46,14 @@ describe("AdmissionsQueuePage — Managed Record Queue", () => {
                   studentId: "stu-pending-1",
                   studentCode: "APX-1059",
                   fullName: "Demo Self Join",
+                  phone: "9876549988",
                   phoneMasked: "******9988",
+                  email: "demo.self@example.com",
+                  emergencyContact: "9811122334",
+                  examTarget: "UPSC Civil Services",
+                  kycDocType: "Aadhaar Card",
+                  kycDocNumber: "XXXX-8821",
+                  address: "Sadashiv Peth, Pune",
                   branchId: "b1",
                   planName: "15-Day Sprint",
                   shiftName: "Morning Shift",
@@ -117,9 +124,28 @@ describe("AdmissionsQueuePage — Managed Record Queue", () => {
     expect(screen.getByText("UPI QR")).toBeDefined();
     expect(screen.getByText("UTR99881122")).toBeDefined();
 
+    // Review full submitted form inside Drawer
+    fireEvent.click(screen.getAllByRole("button", { name: /Review Form/i })[0]);
+    await waitFor(() => {
+      expect(screen.getByText(/Review Self-Admission Form/i)).toBeDefined();
+    });
+    expect(
+      screen.getByRole("button", { name: /Accept Fees & Confirm Admission/i })
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
     // Filter to UPI verify only -> hides Pay-at-Desk record cleanly
     fireEvent.click(screen.getByRole("button", { name: /UPI verify/i }));
     expect(screen.queryByText("Demo Self Join")).toBeNull();
     expect(screen.getByText("Ananya Verma")).toBeDefined();
+
+    // Open '+ New Admission' dropdown -> Send Self-Join Link
+    fireEvent.click(screen.getByRole("button", { name: /New Admission/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Send Self-Join Link/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Send Self-Admission Link/i)).toBeDefined();
+    });
+    expect(screen.getByRole("button", { name: /Copy Admission Link/i })).toBeDefined();
+    expect(screen.getByText(/\/b\/.*\/join/i)).toBeDefined();
   });
 });

@@ -32,9 +32,15 @@ export async function GET(request: Request) {
   }
 
   const student = db.students.find((s) => s.id === link.studentId && (s.tenantId || "tenant-apex") === link.tenantId);
-  if (!student || student.status === "BLOCKED" || student.studentAppBlocked) {
+  if (!student || student.status === "BLOCKED" || student.status === "PENDING" || student.studentAppBlocked) {
     return NextResponse.json(
-      { success: false, error: "Student profile unavailable." },
+      {
+        success: false,
+        error:
+          student?.status === "PENDING"
+            ? "Student App access activates once your admission is confirmed at the desk."
+            : "Student profile unavailable.",
+      },
       { status: 403 }
     );
   }
@@ -98,8 +104,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Student not found." }, { status: 404 });
     }
     const student = db.students[stuIdx];
-    if (student.status === "BLOCKED" || student.studentAppBlocked) {
-      return NextResponse.json({ success: false, error: "Student access paused." }, { status: 403 });
+    if (student.status === "BLOCKED" || student.status === "PENDING" || student.studentAppBlocked) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            student.status === "PENDING"
+              ? "Student App access unlocks after your admission is confirmed by reception."
+              : "Student access paused.",
+        },
+        { status: 403 }
+      );
     }
 
     const linkKind = link.kind ?? "STAFF_INVITE";

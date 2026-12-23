@@ -17,8 +17,12 @@ export interface DropdownOption<T extends string = string> {
 
 export interface DropdownProps<T extends string = string> {
   options: Array<DropdownOption<T>>;
-  value: T;
-  onChange: (value: T) => void;
+  value?: T;
+  onChange?: (value: T) => void;
+  multiple?: boolean;
+  values?: T[];
+  onValuesChange?: (values: T[]) => void;
+  placeholder?: string;
   /** Static label for the trigger (e.g. "Users & Access"). Defaults to selected option label. */
   triggerLabel?: string;
   /** Optional leading icon on the trigger button. */
@@ -55,6 +59,10 @@ export function Dropdown<T extends string = string>({
   options,
   value,
   onChange,
+  multiple = false,
+  values = [],
+  onValuesChange,
+  placeholder = "Select...",
   triggerLabel,
   triggerIcon: TriggerIcon,
   triggerRole = "button",
@@ -220,7 +228,18 @@ export function Dropdown<T extends string = string>({
   }, [open, controlledOpen, onOpenChange, updateMenuPosition]);
 
   const selected = options.find((opt) => opt.value === value) ?? options[0];
-  const displayLabel = triggerLabel ?? selected?.label ?? "";
+  const multiSelectedLabels = multiple
+    ? options.filter((opt) => values.includes(opt.value)).map((opt) => opt.label)
+    : [];
+  const displayLabel =
+    triggerLabel ??
+    (multiple
+      ? multiSelectedLabels.length === 0
+        ? placeholder
+        : multiSelectedLabels.length <= 2
+        ? multiSelectedLabels.join(", ")
+        : `${multiSelectedLabels.length} selected`
+      : selected?.label ?? "");
 
   const isSmall = size === "sm";
   const isLarge = size === "lg";
@@ -274,7 +293,9 @@ export function Dropdown<T extends string = string>({
       return;
     }
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)') ?? []
+      menuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)'
+      ) ?? []
     );
     if (items.length === 0) return;
     event.preventDefault();
@@ -322,7 +343,7 @@ export function Dropdown<T extends string = string>({
             setOpen(true);
             requestAnimationFrame(() => {
               const first = menuRef.current?.querySelector<HTMLButtonElement>(
-                '[role="menuitemradio"]:not(:disabled)'
+                '[role="menuitemradio"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)'
               );
               first?.focus();
             });
@@ -384,18 +405,27 @@ export function Dropdown<T extends string = string>({
           >
             {options.map((opt) => {
               const OptIcon = opt.icon;
-              const isSelected = opt.value === value && (triggerRole !== "tab" || active);
+              const isSelected = multiple
+                ? values.includes(opt.value)
+                : opt.value === value && (triggerRole !== "tab" || active);
               return (
                 <Button
                   key={opt.value}
                   type="button"
-                  role="menuitemradio"
+                  role={multiple ? "menuitemcheckbox" : "menuitemradio"}
                   aria-checked={isSelected}
                   disabled={opt.disabled}
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    onChange(opt.value);
+                    if (multiple) {
+                      const next = isSelected
+                        ? values.filter((v) => v !== opt.value)
+                        : [...values, opt.value];
+                      onValuesChange?.(next);
+                      return;
+                    }
+                    onChange?.(opt.value);
                     setOpen(false);
                   }}
                   className={`w-full !min-h-10 lg:!min-h-9 !px-2.5 !py-1 !rounded-seat-sm !border-0 !justify-between ${

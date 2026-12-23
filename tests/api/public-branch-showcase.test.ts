@@ -212,7 +212,7 @@ describe("Public Library Branch Showcase, Visibility, Waitlist, Seat Hold & Self
     expect(refreshed.studentLeads?.some((l) => l.phone === "9811223344" && l.source.includes("Waitlist"))).toBe(true);
   });
 
-  it("enforces OTP-verified 10-min seat holds (blocks bots & concurrent claims) and completes online sandbox admission + password setup", async () => {
+  it("allows no-OTP device-scoped 10-min seat holds (blocks concurrent claims), saves full form fields, and confirms online sandbox admission without premature password setup", async () => {
     const db = await getDatabase();
     const branch = db.branches!.find((b) => b.tenantId === "tenant-apex")!;
     const shift = db.shifts.find((s) => s.tenantId === "tenant-apex")!;
@@ -232,45 +232,14 @@ describe("Public Library Branch Showcase, Visibility, Waitlist, Seat Hold & Self
     });
     await saveDatabase(db);
 
-    // Unauthenticated bot hold rejected (401 OTP_REQUIRED)
-    const botHold = await joinHoldHandler(
-      new Request(`http://localhost:3000/api/join/${branch.code}/hold`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seatId: freeSeat.id, shiftId: shift.id }),
-      }),
-      { params: Promise.resolve({ branchCode: branch.code }) }
-    );
-    expect(botHold.status).toBe(401);
-
-    // Applicant 1 verifies OTP -> holds seat -> replaces/keeps hold
-    const otpSend1 = await joinOtpHandler(
-      new Request(`http://localhost:3000/api/join/${branch.code}/otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-forwarded-for": "10.0.60.1" },
-        body: JSON.stringify({ action: "SEND", phone: "9822334455" }),
-      }),
-      { params: Promise.resolve({ branchCode: branch.code }) }
-    );
-    expect(otpSend1.status).toBe(200);
-    const otpHint1 = ((await otpSend1.json()) as { devOtpHint: string }).devOtpHint;
-    const otpCookie1 = extractCookie(otpSend1.headers.get("set-cookie"), "studyspace_student_otp");
-
-    const otpVerify1 = await joinOtpHandler(
-      new Request(`http://localhost:3000/api/join/${branch.code}/otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie: otpCookie1 },
-        body: JSON.stringify({ action: "VERIFY", phone: "9822334455", otp: otpHint1 }),
-      }),
-      { params: Promise.resolve({ branchCode: branch.code }) }
-    );
-    expect(otpVerify1.status).toBe(200);
-    const verifiedCookie1 = extractCookie(otpVerify1.headers.get("set-cookie"), "studyspace_join_verified");
-
+    // Applicant 1 holds seat without OTP using device identity -> 200
     const hold1 = await joinHoldHandler(
       new Request(`http://localhost:3000/api/join/${branch.code}/hold`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", cookie: verifiedCookie1 },
+        headers: {
+          "Content-Type": "application/json",
+          "x-studyspace-device": "device-applicant-one",
+        },
         body: JSON.stringify({ seatId: freeSeat.id, shiftId: shift.id }),
       }),
       { params: Promise.resolve({ branchCode: branch.code }) }
@@ -278,51 +247,41 @@ describe("Public Library Branch Showcase, Visibility, Waitlist, Seat Hold & Self
     expect(hold1.status).toBe(200);
 
     // Applicant 2 tries to hold SAME seat -> blocked 409
-    const otpSend2 = await joinOtpHandler(
-      new Request(`http://localhost:3000/api/join/${branch.code}/otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-forwarded-for": "10.0.60.2" },
-        body: JSON.stringify({ action: "SEND", phone: "9833445566" }),
-      }),
-      { params: Promise.resolve({ branchCode: branch.code }) }
-    );
-    const otpHint2 = ((await otpSend2.json()) as { devOtpHint: string }).devOtpHint;
-    const otpCookie2 = extractCookie(otpSend2.headers.get("set-cookie"), "studyspace_student_otp");
-    const otpVerify2 = await joinOtpHandler(
-      new Request(`http://localhost:3000/api/join/${branch.code}/otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie: otpCookie2 },
-        body: JSON.stringify({ action: "VERIFY", phone: "9833445566", otp: otpHint2 }),
-      }),
-      { params: Promise.resolve({ branchCode: branch.code }) }
-    );
-    const verifiedCookie2 = extractCookie(otpVerify2.headers.get("set-cookie"), "studyspace_join_verified");
-
     const hold2 = await joinHoldHandler(
       new Request(`http://localhost:3000/api/join/${branch.code}/hold`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", cookie: verifiedCookie2 },
+        headers: {
+          "Content-Type": "application/json",
+          "x-studyspace-device": "device-applicant-two",
+        },
         body: JSON.stringify({ seatId: freeSeat.id, shiftId: shift.id }),
       }),
       { params: Promise.resolve({ branchCode: branch.code }) }
     );
     expect(hold2.status).toBe(409);
 
-    // Applicant 1 completes admission with ONLINE_SANDBOX payment + inline portal password
+    // Applicant 1 completes admission with full fields and ONLINE_SANDBOX payment
     const joinRes = await joinSubmitHandler(
       new Request(`http://localhost:3000/api/join/${branch.code}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", cookie: verifiedCookie1 },
+        headers: {
+          "Content-Type": "application/json",
+          "x-studyspace-device": "device-applicant-one",
+        },
         body: JSON.stringify({
           fullName: "Rohan Deshmukh",
           phone: "9822334455",
+          emergencyContact: "9811122334",
+          kycType: "Aadhaar Card",
+          kycDocNumber: "XXXX-4411",
+          address: "Civil Lines, Pune",
+          examTarget: "UPSC_CIVIL_SERVICES",
           privacyAccepted: true,
           planId: plan.id,
           shiftId: plan.shiftId || shift.id,
           seatId: freeSeat.id,
           paymentOption: "ONLINE_SANDBOX",
-          portalPassword: "rohanStudy99",
-          source: "qr_poster",
+          source: "self_join_link",
         }),
       }),
       { params: Promise.resolve({ branchCode: branch.code }) }
@@ -341,7 +300,9 @@ describe("Public Library Branch Showcase, Visibility, Waitlist, Seat Hold & Self
 
     const dbAfter = await getDatabase();
     const createdStu = dbAfter.students.find((s) => s.phone === "9822334455")!;
-    expect(createdStu.passwordHash).toBeTruthy();
+    expect(createdStu.kycDocNumber).toBe("XXXX-4411");
+    expect(createdStu.address).toBe("Civil Lines, Pune");
+    expect(createdStu.passwordHash).toBeUndefined();
     const updatedSeat = dbAfter.seats.find((s) => s.id === freeSeat.id)!;
     expect(updatedSeat.status).toBe("OCCUPIED");
     expect(updatedSeat.currentStudentId).toBe(createdStu.id);

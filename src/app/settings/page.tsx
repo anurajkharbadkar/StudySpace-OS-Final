@@ -19,7 +19,6 @@ import {
   LogOut,
   FileText,
   Sparkles,
-  Smartphone,
   Camera,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -43,7 +42,6 @@ import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard
 import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
 import { LeadsSetupCard } from "@/components/settings/LeadsSetupCard";
 import { ShiftsAndPlansCard } from "@/components/settings/ShiftsAndPlansCard";
-import { StudentAppSettingsCard } from "@/components/settings/StudentAppSettingsCard";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
@@ -55,7 +53,6 @@ type SettingsSectionId =
   | "branches"
   | "plans"
   | "leads"
-  | "student-app"
   | "staff"
   | "roles"
   | "security";
@@ -99,6 +96,10 @@ export default function SettingsPage() {
     if (typeof window === "undefined") return;
     const raw = new URLSearchParams(window.location.search).get("section");
     if (!raw) return;
+    if (raw === "student-app") {
+      window.location.replace("/student-app");
+      return;
+    }
     const sectionAliases: Record<string, SettingsSectionId> = {
       shifts: "plans",
       team: "staff",
@@ -112,7 +113,6 @@ export default function SettingsPage() {
       "branches",
       "plans",
       "leads",
-      "student-app",
       "staff",
       "roles",
       "security",
@@ -183,7 +183,6 @@ export default function SettingsPage() {
     if (
       sec === "plans" ||
       sec === "leads" ||
-      sec === "student-app" ||
       sec === "library" ||
       sec === "branches" ||
       sec === "staff" ||
@@ -386,14 +385,6 @@ export default function SettingsPage() {
         icon: Sparkles,
         visible: canSetupLeads,
       },
-      {
-        id: "student-app",
-        label: "Student App",
-        subtitle: "Mobile portal, QR check-in, UPI/gateway & request rules",
-        icon: Smartphone,
-        visible:
-          hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings,
-      },
     ] satisfies SettingsMenuItem[]
   ).filter((item) => item.visible);
 
@@ -430,7 +421,6 @@ export default function SettingsPage() {
     branches: "Branches",
     plans: "Shifts & Plans",
     leads: "Leads Setup",
-    "student-app": "Student App",
     staff: "Staff Directory",
     roles: "Roles & Permissions",
     security: "Security & PIN",
@@ -1235,23 +1225,6 @@ export default function SettingsPage() {
               <AccessRestrictedCard
                 title="Leads Playbook Setup Restricted"
                 description="Pipeline stage and playbook configuration requires Leads Setup permission."
-                backHref="/settings"
-                backLabel="Back to Settings"
-              />
-            ))}
-
-          {activeSection === "student-app" &&
-            (hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings ? (
-              <StudentAppSettingsCard
-                canConfigure={
-                  hasUserPermission("STUDENT_APP_SETTINGS") || canModifySettings
-                }
-                showToast={showToast}
-              />
-            ) : (
-              <AccessRestrictedCard
-                title="Student App Settings Restricted"
-                description="Portal toggles and payment gateway keys require Student App Settings permission."
                 backHref="/settings"
                 backLabel="Back to Settings"
               />

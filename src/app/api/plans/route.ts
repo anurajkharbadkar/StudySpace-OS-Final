@@ -53,6 +53,37 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
+    const tenantShifts = (db.shifts || []).filter(
+      (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
+    );
+    const rawShiftIds = Array.isArray(body.shiftIds)
+      ? body.shiftIds
+          .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+          .map((v) => v.trim())
+      : typeof body.shiftId === "string" && body.shiftId.trim()
+      ? [body.shiftId.trim()]
+      : [];
+    const requestedShiftIds = Array.from(new Set(rawShiftIds));
+    if (tenantShifts.length > 0 && requestedShiftIds.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Every plan must be linked to at least one shift." },
+        { status: 400 }
+      );
+    }
+    const matchedShifts = requestedShiftIds
+      .map((sid) =>
+        (db.shifts || []).find(
+          (s) => s.id === sid && (!s.tenantId || s.tenantId === sec.tenantId)
+        )
+      )
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+    if (requestedShiftIds.length > 0 && matchedShifts.length !== requestedShiftIds.length) {
+      return NextResponse.json(
+        { success: false, error: "One or more selected shifts were not found." },
+        { status: 400 }
+      );
+    }
+
     const newPlan: MembershipPlan = {
       id: `plan-${crypto.randomUUID().slice(0, 8)}`,
       tenantId: sec.tenantId,
@@ -61,8 +92,9 @@ export async function POST(request: Request) {
       basePrice: paiseToRupees(basePricePaise),
       basePricePaise,
       branchId: typeof body.branchId === "string" ? body.branchId.trim() || undefined : undefined,
-      shiftId: typeof body.shiftId === "string" ? body.shiftId.trim() || undefined : undefined,
-      shiftName: typeof body.shiftName === "string" ? body.shiftName.trim() || undefined : undefined,
+      shiftId: matchedShifts[0]?.id,
+      shiftIds: matchedShifts.length > 0 ? matchedShifts.map((s) => s.id) : undefined,
+      shiftName: matchedShifts.length > 0 ? matchedShifts.map((s) => s.name).join(", ") : undefined,
       seatType,
       maxPauseDays,
       billingMode: body.billingMode === "CALENDAR_MONTH" ? "CALENDAR_MONTH" : "FIXED_DAYS",
@@ -126,6 +158,44 @@ export async function PATCH(request: Request) {
     }
 
     const before = { ...db.plans[idx] };
+    const tenantShifts = (db.shifts || []).filter(
+      (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
+    );
+    const hasExplicitShift = Boolean(body && ("shiftIds" in body || "shiftId" in body));
+    const rawShiftIds = hasExplicitShift
+      ? Array.isArray(body?.shiftIds)
+        ? body.shiftIds
+            .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+            .map((v) => v.trim())
+        : typeof body?.shiftId === "string" && body.shiftId.trim()
+        ? [body.shiftId.trim()]
+        : []
+      : before.shiftIds && before.shiftIds.length > 0
+      ? before.shiftIds
+      : before.shiftId
+      ? [before.shiftId]
+      : [];
+    const nextShiftIds = Array.from(new Set(rawShiftIds));
+    if (hasExplicitShift && tenantShifts.length > 0 && nextShiftIds.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Every plan must be linked to at least one shift." },
+        { status: 400 }
+      );
+    }
+    const matchedShifts = nextShiftIds
+      .map((sid) =>
+        (db.shifts || []).find(
+          (s) => s.id === sid && (!s.tenantId || s.tenantId === sec.tenantId)
+        )
+      )
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+    if (hasExplicitShift && nextShiftIds.length > 0 && matchedShifts.length !== nextShiftIds.length) {
+      return NextResponse.json(
+        { success: false, error: "One or more selected shifts were not found." },
+        { status: 400 }
+      );
+    }
+
     const nextPricePaise =
       typeof body?.basePricePaise === "number"
         ? Math.max(0, Math.round(body.basePricePaise))
@@ -152,18 +222,14 @@ export async function PATCH(request: Request) {
           : typeof body?.branchId === "string"
           ? body.branchId.trim() || undefined
           : before.branchId,
-      shiftId:
-        body?.shiftId === null || body?.shiftId === ""
-          ? undefined
-          : typeof body?.shiftId === "string"
-          ? body.shiftId.trim() || undefined
-          : before.shiftId,
+      shiftId: nextShiftIds[0],
+      shiftIds: nextShiftIds.length > 0 ? nextShiftIds : undefined,
       shiftName:
-        body?.shiftId === null || body?.shiftId === ""
-          ? undefined
-          : typeof body?.shiftName === "string"
-          ? body.shiftName.trim() || undefined
-          : before.shiftName,
+        matchedShifts.length > 0
+          ? matchedShifts.map((s) => s.name).join(", ")
+          : nextShiftIds.length > 0
+          ? before.shiftName
+          : undefined,
       maxPauseDays:
         typeof body?.maxPauseDays === "number"
           ? Math.max(0, Math.round(body.maxPauseDays))

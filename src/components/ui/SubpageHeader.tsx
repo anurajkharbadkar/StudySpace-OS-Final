@@ -58,7 +58,7 @@ export function SubpageHeader({
 
   return (
     <header
-      className={`min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-20 flex items-center justify-between gap-2.5 ${BLEED_CLASSES[bleed]}`}
+      className={`min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-30 flex items-center justify-between gap-2.5 ${BLEED_CLASSES[bleed]}`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         {backHref ? (

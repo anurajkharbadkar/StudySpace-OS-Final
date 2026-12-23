@@ -76,7 +76,7 @@ export async function POST(request: Request) {
 
       const candidates = db.students.filter((s) => {
         if (scopedTenantId && (s.tenantId || "tenant-apex") !== scopedTenantId) return false;
-        if (s.status === "BLOCKED" || s.studentAppBlocked) return false;
+        if (s.status === "BLOCKED" || s.status === "PENDING" || s.studentAppBlocked) return false;
         if (isPhoneQuery && normalizeIndianPhone(s.phone) === cleanPhone) return true;
         if (s.studentCode.toUpperCase() === codeQuery) return true;
         return false;

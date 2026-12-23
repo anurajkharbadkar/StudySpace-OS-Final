@@ -58,7 +58,7 @@ export default function FinanceControlsPage() {
           id: "dues-reminders",
           label: "Dues & Reminders",
           icon: MessageCircle,
-          onClick: () => router.push("/payments/dues"),
+          onClick: () => router.push("/payments?tab=dues"),
         },
       ],
     },
@@ -102,7 +102,7 @@ export default function FinanceControlsPage() {
       id: "dues-reminders",
       label: "Dues & Reminders",
       icon: MessageCircle,
-      onClick: () => router.push("/payments/dues"),
+      onClick: () => router.push("/payments?tab=dues"),
     },
   ];
 

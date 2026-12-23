@@ -135,6 +135,7 @@ export async function POST(request: Request) {
         return (
           normalizeIndianPhone(s.phone) === phone &&
           s.status !== "BLOCKED" &&
+          s.status !== "PENDING" &&
           !s.studentAppBlocked
         );
       });
@@ -144,7 +145,7 @@ export async function POST(request: Request) {
         if (verifiedTenantScope && link.tenantId !== verifiedTenantScope) continue;
         if (normalizeIndianPhone(link.phone) !== phone || !link.canView) continue;
         const minor = db.students.find((s) => s.id === link.studentId && (s.tenantId || "tenant-apex") === link.tenantId);
-        if (minor && minor.status !== "BLOCKED" && !minor.studentAppBlocked) {
+        if (minor && minor.status !== "BLOCKED" && minor.status !== "PENDING" && !minor.studentAppBlocked) {
           guardianProfiles.push({ link, student: minor });
         }
       }

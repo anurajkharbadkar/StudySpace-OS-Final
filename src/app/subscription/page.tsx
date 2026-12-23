@@ -483,6 +483,7 @@ export default function SubscriptionPlansPage() {
       <PageHeader
         title="Subscription & Plans"
         subtitle="Manage your StudySpace OS plan, seat capacity, add-ons, and GST billing."
+        hideOnMobile
         actions={
           <SegmentedControl<BillingCycle>
             ariaLabel="Billing cycle"
@@ -501,6 +502,24 @@ export default function SubscriptionPlansPage() {
           />
         }
       />
+
+      <div className="lg:hidden">
+        <SegmentedControl<BillingCycle>
+          ariaLabel="Billing cycle"
+          value={subscription.billingCycle}
+          disabled={!canManage || Boolean(busyAction)}
+          onChange={(nextCycle) =>
+            void runMutation("SET_BILLING_CYCLE", {
+              action: "SET_BILLING_CYCLE",
+              billingCycle: nextCycle,
+            })
+          }
+          options={[
+            { value: "MONTHLY", label: "Monthly" },
+            { value: "ANNUAL", label: "Annual (-20%)" },
+          ]}
+        />
+      </div>
 
       {!canManage && (
         <div

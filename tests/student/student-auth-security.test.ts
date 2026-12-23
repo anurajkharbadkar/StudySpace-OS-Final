@@ -217,13 +217,54 @@ describe("Student App Security, Check-in, Payments, Notifications & DPDP Accepta
     );
     expect(meBlocked.status).toBe(403);
 
-    // Public self-registration 1-tap handoff token works ONCE and refuses replay
-    const branch = (await getDatabase()).branches![0];
+    // Pending PAY_AT_DESK self-registration does NOT allocate Student App access prior to confirmation
+    const latestDb = await getDatabase();
+    const branch = latestDb.branches![0];
+    const pendingJoinRes = await joinPostHandler(
+      new Request(`http://localhost:3000/api/join/${branch.code}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: "Pending Applicant",
+          phone: "9812399977",
+          privacyAccepted: true,
+          paymentOption: "PAY_AT_DESK",
+        }),
+      }),
+      { params: Promise.resolve({ branchCode: branch.code }) }
+    );
+    expect(pendingJoinRes.status).toBe(201);
+    const pendingJoinJson = (await pendingJoinRes.json()) as {
+      status: string;
+      activationToken?: string;
+    };
+    expect(pendingJoinJson.status).toBe("PENDING");
+    expect(pendingJoinJson.activationToken).toBeUndefined();
+
+    // Confirmed ONLINE_SANDBOX admission DOES issue a single-use handoff token and refuses replay
+    upsertStudentAppSettings(latestDb, branch.tenantId, {
+      paymentGateway: {
+        enabled: true,
+        provider: "SANDBOX",
+        upiQrDirectEnabled: false,
+        upiId: "",
+        allowPartPayment: false,
+        highValueStepUpPaise: 250000,
+        allowCouponStacking: false,
+      },
+    });
+    await saveDatabase(latestDb);
+
     const joinRes = await joinPostHandler(
       new Request(`http://localhost:3000/api/join/${branch.code}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName: "Handoff Student", phone: "9812399988", privacyAccepted: true }),
+        body: JSON.stringify({
+          fullName: "Handoff Student",
+          phone: "9812399988",
+          privacyAccepted: true,
+          paymentOption: "ONLINE_SANDBOX",
+        }),
       }),
       { params: Promise.resolve({ branchCode: branch.code }) }
     );

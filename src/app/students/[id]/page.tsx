@@ -36,6 +36,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { DigitalIdCardModal } from "@/components/students/DigitalIdCard";
 import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
+import { getMissingStudentDetails } from "@/lib/domain/profile-completeness";
 import { StudentAppAccessCard } from "@/components/students/StudentAppAccessCard";
 import {
   AssignLockerModal,
@@ -792,6 +793,11 @@ export default function StudentDetailPage() {
       : `${daysLeft}d left`;
 
   const latestConsent = detail.consents[0] ?? null;
+  const missingDetails = getMissingStudentDetails(student);
+  const showCompletenessBanner =
+    student.status !== "INACTIVE" &&
+    student.status !== "EXITED" &&
+    missingDetails.length > 0;
 
   return (
     <div className="max-w-5xl mx-auto space-y-0 lg:space-y-4">
@@ -1073,6 +1079,30 @@ export default function StudentDetailPage() {
           <div className="px-4 pb-6 pt-1">
             {activeTab === "overview" && (
               <div>
+                {showCompletenessBanner && canAdmit && !isOffline && (
+                  <div className="mt-4 p-3.5 rounded-control bg-warn-bg/60 border border-warn/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-caption font-semibold text-fg flex items-center gap-1.5">
+                        <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
+                        <span>Complete Student Details ({missingDetails.length} pending)</span>
+                      </p>
+                      <p className="text-caption text-fg-2 mt-0.5">
+                        Missing: {missingDetails.map((d) => d.label).join(", ")}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setShowEditModal(true)}
+                      className="shrink-0"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 text-accent" />
+                      <span>Complete Details</span>
+                    </Button>
+                  </div>
+                )}
+
                 <h2 className="mt-4 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
                   Contact
                 </h2>
@@ -1247,6 +1277,7 @@ export default function StudentDetailPage() {
               <StudentAppAccessCard
                 studentId={student.id}
                 studentName={student.fullName}
+                studentStatus={student.status}
                 canInvite={hasUserPermission("STUDENT_APP_INVITE")}
                 canBlock={hasUserPermission("STUDENT_APP_BLOCK")}
                 canResetSessions={hasUserPermission("STUDENT_APP_RESET")}

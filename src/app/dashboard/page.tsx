@@ -32,6 +32,7 @@ import {
   OverstayCheckOutSheet,
   QuickActionsSheet,
 } from "@/components/dashboard/DashboardSheets";
+import { SelfAdmissionShareDrawer } from "@/components/admissions/SelfAdmissionShareDrawer";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import type {
   DashboardRange,
@@ -158,6 +159,7 @@ export default function DashboardPage() {
 
   const [selectedRange, setSelectedRange] = useState<DashboardRange | undefined>(undefined);
   const [trendMetric, setTrendMetric] = useState<"attendance" | "collection">("attendance");
+  const [showShareLinkDrawer, setShowShareLinkDrawer] = useState(false);
   const [appSummary, setAppSummary] = useState<{
     enabled: boolean;
     totalStudents: number;
@@ -738,10 +740,10 @@ export default function DashboardPage() {
                   <span>Student portal</span>
                 </h2>
                 <Link
-                  href="/settings?section=student-app"
+                  href="/student-app"
                   className="min-h-10 inline-flex items-center text-caption font-semibold text-accent hover:underline"
                 >
-                  Settings
+                  Configure
                 </Link>
               </div>
 
@@ -935,6 +937,12 @@ export default function DashboardPage() {
         isOpen={showQuickActions}
         onClose={() => setShowQuickActions(false)}
         actions={quickActions}
+        onSendSelfJoinLink={() => setShowShareLinkDrawer(true)}
+      />
+
+      <SelfAdmissionShareDrawer
+        isOpen={showShareLinkDrawer}
+        onClose={() => setShowShareLinkDrawer(false)}
       />
     </div>
   );

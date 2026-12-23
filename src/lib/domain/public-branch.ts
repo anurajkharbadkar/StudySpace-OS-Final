@@ -4,7 +4,9 @@ import { IST_OFFSET_MINUTES, parseTimeToMinutes } from "@/lib/domain/overstay";
 import {
   BRANCH_AMENITIES,
   isPreviousSlugActive,
+  normalizePublicImageUrl,
 } from "@/lib/domain/public-branch-catalog";
+import { deriveDefaultRoomLayoutFromSeats } from "@/lib/domain/seat-layout";
 import { isSeatHeldForShift, pruneExpiredHolds } from "@/lib/domain/seat-holds";
 import { isSampleRecord } from "@/lib/domain/sample-data";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
@@ -105,6 +107,8 @@ export interface PublicBranchShowcase {
   libraryName: string;
   tenantCode: string;
   tenantVerified: boolean;
+  bannerUrl?: string;
+  logoUrl?: string;
   checkDate: string;
   isOpenNow: boolean;
   availabilityDeferred?: boolean;
@@ -488,58 +492,95 @@ export function resolvePublicBranchShowcase(params: {
 
   const seatMap = new Map(branchSeats.map((s) => [s.id, s]));
   const primaryShiftId = shifts[0]?.id;
-  // PP-V04 / PP-X01: Seat numbers and floor maps only load inside OTP-authenticated /join flow.
-  const rooms: PublicRoomPreview[] = includeSeatMapForOtp
-    ? (db.roomLayouts || [])
-        .filter((r) => r.tenantId === branch.tenantId && (!r.branchId || r.branchId === branch.id))
-        .sort((a, b) => a.floor - b.floor || (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
-        .map((r) => ({
-          id: r.id,
-          name: r.name,
-          floor: r.floor,
-          zone: r.zone || "",
-          rows: r.rows,
-          cols: r.cols,
-          cells: r.cells.map((cell) => {
-            if (cell.cellType !== "SEAT" || !cell.seatId) {
-              return {
-                row: cell.row,
-                col: cell.col,
-                cellType: cell.cellType,
-                state: cell.cellType,
-              };
-            }
-            const seat = seatMap.get(cell.seatId);
-            if (!seat) {
-              return {
-                row: cell.row,
-                col: cell.col,
-                cellType: "SEAT",
-                seatCode: cell.label || "",
-                state: "BLOCKED",
-              };
-            }
-            const res = isSeatFreeForTarget({
-              seat,
-              students: occupyingStudents,
-              shiftId: primaryShiftId,
-              shifts,
-              activeHolds,
-              holderRef,
-            });
-            return {
-              row: cell.row,
-              col: cell.col,
-              cellType: "SEAT",
-              seatId: seat.id,
-              seatCode: seat.seatCode,
-              zone: seat.zone || r.zone || "General Hall",
-              seatType: seat.type,
-              state: res.state,
-            };
-          }),
-        }))
-    : [];
+
+  // Build valid RoomLayouts across every active floor, synthesizing default grids
+  // whenever saved layouts are absent or empty so the visual seat map always loads.
+  const effectiveLayouts = (() => {
+    if (!includeSeatMapForOtp || branchSeats.length === 0) return [];
+    const savedValid = (db.roomLayouts || []).filter(
+      (r) =>
+        r.tenantId === branch.tenantId &&
+        (!r.branchId || r.branchId === branch.id) &&
+        r.cells.some((c) => c.cellType === "SEAT" && c.seatId && seatMap.has(c.seatId))
+    );
+    const floors = Array.from(
+      new Set([...branchSeats.map((s) => s.floor), ...savedValid.map((r) => r.floor)])
+    )
+      .filter((f) => f >= 1)
+      .sort((a, b) => a - b);
+
+    const out: typeof savedValid = [];
+    for (const floor of floors) {
+      const floorRooms = savedValid
+        .filter((r) => r.floor === floor)
+        .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+      if (floorRooms.length > 0) {
+        out.push(...floorRooms);
+        const covered = new Set(
+          floorRooms.flatMap((r) =>
+            r.cells.filter((c) => c.cellType === "SEAT" && c.seatId).map((c) => c.seatId!)
+          )
+        );
+        const missing = branchSeats.filter((s) => s.floor === floor && !covered.has(s.id));
+        if (missing.length > 0) {
+          out.push(deriveDefaultRoomLayoutFromSeats(missing, floor, branch.tenantId));
+        }
+      } else {
+        const floorSeats = branchSeats.filter((s) => s.floor === floor);
+        if (floorSeats.length > 0) {
+          out.push(deriveDefaultRoomLayoutFromSeats(floorSeats, floor, branch.tenantId));
+        }
+      }
+    }
+    return out;
+  })();
+
+  const rooms: PublicRoomPreview[] = effectiveLayouts.map((r) => ({
+    id: r.id,
+    name: r.name,
+    floor: r.floor,
+    zone: r.zone || "",
+    rows: r.rows,
+    cols: r.cols,
+    cells: r.cells.map((cell) => {
+      if (cell.cellType !== "SEAT" || !cell.seatId) {
+        return {
+          row: cell.row,
+          col: cell.col,
+          cellType: cell.cellType,
+          state: cell.cellType,
+        };
+      }
+      const seat = seatMap.get(cell.seatId);
+      if (!seat) {
+        return {
+          row: cell.row,
+          col: cell.col,
+          cellType: "SEAT",
+          seatCode: cell.label || "",
+          state: "BLOCKED",
+        };
+      }
+      const res = isSeatFreeForTarget({
+        seat,
+        students: occupyingStudents,
+        shiftId: primaryShiftId,
+        shifts,
+        activeHolds,
+        holderRef,
+      });
+      return {
+        row: cell.row,
+        col: cell.col,
+        cellType: "SEAT",
+        seatId: seat.id,
+        seatCode: seat.seatCode,
+        zone: seat.zone || r.zone || "General Hall",
+        seatType: seat.type,
+        state: res.state,
+      };
+    }),
+  }));
 
   // Derive acoustic zones from explicit config or room zone names
   const derivedZones: BranchAcousticZone[] =
@@ -620,8 +661,8 @@ export function resolvePublicBranchShowcase(params: {
   const configuredSelfMode: SelfAdmissionMode =
     branch.selfAdmissionMode ||
     (appSettings.paymentGateway.enabled ? "ONLINE_PAYMENT" : "PAY_AT_DESK");
-  const effectiveSelfAdmissionMode: SelfAdmissionMode =
-    otpLiveReady ? configuredSelfMode : "ENQUIRY_ONLY";
+  // Self-join works cleanly without OTP verification unless owner explicitly paused or chose ENQUIRY_ONLY
+  const effectiveSelfAdmissionMode: SelfAdmissionMode = configuredSelfMode;
 
   const defaultAmenities =
     branch.amenities && branch.amenities.length > 0
@@ -659,12 +700,21 @@ export function resolvePublicBranchShowcase(params: {
     includeSeatMapForOtp ||
     (availabilityDisplay === "EXACT" && rawOverallFreeSeats >= 3);
 
+  const normalizedBannerUrl = tenant?.bannerUrl
+    ? normalizePublicImageUrl(tenant.bannerUrl)
+    : "";
+  const normalizedLogoUrl = tenant?.logoUrl
+    ? normalizePublicImageUrl(tenant.logoUrl)
+    : "";
+
   return {
     ok: true,
     showcase: {
       libraryName: appSettings.branding.displayName || tenant?.name || branch.name,
       tenantCode: tenant?.code || branch.receiptPrefix || branch.code,
       tenantVerified,
+      ...(normalizedBannerUrl ? { bannerUrl: normalizedBannerUrl } : {}),
+      ...(normalizedLogoUrl ? { logoUrl: normalizedLogoUrl } : {}),
       checkDate,
       isOpenNow: computeIsOpenNow(branch.openingHours),
       ...(!includeAvailability ? { availabilityDeferred: true } : {}),

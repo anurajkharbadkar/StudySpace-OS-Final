@@ -14,7 +14,7 @@ import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
-import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Dropdown, SelectDropdown } from "@/components/ui/Dropdown";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { computePlanAdmissionCharge, type RoundingRule } from "@/lib/domain/billing-rules";
@@ -82,6 +82,7 @@ export function ShiftsAndPlansCard({
   // Visibility filters for archived entries
   const [showArchivedShifts, setShowArchivedShifts] = useState(false);
   const [showArchivedPlans, setShowArchivedPlans] = useState(false);
+  const [planShiftFilter, setPlanShiftFilter] = useState<string>("ALL");
 
   // Shift Drawer state
   const [shiftDrawerOpen, setShiftDrawerOpen] = useState(false);
@@ -105,7 +106,7 @@ export function ShiftsAndPlansCard({
   const [planDeposit, setPlanDeposit] = useState("200");
   const [planRegFee, setPlanRegFee] = useState("0");
   const [planMaxPause, setPlanMaxPause] = useState("30");
-  const [planShiftId, setPlanShiftId] = useState("");
+  const [planShiftIds, setPlanShiftIds] = useState<string[]>([]);
   const [planSeatType, setPlanSeatType] = useState<SeatingType>("DEDICATED");
   const [planBranchId, setPlanBranchId] = useState("");
   const [planBillingMode, setPlanBillingMode] = useState<"FIXED_DAYS" | "CALENDAR_MONTH">("FIXED_DAYS");
@@ -149,9 +150,21 @@ export function ShiftsAndPlansCard({
     : orderedShifts.filter((s) => s.isActive !== false);
 
   const hasArchivedPlans = plans.some((p) => p.isActive === false);
-  const visiblePlans = showArchivedPlans
-    ? plans
-    : plans.filter((p) => p.isActive !== false);
+  const visiblePlans = useMemo(() => {
+    const base = showArchivedPlans
+      ? plans
+      : plans.filter((p) => p.isActive !== false);
+    if (planShiftFilter === "ALL") return base;
+    return base.filter((p) => {
+      const linkedIds =
+        p.shiftIds && p.shiftIds.length > 0
+          ? p.shiftIds
+          : p.shiftId
+          ? [p.shiftId]
+          : [];
+      return linkedIds.includes(planShiftFilter);
+    });
+  }, [plans, showArchivedPlans, planShiftFilter]);
 
   const branchNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -287,6 +300,12 @@ export function ShiftsAndPlansCard({
   };
 
   const openAddPlan = () => {
+    const defaultShiftId =
+      planShiftFilter !== "ALL"
+        ? planShiftFilter
+        : orderedShifts.find((sh) => sh.isActive !== false)?.id ||
+          orderedShifts[0]?.id ||
+          "";
     setEditingPlanId(null);
     setPlanName("");
     setPlanDays("30");
@@ -294,7 +313,7 @@ export function ShiftsAndPlansCard({
     setPlanDeposit("200");
     setPlanRegFee("0");
     setPlanMaxPause("30");
-    setPlanShiftId("");
+    setPlanShiftIds(defaultShiftId ? [defaultShiftId] : []);
     setPlanSeatType("DEDICATED");
     setPlanBranchId("");
     setPlanBillingMode("FIXED_DAYS");
@@ -317,7 +336,13 @@ export function ShiftsAndPlansCard({
       pl.registrationFeePaise !== undefined ? String(paiseToRupees(pl.registrationFeePaise)) : "0"
     );
     setPlanMaxPause(String(pl.maxPauseDays ?? 30));
-    setPlanShiftId(pl.shiftId || "");
+    setPlanShiftIds(
+      pl.shiftIds && pl.shiftIds.length > 0
+        ? pl.shiftIds
+        : pl.shiftId
+        ? [pl.shiftId]
+        : []
+    );
     setPlanSeatType(pl.seatType || "DEDICATED");
     setPlanBranchId(pl.branchId || "");
     setPlanBillingMode(pl.billingMode || "FIXED_DAYS");
@@ -333,6 +358,10 @@ export function ShiftsAndPlansCard({
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
     setPlanError(null);
+    if (planShiftIds.length === 0) {
+      setPlanError("Please select at least one shift for this plan.");
+      return;
+    }
     if (!planName.trim()) {
       setPlanError("Plan name is required.");
       return;
@@ -344,7 +373,7 @@ export function ShiftsAndPlansCard({
     }
     setIsSavingPlan(true);
     try {
-      const matchedShift = shifts.find((s) => s.id === planShiftId);
+      const matchedShifts = shifts.filter((s) => planShiftIds.includes(s.id));
       const depVal = Math.max(0, Number(planDeposit) || 0);
       const regVal = Math.max(0, Number(planRegFee) || 0);
       const savePctVal = Number(planSavePercent) || 0;
@@ -355,8 +384,9 @@ export function ShiftsAndPlansCard({
         basePrice: Math.max(0, Number(planPrice) || 0),
         maxPauseDays: Math.max(0, Number(planMaxPause) || 0),
         seatType: planSeatType,
-        shiftId: planShiftId || null,
-        shiftName: matchedShift?.name || null,
+        shiftId: planShiftIds[0] || null,
+        shiftIds: planShiftIds,
+        shiftName: matchedShifts.map((s) => s.name).join(", ") || null,
         branchId: planBranchId || null,
         billingMode: planBillingMode,
         proRataFirstMonth: planBillingMode === "CALENDAR_MONTH" ? planProRata : false,
@@ -448,6 +478,39 @@ export function ShiftsAndPlansCard({
             )}
           </div>
         </div>
+
+        {orderedShifts.filter((sh) => sh.isActive !== false).length > 0 && (
+          <FilterChips
+            ariaLabel="Filter plans by shift"
+            wrap
+            value={planShiftFilter}
+            onChange={(val) => setPlanShiftFilter(String(val))}
+            options={[
+              {
+                value: "ALL",
+                label: "All Shifts",
+                count: (showArchivedPlans ? plans : plans.filter((p) => p.isActive !== false)).length,
+              },
+              ...orderedShifts
+                .filter((sh) => sh.isActive !== false)
+                .map((sh) => ({
+                  value: sh.id,
+                  label: sh.name,
+                  count: (showArchivedPlans ? plans : plans.filter((p) => p.isActive !== false)).filter(
+                    (p) => {
+                      const linkedIds =
+                        p.shiftIds && p.shiftIds.length > 0
+                          ? p.shiftIds
+                          : p.shiftId
+                          ? [p.shiftId]
+                          : [];
+                      return linkedIds.includes(sh.id);
+                    }
+                  ).length,
+                })),
+            ]}
+          />
+        )}
 
         <Section variant="bleed">
           {visibleShifts.length === 0 ? (
@@ -608,6 +671,39 @@ export function ShiftsAndPlansCard({
           </div>
         </div>
 
+        {orderedShifts.filter((sh) => sh.isActive !== false).length > 0 && (
+          <FilterChips
+            ariaLabel="Filter plans by shift"
+            wrap
+            value={planShiftFilter}
+            onChange={(val) => setPlanShiftFilter(String(val))}
+            options={[
+              {
+                value: "ALL",
+                label: "All Shifts",
+                count: (showArchivedPlans ? plans : plans.filter((p) => p.isActive !== false)).length,
+              },
+              ...orderedShifts
+                .filter((sh) => sh.isActive !== false)
+                .map((sh) => ({
+                  value: sh.id,
+                  label: sh.name,
+                  count: (showArchivedPlans ? plans : plans.filter((p) => p.isActive !== false)).filter(
+                    (p) => {
+                      const linkedIds =
+                        p.shiftIds && p.shiftIds.length > 0
+                          ? p.shiftIds
+                          : p.shiftId
+                          ? [p.shiftId]
+                          : [];
+                      return linkedIds.includes(sh.id);
+                    }
+                  ).length,
+                })),
+            ]}
+          />
+        )}
+
         <Section variant="bleed">
           {visiblePlans.length === 0 ? (
             <div className="p-6 text-center text-caption text-fg-3">
@@ -634,6 +730,11 @@ export function ShiftsAndPlansCard({
                             {archived && <Badge variant="neutral">Archived</Badge>}
                           </div>
                           <div className="text-caption tabular-nums text-fg-3 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {pl.shiftName ? (
+                              <span className="font-medium text-accent">{pl.shiftName}</span>
+                            ) : (
+                              <span className="font-medium text-warn">No shift</span>
+                            )}
                             <span>{pl.durationDays} Days</span>
                             <span>{pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
                             <span>
@@ -969,7 +1070,7 @@ export function ShiftsAndPlansCard({
               id="drawer-plan-name"
               type="text"
               required
-              placeholder="e.g. Monthly Morning Pass"
+              placeholder="e.g. Morning Monthly Pass"
               value={planName}
               onChange={(e) => setPlanName(e.target.value)}
               className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
@@ -1101,17 +1202,19 @@ export function ShiftsAndPlansCard({
             </div>
 
             <div>
-              <label className="block font-semibold text-fg-2 mb-1.5">Shift Lock</label>
-              <SelectDropdown
+              <label htmlFor="drawer-plan-shifts" className="block font-semibold text-fg-2 mb-1.5">
+                Linked Shifts
+              </label>
+              <Dropdown
+                id="drawer-plan-shifts"
+                multiple
                 fullWidth
-                value={planShiftId}
-                onChange={(e) => setPlanShiftId(e.target.value)}
-                options={[
-                  { value: "", label: "All Shifts" },
-                  ...orderedShifts
-                    .filter((sh) => sh.isActive !== false)
-                    .map((sh) => ({ value: sh.id, label: sh.name })),
-                ]}
+                placeholder="Select shifts"
+                values={planShiftIds}
+                onValuesChange={setPlanShiftIds}
+                options={orderedShifts
+                  .filter((sh) => sh.isActive !== false)
+                  .map((sh) => ({ value: sh.id, label: sh.name }))}
               />
             </div>
 

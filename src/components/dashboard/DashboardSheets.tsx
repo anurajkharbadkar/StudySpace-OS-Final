@@ -7,9 +7,11 @@ import {
   CreditCard,
   LogOut,
   RefreshCw,
+  Send,
   UserPlus,
   CheckCircle2,
   RotateCcw,
+  Zap,
 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -592,10 +594,12 @@ export function QuickActionsSheet({
   isOpen,
   onClose,
   actions,
+  onSendSelfJoinLink,
 }: {
   isOpen: boolean;
   onClose: () => void;
   actions: DashboardQuickAction[];
+  onSendSelfJoinLink?: () => void;
 }) {
   const iconFor = (id: DashboardQuickAction["id"]) => {
     if (id === "add_student") return UserPlus;
@@ -603,6 +607,9 @@ export function QuickActionsSheet({
     if (id === "record_payment") return CreditCard;
     return CheckCircle2;
   };
+
+  const hasAddStudent = actions.some((a) => a.id === "add_student");
+  const otherActions = actions.filter((a) => a.id !== "add_student");
 
   return (
     <Drawer
@@ -613,7 +620,76 @@ export function QuickActionsSheet({
       mobileMode="sheet"
     >
       <div className="divide-y divide-line border border-line rounded-control overflow-hidden bg-surface">
-        {actions.map((act) => {
+        {hasAddStudent && (
+          <>
+            <Link
+              href="/admissions/new"
+              onClick={onClose}
+              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-control bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                  <UserPlus className="w-4 h-4" />
+                </span>
+                <div>
+                  <span className="text-sm font-semibold text-fg block">
+                    New Admission
+                  </span>
+                  <span className="text-overline text-fg-3 block">
+                    Full guided intake &amp; KYC
+                  </span>
+                </div>
+              </div>
+            </Link>
+
+            <Link
+              href="/admissions/new?mode=quick"
+              onClick={onClose}
+              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-control bg-warn-bg text-warn flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4" />
+                </span>
+                <div>
+                  <span className="text-sm font-semibold text-fg block">
+                    Quick Walk-In
+                  </span>
+                  <span className="text-overline text-fg-3 block">
+                    Name &amp; mobile only; complete details later
+                  </span>
+                </div>
+              </div>
+            </Link>
+
+            {onSendSelfJoinLink && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                onClick={() => {
+                  onClose();
+                  onSendSelfJoinLink();
+                }}
+                className="w-full !min-h-[56px] !px-4 !py-3 !justify-start !rounded-none !border-0 text-left hover:!bg-sunken"
+              >
+                <span className="w-9 h-9 rounded-control bg-ok-bg text-ok flex items-center justify-center shrink-0">
+                  <Send className="w-4 h-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="text-sm font-semibold text-fg block">
+                    Send Self-Join Link
+                  </span>
+                  <span className="text-overline text-fg-3 font-normal block">
+                    Share registration link with student
+                  </span>
+                </span>
+              </Button>
+            )}
+          </>
+        )}
+
+        {otherActions.map((act) => {
           const Icon = iconFor(act.id);
           return (
             <Link

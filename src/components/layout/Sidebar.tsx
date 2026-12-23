@@ -109,7 +109,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
 
   const navGroups: AppNavGroup[] = isPlatformAdmin
     ? ["platform"]
-    : ["operations", "finance", "workspace"];
+    : ["operations", "finance", "workspace", "account"];
 
   const visibleGroups = navGroups
     .map((group) => ({

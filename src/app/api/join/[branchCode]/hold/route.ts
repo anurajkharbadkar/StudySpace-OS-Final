@@ -69,16 +69,8 @@ export async function POST(
     }
 
     const verified = verifyJoinVerifiedToken(request, branch.id);
-    if (!verified) {
-      return NextResponse.json(
-        {
-          success: false,
-          code: "OTP_REQUIRED",
-          error: "Verify your mobile number via OTP before holding a seat.",
-        },
-        { status: 401 }
-      );
-    }
+    const { deviceId, isNew: isNewDevice } = resolveJoinDeviceKey(request);
+    const holderRef = verified ? `join:${verified.phone}` : `device:${deviceId}`;
 
     const body = (await request.json().catch(() => null)) as {
       seatId?: string;
@@ -119,11 +111,9 @@ export async function POST(
       );
     }
 
-    const holderRef = `join:${verified.phone}`;
     const extMeta = getTenantExtensionMeta(db, branch.tenantId);
     const todayIst = getTodayIstDateString();
-    const { deviceId, isNew: isNewDevice } = resolveJoinDeviceKey(request);
-    const phoneKey = `phone:${verified.phone}`;
+    const phoneKey = verified ? `phone:${verified.phone}` : `device:${hashIpAddress(deviceId)}`;
     const deviceKey = `device:${hashIpAddress(deviceId)}`;
     const counters = { ...(extMeta.holdAbuseCounters || {}) };
     const phoneCounter =
@@ -179,7 +169,7 @@ export async function POST(
       appendAuditLog(db, {
         tenantId: branch.tenantId,
         actorId: holderRef,
-        actorName: `Applicant ******${verified.phone.slice(-4)}`,
+        actorName: verified ? `Applicant ******${verified.phone.slice(-4)}` : `Self-join device`,
         actorRole: "FRONT_DESK_OPERATOR",
         action: "SETTINGS_UPDATE",
         entityType: "SEAT",
@@ -283,14 +273,19 @@ export async function DELETE(
       return NextResponse.json({ success: true, released: 0 });
     }
     const verified = verifyJoinVerifiedToken(request, branch.id);
-    if (!verified) {
+    const deviceCookie =
+      parseCookieFromRequest(request, JOIN_DEVICE_COOKIE) ||
+      request.headers.get("x-studyspace-device")?.trim();
+    const holderRefs = new Set<string>();
+    if (verified) holderRefs.add(`join:${verified.phone}`);
+    if (deviceCookie) holderRefs.add(`device:${deviceCookie.slice(0, 64)}`);
+    if (holderRefs.size === 0) {
       return NextResponse.json({ success: true, released: 0 });
     }
-    const holderRef = `join:${verified.phone}`;
     let released = 0;
     setTenantExtensionMeta(db, branch.tenantId, (prev) => {
       const active = pruneExpiredHolds(prev.seatHolds || []);
-      const filtered = active.filter((h) => h.holderRef !== holderRef);
+      const filtered = active.filter((h) => !holderRefs.has(h.holderRef));
       released = active.length - filtered.length;
       return { ...prev, seatHolds: filtered };
     });

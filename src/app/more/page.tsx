@@ -112,7 +112,7 @@ export default function MoreNavigationPage() {
 
   const groups: AppNavGroup[] = isPlatformAdmin
     ? ["platform"]
-    : ["operations", "finance", "workspace"];
+    : ["operations", "finance", "workspace", "account"];
 
   const initials =
     (sessionUser?.fullName || "Desk")

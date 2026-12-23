@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       });
 
       const activeStudentMatches = studentMatches.filter(
-        (s) => s.status !== "BLOCKED" && !s.studentAppBlocked
+        (s) => s.status !== "BLOCKED" && s.status !== "PENDING" && !s.studentAppBlocked
       );
       const isBlockedOnly =
         studentMatches.length > 0 && activeStudentMatches.length === 0 && guardianMatches.length === 0;

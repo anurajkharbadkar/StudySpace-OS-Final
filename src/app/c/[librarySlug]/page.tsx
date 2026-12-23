@@ -6,6 +6,7 @@ import { getDatabase } from "@/lib/db";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
 import { computeAvailabilityBand } from "@/lib/domain/public-branch";
+import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { Badge } from "@/components/ui/Badge";
@@ -138,14 +139,42 @@ async function LibraryHubContent({
     HIDDEN: { text: "Enquire for seats", variant: "neutral" },
   };
 
+  const bannerUrl = hub.tenant.bannerUrl
+    ? normalizePublicImageUrl(hub.tenant.bannerUrl)
+    : "";
+  const logoUrl = hub.tenant.logoUrl
+    ? normalizePublicImageUrl(hub.tenant.logoUrl)
+    : "";
+
   return (
     <div className="min-h-screen bg-page py-6 px-4 sm:px-6 pb-16">
-      <div className="max-w-[640px] mx-auto space-y-5">
-        <Section className="p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-control bg-accent flex items-center justify-center text-on-accent shrink-0">
-              <BookOpen className="w-5 h-5" />
+      <div className="max-w-5xl mx-auto space-y-5">
+        <Section className="overflow-hidden">
+          {bannerUrl && (
+            <div className="w-full h-32 sm:h-40 bg-sunken overflow-hidden">
+              <img
+                src={bannerUrl}
+                alt={`${hub.tenant.name} banner`}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </div>
+          )}
+          <div className="p-5 sm:p-6 flex items-start gap-3">
+            {logoUrl ? (
+              <div className="w-11 h-11 rounded-control bg-surface border border-line overflow-hidden shrink-0">
+                <img
+                  src={logoUrl}
+                  alt={`${hub.tenant.name} logo`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-11 h-11 rounded-control bg-accent flex items-center justify-center text-on-accent shrink-0">
+                <BookOpen className="w-5 h-5" />
+              </div>
+            )}
             <div className="min-w-0">
               <p className="text-overline text-fg-3 uppercase font-semibold">
                 {hub.branches.length} Branches
@@ -158,7 +187,7 @@ async function LibraryHubContent({
           </div>
         </Section>
 
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {hub.branches.map((br) => {
             const bandInfo = bandLabels[br.band] || bandLabels.OPEN;
             return (

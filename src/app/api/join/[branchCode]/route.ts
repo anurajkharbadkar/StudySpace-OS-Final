@@ -10,9 +10,8 @@ import {
 import { allocateStudentCodeInDb } from "@/lib/domain/receipt-sequence";
 import {
   createActivationLinkInDb,
-  hashStudentPassword,
   normalizeIndianPhone,
-  validateStudentPasswordStrength,
+  parseCookieFromRequest,
   verifyJoinVerifiedToken,
 } from "@/lib/student-auth";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
@@ -22,6 +21,7 @@ import {
   resolvePublicBranchShowcase,
   UNAVAILABLE_PUBLIC_PAGE_MESSAGE,
 } from "@/lib/domain/public-branch";
+import { normalizeImageInputUrl } from "@/lib/domain/public-branch-catalog";
 import { isSeatHeldForShift, pruneExpiredHolds } from "@/lib/domain/seat-holds";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
@@ -29,7 +29,6 @@ import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { getStudentAppSettings, getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
-import { isLiveOtpConfigured } from "@/lib/providers/messaging";
 import { paiseToRupees } from "@/lib/money";
 import type { ActiveMembership, PaymentOrder, Student, StudentRequest } from "@/types";
 
@@ -50,12 +49,19 @@ export async function GET(
   }
 
   const verified = verifyJoinVerifiedToken(request, branch.id);
+  const deviceCookie =
+    parseCookieFromRequest(request, "ss_join_device") ||
+    request.headers.get("x-studyspace-device")?.trim();
   const showcaseRes = resolvePublicBranchShowcase({
     db,
     slugOrCode: branch.id,
-    holderRef: verified ? `join:${verified.phone}` : undefined,
+    holderRef: verified
+      ? `join:${verified.phone}`
+      : deviceCookie
+      ? `device:${deviceCookie.slice(0, 64)}`
+      : undefined,
     includeAvailability: true,
-    includeSeatMapForOtp: Boolean(verified),
+    includeSeatMapForOtp: true,
   });
   if (!showcaseRes.ok) {
     return NextResponse.json(
@@ -118,19 +124,27 @@ export async function POST(
       fullName?: string;
       phone?: string;
       email?: string;
+      emergencyContact?: string;
       examTarget?: string;
+      academicGoal?: string;
+      kycType?: string;
+      kycDocNumber?: string;
+      kycDocUrl?: string;
+      avatarUrl?: string;
       dateOfBirth?: string;
+      gender?: string;
+      address?: string;
       guardianName?: string;
       guardianPhone?: string;
       guardianConsentGiven?: boolean;
       privacyAccepted?: boolean;
+      notes?: string;
       planId?: string;
       shiftId?: string;
       seatId?: string;
       startDate?: string;
       paymentOption?: "PAY_AT_DESK" | "ONLINE_SANDBOX" | "UPI_DIRECT";
       utrNumber?: string;
-      portalPassword?: string;
       allowFamilyMember?: boolean;
       source?: string;
     } | null;
@@ -177,10 +191,9 @@ export async function POST(
     }
 
     const appSettings = getStudentAppSettings(db, branch.tenantId);
-    const selfMode = !isLiveOtpConfigured()
-      ? "ENQUIRY_ONLY"
-      : branch.selfAdmissionMode ||
-        (appSettings.paymentGateway.enabled ? "ONLINE_PAYMENT" : "PAY_AT_DESK");
+    const selfMode =
+      branch.selfAdmissionMode ||
+      (appSettings.paymentGateway.enabled ? "ONLINE_PAYMENT" : "PAY_AT_DESK");
     if (selfMode === "ENQUIRY_ONLY") {
       return NextResponse.json(
         { success: false, error: "This branch accepts enquiries only. Visit or enquire at the desk." },
@@ -189,7 +202,15 @@ export async function POST(
     }
 
     const verified = verifyJoinVerifiedToken(request, branch.id);
+    const deviceCookie =
+      parseCookieFromRequest(request, "ss_join_device") ||
+      request.headers.get("x-studyspace-device")?.trim();
     const isOtpVerifiedPhone = Boolean(verified && verified.phone === phone);
+    const holderRef = isOtpVerifiedPhone
+      ? `join:${phone}`
+      : deviceCookie
+      ? `device:${deviceCookie.slice(0, 64)}`
+      : undefined;
 
     // PP-J05: Guard against accidental duplicate admission on an already-active phone
     const existingActive = (db.students || []).find(
@@ -224,22 +245,34 @@ export async function POST(
       );
     }
 
-    // Validate password setup if requested right inside /join (requires OTP proof on same mobile)
-    let passwordHash: string | undefined;
-    let passwordSetAt: string | undefined;
-    if (body.portalPassword) {
-      if (!isOtpVerifiedPhone) {
+    // Validate optional photo & KYC document uploads safely
+    let safeAvatarUrl: string | undefined;
+    if (body.avatarUrl?.trim()) {
+      const normalizedAvatar = normalizeImageInputUrl(body.avatarUrl.trim(), {
+        maxBytes: 2 * 1024 * 1024,
+      });
+      if (!normalizedAvatar) {
         return NextResponse.json(
-          { success: false, error: "Verify your mobile via OTP before setting a Student App password." },
-          { status: 403 }
+          { success: false, error: "Member photo must be a Drive link, HTTPS URL, or image under 2 MB." },
+          { status: 400 }
         );
       }
-      const pwdCheck = validateStudentPasswordStrength(body.portalPassword);
-      if (!pwdCheck.ok) {
-        return NextResponse.json({ success: false, error: pwdCheck.error }, { status: 400 });
+      safeAvatarUrl = normalizedAvatar;
+    }
+
+    let safeKycDocUrl: string | undefined;
+    if (body.kycDocUrl?.trim()) {
+      const normalizedDoc = normalizeImageInputUrl(body.kycDocUrl.trim(), {
+        allowPdfDataUrl: true,
+        maxBytes: 2 * 1024 * 1024,
+      });
+      if (!normalizedDoc) {
+        return NextResponse.json(
+          { success: false, error: "ID proof must be a Drive link, HTTPS URL, or image/PDF under 2 MB." },
+          { status: 400 }
+        );
       }
-      passwordHash = hashStudentPassword(body.portalPassword);
-      passwordSetAt = new Date().toISOString();
+      safeKycDocUrl = normalizedDoc;
     }
 
     // Optional Dedicated seat validation + hold check
@@ -273,7 +306,7 @@ export async function POST(
         extMeta.seatHolds || [],
         seat.id,
         shift.id,
-        isOtpVerifiedPhone ? `join:${phone}` : undefined
+        holderRef
       );
       if (conflictHold) {
         return NextResponse.json(
@@ -345,12 +378,34 @@ export async function POST(
       joinDate: startDate,
       deposit: paiseToRupees(depositPaise),
       depositPaise,
-      examTarget: body.examTarget?.trim() || undefined,
+      emergencyContact: body.emergencyContact?.trim() || undefined,
+      examTarget: (body.academicGoal || body.examTarget)?.trim() || undefined,
+      kycDocType: body.kycType?.trim() || (safeKycDocUrl || body.kycDocNumber?.trim() ? "Aadhaar Card" : undefined),
+      kycDocNumber: body.kycDocNumber?.trim() || undefined,
       dateOfBirth: body.dateOfBirth?.trim() || undefined,
+      gender: body.gender?.trim() || undefined,
+      address: body.address?.trim() || undefined,
+      avatarUrl: safeAvatarUrl,
+      ...(safeKycDocUrl
+        ? {
+            documents: [
+              {
+                id: `sdoc-join-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                kind: "ID_PROOF",
+                fileName: `${body.kycType?.trim() || "ID Proof"} (Self-Join)`,
+                mimeType: safeKycDocUrl.startsWith("data:application/pdf")
+                  ? "application/pdf"
+                  : "image/jpeg",
+                dataUrl: safeKycDocUrl,
+                uploadedAt: nowIsoJoin,
+                verified: false,
+              },
+            ],
+          }
+        : {}),
       guardianName: body.guardianName?.trim() || undefined,
       guardianPhone: body.guardianPhone?.trim() || undefined,
       isMinor: minorCheck.isMinor,
-      ...(passwordHash ? { passwordHash, passwordSetAt } : {}),
       ...(pendingExpiresAt
         ? {
             pendingExpiresAt,
@@ -359,7 +414,9 @@ export async function POST(
           }
         : {}),
       activeMembership: pendingMem,
-      notes: `Self-registered via /join/${branch.code}${body.source ? ` (${body.source})` : ""}`,
+      notes: body.notes?.trim()
+        ? body.notes.trim()
+        : `Self-registered via /join/${branch.code}${body.source ? ` (${body.source})` : ""}`,
     };
 
     const consent = createConsentRecord({
@@ -376,12 +433,12 @@ export async function POST(
     db.memberships = [pendingMem, ...(db.memberships || [])];
     db.consentRecords = [consent, ...(db.consentRecords || [])];
 
-    // Release temporary join hold if phone had one
-    if (isOtpVerifiedPhone) {
+    // Release temporary join hold if applicant had one
+    if (holderRef || isOtpVerifiedPhone) {
       setTenantExtensionMeta(db, branch.tenantId, (prev) => ({
         ...prev,
         seatHolds: pruneExpiredHolds(prev.seatHolds || []).filter(
-          (h) => h.holderRef !== `join:${phone}`
+          (h) => h.holderRef !== `join:${phone}` && (!holderRef || h.holderRef !== holderRef)
         ),
       }));
     }
@@ -503,13 +560,18 @@ export async function POST(
       student,
       actorName: "Self-Registration (/join)",
     });
-    const handoff = createActivationLinkInDb(db, {
-      studentId,
-      tenantId: branch.tenantId,
-      createdBy: "join-handoff",
-      kind: "JOIN_HANDOFF",
-      ttlHours: 24,
-    });
+
+    // Never allocate Student App access while status === "PENDING"; only issue activation handoff once confirmed ACTIVE
+    const activationToken =
+      student.status !== "PENDING"
+        ? createActivationLinkInDb(db, {
+            studentId,
+            tenantId: branch.tenantId,
+            createdBy: "join-handoff",
+            kind: "JOIN_HANDOFF",
+            ttlHours: 24,
+          }).rawToken
+        : undefined;
     await saveDatabase(db);
 
     return NextResponse.json(
@@ -522,13 +584,13 @@ export async function POST(
         paymentStatus,
         ...(pendingExpiresAt ? { pendingExpiresAt, pendingAdmissionHours: pendingHours } : {}),
         ...(receiptNo ? { receiptNo } : {}),
-        activationToken: handoff.rawToken,
+        ...(activationToken ? { activationToken } : {}),
         message:
           paymentStatus === "PAID"
             ? `Admission confirmed! Receipt ${receiptNo} issued and seat ${assignedSeatCode} assigned.`
             : paymentStatus === "UTR_PENDING"
             ? "Registration submitted with UPI UTR! Desk verification is pending."
-            : "Registration submitted! Visit the branch front desk to complete payment and seat selection.",
+            : "Form submitted! Our front desk team will verify your details, accept fees, and confirm your admission.",
       },
       { status: 201 }
     );

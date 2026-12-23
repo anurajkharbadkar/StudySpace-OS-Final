@@ -2,18 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Banknote, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
+import { CreditCard, MessageCircle } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
-import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SortControl } from "@/components/ui/SortControl";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import {
   buildDuesReminderWhatsAppUrl,
@@ -25,17 +20,14 @@ import {
   compareNullableNumber,
   type DuesReportSortKey,
 } from "@/lib/domain/sorting";
-import { formatPaise, formatWholeRupees } from "@/lib/money";
+import { formatPaise } from "@/lib/money";
 
-export default function DuesAndRemindersPage() {
-  const router = useRouter();
+export function PaymentsDuesTab() {
   const {
     students,
     currentTenantId,
     sessionUser,
-    isAuthReady,
     isHydrating,
-    hasUserPermission,
     showToast,
   } = useStudySpace();
   const { locale } = useLanguage();
@@ -45,14 +37,6 @@ export default function DuesAndRemindersPage() {
   useEffect(() => {
     setTodayIso(getTodayIstDateString());
   }, []);
-
-  const authReady = isAuthReady !== false;
-  const isPlatformAdmin =
-    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
-  const canViewFinance =
-    hasUserPermission("PAYMENT_COLLECT") ||
-    hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
-    hasUserPermission("STUDENT_APP_VIEW");
 
   const {
     sortKey: duesSortKey,
@@ -64,26 +48,6 @@ export default function DuesAndRemindersPage() {
     moduleKey: "reports_dues",
     userId: sessionUser?.id || currentTenantId,
   });
-
-  if (isPlatformAdmin) {
-    return (
-      <AccessRestrictedCard
-        title="Platform Admin Console Scope"
-        description="Pending dues and member reminders belong to individual library tenants."
-        backHref="/admin"
-        backLabel="Open Platform Console"
-      />
-    );
-  }
-
-  if (authReady && !canViewFinance) {
-    return (
-      <AccessRestrictedCard
-        title="Dues & Reminders Access Restricted"
-        description="You need payment collection or reporting permission to manage overdue fees."
-      />
-    );
-  }
 
   const duesAgeing = computeDuesAgeing(students, todayIso);
   const sortedDuesItems = stabilizeDuesOrder(
@@ -146,148 +110,41 @@ export default function DuesAndRemindersPage() {
     }
   };
 
-  useRegisterMobileActions(
-    {
-      hideMobileSearch: true,
-      menuItems: [
-        {
-          id: "payments-ledger",
-          label: "Payments Ledger",
-          icon: ArrowLeft,
-          onClick: () => router.push("/payments"),
-        },
-        {
-          id: "daily-closings",
-          label: "Daily Cash Closings",
-          icon: Banknote,
-          onClick: () => router.push("/payments/closings"),
-        },
-        {
-          id: "verify-utr",
-          label: "Verify UPI UTR",
-          icon: ShieldCheck,
-          onClick: () => router.push("/payments/controls?tab=utr"),
-        },
-      ],
-    },
-    []
-  );
-
-  const desktopOverflowItems: PageHeaderOverflowItem[] = [
-    {
-      id: "payments-ledger",
-      label: "Payments Ledger",
-      icon: ArrowLeft,
-      onClick: () => router.push("/payments"),
-    },
-    {
-      id: "daily-closings",
-      label: "Daily Cash Closings",
-      icon: Banknote,
-      onClick: () => router.push("/payments/closings"),
-    },
-    {
-      id: "verify-utr",
-      label: "Verify UPI UTR",
-      icon: ShieldCheck,
-      onClick: () => router.push("/payments/controls?tab=utr"),
-    },
-  ];
-
   return (
-    <div className="space-y-4 lg:space-y-5">
-      <PageHeader
-        title="Dues & Reminders"
-        subtitle="Track overdue balances by ageing bucket and send localized one-tap WhatsApp reminders."
-        hideOnMobile
-        overflowItems={desktopOverflowItems}
-        actions={
-          sortedDuesItems.length > 0 ? (
-            <Button
-              variant="primary"
-              disabled={isQueuingReminders}
-              onClick={() => void handleBulkQueueReminders()}
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <SummaryStrip
-        mainValue={formatWholeRupees(duesAgeing.totalDuesPaise)}
-        mainLabel="Total outstanding dues"
-        secondary={[
-          {
-            label: "accounts",
-            value: duesAgeing.items.length,
-            tone: duesAgeing.items.length > 0 ? "warn" : "default",
-          },
-          {
-            label: "30+d overdue",
-            value: formatWholeRupees(duesAgeing.buckets["30+d"].totalPaise),
-            tone: duesAgeing.buckets["30+d"].count > 0 ? "bad" : "default",
-          },
-        ]}
-        desktopItems={[
-          {
-            label: "Total Dues",
-            value: formatWholeRupees(duesAgeing.totalDuesPaise),
-            tone: duesAgeing.totalDuesPaise > 0 ? "bad" : "default",
-          },
-          {
-            label: "Members With Dues",
-            value: duesAgeing.items.length,
-            tone: duesAgeing.items.length > 0 ? "warn" : "default",
-          },
-          {
-            label: "30+ Days Overdue",
-            value: formatWholeRupees(duesAgeing.buckets["30+d"].totalPaise),
-            tone: duesAgeing.buckets["30+d"].count > 0 ? "bad" : "default",
-          },
-        ]}
-      />
-
-      {/* Ageing Buckets */}
-      <Section variant="bleed">
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-line bg-sunken">
-          {(["0-7d", "8-15d", "16-30d", "30+d"] as const).map((bucket) => (
-            <div key={bucket} className="px-4 sm:px-6 py-3.5 flex flex-col gap-0.5">
-              <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
-                {bucket}
-              </span>
-              <span className="tabular-nums text-sm font-semibold text-fg">
-                {formatPaise(duesAgeing.buckets[bucket].totalPaise)}
-              </span>
-              <span className="text-overline text-fg-3 tabular-nums">
-                {duesAgeing.buckets[bucket].count} member(s)
-              </span>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* Queue Controls & List */}
+    <div className="space-y-4">
+      {/* Queue Controls & Bulk Action */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-caption text-fg-3 tabular-nums">
           {sortedDuesItems.length} overdue {sortedDuesItems.length === 1 ? "account" : "accounts"} | Reminder language: {locale.toUpperCase()}
         </p>
-        <SortControl
-          value={duesSortKey}
-          defaultValue={duesDefaultKey}
-          onChange={setDuesSortKey}
-          onReset={resetDuesSort}
-          options={[
-            {
-              key: "default",
-              label: "Oldest & largest",
-              description: "90+ days first, then amount high to low",
-            },
-            { key: "highest_amount", label: "Highest amount" },
-            { key: "name_asc", label: "Student name" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <SortControl
+            value={duesSortKey}
+            defaultValue={duesDefaultKey}
+            onChange={setDuesSortKey}
+            onReset={resetDuesSort}
+            options={[
+              {
+                key: "default",
+                label: "Oldest & largest",
+                description: "90+ days first, then amount high to low",
+              },
+              { key: "highest_amount", label: "Highest amount" },
+              { key: "name_asc", label: "Student name" },
+            ]}
+          />
+          {sortedDuesItems.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isQueuingReminders}
+              onClick={() => void handleBulkQueueReminders()}
+            >
+              <MessageCircle className="w-4 h-4 text-accent" />
+              <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {isHydrating ? (

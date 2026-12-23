@@ -84,13 +84,22 @@ export function StickyScrollRail({
       setIsStuck(false);
       return;
     }
-    if (!sentinelEl || typeof IntersectionObserver === "undefined") return;
+    if (!sentinelEl || typeof IntersectionObserver === "undefined" || typeof window === "undefined") {
+      return;
+    }
 
-    const getHeaderH = () =>
-      typeof window !== "undefined" && window.innerWidth >= 640 ? 56 : 48;
+    const desktopQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(min-width: 1024px)")
+        : null;
+    const getHeaderH = () => (window.innerWidth >= 640 ? 56 : 48);
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (desktopQuery?.matches) {
+          setIsStuck(false);
+          return;
+        }
         const entry = entries[0];
         if (!entry) return;
         const headerH = getHeaderH();
@@ -102,8 +111,20 @@ export function StickyScrollRail({
       }
     );
 
+    const handleBreakpointChange = () => {
+      if (desktopQuery?.matches) setIsStuck(false);
+    };
+
+    if (desktopQuery?.matches) {
+      setIsStuck(false);
+    }
+    desktopQuery?.addEventListener("change", handleBreakpointChange);
     observer.observe(sentinelEl);
-    return () => observer.disconnect();
+
+    return () => {
+      desktopQuery?.removeEventListener("change", handleBreakpointChange);
+      observer.disconnect();
+    };
   }, [enabled, sentinelEl]);
 
   useEffect(() => {

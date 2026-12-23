@@ -204,6 +204,7 @@
   --text-overline--line-height: 13.2px;
 }
 
+html,
 body {
   background-color: var(--bg);
   color: var(--ink);

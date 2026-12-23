@@ -26,7 +26,7 @@ export function Section({
       : variant === "bleed"
       ? "-mx-3.5 sm:mx-0 bg-surface border-y sm:border sm:rounded-card border-line overflow-hidden"
       : variant === "list"
-      ? "-mx-3.5 sm:mx-0 bg-surface lg:bg-transparent border-y lg:border-0 border-line"
+      ? "-mx-3.5 sm:mx-0 bg-surface lg:bg-page border-y lg:border-0 border-line"
       : "space-y-3 sm:space-y-4";
 
   return <div className={`${variantClasses} ${className}`}>{children}</div>;

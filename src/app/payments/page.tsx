@@ -27,11 +27,13 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import {
   DailyClosingDrawer,
   getIstTodayDate,
 } from "@/components/payments/DailyClosingDrawer";
+import { PaymentsDuesTab } from "@/components/payments/PaymentsDuesTab";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortPayments, type PaymentSortKey } from "@/lib/domain/sorting";
 import { PaymentMethod } from "@/types";
@@ -43,7 +45,6 @@ import {
   formatShortDateTime,
 } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
-import { computeSystemCashBreakdownPaise } from "@/lib/domain/daily-closing";
 
 export default function PaymentsPage() {
   const router = useRouter();
@@ -71,6 +72,15 @@ export default function PaymentsPage() {
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [showClosingModal, setShowClosingModal] = useState(false);
   const [targetDate, setTargetDate] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<"ledger" | "dues">("ledger");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "dues") {
+      setActiveTab("dues");
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -89,24 +99,6 @@ export default function PaymentsPage() {
     targetDate && dailyClosingMeta?.date === targetDate
       ? dailyClosingMeta.blindMode && !dailyClosingMeta.alreadyClosed
       : isBlindOperator;
-
-  const fallbackBreakdown = targetDate
-    ? computeSystemCashBreakdownPaise(payments, currentTenantId, targetDate)
-    : {
-        cashAdmissionsPaise: 0,
-        cashDuesPaise: 0,
-        cashRefundsPaise: 0,
-        systemCashPaise: 0,
-      };
-  const expectedBreakdown =
-    !isBlindMode && dailyClosingMeta?.expectedSummary
-      ? {
-          cashAdmissionsPaise: dailyClosingMeta.expectedSummary.cashAdmissionsPaise,
-          cashDuesPaise: dailyClosingMeta.expectedSummary.cashDuesPaise,
-          cashRefundsPaise: dailyClosingMeta.expectedSummary.cashRefundsPaise,
-          systemCashPaise: dailyClosingMeta.expectedSummary.systemCashPaise,
-        }
-      : fallbackBreakdown;
 
   const handleOpenClosingModal = () => {
     const resolvedDate = targetDate || getIstTodayDate();
@@ -169,12 +161,6 @@ export default function PaymentsPage() {
                 onClick: () => router.push("/payments/closings"),
               },
               {
-                id: "dues-reminders",
-                label: "Dues & Reminders",
-                icon: MessageCircle,
-                onClick: () => router.push("/payments/dues"),
-              },
-              {
                 id: "finance-controls",
                 label: "UTR Verify & Finance Controls",
                 icon: ShieldCheck,
@@ -227,12 +213,6 @@ export default function PaymentsPage() {
       label: "Daily Cash Closings",
       icon: Banknote,
       onClick: () => router.push("/payments/closings"),
-    },
-    {
-      id: "dues-reminders",
-      label: "Dues & Reminders",
-      icon: MessageCircle,
-      onClick: () => router.push("/payments/dues"),
     },
     {
       id: "finance-controls",
@@ -346,52 +326,30 @@ export default function PaymentsPage() {
         ]}
       />
 
-      {/* Layer 2: Daily Closing Status Notice */}
-      <div
-        role="status"
-        className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3.5 py-2.5 rounded-control border text-secondary ${
-          dailyClosingMeta?.alreadyClosed
-            ? "bg-ok-bg/60 border-ok/20"
-            : "bg-warn-bg/60 border-warn/25"
-        }`}
-      >
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
-          <span className="font-semibold text-fg whitespace-nowrap">
-            {dailyClosingMeta?.alreadyClosed ? (
-              <span className="text-ok">Today&apos;s closing: done</span>
-            ) : (
-              <span className="text-warn">Today&apos;s closing: not done</span>
-            )}
-          </span>
-          {!dailyClosingMeta?.alreadyClosed && !isBlindMode && (
-            <span className="text-caption text-ink-2 tabular-nums">
-              {formatWholeRupees(expectedBreakdown.systemCashPaise)} expected cash
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-3.5 shrink-0">
-          <Link
-            href="/payments/closings"
-            className={buttonClasses({
-              variant: "link",
-              size: "sm",
-              className: "relative whitespace-nowrap !font-semibold after:content-[\"\"] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden",
-            })}
-          >
-            View closings
-          </Link>
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            onClick={handleOpenClosingModal}
-            className={`relative whitespace-nowrap !font-semibold after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`}
-          >
-            {dailyClosingMeta?.alreadyClosed ? "View closing" : "Start closing"}
-          </Button>
-        </div>
+      {/* Module Tabs: Payments Ledger vs Dues & Reminders */}
+      <div className="border-b border-line">
+        <SegmentedControl<"ledger" | "dues">
+          variant="underline"
+          ariaLabel="Payments sections"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: "ledger", label: "Payments Ledger" },
+            {
+              value: "dues",
+              label:
+                studentDuesMap.size > 0
+                  ? `Dues & Reminders (${studentDuesMap.size})`
+                  : "Dues & Reminders",
+            },
+          ]}
+        />
       </div>
 
+      {activeTab === "dues" ? (
+        <PaymentsDuesTab />
+      ) : (
+        <>
       {/* Layer 3: Controls Row */}
       <ControlsRow
         searchQuery={searchQuery}
@@ -734,6 +692,8 @@ export default function PaymentsPage() {
             </div>
           </Section>
         </div>
+      )}
+        </>
       )}
 
       <DailyClosingDrawer

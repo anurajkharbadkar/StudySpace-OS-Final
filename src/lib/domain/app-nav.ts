@@ -21,10 +21,12 @@ import {
   SlidersHorizontal,
   Banknote,
   Sparkles,
+  Globe,
+  Smartphone,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
 
-export type AppNavGroup = "operations" | "finance" | "workspace" | "platform";
+export type AppNavGroup = "operations" | "finance" | "workspace" | "account" | "platform";
 
 export interface AppNavItem {
   name: string;
@@ -40,7 +42,8 @@ export interface AppNavItem {
 export const APP_NAV_GROUP_LABELS: Record<AppNavGroup, string> = {
   operations: "Daily Operations",
   finance: "Finance & Reports",
-  workspace: "Support & Settings",
+  workspace: "Portals & Support",
+  account: "Account & Settings",
   platform: "Platform Administration",
 };
 
@@ -104,6 +107,27 @@ export function getAppNavItems(params: {
       visible: true,
     },
     {
+      name: locale === "en" ? "Seat Map" : labels.seats,
+      description: "Floor grid, seat allocation, and maintenance holds",
+      href: "/seats",
+      icon: Grid3X3,
+      group: "operations",
+      visible: true,
+    },
+    {
+      name: locale === "en" ? "Attendance" : labels.attendance,
+      description: "Gate check-ins, check-outs, QR terminal, and overstays",
+      href: "/attendance",
+      icon: CheckSquare,
+      group: "operations",
+      visible: true,
+      dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
+      dotLabel:
+        currentlyInsideCount > 0
+          ? `${currentlyInsideCount} currently inside`
+          : undefined,
+    },
+    {
       name: locale === "en" ? "Students" : labels.members,
       description: "Member registry, seat details, and dues overview",
       href: "/students",
@@ -144,10 +168,10 @@ export function getAppNavItems(params: {
         leadsDueCount > 0 ? `${leadsDueCount} follow-ups due` : undefined,
     },
     {
-      name: locale === "en" ? "Seat Map" : labels.seats,
-      description: "Floor grid, seat allocation, and maintenance holds",
-      href: "/seats",
-      icon: Grid3X3,
+      name: "Waitlist",
+      description: "Shift waitlist queue and WhatsApp seat offers",
+      href: "/waitlist",
+      icon: Clock,
       group: "operations",
       visible: true,
     },
@@ -158,27 +182,6 @@ export function getAppNavItems(params: {
       icon: Lock,
       group: "operations",
       visible: true,
-    },
-    {
-      name: "Waitlist",
-      description: "Shift waitlist queue and WhatsApp seat offers",
-      href: "/waitlist",
-      icon: Clock,
-      group: "operations",
-      visible: true,
-    },
-    {
-      name: locale === "en" ? "Attendance" : labels.attendance,
-      description: "Gate check-ins, check-outs, QR terminal, and overstays",
-      href: "/attendance",
-      icon: CheckSquare,
-      group: "operations",
-      visible: true,
-      dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
-      dotLabel:
-        currentlyInsideCount > 0
-          ? `${currentlyInsideCount} currently inside`
-          : undefined,
     },
     {
       name: locale === "en" ? "Payments & Ledger" : labels.money,
@@ -200,17 +203,6 @@ export function getAppNavItems(params: {
       icon: Banknote,
       group: "finance",
       visible: true,
-    },
-    {
-      name: "Dues & Reminders",
-      description: "Overdue ageing buckets and one-tap WhatsApp reminders",
-      href: "/payments/dues",
-      icon: MessageCircle,
-      group: "finance",
-      visible:
-        hasPermission("PAYMENT_COLLECT") ||
-        hasPermission("REPORTS_FINANCIAL_VIEW") ||
-        hasPermission("STUDENT_APP_VIEW"),
     },
     {
       name: "Finance Controls",
@@ -271,19 +263,37 @@ export function getAppNavItems(params: {
       visible: true,
     },
     {
+      name: "Public Page",
+      description: "Branch showcase, self-join form, photos, safety & QR posters",
+      href: "/public-page",
+      icon: Globe,
+      group: "workspace",
+      visible: hasPermission("SETTINGS_MODIFY"),
+    },
+    {
+      name: "Student App",
+      description: "Student portal, QR check-in, in-app features & payments",
+      href: "/student-app",
+      icon: Smartphone,
+      group: "workspace",
+      visible:
+        hasPermission("STUDENT_APP_SETTINGS") ||
+        hasPermission("SETTINGS_MODIFY"),
+    },
+    {
       name: "Subscription & Plans",
       description: "Plan tier, seat & branch quotas, add-ons, and GST invoices",
       href: "/subscription",
       icon: Sparkles,
-      group: "workspace",
+      group: "account",
       visible: true,
     },
     {
       name: locale === "en" ? "Settings" : labels.settings,
-      description: "Branches, shifts, plans, staff access, and public showcase",
+      description: "Branches, shifts, plans, and staff access",
       href: "/settings",
       icon: Settings,
-      group: "workspace",
+      group: "account",
       visible: true,
     },
   ];

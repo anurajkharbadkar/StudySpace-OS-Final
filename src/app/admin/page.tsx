@@ -227,7 +227,7 @@ export default function PlatformAdminPage() {
       <div
         data-testid="admin-loading-skeleton"
         aria-busy="true"
-        className="space-y-6 max-w-6xl animate-pulse"
+        className="space-y-6 animate-pulse"
       >
         <div className="h-7 w-56 rounded-control bg-sunken" />
         <div className="h-24 rounded-card bg-sunken" />
@@ -246,10 +246,11 @@ export default function PlatformAdminPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-5 lg:space-y-6">
       <PageHeader
         title="Platform Admin Console"
         subtitle="Provision tenants, monitor system health, export archives, and execute verified deletions."
+        hideOnMobile
       />
 
       {/* Health Telemetry */}

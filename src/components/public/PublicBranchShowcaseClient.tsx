@@ -457,7 +457,7 @@ export function PublicBranchShowcaseClient({
   if (loading) {
     return (
       <div className="min-h-screen bg-page">
-        <div className="max-w-[640px] mx-auto bg-surface min-h-screen border-x border-line p-4 space-y-4">
+        <div className="max-w-5xl mx-auto lg:my-6 bg-surface min-h-screen lg:min-h-0 lg:rounded-container border-x lg:border border-line p-4 sm:p-6 lg:p-8 space-y-4">
           <div className="h-56 rounded-card bg-sunken animate-pulse" />
           <div className="h-36 rounded-card bg-sunken animate-pulse" />
           <div className="h-44 rounded-card bg-sunken animate-pulse" />
@@ -740,16 +740,17 @@ export function PublicBranchShowcaseClient({
   ];
 
   return (
-    <div className="min-h-screen bg-page pb-24">
-      <div className="max-w-[640px] mx-auto bg-surface min-h-screen border-x border-line">
+    <div className="min-h-screen bg-page pb-24 lg:pb-12">
+      <div className="max-w-5xl mx-auto lg:my-6 bg-surface min-h-screen lg:min-h-0 lg:rounded-container border-x lg:border border-line overflow-hidden">
         <PublicBranchHeader
           showcase={showcase}
           locale={locale}
           onLocaleChange={setLocale}
+          showDirectory={false}
         />
 
         {/* Section 1: Seats by Shift (5-Day Pills + 20-Segment Meter + Expandable Zones) */}
-        <section id="avail" className="px-4 sm:px-6 pt-6 pb-2 border-b border-line space-y-3.5">
+        <section id="avail" className="px-4 sm:px-6 lg:px-8 pt-6 pb-4 border-b border-line space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.liveShiftsTitle}</h2>
@@ -833,7 +834,7 @@ export function PublicBranchShowcaseClient({
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-line border-t border-line">
+            <div className="divide-y divide-line border-t border-line md:divide-y-0 md:border-t-0 md:grid md:grid-cols-2 md:gap-3">
               {shiftAvailability.map((sa) => {
                 const isExpanded = expandedShiftId === sa.shiftId;
                 const statusColor =
@@ -859,7 +860,10 @@ export function PublicBranchShowcaseClient({
                     : 14;
 
                 return (
-                  <div key={sa.shiftId}>
+                  <div
+                    key={sa.shiftId}
+                    className="md:border md:border-line md:rounded-control md:px-4 md:py-1 bg-surface"
+                  >
                     <Button
                       type="button"
                       variant="ghost"
@@ -983,7 +987,7 @@ export function PublicBranchShowcaseClient({
         </section>
 
         {/* Section 2: Plans & Transparent Admission Total */}
-        <section id="plans" className="px-4 sm:px-6 py-6 border-b border-line space-y-4">
+        <section id="plans" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg flex items-center gap-2">
@@ -1056,7 +1060,7 @@ export function PublicBranchShowcaseClient({
               No plans match the selected shift and seat type filter.
             </p>
           ) : (
-            <div className="divide-y divide-line border-y border-line">
+            <div className="divide-y divide-line border-y border-line md:divide-y-0 md:border-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3">
               {filteredPlans.map((plan) => {
                 const selected = activePlan?.id === plan.id;
                 return (
@@ -1066,10 +1070,10 @@ export function PublicBranchShowcaseClient({
                     variant="ghost"
                     aria-pressed={selected}
                     onClick={() => setSelectedPlanId(plan.id)}
-                    className={`w-full !h-auto !px-3 !py-3.5 !rounded-control !border-transparent !text-left !grid !grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 !items-center !font-normal ${
+                    className={`w-full !h-auto !px-3 !py-3.5 md:!p-4 !rounded-control !border-transparent md:!border !text-left !grid !grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 !items-center !font-normal ${
                       selected
-                        ? "!bg-accent-soft hover:!bg-accent-soft"
-                        : "hover:!bg-sunken/40"
+                        ? "!bg-accent-soft md:!border-accent hover:!bg-accent-soft"
+                        : "md:!border-line hover:!bg-sunken/40"
                     }`}
                   >
                     <div className="min-w-0">
@@ -1196,7 +1200,7 @@ export function PublicBranchShowcaseClient({
         </section>
 
         {/* Section 3: Inside the Library (Photo Carousel + Architectural SVG Fallbacks) */}
-        <section id="photos" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
+        <section id="photos" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3">
           <div>
             <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.photosTitle}</h2>
             <p className="text-caption text-fg-3 mt-0.5">{t.photosSub}</p>
@@ -1357,7 +1361,7 @@ export function PublicBranchShowcaseClient({
 
         {/* Section 4: Amenities & Acoustic Noise Zones */}
         {(branch.amenities.length > 0 || branch.acousticZones.length > 0) && (
-          <section id="fac" className="px-4 sm:px-6 py-6 border-b border-line space-y-4">
+          <section id="fac" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-4">
             <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.amenitiesTitle}</h2>
 
             {branch.amenities.length > 0 && (
@@ -1423,7 +1427,7 @@ export function PublicBranchShowcaseClient({
         )}
 
         {/* Section 5: Safety & Trust with 3-Tier Proof Levels */}
-        <section id="safe" className="px-4 sm:px-6 py-6 border-b border-line space-y-3.5">
+        <section id="safe" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3.5">
           <div>
             <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-ok shrink-0" strokeWidth={1.75} />
@@ -1519,7 +1523,7 @@ export function PublicBranchShowcaseClient({
               })}
             </ul>
           ) : (
-            <div className="divide-y divide-line border-y border-line">
+            <div className="divide-y divide-line border-y border-line md:divide-y-0 md:border-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3">
               {showcase.tenantVerified && (
                 <div className="py-3 flex items-start gap-3 text-secondary">
                   <span className="w-6 h-6 rounded-full bg-accent text-on-accent inline-flex items-center justify-center shrink-0 mt-0.5">
@@ -1562,7 +1566,7 @@ export function PublicBranchShowcaseClient({
 
         {/* Section 6: Getting Here */}
         {(branch.address || directionsHref) && (
-          <section id="get" className="px-4 sm:px-6 py-6 border-b border-line space-y-3.5">
+          <section id="get" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3.5">
             <div>
               <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.gettingHereTitle}</h2>
               <p className="text-caption text-fg-3 mt-0.5">{t.gettingHereSub}</p>
@@ -1611,7 +1615,7 @@ export function PublicBranchShowcaseClient({
         )}
 
         {/* Section 7: Rules, Pause & Deposit Policy */}
-        <section id="rules" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
+        <section id="rules" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3">
           <div>
             <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.rulesTitle}</h2>
             <p className="text-caption text-fg-3 mt-0.5">{t.rulesSub}</p>
@@ -1645,7 +1649,7 @@ export function PublicBranchShowcaseClient({
         </section>
 
         {/* Section 8: Student Reviews */}
-        <section id="rev" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
+        <section id="rev" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3">
           <div>
             <h2 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.reviewsTitle}</h2>
             <p className="text-caption text-fg-3 mt-0.5">{t.reviewsSub}</p>
@@ -1659,7 +1663,7 @@ export function PublicBranchShowcaseClient({
         </section>
 
         {/* Section 9: Common Questions */}
-        <section id="faq" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
+        <section id="faq" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3">
           <h2 className="font-display text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.faqTitle}</h2>
           <div className="divide-y divide-line border-y border-line">
             {faqItems.map((item) => {
@@ -1692,7 +1696,7 @@ export function PublicBranchShowcaseClient({
 
         {/* Section 10: Other Branches */}
         {otherBranches.length > 0 && (
-          <section id="oth" className="px-4 sm:px-6 py-6 border-b border-line space-y-3">
+          <section id="oth" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-3">
             <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg">{t.otherBranchesTitle}</h2>
             <div className="divide-y divide-line border-y border-line">
               {otherBranches.map((sib) => {
@@ -1733,7 +1737,7 @@ export function PublicBranchShowcaseClient({
         )}
 
         {/* Public Page Footer */}
-        <footer className="px-4 sm:px-6 py-6 text-caption text-fg-3 space-y-2">
+        <footer className="px-4 sm:px-6 lg:px-8 py-6 text-caption text-fg-3 space-y-2">
           <p className="font-semibold text-fg-2">
             {showcase.libraryName} ({branch.name})
           </p>
@@ -1762,9 +1766,9 @@ export function PublicBranchShowcaseClient({
         </footer>
       </div>
 
-      {/* Sticky Bottom Conversion Bar (Centered to 640px column) */}
-      <div className="fixed inset-x-0 bottom-0 z-20 pointer-events-none">
-        <div className="max-w-[640px] mx-auto bg-surface border-t border-line px-4 py-2.5 grid grid-cols-[48px_48px_1fr] gap-2.5 pointer-events-auto">
+      {/* Sticky Bottom Conversion Bar (Mobile & Tablet only; Desktop uses inline CTAs) */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-20 pointer-events-none">
+        <div className="max-w-2xl mx-auto bg-surface border-t border-line px-4 py-2.5 grid grid-cols-[48px_48px_1fr] gap-2.5 pointer-events-auto">
           {branch.phone ? (
             <a
               href={`tel:${branch.phone.replace(/\s+/g, "")}`}
@@ -2168,7 +2172,7 @@ export function PublicBranchShowcaseClient({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay"
           onClick={() => setLightboxPhoto(null)}
         >
-          <div className="max-w-[640px] w-full bg-surface rounded-card border border-line p-2 relative">
+          <div className="max-w-3xl w-full bg-surface rounded-card border border-line p-2 relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxPhoto}

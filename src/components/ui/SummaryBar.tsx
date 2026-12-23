@@ -82,7 +82,7 @@ export function SummaryBar({
             <Link
               key={item.label}
               href={item.href}
-              className={`group bg-surface hover:bg-sunken/70 transition-colors duration-[120ms] px-4 py-3 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${spanClass}`}
+              className={`group bg-surface hover:bg-sunken/70 transition-colors duration-[120ms] px-4 py-3 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-start focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${spanClass}`}
             >
               {content}
             </Link>
@@ -92,7 +92,7 @@ export function SummaryBar({
         return (
           <div
             key={item.label}
-            className={`bg-surface px-4 py-3 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-between ${spanClass}`}
+            className={`bg-surface px-4 py-3 sm:px-5 sm:py-4 min-w-0 flex flex-col justify-start ${spanClass}`}
           >
             {content}
           </div>

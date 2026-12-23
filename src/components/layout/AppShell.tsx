@@ -153,7 +153,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       >
         {!isFullscreen && !isDetailSubpage && (
           <div
-            className={`sticky top-0 z-20 ${
+            className={`sticky top-0 z-30 ${
               isFocusedMobile ? "hidden lg:block" : ""
             }`}
           >

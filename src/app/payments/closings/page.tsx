@@ -158,7 +158,7 @@ export default function DailyCashClosingsPage() {
                 id: "dues-reminders",
                 label: "Dues & Reminders",
                 icon: MessageCircle,
-                onClick: () => router.push("/payments/dues"),
+                onClick: () => router.push("/payments?tab=dues"),
               },
               {
                 id: "finance-controls",
@@ -226,7 +226,7 @@ export default function DailyCashClosingsPage() {
       id: "dues-reminders",
       label: "Dues & Reminders",
       icon: MessageCircle,
-      onClick: () => router.push("/payments/dues"),
+      onClick: () => router.push("/payments?tab=dues"),
     },
     {
       id: "finance-controls",

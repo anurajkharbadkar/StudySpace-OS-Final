@@ -369,7 +369,7 @@ export const DESK_FIRST_DAY_JOBS: Array<{
   {
     id: "collect",
     label: { en: "Collect pending fee", hi: "बाकी फीस जमा करें", mr: "बाकी शुल्क घ्या" },
-    href: "/payments/dues",
+    href: "/payments?tab=dues",
   },
   {
     id: "checkin",

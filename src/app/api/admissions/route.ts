@@ -481,6 +481,9 @@ export async function POST(request: Request) {
         activeMembership: membership,
         pastMemberships: [],
         kycDocType: typeof kycType === "string" ? kycType : "Aadhaar Card",
+        ...(typeof kycDocNumber === "string" && kycDocNumber.trim()
+          ? { kycDocNumber: kycDocNumber.trim() }
+          : {}),
         ...(validatedAvatarUrl ? { avatarUrl: validatedAvatarUrl } : {}),
         ...(initialDocs ? { documents: initialDocs } : {}),
         emergencyContact:

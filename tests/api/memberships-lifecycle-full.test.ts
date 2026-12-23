@@ -260,6 +260,7 @@ describe("Memberships Lifecycle Full Suite (Phases 1-4)", () => {
           basePrice: 120,
           maxPauseDays: 0,
           seatType: "FLEXIBLE",
+          shiftId: "shift-morning",
         }),
       })
     );
