@@ -13,6 +13,8 @@ import { StudentPayTab } from "@/components/student/StudentPayTab";
 import { StudentRequestsTab } from "@/components/student/StudentRequestsTab";
 import { StudentMeTab } from "@/components/student/StudentMeTab";
 import { QrCheckInSheet } from "@/components/student/QrCheckInSheet";
+import { DigitalIdCardModal } from "@/components/students/DigitalIdCard";
+import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
 import {
   STUDENT_PORTAL_COPY,
   type StudentLocale,
@@ -33,6 +35,7 @@ export default function StudentPortalPage() {
   const [activeTab, setActiveTab] = useState<StudentTabId>("home");
   const [requestPreset, setRequestPreset] = useState<StudentRequestType | null>(null);
   const [qrSheetOpen, setQrSheetOpen] = useState(false);
+  const [idCardOpen, setIdCardOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [allNotices, setAllNotices] = useState<Notice[]>([]);
@@ -384,6 +387,7 @@ export default function StudentPortalPage() {
             if (preset) setRequestPreset(preset);
             setActiveTab(tab);
           }}
+          onOpenIdCard={() => setIdCardOpen(true)}
           onOpenAllNotices={() => void loadNotices()}
         />
       )}
@@ -419,6 +423,7 @@ export default function StudentPortalPage() {
           locale={locale}
           onChangeLocale={(loc) => setLocaleOverride(loc)}
           copy={copy}
+          onOpenIdCard={() => setIdCardOpen(true)}
           onRefreshMe={loadMe}
           onSignedOut={() => {
             if (typeof window !== "undefined") {
@@ -441,6 +446,38 @@ export default function StudentPortalPage() {
         copy={copy}
         onSubmitScan={handleScanCheckIn}
         onJumpToPay={() => setActiveTab("pay")}
+      />
+
+      <DigitalIdCardModal
+        isOpen={idCardOpen}
+        onClose={() => setIdCardOpen(false)}
+        card={resolveStudentDigitalIdCard({
+          student: {
+            id: student.id,
+            tenantId: data.library.tenantId,
+            studentCode: student.studentCode,
+            digitalIdCard: student.digitalIdCard
+              ? {
+                  cardNumber: student.digitalIdCard.cardNumber,
+                  issuedAt: student.digitalIdCard.issuedAt,
+                  verificationCode: student.digitalIdCard.verificationCode,
+                }
+              : undefined,
+            fullName: student.fullName,
+            avatarUrl: student.avatarUrl || undefined,
+            examTarget: student.examTarget || undefined,
+            joinDate: student.joinDate,
+            status: student.status,
+            activeMembership: student.activeMembership || undefined,
+          },
+          libraryName: data.library.name,
+          branchName: data.library.branchName,
+          libraryLogoUrl: data.library.logoUrl,
+          deskPhone: data.library.deskPhone,
+          lockerCode: data.locker?.lockerCode,
+        })}
+        qrSvgOverride={student.digitalIdCard?.qrSvg}
+        shiftWindow={student.digitalIdCard?.shiftWindow}
       />
 
       {/* Notices Drawer Sheet */}

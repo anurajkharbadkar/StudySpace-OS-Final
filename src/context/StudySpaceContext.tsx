@@ -29,6 +29,7 @@ import {
   doesShiftOverlap,
   sortShiftsChronologically,
 } from "@/lib/domain/shift-collision";
+import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 interface StudySpaceTestSeed {
   SHIFTS: Shift[];
   PLANS: MembershipPlan[];
@@ -1017,6 +1018,11 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     const optimisticStudent: Student = {
       id: tempStudentId,
       studentCode: tempStudentCode,
+      digitalIdCard: issueDigitalIdCard({
+        tenantId: currentTenantId,
+        studentId: tempStudentId,
+        studentCode: tempStudentCode,
+      }),
       fullName: data.fullName,
       phone: data.phone,
       email: data.email,

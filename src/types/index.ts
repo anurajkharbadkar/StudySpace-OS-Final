@@ -413,6 +413,12 @@ export interface PastMembership {
   status: 'COMPLETED' | 'CANCELLED';
 }
 
+export interface DigitalIdCardMeta {
+  cardNumber: string; // e.g. "ID-APX-1042"
+  issuedAt: string; // ISO timestamp
+  verificationCode: string; // e.g. "SS-7F4A-9B12"
+}
+
 export interface StudentDocument {
   id: string;
   kind: 'ID_PROOF' | 'PHOTO';
@@ -428,6 +434,7 @@ export interface Student {
   tenantId?: string;
   branchId?: string;
   studentCode: string; // e.g. "APX-1042"
+  digitalIdCard?: DigitalIdCardMeta;
   fullName: string;
   phone: string;
   email: string;

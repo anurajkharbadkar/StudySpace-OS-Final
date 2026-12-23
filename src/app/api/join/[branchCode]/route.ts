@@ -27,6 +27,7 @@ import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
+import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { getStudentAppSettings, getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
 import { isLiveOtpConfigured } from "@/lib/providers/messaging";
 import { paiseToRupees } from "@/lib/money";
@@ -429,6 +430,13 @@ export async function POST(
       if (settled.ok && settled.payment) {
         receiptNo = settled.payment.receiptNo;
         paymentStatus = "PAID";
+        if (!student.digitalIdCard) {
+          student.digitalIdCard = issueDigitalIdCard({
+            tenantId: branch.tenantId,
+            studentId: student.id,
+            studentCode: student.studentCode,
+          });
+        }
       }
     } else if (
       paymentOption === "UPI_DIRECT" &&

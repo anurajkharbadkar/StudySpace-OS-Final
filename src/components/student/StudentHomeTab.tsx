@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   HelpCircle,
+  IdCard,
   PauseCircle,
   QrCode,
   Receipt,
@@ -27,6 +28,7 @@ interface StudentHomeTabProps {
   onUndoCheckIn: () => void;
   onOpenCheckInSheet: () => void;
   onJumpTab: (tab: StudentTabId, requestPreset?: "PAUSE_PASS" | "SEAT_CHANGE") => void;
+  onOpenIdCard: () => void;
   onOpenAllNotices: () => void;
 }
 
@@ -37,6 +39,7 @@ export function StudentHomeTab({
   onUndoCheckIn,
   onOpenCheckInSheet,
   onJumpTab,
+  onOpenIdCard,
   onOpenAllNotices,
 }: StudentHomeTabProps) {
   const student = data.student!;
@@ -186,6 +189,19 @@ export function StudentHomeTab({
       {/* 5. Text-Led Shortcuts (Two taps from Home) */}
       <Section variant="bleed">
         <div className="divide-y divide-line">
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            onClick={onOpenIdCard}
+            className="w-full !min-h-15 !px-4 !py-3 !rounded-none !border-0 !justify-between hover:!bg-sunken"
+          >
+            <span className="flex items-center gap-2.5 text-row font-medium text-ink">
+              <IdCard className="w-4 h-4 text-accent" />
+              <span>Digital ID Card</span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-ink-3" />
+          </Button>
           {features?.pausePass !== false && m && (
             <Button
               type="button"

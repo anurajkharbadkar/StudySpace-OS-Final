@@ -273,6 +273,13 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     expect(screen.getByRole("button", { name: "Close" }).getAttribute("aria-label")).toBe("Close");
     fireEvent.click(screen.getByRole("button", { name: /Send via WhatsApp/i }));
     expect(openSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Open Digital ID Card/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("digital-id-card")).toBeTruthy();
+    });
+    expect(screen.getByRole("button", { name: /Print ID Card/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Download ID Card/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Close Digital ID Card/i }));
     expect(FORBIDDEN_GLYPHS_REGEX.test(rcContainer.textContent || "")).toBe(false);
   });
 });

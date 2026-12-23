@@ -5,6 +5,7 @@ import { generateQrToken } from "@/lib/domain/qr-token";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
 import { getStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
 import { getIstTodayDateString } from "@/lib/domain/student-checkin";
+import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
 
 function maskPhone(phone: string): string {
   const d = phone.replace(/\D/g, "");
@@ -65,10 +66,29 @@ export async function GET(request: Request) {
     (db.activeSessions || []).find((a) => a.studentId === student.id) || null;
   const locker =
     (db.lockers || []).find((l) => l.assignedStudentId === student.id) || null;
+  const activeMembership = student.activeMembership || null;
+  const matchedShift = activeMembership?.shiftId
+    ? (db.shifts || []).find((sh) => sh.id === activeMembership.shiftId)
+    : undefined;
+  const shiftWindow = matchedShift
+    ? `${matchedShift.startTime} - ${matchedShift.endTime}`
+    : undefined;
+  const libraryName = settings.branding.displayName || tenant?.name || "StudySpace Library";
+  const resolvedIdCard = resolveStudentDigitalIdCard({
+    student,
+    libraryName,
+    branchName: branch?.name || "Main Branch",
+    libraryLogoUrl: tenant?.logoUrl,
+    deskPhone: settings.branding.deskPhone || branch?.phone || tenant?.phone || "",
+    lockerCode: locker?.lockerCode,
+  });
+  const digitalIdQrSvg = await renderQrSvg(resolvedIdCard.qrPayload, {
+    width: 132,
+    margin: 1,
+  });
 
   // Days left calculation using IST today
   const istToday = getIstTodayDateString();
-  const activeMembership = student.activeMembership || null;
   const daysLeft = activeMembership?.endDate
     ? Math.ceil(
         (Date.parse(`${activeMembership.endDate}T00:00:00Z`) -
@@ -164,6 +184,7 @@ export async function GET(request: Request) {
       branchId: branch?.id || "",
       branchCode: branch?.code || "",
       branchName: branch?.name || "Main Branch",
+      logoUrl: tenant?.logoUrl || "",
       address: branch?.address || tenant?.address || "",
       openingHours: branch?.openingHours || "",
       deskPhone: settings.branding.deskPhone || branch?.phone || tenant?.phone || "",
@@ -191,6 +212,14 @@ export async function GET(request: Request) {
     student: {
       id: student.id,
       studentCode: student.studentCode,
+      digitalIdCard: {
+        cardNumber: resolvedIdCard.cardNumber,
+        issuedAt: resolvedIdCard.issuedAt,
+        verificationCode: resolvedIdCard.verificationCode,
+        qrPayload: resolvedIdCard.qrPayload,
+        qrSvg: digitalIdQrSvg,
+        shiftWindow,
+      },
       fullName: student.fullName,
       firstName: student.fullName.trim().split(/\s+/)[0] || student.fullName,
       maskedPhone: maskPhone(student.phone),

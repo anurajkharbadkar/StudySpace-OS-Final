@@ -27,6 +27,7 @@ import {
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { recordDepositLedgerEntry } from "@/lib/domain/deposit-ledger";
 import { getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { isSeatHeldForShift } from "@/lib/domain/seat-holds";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
 import { contextHasPermission } from "@/lib/auth";
@@ -465,6 +466,11 @@ export async function POST(request: Request) {
         id: studentId,
         tenantId: context.tenantId,
         studentCode,
+        digitalIdCard: issueDigitalIdCard({
+          tenantId: context.tenantId,
+          studentId,
+          studentCode,
+        }),
         fullName: fullName.trim(),
         phone: phone.trim(),
         email: email.trim().toLowerCase(),

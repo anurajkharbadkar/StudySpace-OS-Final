@@ -6,6 +6,7 @@ import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
+import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { paiseToRupees } from "@/lib/money";
 import type { PaymentMethod, PaymentTransaction } from "@/types";
 
@@ -266,6 +267,13 @@ export async function PATCH(request: Request) {
 
     student.status = "ACTIVE";
     student.pendingExpiresAt = undefined;
+    if (!student.digitalIdCard) {
+      student.digitalIdCard = issueDigitalIdCard({
+        tenantId: sec.tenantId,
+        studentId: student.id,
+        studentCode: student.studentCode,
+      });
+    }
     if (student.activeMembership?.seatId) {
       const seat = (db.seats || []).find(
         (se) => se.id === student.activeMembership!.seatId && se.tenantId === sec.tenantId

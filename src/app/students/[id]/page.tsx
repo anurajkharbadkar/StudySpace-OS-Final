@@ -9,6 +9,7 @@ import {
   Award,
   CreditCard,
   Edit3,
+  IdCard,
   KeyRound,
   Lock,
   MessageCircle,
@@ -33,6 +34,8 @@ import { useElementScrolledPast } from "@/components/ui/StickyScrollRail";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
+import { DigitalIdCardModal } from "@/components/students/DigitalIdCard";
+import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { StudentAppAccessCard } from "@/components/students/StudentAppAccessCard";
 import {
   AssignLockerModal,
@@ -176,6 +179,7 @@ export default function StudentDetailPage() {
   const [erasureReason, setErasureReason] = useState("Member DPDP erasure request");
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [showOwnerPinModal, setShowOwnerPinModal] = useState(false);
+  const [showIdCardModal, setShowIdCardModal] = useState(false);
 
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
   const canCollect = hasUserPermission("PAYMENT_COLLECT");
@@ -743,6 +747,16 @@ export default function StudentDetailPage() {
       })
     : null;
 
+  const matchedShift = activeMembership?.shiftId
+    ? shifts.find((sh) => sh.id === activeMembership.shiftId)
+    : undefined;
+  const digitalIdCard = resolveStudentDigitalIdCard({
+    student,
+    libraryName: tenantMeta?.name || "Study Library",
+    libraryLogoUrl: tenantMeta?.logoUrl,
+    lockerCode: detail.locker?.lockerCode,
+  });
+
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
     { id: "membership", label: "Membership" },
@@ -1020,6 +1034,17 @@ export default function StudentDetailPage() {
               </Button>
             )}
           </div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            icon={IdCard}
+            onClick={() => setShowIdCardModal(true)}
+            className="w-full"
+          >
+            Digital ID Card
+          </Button>
         </section>
         <div ref={heroSentinelRef} aria-hidden="true" className="lg:hidden h-px -mt-px pointer-events-none" />
 
@@ -1653,6 +1678,19 @@ export default function StudentDetailPage() {
         subtitle="More actions"
       >
         <div className="divide-y divide-line -mt-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            icon={IdCard}
+            onClick={() => {
+              setShowActionsSheet(false);
+              setShowIdCardModal(true);
+            }}
+            className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
+          >
+            Digital ID Card
+          </Button>
           {canPunch && !isArchived && (
             <Button
               type="button"
@@ -2197,6 +2235,18 @@ export default function StudentDetailPage() {
             : ""
         }`}
         onApproved={handleRefundWithPin}
+      />
+
+      <DigitalIdCardModal
+        isOpen={showIdCardModal}
+        onClose={() => setShowIdCardModal(false)}
+        card={digitalIdCard}
+        studentPhone={detail.isUnmasked ? student.phone : undefined}
+        shiftWindow={
+          matchedShift
+            ? `${matchedShift.startTime} - ${matchedShift.endTime}`
+            : undefined
+        }
       />
     </div>
   );

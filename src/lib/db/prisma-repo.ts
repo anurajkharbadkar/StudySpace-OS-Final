@@ -2488,6 +2488,7 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     if (stu.pendingExpiresAt) extra.pendingExpiresAt = stu.pendingExpiresAt;
     if (stu.pendingPaymentOption) extra.pendingPaymentOption = stu.pendingPaymentOption;
     if (stu.pendingSubmittedAt) extra.pendingSubmittedAt = stu.pendingSubmittedAt;
+    if (stu.digitalIdCard) extra.digitalIdCard = stu.digitalIdCard;
     if (Array.isArray(stu.documents) && stu.documents.length > 0) extra.documents = stu.documents;
     if (Object.keys(extra).length > 0) {
       const m = studentExtraByTenant.get(tid) ?? {};

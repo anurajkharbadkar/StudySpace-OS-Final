@@ -21,6 +21,7 @@ export interface StudentPortalMeResponse {
     branchId?: string;
     branchCode?: string;
     branchName: string;
+    logoUrl?: string;
     address?: string;
     openingHours?: string;
     deskPhone?: string;
@@ -56,6 +57,14 @@ export interface StudentPortalMeResponse {
   student?: {
     id: string;
     studentCode: string;
+    digitalIdCard?: {
+      cardNumber: string;
+      issuedAt: string;
+      verificationCode: string;
+      qrPayload: string;
+      qrSvg?: string;
+      shiftWindow?: string;
+    };
     fullName: string;
     firstName: string;
     maskedPhone: string;

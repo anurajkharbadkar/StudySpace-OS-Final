@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   Globe,
+  IdCard,
   KeyRound,
   Lock,
   LogOut,
@@ -30,6 +31,7 @@ interface StudentMeTabProps {
   locale: StudentLocale;
   onChangeLocale: (next: StudentLocale) => void;
   copy: StudentPortalCopy;
+  onOpenIdCard: () => void;
   onRefreshMe: () => Promise<void>;
   onSignedOut: () => void;
 }
@@ -48,6 +50,7 @@ export function StudentMeTab({
   locale,
   onChangeLocale,
   copy,
+  onOpenIdCard,
   onRefreshMe,
   onSignedOut,
 }: StudentMeTabProps) {
@@ -411,9 +414,15 @@ export function StudentMeTab({
               )}
             </div>
           </div>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
-            Edit
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button type="button" variant="secondary" size="sm" onClick={onOpenIdCard}>
+              <IdCard className="w-3.5 h-3.5 text-accent" />
+              <span>ID Card</span>
+            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
+              Edit
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line text-caption tabular-nums">
