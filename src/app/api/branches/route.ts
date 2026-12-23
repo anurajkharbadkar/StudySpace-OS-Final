@@ -19,6 +19,8 @@ import {
   normalizePublicImageUrl,
   validatePublicBranchSlug,
 } from "@/lib/domain/public-branch-catalog";
+import { checkBranchCreationQuota } from "@/lib/domain/subscription-plans";
+import { getCashfreeConfig } from "@/lib/domain/cashfree";
 
 const VALID_PUBLIC_STATUSES = new Set<PublicBranchStatus>(["PUBLISHED", "PAUSED", "DRAFT"]);
 const VALID_AVAILABILITY_MODES = new Set<AvailabilityDisplayMode>(["BANDS", "EXACT", "HIDDEN"]);
@@ -252,6 +254,28 @@ export async function POST(request: Request) {
         { error: `Branch code '${code}' already exists for this library.` },
         { status: 409 }
       );
+    }
+
+    const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const enforceBranchQuota =
+      sec.role !== "PLATFORM_ADMIN" &&
+      (tenant?.subscriptionPlan === "BASIC" ||
+        getCashfreeConfig().configured ||
+        process.env.NODE_ENV !== "test");
+    if (enforceBranchQuota) {
+      const activeBranchesCount = branches.filter(
+        (b) => b.tenantId === sec.tenantId && b.isActive !== false
+      ).length;
+      const quota = checkBranchCreationQuota({
+        tier: tenant?.subscriptionPlan,
+        activeBranchesCount,
+      });
+      if (!quota.allowed) {
+        return NextResponse.json(
+          { error: quota.reason, code: "PLAN_QUOTA_EXCEEDED" },
+          { status: 402 }
+        );
+      }
     }
 
     const slugCheck = validatePublicBranchSlug(body?.slug || code);

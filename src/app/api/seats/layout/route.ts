@@ -13,6 +13,8 @@ import {
   type FloorBlueprintInput,
   type NumberingMode,
 } from "@/lib/domain/seat-layout";
+import { checkSeatQuotaLimit } from "@/lib/domain/subscription-plans";
+import { getCashfreeConfig } from "@/lib/domain/cashfree";
 import type {
   AuditLog,
   DoorClockPosition,
@@ -597,6 +599,29 @@ export async function POST(request: Request) {
         }
       }
 
+      const activeOtherTenantSeats = keptOtherOrArchivedSeats.filter(
+        (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
+      ).length;
+      const activeNewSeats = blueprintResult.seats.filter((s) => s.isActive !== false).length;
+      const tenantRecord = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+      if (
+        sec.role !== "PLATFORM_ADMIN" &&
+        (tenantRecord?.subscriptionPlan === "BASIC" ||
+          getCashfreeConfig().configured ||
+          process.env.NODE_ENV !== "test")
+      ) {
+        const seatQuota = checkSeatQuotaLimit({
+          tier: tenantRecord?.subscriptionPlan,
+          projectedActiveSeatsCount: activeOtherTenantSeats + activeNewSeats,
+        });
+        if (!seatQuota.allowed) {
+          return NextResponse.json(
+            { error: seatQuota.reason, code: "PLAN_QUOTA_EXCEEDED" },
+            { status: 402 }
+          );
+        }
+      }
+
       db.seats = [...keptOtherOrArchivedSeats, ...blueprintResult.seats];
 
       const keptOtherLayouts = (db.roomLayouts ?? []).filter((l) => {
@@ -1008,6 +1033,29 @@ export async function POST(request: Request) {
       const duplicateCode = generatedSeats.find((s) =>
         otherBranchCodes.has(s.seatCode.toUpperCase())
       );
+
+      const tenantRecord = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+      if (
+        sec.role !== "PLATFORM_ADMIN" &&
+        (tenantRecord?.subscriptionPlan === "BASIC" ||
+          getCashfreeConfig().configured ||
+          process.env.NODE_ENV !== "test")
+      ) {
+        const remainingTenantSeats = otherSeats.filter(
+          (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
+        ).length;
+        const addedActiveSeats = generatedSeats.filter((s) => s.isActive !== false).length;
+        const seatQuota = checkSeatQuotaLimit({
+          tier: tenantRecord?.subscriptionPlan,
+          projectedActiveSeatsCount: remainingTenantSeats + addedActiveSeats,
+        });
+        if (!seatQuota.allowed) {
+          return NextResponse.json(
+            { error: seatQuota.reason, code: "PLAN_QUOTA_EXCEEDED" },
+            { status: 402 }
+          );
+        }
+      }
       if (duplicateCode) {
         return NextResponse.json(
           {

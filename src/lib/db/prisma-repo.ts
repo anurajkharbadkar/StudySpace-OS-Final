@@ -1595,6 +1595,9 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       basePrice: paiseToRupees(row.basePricePaise),
       basePricePaise: row.basePricePaise,
       ...(typeof meta.shiftId === "string" ? { shiftId: meta.shiftId } : {}),
+      ...(Array.isArray(meta.shiftIds)
+        ? { shiftIds: meta.shiftIds.filter((v): v is string => typeof v === "string" && v.trim().length > 0) }
+        : {}),
       ...(typeof meta.shiftName === "string" ? { shiftName: meta.shiftName } : {}),
       ...(meta.seatType === "FLEXIBLE" || meta.seatType === "DEDICATED" ? { seatType: meta.seatType } : {}),
       ...(typeof meta.maxPauseDays === "number" ? { maxPauseDays: meta.maxPauseDays } : {}),
@@ -2429,6 +2432,7 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     const tid = p.tenantId || fallbackTenantId;
     const meta: Record<string, unknown> = {};
     if (p.shiftId) meta.shiftId = p.shiftId;
+    if (Array.isArray(p.shiftIds) && p.shiftIds.length > 0) meta.shiftIds = p.shiftIds;
     if (p.shiftName) meta.shiftName = p.shiftName;
     if (p.seatType) meta.seatType = p.seatType;
     if (typeof p.maxPauseDays === "number") meta.maxPauseDays = p.maxPauseDays;

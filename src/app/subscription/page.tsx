@@ -758,12 +758,20 @@ export default function SubscriptionPlansPage() {
           {plans.map((plan, idx) => {
             const isCurrent = plan.tier === currentPlan.tier;
             const isUpgrade = idx > activeTierIdx;
+            const canRenewCurrent =
+              isCurrent &&
+              cashfreeConfigured &&
+              (trial.isTrial || Boolean(subscription.cancelAtPeriodEnd));
             const displayPaise =
               subscription.billingCycle === "ANNUAL"
                 ? plan.annualMonthlyPricePaise
                 : plan.monthlyPricePaise;
             const actionLabel = isCurrent
-              ? "Current Plan"
+              ? canRenewCurrent
+                ? trial.isTrial
+                  ? `Activate ${plan.name}`
+                  : `Renew ${plan.name}`
+                : "Current Plan"
               : isUpgrade
               ? `Upgrade to ${plan.name}`
               : `Switch to ${plan.name}`;
@@ -830,11 +838,24 @@ export default function SubscriptionPlansPage() {
 
                 <Button
                   type="button"
-                  variant={isCurrent ? "secondary" : isUpgrade ? "primary" : "secondary"}
+                  variant={
+                    canRenewCurrent || isUpgrade ? "primary" : "secondary"
+                  }
                   size="md"
-                  disabled={!canManage || isCurrent || Boolean(busyAction)}
-                  loading={busyAction === `CHANGE_PLAN:${plan.tier}`}
+                  disabled={!canManage || (isCurrent && !canRenewCurrent) || Boolean(busyAction)}
+                  loading={
+                    busyAction === `CHANGE_PLAN:${plan.tier}` ||
+                    busyAction === `RENEW_PLAN:${plan.tier}`
+                  }
                   onClick={() => {
+                    if (canRenewCurrent) {
+                      void launchCashfreeCheckout(`RENEW_PLAN:${plan.tier}`, {
+                        intent: "RENEW_PLAN",
+                        planTier: plan.tier,
+                        billingCycle: subscription.billingCycle,
+                      });
+                      return;
+                    }
                     if (cashfreeConfigured) {
                       void launchCashfreeCheckout(`CHANGE_PLAN:${plan.tier}`, {
                         intent: "CHANGE_PLAN",

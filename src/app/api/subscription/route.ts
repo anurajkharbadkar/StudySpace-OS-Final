@@ -4,6 +4,7 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { setTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import { getCashfreeConfig } from "@/lib/domain/cashfree";
 import {
   buildSubscriptionResponse,
   resolveTenantSubscriptionState,
@@ -13,7 +14,9 @@ import {
 import {
   SAAS_ADDONS,
   computeSubscriptionPricing,
+  computeTrialStatus,
   getSaasPlanByTier,
+  getSubscriptionTierRank,
   normalizeRenewalDateIso,
   validatePlanDowngradeQuota,
   type BillingCycle,
@@ -157,6 +160,22 @@ export async function PATCH(request: Request) {
               { status: 400 }
             );
           }
+          const cashfreeLive = getCashfreeConfig().configured;
+          const trialStatus = computeTrialStatus(tenant.trialEndsAt, todayIso);
+          if (
+            cashfreeLive &&
+            (getSubscriptionTierRank(body.planTier) > getSubscriptionTierRank(prevTier) ||
+              trialStatus.expired)
+          ) {
+            return NextResponse.json(
+              {
+                success: false,
+                code: "CHECKOUT_REQUIRED",
+                error: "Complete payment via Cashfree checkout to activate or upgrade this plan.",
+              },
+              { status: 402 }
+            );
+          }
           const nextCycle: BillingCycle =
             body.billingCycle === "ANNUAL" || body.billingCycle === "MONTHLY"
               ? body.billingCycle
@@ -235,7 +254,9 @@ export async function PATCH(request: Request) {
           nextState = {
             ...nextState,
             billingCycle: body.billingCycle,
-            renewalDateIso: normalizeRenewalDateIso(todayIso, body.billingCycle),
+            ...(getCashfreeConfig().configured
+              ? {}
+              : { renewalDateIso: normalizeRenewalDateIso(todayIso, body.billingCycle) }),
           };
           message = `Switched billing cycle to ${
             body.billingCycle === "ANNUAL" ? "Annual (save 20%)" : "Monthly"
@@ -249,6 +270,20 @@ export async function PATCH(request: Request) {
             return NextResponse.json(
               { success: false, error: "Unknown add-on identifier." },
               { status: 400 }
+            );
+          }
+          if (
+            body.enabled &&
+            getCashfreeConfig().configured &&
+            !prevState.addons.includes(body.addonId)
+          ) {
+            return NextResponse.json(
+              {
+                success: false,
+                code: "CHECKOUT_REQUIRED",
+                error: "Complete payment via Cashfree checkout to enable this add-on.",
+              },
+              { status: 402 }
             );
           }
           const addonDef = SAAS_ADDONS.find((a) => a.id === body.addonId)!;

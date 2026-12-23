@@ -216,6 +216,57 @@ export function validatePlanDowngradeQuota(params: {
   return { allowed: true };
 }
 
+const TIER_RANK: Record<TenantSubscriptionTier, number> = {
+  BASIC: 0,
+  PRO: 1,
+  ENTERPRISE: 2,
+};
+
+export function getSubscriptionTierRank(tier?: string | null): number {
+  if (tier === "BASIC" || tier === "PRO" || tier === "ENTERPRISE") {
+    return TIER_RANK[tier];
+  }
+  return TIER_RANK.PRO;
+}
+
+/**
+ * Checks whether a tenant is allowed to create another branch under their SaaS plan quota.
+ */
+export function checkBranchCreationQuota(params: {
+  tier?: string | null;
+  activeBranchesCount: number;
+}): { allowed: boolean; maxBranches: number; reason?: string } {
+  const plan = getSaasPlanByTier(params.tier);
+  if (params.activeBranchesCount >= plan.maxBranches) {
+    return {
+      allowed: false,
+      maxBranches: plan.maxBranches,
+      reason: `${plan.name} plan allows up to ${plan.maxBranches} branch${
+        plan.maxBranches === 1 ? "" : "es"
+      }. Upgrade to Scale on Subscription & Plans to add more branches.`,
+    };
+  }
+  return { allowed: true, maxBranches: plan.maxBranches };
+}
+
+/**
+ * Checks whether projected active seats across all tenant branches fit within their SaaS plan limit.
+ */
+export function checkSeatQuotaLimit(params: {
+  tier?: string | null;
+  projectedActiveSeatsCount: number;
+}): { allowed: boolean; maxSeats: number; reason?: string } {
+  const plan = getSaasPlanByTier(params.tier);
+  if (params.projectedActiveSeatsCount > plan.maxSeats) {
+    return {
+      allowed: false,
+      maxSeats: plan.maxSeats,
+      reason: `${plan.name} plan supports up to ${plan.maxSeats} active seats (requested ${params.projectedActiveSeatsCount}). Upgrade your plan on Subscription & Plans for higher capacity.`,
+    };
+  }
+  return { allowed: true, maxSeats: plan.maxSeats };
+}
+
 /**
  * Computes integer-paise recurring & invoice totals (including 18% GST) for the active configuration.
  */

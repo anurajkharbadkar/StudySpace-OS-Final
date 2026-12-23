@@ -37,11 +37,21 @@ const VALID_INTENTS = new Set<SubscriptionCheckoutIntent>([
 
 function resolveAppOrigin(request: Request): string {
   const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
-  if (configured) return configured;
+  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const hostHeader = fwdHost || request.headers.get("host")?.trim() || "";
+  if (configured && (!configured.includes("localhost") || !hostHeader || hostHeader.includes("localhost"))) {
+    return configured;
+  }
+  if (hostHeader) {
+    const isLocal = hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
+    const proto = fwdProto || (isLocal ? "http" : "https");
+    return `${proto}://${hostHeader}`;
+  }
   try {
     return new URL(request.url).origin;
   } catch {
-    return "http://localhost:3000";
+    return configured || "http://localhost:3000";
   }
 }
 

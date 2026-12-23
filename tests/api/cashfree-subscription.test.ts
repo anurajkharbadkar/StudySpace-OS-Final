@@ -9,6 +9,9 @@ import {
 import { POST as checkoutPostHandler } from "@/app/api/subscription/checkout/route";
 import { POST as verifyPostHandler } from "@/app/api/subscription/verify/route";
 import { POST as webhookPostHandler } from "@/app/api/subscription/webhook/route";
+import { PATCH as subscriptionPatchHandler } from "@/app/api/subscription/route";
+import { POST as branchesPostHandler } from "@/app/api/branches/route";
+import { checkSeatQuotaLimit } from "@/lib/domain/subscription-plans";
 
 describe("Cashfree Subscription Payment Gateway Integration", () => {
   const originalEnv = { ...process.env };
@@ -329,5 +332,58 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     );
     expect(matchingInvoices.length).toBe(1);
     expect(matchingInvoices[0].totalPaise).toBe(235882);
+  });
+
+  it("blocks unpaid plan upgrades/add-ons when Cashfree is live and enforces branch + seat plan quotas", async () => {
+    const ownerHeaders = {
+      "Content-Type": "application/json",
+      "x-tenant-id": "tenant-apex",
+      "x-user-role": "OWNER",
+    };
+
+    const unpaidUpgrade = await subscriptionPatchHandler(
+      new Request("https://app.studyspace.in/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({ action: "CHANGE_PLAN", planTier: "ENTERPRISE" }),
+      })
+    );
+    expect(unpaidUpgrade.status).toBe(402);
+
+    const unpaidAddon = await subscriptionPatchHandler(
+      new Request("https://app.studyspace.in/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          action: "TOGGLE_ADDON",
+          addonId: "WHATSAPP_PACK",
+          enabled: true,
+        }),
+      })
+    );
+    expect(unpaidAddon.status).toBe(402);
+
+    // PRO plan allows 1 branch -> 2nd branch blocked with 402 PLAN_QUOTA_EXCEEDED when Cashfree is live
+    const blockedBranch = await branchesPostHandler(
+      new Request("https://app.studyspace.in/api/branches", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          name: "Overflow Branch",
+          code: "OVF-02",
+        }),
+      })
+    );
+    expect(blockedBranch.status).toBe(402);
+
+    expect(
+      checkSeatQuotaLimit({ tier: "BASIC", projectedActiveSeatsCount: 101 }).allowed
+    ).toBe(false);
+    expect(
+      checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 300 }).allowed
+    ).toBe(true);
+    expect(
+      checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 301 }).allowed
+    ).toBe(false);
   });
 });
