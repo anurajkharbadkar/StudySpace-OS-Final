@@ -130,7 +130,7 @@ function RequestDemoContent() {
               href="/start-trial"
               className={buttonClasses({ variant: "secondary", size: "md", className: "hidden sm:inline-flex" })}
             >
-              Start Free Trial
+              Get Started
             </Link>
             <Link
               href="/login"
@@ -166,7 +166,7 @@ function RequestDemoContent() {
                 href="/start-trial"
                 className={buttonClasses({ variant: "primary", size: "lg" })}
               >
-                <span>Or Launch Instant 14-Day Trial</span>
+                <span>Or Create Workspace Now</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
@@ -358,7 +358,7 @@ function RequestDemoContent() {
                     href="/start-trial"
                     className={buttonClasses({ variant: "link", size: "md" })}
                   >
-                    Want to start right away? Launch 14-Day Free Trial
+                    Want to start right away? Create your workspace
                   </Link>
                 </div>
               </div>
@@ -366,7 +366,7 @@ function RequestDemoContent() {
 
             <div className="flex items-center justify-center gap-2 text-secondary text-fg-2">
               <ShieldCheck className="w-4 h-4 text-brand" />
-              <span>No credit card required | Your contact stays private</span>
+              <span>Your contact stays private | Free migration walkthrough</span>
             </div>
           </div>
         )}

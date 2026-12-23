@@ -17,7 +17,9 @@ function StartTrialContent() {
   const searchParams = useSearchParams();
   const rawPlan = searchParams.get("plan") as PlanInterestCode | null;
   const initialPlan: PlanInterestCode =
-    rawPlan && VALID_PLANS.has(rawPlan) ? rawPlan : "DEMO";
+    rawPlan && VALID_PLANS.has(rawPlan) && rawPlan !== "DEMO"
+      ? rawPlan
+      : "GROWTH_999";
 
   return <TrialOnboardingWizard initialPlan={initialPlan} />;
 }

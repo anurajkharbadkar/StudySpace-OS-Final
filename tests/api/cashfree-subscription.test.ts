@@ -441,4 +441,121 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
       checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 301 }).allowed
     ).toBe(false);
   });
+
+  it("requires Cashfree checkout on new library signup when Cashfree is configured and unlocks after verify", async () => {
+    process.env.CASHFREE_APP_ID = "cf_test_app_id";
+    process.env.CASHFREE_SECRET_KEY = "cf_test_secret_key";
+    process.env.CASHFREE_ENV = "SANDBOX";
+
+    const uniqueSlug = `PaidSign${Date.now().toString().slice(-5)}`;
+    let requestedOrderId = `cfsub_${uniqueSlug}`;
+    let cashfreeVerifyStatus = "ACTIVE";
+
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/pg/orders") && init?.method === "POST") {
+        const parsed = typeof init.body === "string" ? JSON.parse(init.body) : {};
+        if (parsed.order_id) requestedOrderId = parsed.order_id;
+        return new Response(
+          JSON.stringify({
+            cf_order_id: 987654322,
+            order_id: requestedOrderId,
+            payment_session_id: "session_paid_signup_123",
+            order_status: "ACTIVE",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/pg/orders/")) {
+        return new Response(
+          JSON.stringify({
+            order_id: requestedOrderId,
+            order_status: cashfreeVerifyStatus,
+            order_amount: 588.82,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const { POST: signupPostHandler } = await import("@/app/api/auth/signup-trial/route");
+    const { GET: subscriptionGetHandler } = await import("@/app/api/subscription/route");
+
+    const signupRes = await signupPostHandler(
+      new Request("https://app.studyspace.in/api/auth/signup-trial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: "Asha Rao",
+          libraryName: "Paid Test Library",
+          branchName: "Main Hall",
+          branchCode: uniqueSlug.slice(0, 6).toUpperCase(),
+          city: "Pune",
+          seatCount: "51-150",
+          email: `${uniqueSlug.toLowerCase()}@example.com`,
+          phone: "9876501234",
+          password: "Password@123",
+          planInterest: "STARTER_499",
+          billingCycle: "MONTHLY",
+        }),
+      })
+    );
+
+    expect(signupRes.status).toBe(201);
+    const signupJson = await signupRes.json();
+    expect(signupJson.requiresPayment).toBe(true);
+    expect(signupJson.orderId).toBeTruthy();
+    expect(signupJson.paymentSessionId).toBe("session_paid_signup_123");
+    expect(signupJson.totalPaise).toBe(58882);
+
+    const cookieHeader = signupRes.headers.get("set-cookie") ?? "";
+    const sessionCookieMatch = cookieHeader.match(/studyspace_session=[^;]+/);
+    expect(sessionCookieMatch).not.toBeNull();
+    const sessionCookie = sessionCookieMatch![0];
+
+    const dbAfterSignup = await getDatabase();
+    const createdTenant = (dbAfterSignup.tenants ?? []).find((t) => t.name === "Paid Test Library");
+    expect(createdTenant).toBeDefined();
+    expect(createdTenant?.trialEndsAt).toBeUndefined();
+    expect(createdTenant?.subscriptionPlan).toBe("BASIC");
+
+    const subBeforeRes = await subscriptionGetHandler(
+      new Request("https://app.studyspace.in/api/subscription", {
+        headers: { Cookie: sessionCookie },
+      })
+    );
+    expect(subBeforeRes.status).toBe(200);
+    const subBeforeJson = await subBeforeRes.json();
+    expect(subBeforeJson.subscription?.requiresInitialPayment).toBe(true);
+    expect(subBeforeJson.tenant?.subscriptionPlan).toBe("BASIC");
+    expect(subBeforeJson.trial?.isTrial).toBe(false);
+    expect(subBeforeJson.subscription?.invoices?.length).toBe(0);
+
+    cashfreeVerifyStatus = "PAID";
+    const verifyRes = await verifyPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: sessionCookie,
+        },
+        body: JSON.stringify({ orderId: signupJson.orderId }),
+      })
+    );
+    expect(verifyRes.status).toBe(200);
+    const verifyJson = await verifyRes.json();
+    expect(verifyJson.settled).toBe(true);
+
+    const subAfterRes = await subscriptionGetHandler(
+      new Request("https://app.studyspace.in/api/subscription", {
+        headers: { Cookie: sessionCookie },
+      })
+    );
+    expect(subAfterRes.status).toBe(200);
+    const subAfterJson = await subAfterRes.json();
+    expect(subAfterJson.subscription?.requiresInitialPayment).toBe(false);
+    expect(subAfterJson.subscription?.invoices?.length).toBe(1);
+    expect(fetchSpy).toHaveBeenCalled();
+  });
 });

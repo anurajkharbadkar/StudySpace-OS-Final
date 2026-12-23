@@ -52,8 +52,9 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue to Plan & Launch/i }));
 
     expect(screen.queryByLabelText(/Create Password/i)).toBeNull();
+    expect(screen.queryByText(/14-Day Free Trial/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Growth/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Launch VSP Workspace/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Pay .*Launch VSP/i }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(

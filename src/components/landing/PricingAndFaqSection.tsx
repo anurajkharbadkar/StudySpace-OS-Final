@@ -47,7 +47,7 @@ const PRICING_TIERS: PricingTier[] = [
     annualPrice: "₹399",
     unitLabel: "/month",
     seatQuota: "1 Branch, up to 100 seats",
-    ctaLabel: "Start Starter Trial",
+    ctaLabel: "Choose Starter",
     features: [
       "Visual floor and shift collision lock",
       "Walk-in admission and pro-rata renewal dues",
@@ -65,7 +65,7 @@ const PRICING_TIERS: PricingTier[] = [
     unitLabel: "/month",
     seatQuota: "1 Branch, up to 300 seats",
     popular: true,
-    ctaLabel: "Start Growth Trial",
+    ctaLabel: "Choose Growth",
     features: [
       "Everything in Starter, plus Locker deposits",
       "Blind daily cash closing and Owner PIN lock",
@@ -82,7 +82,7 @@ const PRICING_TIERS: PricingTier[] = [
     annualPrice: "₹1,599",
     unitLabel: "/month",
     seatQuota: "Up to 5 Branches, 1,000 seats",
-    ctaLabel: "Start Scale Trial",
+    ctaLabel: "Choose Scale",
     features: [
       "Everything in Growth across 5 branches",
       "Unified owner cross-branch switcher",
@@ -172,7 +172,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 Simple Transparent Pricing
               </p>
               <h2 className="font-display text-wizard sm:text-welcome font-bold tracking-tight text-fg leading-tight">
-                Start with a 14-day free trial. Upgrade only when ready.
+                Pick the plan built for your reading room. Switch anytime.
               </h2>
               <p className="text-base text-fg-2">
                 No per-student charges, zero setup fee on self-serve plans, and
@@ -408,7 +408,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 Retire the paper register before next month&apos;s renewals begin.
               </h2>
               <p className="text-base text-white/75">
-                Start with a full 14-day workspace or book a 15-minute live walkthrough with your floor plan.
+                Launch your live workspace in 15 minutes or book a live walkthrough with your floor plan.
               </p>
             </div>
 
@@ -417,10 +417,10 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 type="button"
                 variant="primary"
                 size="lg"
-                onClick={() => onSelectPlan("DEMO")}
+                onClick={() => onSelectPlan("GROWTH_999")}
                 className="justify-center min-h-12 px-6"
               >
-                <span>Start Free Trial</span>
+                <span>Get Started</span>
                 <ArrowRight className="w-4 h-4" />
               </Button>
               <Link

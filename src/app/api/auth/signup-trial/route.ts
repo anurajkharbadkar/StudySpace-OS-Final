@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
@@ -9,7 +10,20 @@ import {
 } from "@/lib/auth/session";
 import { buildStarterShiftsForPattern, STARTER_PLANS } from "@/lib/domain/starter-catalog";
 import { createSampleBatchInDb } from "@/lib/domain/sample-data";
-import { setOnboardingState } from "@/lib/domain/tenant-meta";
+import { setOnboardingState, setTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import {
+  createCashfreeOrder,
+  getCashfreeConfig,
+  resolveCashfreeAppOrigin,
+} from "@/lib/domain/cashfree";
+import {
+  computeCheckoutOrderBreakdown,
+  mapPlanInterestToTier,
+  normalizeRenewalDateIso,
+  type BillingCycle,
+  type TenantSubscriptionPaymentOrder,
+} from "@/lib/domain/subscription-plans";
+import { getTodayIstDateString } from "@/lib/domain/formatters";
 import type {
   AuditLog,
   Branch,
@@ -48,6 +62,7 @@ export async function POST(request: Request) {
     branchCount?: string;
     currentSystem?: string;
     planInterest?: string;
+    billingCycle?: BillingCycle;
     startWithSample?: boolean;
   };
   try {
@@ -77,7 +92,22 @@ export async function POST(request: Request) {
   const currentSystem =
     typeof body.currentSystem === "string" ? body.currentSystem.trim().slice(0, 48) : "Paper Register";
   const planInterest =
-    typeof body.planInterest === "string" ? body.planInterest.trim() : "DEMO";
+    typeof body.planInterest === "string" ? body.planInterest.trim() : "GROWTH_999";
+  const billingCycle: BillingCycle =
+    body.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+  const selectedTier = mapPlanInterestToTier(planInterest);
+
+  const cfConfig = getCashfreeConfig();
+  if (!cfConfig.configured && process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      {
+        success: false,
+        code: "CASHFREE_NOT_CONFIGURED",
+        error: "Cashfree payment gateway is not configured in production.",
+      },
+      { status: 503 }
+    );
+  }
 
   if (fullName.length < 2 || fullName.length > 80) {
     return NextResponse.json(
@@ -167,9 +197,7 @@ export async function POST(request: Request) {
     const tenantId = `tenant-${slug}-${suffix}`;
     const receiptPrefix = deriveReceiptPrefix(libraryName);
     const now = new Date();
-    const trialEndsAt = new Date(now.getTime() + 14 * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
+    const todayIso = getTodayIstDateString();
 
     const newTenant: Tenant = {
       id: tenantId,
@@ -179,10 +207,9 @@ export async function POST(request: Request) {
       phone: rawPhone,
       email,
       status: "ACTIVE",
-      subscriptionPlan: "PRO",
+      subscriptionPlan: selectedTier,
       timezone: "Asia/Kolkata",
       receiptPrefix,
-      trialEndsAt,
       createdAt: now.toISOString().slice(0, 10),
     };
 
@@ -263,7 +290,7 @@ export async function POST(request: Request) {
     };
 
     const auditEntry: AuditLog = {
-      id: `aud-trial-${Date.now()}-${suffix}`,
+      id: `aud-signup-${Date.now()}-${suffix}`,
       tenantId,
       actorId: ownerUser.id,
       actorName: ownerUser.fullName,
@@ -271,9 +298,76 @@ export async function POST(request: Request) {
       action: "SETTINGS_UPDATE",
       entityType: "TENANT",
       entityId: tenantId,
-      details: `Self-serve 14-day free trial provisioned for ${libraryName} (${city})`,
+      details: `Self-serve workspace created for ${libraryName} (${city}) — tier ${selectedTier} (${billingCycle})`,
       timestamp: now.toISOString(),
     };
+
+    let cfOrderPayload:
+      | {
+          orderId: string;
+          cfOrderId: string;
+          paymentSessionId: string;
+          totalPaise: number;
+          orderRecord: TenantSubscriptionPaymentOrder;
+        }
+      | null = null;
+
+    if (cfConfig.configured) {
+      const breakdown = computeCheckoutOrderBreakdown({
+        intent: "CHANGE_PLAN",
+        targetTier: selectedTier,
+        targetCycle: billingCycle,
+        targetAddons: [],
+      });
+      const orderId = `cfsub_${receiptPrefix.toLowerCase().replace(/[^a-z0-9]/g, "")}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+      const origin = resolveCashfreeAppOrigin(request);
+      const returnUrl = `${origin}/subscription?order_id={order_id}&welcome=1`;
+      const notifyUrl = origin.startsWith("https://")
+        ? `${origin}/api/subscription/webhook`
+        : undefined;
+
+      const cfOrder = await createCashfreeOrder({
+        orderId,
+        amountPaise: breakdown.totalPaise,
+        customerId: `${tenantId}_${ownerUser.id}`,
+        customerName: fullName,
+        customerEmail: email.includes("@") ? email : "billing@studyspace.in",
+        customerPhone: rawPhone || normalizedPhone,
+        returnUrl,
+        notifyUrl,
+        orderNote: `StudySpace OS — ${breakdown.periodLabel}`,
+        orderTags: {
+          tenantId,
+          intent: "CHANGE_PLAN",
+          targetTier: selectedTier,
+          targetCycle: billingCycle,
+        },
+      });
+
+      cfOrderPayload = {
+        orderId: cfOrder.orderId,
+        cfOrderId: cfOrder.cfOrderId,
+        paymentSessionId: cfOrder.paymentSessionId,
+        totalPaise: breakdown.totalPaise,
+        orderRecord: {
+          orderId: cfOrder.orderId,
+          cfOrderId: cfOrder.cfOrderId,
+          paymentSessionId: cfOrder.paymentSessionId,
+          provider: "CASHFREE",
+          mode: cfConfig.mode,
+          intent: "CHANGE_PLAN",
+          targetTier: selectedTier,
+          targetCycle: billingCycle,
+          targetAddons: [],
+          periodLabel: breakdown.periodLabel,
+          subtotalPaise: breakdown.subtotalPaise,
+          gstPaise: breakdown.gstPaise,
+          totalPaise: breakdown.totalPaise,
+          status: "PENDING",
+          createdAt: now.toISOString(),
+        },
+      };
+    }
 
     db.tenants = [newTenant, ...(db.tenants ?? [])];
     db.branches = [...(db.branches ?? []), mainBranch];
@@ -290,6 +384,23 @@ export async function POST(request: Request) {
       startedAt: now.toISOString(),
       updatedAt: now.toISOString(),
     }));
+    if (cfOrderPayload) {
+      setTenantSubscriptionState(db, tenantId, () => ({
+        billingCycle,
+        addons: [],
+        autoRenew: true,
+        requiresInitialPayment: true,
+        renewalDateIso: normalizeRenewalDateIso(todayIso, billingCycle),
+        billingProfile: {
+          legalName: libraryName,
+          gstin: "",
+          billingEmail: email.includes("@") ? email : "",
+        },
+        invoices: [],
+        pendingOrders: [cfOrderPayload.orderRecord],
+        updatedAt: now.toISOString(),
+      }));
+    }
     db.shifts = [...db.shifts, ...starterShifts];
     db.plans = [...db.plans, ...starterPlans];
     db.seats = [...db.seats, ...starterSeats];
@@ -318,10 +429,19 @@ export async function POST(request: Request) {
     const response = NextResponse.json(
       {
         success: true,
+        requiresPayment: Boolean(cfOrderPayload),
+        ...(cfOrderPayload
+          ? {
+              mode: cfConfig.mode,
+              orderId: cfOrderPayload.orderId,
+              cfOrderId: cfOrderPayload.cfOrderId,
+              paymentSessionId: cfOrderPayload.paymentSessionId,
+              totalPaise: cfOrderPayload.totalPaise,
+            }
+          : {}),
         tenantId,
         receiptPrefix,
-        trialEndsAt,
-        redirectTo: "/dashboard",
+        redirectTo: cfOrderPayload ? "/subscription" : "/dashboard",
       },
       { status: 201 }
     );

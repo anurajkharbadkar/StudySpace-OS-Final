@@ -12,6 +12,29 @@ export interface CashfreeConfig {
   apiVersion: string;
 }
 
+/**
+ * Resolves the public HTTPS origin behind Vercel/Railway reverse proxies for Cashfree return & notify URLs.
+ */
+export function resolveCashfreeAppOrigin(request: Request): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const hostHeader = fwdHost || request.headers.get("host")?.trim() || "";
+  if (configured && (!configured.includes("localhost") || !hostHeader || hostHeader.includes("localhost"))) {
+    return configured;
+  }
+  if (hostHeader) {
+    const isLocal = hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
+    const proto = fwdProto || (isLocal ? "http" : "https");
+    return `${proto}://${hostHeader}`;
+  }
+  try {
+    return new URL(request.url).origin;
+  } catch {
+    return configured || "http://localhost:3000";
+  }
+}
+
 export interface CreateCashfreeOrderInput {
   orderId: string;
   amountPaise: number;

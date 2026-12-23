@@ -171,7 +171,7 @@ export default function LoginPage() {
             href="/start-trial"
             className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full justify-center" })}
           >
-            New library? Start 14-day free trial
+            New library? Create workspace
           </Link>
           <Link
             href="/request-demo"

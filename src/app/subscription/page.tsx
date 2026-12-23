@@ -467,7 +467,9 @@ export default function SubscriptionPlansPage() {
   const activeTierIdx = plans.findIndex((p) => p.tier === currentPlan.tier);
   const invoices = subscription.invoices ?? [];
 
-  const subscriptionStatusBadge = subscription.cancelAtPeriodEnd
+  const subscriptionStatusBadge = subscription.requiresInitialPayment
+    ? { variant: "expiring" as const, label: "Payment pending" }
+    : subscription.cancelAtPeriodEnd
     ? { variant: "overdue" as const, label: "Canceling at period end" }
     : trial.isTrial
     ? {
@@ -761,14 +763,16 @@ export default function SubscriptionPlansPage() {
             const canRenewCurrent =
               isCurrent &&
               cashfreeConfigured &&
-              (trial.isTrial || Boolean(subscription.cancelAtPeriodEnd));
+              (Boolean(subscription.requiresInitialPayment) ||
+                trial.isTrial ||
+                Boolean(subscription.cancelAtPeriodEnd));
             const displayPaise =
               subscription.billingCycle === "ANNUAL"
                 ? plan.annualMonthlyPricePaise
                 : plan.monthlyPricePaise;
             const actionLabel = isCurrent
               ? canRenewCurrent
-                ? trial.isTrial
+                ? subscription.requiresInitialPayment || trial.isTrial
                   ? `Activate ${plan.name}`
                   : `Renew ${plan.name}`
                 : "Current Plan"

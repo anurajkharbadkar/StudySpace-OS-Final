@@ -113,6 +113,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     clearToast,
     isAuthReady,
     sessionUser,
+    tenantMeta,
   } = useStudySpace();
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
@@ -120,6 +121,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const isAllowedPlatformRoute =
     Boolean(pathname) &&
     (pathname.startsWith("/admin") ||
+      pathname.startsWith("/settings") ||
+      pathname.startsWith("/more"));
+  const requiresSubscriptionPayment =
+    authReady &&
+    !isPlatformAdmin &&
+    Boolean(tenantMeta?.requiresInitialPayment);
+  const isBillingAllowedRoute =
+    Boolean(pathname) &&
+    (pathname.startsWith("/subscription") ||
       pathname.startsWith("/settings") ||
       pathname.startsWith("/more"));
 
@@ -199,6 +209,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               description="Platform Admin accounts manage SaaS tenants and leads from the Platform Console rather than an individual library branch."
               backHref="/admin"
               backLabel="Back to Platform Console"
+            />
+          ) : requiresSubscriptionPayment && !isBillingAllowedRoute ? (
+            <AccessRestrictedCard
+              title="Complete Subscription Payment"
+              description="Your library workspace is created and ready. Complete your Cashfree subscription payment to unlock daily operations."
+              backHref="/subscription"
+              backLabel="Complete Payment"
             />
           ) : (
             children

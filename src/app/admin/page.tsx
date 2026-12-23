@@ -507,7 +507,7 @@ export default function PlatformAdminPage() {
                         </div>
                       </td>
                       <td className="py-2 px-4 font-medium text-fg-2">
-                        {lead.type === "TRIAL_SIGNUP" ? "Free Trial" : "Demo / Contact"}
+                        {lead.type === "TRIAL_SIGNUP" ? "Self-Serve Signup" : "Demo / Contact"}
                       </td>
                       <td className="py-2 px-4 tabular-nums text-fg-2">
                         {lead.seatCount} | {lead.planInterest}
@@ -572,7 +572,7 @@ export default function PlatformAdminPage() {
           fields={[
             { label: "Phone", value: selectedLead.phone, mono: true },
             { label: "Email", value: selectedLead.email || "Not provided" },
-            { label: "Type", value: selectedLead.type === "TRIAL_SIGNUP" ? "Free Trial" : "Demo / Contact" },
+            { label: "Type", value: selectedLead.type === "TRIAL_SIGNUP" ? "Self-Serve Signup" : "Demo / Contact" },
             { label: "Seats / Plan", value: `${selectedLead.seatCount} | ${selectedLead.planInterest}` },
             { label: "Status", value: selectedLead.status },
             ...(selectedLead.notes ? [{ label: "Notes", value: selectedLead.notes }] : []),

@@ -7,6 +7,7 @@ import {
 } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
+import { getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
 
 export async function GET(request?: Request) {
   try {
@@ -64,6 +65,10 @@ export async function GET(request?: Request) {
             logoUrl: currentTenant.logoUrl,
             trialEndsAt: currentTenant.trialEndsAt,
             subscriptionPlan: currentTenant.subscriptionPlan,
+            requiresInitialPayment: Boolean(
+              getTenantSubscriptionState(tenantDb, currentTenant.id)
+                ?.requiresInitialPayment
+            ),
           }
         : null,
       branches: tenantDb.branches ?? [],

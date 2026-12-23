@@ -64,9 +64,9 @@ describe("LandingPage", () => {
   it("routes pricing CTA clicks to /start-trial with pre-selected plan", () => {
     render(<LandingPage />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Start Growth Trial/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Choose Growth/i }));
     expect(mockPush).toHaveBeenCalledWith(
-      "/start-trial?plan=GROWTH_999&mode=demo"
+      "/start-trial?plan=GROWTH_999"
     );
   });
 });

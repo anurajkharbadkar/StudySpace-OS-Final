@@ -49,9 +49,12 @@ export function resolveTenantSubscriptionState(
         VALID_SUBSCRIPTION_ADDON_IDS.has(id)
       )
     : [];
+  const requiresInitialPayment = Boolean(existing?.requiresInitialPayment);
   const invoices =
     Array.isArray(existing?.invoices) && existing.invoices.length > 0
       ? existing.invoices
+      : requiresInitialPayment
+      ? []
       : buildDefaultInvoicesForTenant({
           tenantCode: tenant.code || tenant.receiptPrefix,
           tier: tenant.subscriptionPlan || "PRO",
@@ -67,6 +70,7 @@ export function resolveTenantSubscriptionState(
     billingCycle,
     addons,
     autoRenew: existing?.autoRenew ?? true,
+    requiresInitialPayment,
     cancelAtPeriodEnd: Boolean(existing?.cancelAtPeriodEnd),
     canceledAt: existing?.canceledAt,
     renewalDateIso:
@@ -305,6 +309,7 @@ export function settleSubscriptionOrderInDb(params: {
     billingCycle: order.targetCycle,
     addons: nextAddons,
     autoRenew: order.intent === "CHANGE_PLAN" ? true : prevState.autoRenew,
+    requiresInitialPayment: false,
     cancelAtPeriodEnd: false,
     canceledAt: undefined,
     renewalDateIso: nextRenewal,

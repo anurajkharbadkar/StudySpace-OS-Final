@@ -57,7 +57,7 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
               onClick={onOpenLeadModal}
               className="justify-center min-h-12 px-6"
             >
-              <span>Start 14-Day Free Trial</span>
+              <span>Get Started</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
 
@@ -76,7 +76,7 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
           <div className="flex flex-wrap items-center sm:justify-center gap-x-6 gap-y-2 pt-5 text-caption text-fg-3">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-ok shrink-0" />
-              <span>No card needed for trial</span>
+              <span>UPI, Card &amp; NetBanking</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-accent shrink-0" />

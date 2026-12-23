@@ -12,20 +12,20 @@ import type { PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 export default function LandingPage() {
   const router = useRouter();
 
-  const navigateToTrial = (plan: PlanInterestCode) => {
-    const mode = plan === "DEMO" ? "trial" : "demo";
-    router.push(`/start-trial?plan=${plan}&mode=${mode}`);
+  const navigateToPlan = (plan: PlanInterestCode) => {
+    const resolved = plan === "DEMO" ? "GROWTH_999" : plan;
+    router.push(`/start-trial?plan=${resolved}`);
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-page text-fg">
-      <LandingNavbar onOpenLeadModal={() => navigateToTrial("DEMO")} />
+      <LandingNavbar onOpenLeadModal={() => navigateToPlan("GROWTH_999")} />
 
       <main className="flex-1">
-        <HeroSection onOpenLeadModal={() => navigateToTrial("DEMO")} />
+        <HeroSection onOpenLeadModal={() => navigateToPlan("GROWTH_999")} />
         <CapabilitiesAndComparison />
         <ProductShowcaseSection />
-        <PricingAndFaqSection onSelectPlan={navigateToTrial} />
+        <PricingAndFaqSection onSelectPlan={navigateToPlan} />
       </main>
     </div>
   );

@@ -16,9 +16,17 @@ import {
   MapPin,
   ShieldCheck,
 } from "lucide-react";
+import { load } from "@cashfreepayments/cashfree-js";
 import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import {
+  computeCheckoutOrderBreakdown,
+  mapPlanInterestToTier,
+  type BillingCycle,
+} from "@/lib/domain/subscription-plans";
+import { formatPaise } from "@/lib/money";
 
 interface TrialOnboardingWizardProps {
   initialPlan?: PlanInterestCode;
@@ -48,40 +56,32 @@ const CURRENT_SYSTEM_OPTIONS = [
 ] as const;
 
 const PLAN_OPTIONS: Array<{
-  code: PlanInterestCode;
+  code: Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM">;
   name: string;
-  price: string;
+  monthlyPrice: string;
+  annualPrice: string;
   caption: string;
 }> = [
   {
-    code: "DEMO",
-    name: "14-Day Free Trial",
-    price: "₹0 today",
-    caption: "Full access, decide later",
-  },
-  {
     code: "STARTER_499",
     name: "Starter",
-    price: "₹499/mo",
-    caption: "Up to 100 seats",
+    monthlyPrice: "₹499/mo",
+    annualPrice: "₹399/mo",
+    caption: "1 branch, up to 100 seats",
   },
   {
     code: "GROWTH_999",
     name: "Growth",
-    price: "₹999/mo",
-    caption: "Up to 300 seats + WhatsApp",
+    monthlyPrice: "₹999/mo",
+    annualPrice: "₹799/mo",
+    caption: "1 branch, up to 300 seats + Gate QR",
   },
   {
     code: "SCALE_1999",
     name: "Scale",
-    price: "₹1,999/mo",
-    caption: "Up to 1,000 seats, multi-branch",
-  },
-  {
-    code: "ENTERPRISE_CUSTOM",
-    name: "Enterprise",
-    price: "Custom",
-    caption: "Franchise & custom SLA",
+    monthlyPrice: "₹1,999/mo",
+    annualPrice: "₹1,599/mo",
+    caption: "Up to 5 branches, 1,000 seats",
   },
 ];
 
@@ -111,7 +111,7 @@ function parseContact(raw: string): { email: string; phone: string; valid: boole
 }
 
 export function TrialOnboardingWizard({
-  initialPlan = "DEMO",
+  initialPlan = "GROWTH_999",
 }: TrialOnboardingWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -130,9 +130,26 @@ export function TrialOnboardingWizard({
   const [branchCount, setBranchCount] = useState<string>("1 Branch");
   const [currentSystem, setCurrentSystem] = useState<string>("Paper Register");
 
-  // Step 3: Plan Selection & Starting Mode
-  const [planInterest, setPlanInterest] = useState<PlanInterestCode>(initialPlan);
+  // Step 3: Paid Plan Selection & Billing Cycle
+  const resolvedInitialPlan: Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM"> =
+    initialPlan === "STARTER_499" || initialPlan === "SCALE_1999"
+      ? initialPlan
+      : "GROWTH_999";
+  const [planInterest, setPlanInterest] =
+    useState<Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM">>(resolvedInitialPlan);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("MONTHLY");
   const [startWithSample, setStartWithSample] = useState(false);
+
+  const selectedPlanBreakdown = useMemo(
+    () =>
+      computeCheckoutOrderBreakdown({
+        intent: "CHANGE_PLAN",
+        targetTier: mapPlanInterestToTier(planInterest),
+        targetCycle: billingCycle,
+        targetAddons: [],
+      }),
+    [planInterest, billingCycle]
+  );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -195,6 +212,10 @@ export function TrialOnboardingWizard({
     try {
       const result = await safeFetchJson<{
         success?: boolean;
+        requiresPayment?: boolean;
+        mode?: "sandbox" | "production";
+        orderId?: string;
+        paymentSessionId?: string;
         redirectTo?: string;
         error?: string;
       }>("/api/auth/signup-trial", {
@@ -213,15 +234,62 @@ export function TrialOnboardingWizard({
           branchCount,
           currentSystem,
           planInterest,
+          billingCycle,
           startWithSample,
         }),
       });
       if (!result.ok || !result.data?.success) {
         setError(
-          result.errorMessage || "Unable to launch free trial. Please try again."
+          result.errorMessage || "Unable to create library workspace. Please try again."
         );
         return;
       }
+
+      if (
+        result.data.requiresPayment &&
+        result.data.paymentSessionId &&
+        result.data.orderId
+      ) {
+        const cashfree = await load({
+          mode: result.data.mode === "production" ? "production" : "sandbox",
+        });
+        if (!cashfree) {
+          if (typeof window !== "undefined") {
+            window.location.assign("/subscription");
+          }
+          return;
+        }
+        const checkoutResult = await cashfree.checkout({
+          paymentSessionId: result.data.paymentSessionId,
+          redirectTarget: "_modal",
+        });
+        if (checkoutResult?.error) {
+          setError(
+            checkoutResult.error.message ||
+              "Payment was cancelled before completion. Redirecting to Billing..."
+          );
+          if (typeof window !== "undefined") {
+            window.location.assign("/subscription");
+          }
+          return;
+        }
+        const verifyRes = await safeFetchJson<{
+          success?: boolean;
+          settled?: boolean;
+          error?: string;
+        }>("/api/subscription/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: result.data.orderId }),
+        });
+        if (typeof window !== "undefined") {
+          window.location.assign(
+            verifyRes.ok && verifyRes.data?.settled ? "/dashboard" : "/subscription"
+          );
+        }
+        return;
+      }
+
       if (typeof window !== "undefined") {
         window.location.assign(result.data.redirectTo || "/dashboard");
       }
@@ -255,7 +323,7 @@ export function TrialOnboardingWizard({
                 </span>
               </div>
               <div className="text-caption text-fg-3">
-                14-Day Free Trial
+                New Library Setup
               </div>
             </div>
           </Link>
@@ -274,13 +342,13 @@ export function TrialOnboardingWizard({
           {/* Night Hero Welcome Block (Directive 6.1) */}
           <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white p-5 sm:p-6 space-y-2">
             <span className="inline-flex h-7 px-3 rounded-full items-center text-chip font-semibold bg-warn-bg text-lamp-ink">
-              Free 14-day setup
+              Workspace onboarding
             </span>
             <h1 className="font-display text-welcome font-extrabold tracking-tight text-white">
               Create your library workspace
             </h1>
             <p className="text-row text-white/80">
-              14-day full access, zero credit card required. Ready in two minutes.
+              Configure your reading room, select a plan, and activate live in minutes.
             </p>
           </div>
 
@@ -639,21 +707,29 @@ export function TrialOnboardingWizard({
               </div>
             )}
 
-            {/* STEP 3: Plan Selection (Last Page for Payment Gateway Readiness) */}
+            {/* STEP 3: Plan Selection & Cashfree Checkout */}
             {step === 3 && (
               <div className="space-y-5">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-secondary font-semibold text-fg">
                       Select Your Plan
                     </span>
-                    <span className="text-overline text-fg-2">
-                      14-day trial free, upgrade anytime
-                    </span>
+                    <SegmentedControl<BillingCycle>
+                      ariaLabel="Billing cycle"
+                      value={billingCycle}
+                      onChange={setBillingCycle}
+                      options={[
+                        { value: "MONTHLY", label: "Monthly" },
+                        { value: "ANNUAL", label: "Annual (-20%)" },
+                      ]}
+                    />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2.5">
                     {PLAN_OPTIONS.map((plan) => {
                       const selected = planInterest === plan.code;
+                      const displayPrice =
+                        billingCycle === "ANNUAL" ? plan.annualPrice : plan.monthlyPrice;
                       return (
                         <Button
                           key={plan.code}
@@ -676,12 +752,21 @@ export function TrialOnboardingWizard({
                             </div>
                           </div>
                           <span className="font-display text-price font-bold tabular-nums text-accent shrink-0">
-                            {plan.price}
+                            {displayPrice}
                           </span>
                         </Button>
                       );
                     })}
                   </div>
+                  <p className="text-caption text-fg-3">
+                    Need 6+ city branches?{" "}
+                    <Link
+                      href="/request-demo?plan=ENTERPRISE_CUSTOM"
+                      className="text-accent font-semibold hover:underline"
+                    >
+                      Request a Franchise quote
+                    </Link>
+                  </p>
                 </div>
 
                 <div>
@@ -730,13 +815,20 @@ export function TrialOnboardingWizard({
                 </div>
 
                 <div className="p-3.5 rounded-container bg-sunken border border-line text-secondary text-fg-2 space-y-1">
-                  <div className="font-semibold text-fg">
-                    Ready to launch: {previewName} (<span className="font-mono">{previewCode}</span>)
+                  <div className="font-semibold text-fg flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {previewName} (<span className="font-mono">{previewCode}</span>)
+                    </span>
+                    <span className="tabular-nums text-accent">
+                      Total payable: {formatPaise(selectedPlanBreakdown.totalPaise)}
+                    </span>
                   </div>
                   <div>
-                    Owner: <span className="font-medium text-fg">{fullName || "Owner"}</span> |{" "}
-                    <span className="tabular-nums">{seatCount} seats</span> |{" "}
-                    <span>{branchCount}</span>
+                    <span>{selectedPlanBreakdown.periodLabel}</span> |{" "}
+                    <span className="tabular-nums">
+                      Subtotal {formatPaise(selectedPlanBreakdown.subtotalPaise)} + 18% GST{" "}
+                      {formatPaise(selectedPlanBreakdown.gstPaise)}
+                    </span>
                   </div>
                 </div>
 
@@ -758,8 +850,8 @@ export function TrialOnboardingWizard({
                   >
                     <span>
                       {isSubmitting
-                        ? "Creating Workspace..."
-                        : `Launch ${previewCode} Workspace`}
+                        ? "Opening Cashfree Checkout..."
+                        : `Pay ${formatPaise(selectedPlanBreakdown.totalPaise)} & Launch ${previewCode}`}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
@@ -772,9 +864,9 @@ export function TrialOnboardingWizard({
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-secondary text-fg-2">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-brand" />
-              14-day full access
+              UPI, Card &amp; NetBanking via Cashfree
             </span>
-            <span>No credit card required</span>
+            <span>GST tax invoice included</span>
             <span>Free Excel/Register migration</span>
           </div>
         </div>

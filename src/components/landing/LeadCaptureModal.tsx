@@ -28,7 +28,7 @@ interface LeadCaptureModalProps {
 }
 
 const PLAN_LABELS: Record<PlanInterestCode, string> = {
-  DEMO: "Free 14-Day Trial / Live Guided Demo",
+  DEMO: "Live Guided Walkthrough",
   STARTER_499: "Starter — ₹499/mo (Up to 100 Seats)",
   GROWTH_999: "Growth — ₹999/mo (Most Popular, Up to 300 Seats)",
   SCALE_1999: "Scale — ₹1,999/mo (Multi-Branch, Up to 1,000 Seats)",
@@ -189,7 +189,7 @@ export function LeadCaptureModal({
                   href="/start-trial"
                   className={buttonClasses({ variant: "primary", size: "lg", className: "flex-1 justify-center" })}
                 >
-                  <span>Or Launch Instant Trial</span>
+                  <span>Or Create Workspace Now</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Button

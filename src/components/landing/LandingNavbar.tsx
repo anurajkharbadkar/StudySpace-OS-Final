@@ -80,7 +80,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
             onClick={onOpenLeadModal}
             className="whitespace-nowrap min-h-10"
           >
-            Start Free Trial
+            Get Started
           </Button>
         </div>
 
@@ -147,7 +147,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
             }}
             className="w-full justify-center min-h-11"
           >
-            Start 14-Day Free Trial
+            Get Started
           </Button>
         </div>
       )}

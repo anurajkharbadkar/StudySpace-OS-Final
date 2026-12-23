@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { authorizeRequest } from "@/lib/auth";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { createCashfreeOrder, getCashfreeConfig } from "@/lib/domain/cashfree";
+import {
+  createCashfreeOrder,
+  getCashfreeConfig,
+  resolveCashfreeAppOrigin,
+} from "@/lib/domain/cashfree";
 import {
   resolveTenantSubscriptionState,
   saveTenantSubscriptionState,
@@ -34,26 +38,6 @@ const VALID_INTENTS = new Set<SubscriptionCheckoutIntent>([
   "ENABLE_ADDON",
   "RENEW_PLAN",
 ]);
-
-function resolveAppOrigin(request: Request): string {
-  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
-  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const hostHeader = fwdHost || request.headers.get("host")?.trim() || "";
-  if (configured && (!configured.includes("localhost") || !hostHeader || hostHeader.includes("localhost"))) {
-    return configured;
-  }
-  if (hostHeader) {
-    const isLocal = hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
-    const proto = fwdProto || (isLocal ? "http" : "https");
-    return `${proto}://${hostHeader}`;
-  }
-  try {
-    return new URL(request.url).origin;
-  } catch {
-    return configured || "http://localhost:3000";
-  }
-}
 
 export async function POST(request: Request) {
   const auth = await authorizeRequest(request, "SETTINGS_MODIFY");
@@ -172,7 +156,7 @@ export async function POST(request: Request) {
       });
 
       const orderId = `cfsub_${tenant.code.toLowerCase().replace(/[^a-z0-9]/g, "")}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
-      const origin = resolveAppOrigin(request);
+      const origin = resolveCashfreeAppOrigin(request);
       const returnUrl = `${origin}/subscription?order_id={order_id}`;
       const notifyUrl = origin.startsWith("https://")
         ? `${origin}/api/subscription/webhook`

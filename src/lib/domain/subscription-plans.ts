@@ -83,6 +83,7 @@ export interface TenantSubscriptionState {
   billingCycle: BillingCycle;
   addons: SaasAddonId[];
   autoRenew: boolean;
+  requiresInitialPayment?: boolean;
   cancelAtPeriodEnd?: boolean;
   canceledAt?: string;
   renewalDateIso?: string;
@@ -316,6 +317,15 @@ export function computeSubscriptionPricing(params: {
     cycleTotalWithGstPaise,
     annualSavingsPaise,
   };
+}
+
+/**
+ * Maps an onboarding plan interest code to its canonical subscription tier.
+ */
+export function mapPlanInterestToTier(planInterest?: string | null): TenantSubscriptionTier {
+  if (planInterest === "STARTER_499") return "BASIC";
+  if (planInterest === "SCALE_1999") return "ENTERPRISE";
+  return "PRO";
 }
 
 /**
