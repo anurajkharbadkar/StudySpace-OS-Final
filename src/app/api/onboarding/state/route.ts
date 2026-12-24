@@ -3,14 +3,14 @@ import { authorizeRequest, requireRole } from "@/lib/auth";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
-  ensureFullDayShiftForTenant,
   getOnboardingState,
   getStudentAppSettings,
-  isShiftsEnabled,
+  getTenantModules,
   setOnboardingState,
-  setShiftsEnabled,
+  setTenantModules,
   upsertStudentAppSettings,
 } from "@/lib/domain/tenant-meta";
+import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 import type { Branch } from "@/types";
 
 export async function GET(request: Request) {
@@ -27,7 +27,8 @@ export async function GET(request: Request) {
   const appSettings = getStudentAppSettings(db, sec.tenantId);
   const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
   const branchId = branch?.id;
-  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+  const modules = getTenantModules(db, sec.tenantId);
+  const shiftsEnabled = modules.shifts;
   const branchShifts = shiftsEnabled
     ? (db.shifts ?? []).filter(
         (s) => s.tenantId === sec.tenantId && (!branchId || s.branchId === branchId) && s.isActive
@@ -49,6 +50,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     success: true,
     shiftsEnabled,
+    modules,
     onboarding: state,
     tenantName: tenant?.name || "Study Library",
     branchDefaults: branch
@@ -118,6 +120,7 @@ export async function PATCH(request: Request) {
       markRemindersConfigured?: boolean;
       publicStatus?: "PUBLISHED" | "DRAFT";
       shiftsEnabled?: boolean;
+      modules?: Partial<TenantModulesConfig>;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -210,12 +213,13 @@ export async function PATCH(request: Request) {
       return next;
     });
 
-    if (typeof body.shiftsEnabled === "boolean") {
-      setShiftsEnabled(db, sec.tenantId, body.shiftsEnabled);
-      if (!body.shiftsEnabled) {
-        ensureFullDayShiftForTenant(db, sec.tenantId);
-      }
+    if (body.modules && typeof body.modules === "object") {
+      setTenantModules(db, sec.tenantId, body.modules);
     }
+    if (typeof body.shiftsEnabled === "boolean") {
+      setTenantModules(db, sec.tenantId, { shifts: body.shiftsEnabled });
+    }
+    const updatedModules = getTenantModules(db, sec.tenantId);
 
     appendAuditLog(db, {
       tenantId: sec.tenantId,
@@ -226,15 +230,16 @@ export async function PATCH(request: Request) {
       entityType: "TENANT",
       entityId: sec.tenantId,
       details:
-        typeof body.shiftsEnabled === "boolean"
-          ? `${body.shiftsEnabled ? "Enabled" : "Disabled"} shift-based seating during setup`
+        typeof body.shiftsEnabled === "boolean" || body.modules
+          ? "Updated workspace modules and seating preferences during setup"
           : "Updated library onboarding progress",
     });
 
     await saveDatabase(db);
     return NextResponse.json({
       success: true,
-      shiftsEnabled: isShiftsEnabled(db, sec.tenantId),
+      shiftsEnabled: updatedModules.shifts,
+      modules: updatedModules,
       onboarding: updatedState,
     });
   });

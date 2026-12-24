@@ -26,6 +26,7 @@ import {
   resolveTenantLeadsConfig,
 } from "@/lib/domain/student-leads";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { LeadPriority, StudentLead } from "@/types";
 
 export async function GET(request: Request) {
@@ -46,6 +47,9 @@ export async function GET(request: Request) {
     const limit = Math.min(500, Math.max(10, Number(url.searchParams.get("limit")) || 200));
 
     const fullDb = await getDatabase();
+    const modBlocked = requireModuleEnabled(fullDb, sec.tenantId, "leads");
+    if (modBlocked) return modBlocked;
+
     const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const tenant = (fullDb.tenants || []).find((t) => t.id === sec.tenantId) || null;
     const config = resolveTenantLeadsConfig(tenant);
@@ -229,6 +233,9 @@ export async function POST(request: Request) {
       }
 
       const db = await getDatabase();
+      const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+      if (modBlocked) return modBlocked;
+
       const tenant = (db.tenants || []).find((t) => t.id === sec.tenantId) || null;
       const config = resolveTenantLeadsConfig(tenant);
 

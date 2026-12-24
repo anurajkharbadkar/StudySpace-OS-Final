@@ -98,23 +98,25 @@ export function StudentHomeTab({
           </div>
         )}
 
-        <Button
-          type="button"
-          variant="primary"
-          size="lg"
-          onClick={onOpenCheckInSheet}
-          disabled={!m}
-          className="w-full min-h-12 justify-center"
-        >
-          <QrCode className="w-4 h-4" />
-          <span>{data.activeSession ? copy.checkOut : copy.checkIn}</span>
-        </Button>
+        {data.appConfig?.modules?.attendance !== false && (
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            onClick={onOpenCheckInSheet}
+            disabled={!m}
+            className="w-full min-h-12 justify-center"
+          >
+            <QrCode className="w-4 h-4" />
+            <span>{data.activeSession ? copy.checkOut : copy.checkIn}</span>
+          </Button>
+        )}
 
         {m && (
           <p className="text-caption text-fg-2 flex flex-wrap items-center justify-center gap-x-2 tabular-nums">
             <span className="font-mono font-medium text-fg">{m.seatCode}</span>
-            <span>{m.shiftName}</span>
-            {data.activeSession && (
+            {m.shiftName && <span>{m.shiftName}</span>}
+            {data.appConfig?.modules?.attendance !== false && data.activeSession && (
               <Badge variant="active">Inside since {data.activeSession.checkInTime}</Badge>
             )}
           </p>

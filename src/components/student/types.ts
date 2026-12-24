@@ -30,6 +30,8 @@ export interface StudentPortalMeResponse {
     gstin?: string;
   };
   appConfig?: {
+    enabled?: boolean;
+    modules?: import("@/lib/domain/workspace-modules").TenantModulesConfig;
     qrCheckInMode: "LIVE_SCREEN" | "STATIC_POSTER" | "BOTH";
     secondCheckMode: "NONE" | "WIFI" | "LOCATION" | "STAFF_CONFIRM";
     features: StudentAppFeatureToggles;

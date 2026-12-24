@@ -8,6 +8,7 @@ import {
   resolveShiftWindow,
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { AttendanceRecord } from "@/types";
 
 function getIstTodayDate(): string {
@@ -74,6 +75,9 @@ export async function POST(request: Request) {
       }
 
       const db = await getDatabase();
+      const modBlocked = requireModuleEnabled(db, context.tenantId, "attendance");
+      if (modBlocked) return modBlocked;
+
       const student = db.students.find((s) => s.id === studentId.trim());
 
       if (!student) {

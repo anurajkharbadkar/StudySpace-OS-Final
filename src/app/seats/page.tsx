@@ -85,6 +85,7 @@ function SeatMapContent() {
     seats,
     shifts,
     shiftsEnabled,
+    modules,
     students,
     branches,
     currentBranchId,
@@ -343,8 +344,8 @@ function SeatMapContent() {
         : "";
       const [res, lRes, wRes] = await Promise.all([
         fetch(`/api/seats/layout${layoutQuery}`, { headers }),
-        fetch("/api/lockers", { headers }),
-        fetch("/api/waitlist", { headers }),
+        modules?.lockers !== false ? fetch("/api/lockers", { headers }) : Promise.resolve(null),
+        modules?.waitlist !== false ? fetch("/api/waitlist", { headers }) : Promise.resolve(null),
       ]);
       if (res.ok) {
         const data = (await res.json()) as {
@@ -357,11 +358,11 @@ function SeatMapContent() {
           setFloors(data.floors);
         }
       }
-      if (lRes.ok) {
+      if (lRes && lRes.ok) {
         const lData = (await lRes.json()) as { lockers?: Array<unknown> };
         setLockersCount((lData.lockers ?? []).length);
       }
-      if (wRes.ok) {
+      if (wRes && wRes.ok) {
         const wData = (await wRes.json()) as {
           waitlist?: Array<{ status?: string }>;
         };
@@ -372,7 +373,7 @@ function SeatMapContent() {
     } catch {
       // Fallback to derived layout
     }
-  }, [currentTenantId, currentRole, layoutFetchBranchId]);
+  }, [currentTenantId, currentRole, layoutFetchBranchId, modules?.lockers, modules?.waitlist]);
 
   useEffect(() => {
     let active = true;
@@ -1539,28 +1540,32 @@ function SeatMapContent() {
               Seat Matrix
             </h1>
             <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:pr-0 lg:[mask-image:none]">
-              <Link
-                href="/lockers"
-                className={buttonClasses({
-                  variant: "secondary",
-                  size: "sm",
-                  className: "!min-h-10 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0",
-                })}
-              >
-                <Lock className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Lockers{lockersCount !== undefined ? ` (${lockersCount})` : ""}</span>
-              </Link>
-              <Link
-                href="/waitlist"
-                className={buttonClasses({
-                  variant: "secondary",
-                  size: "sm",
-                  className: "!min-h-10 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0",
-                })}
-              >
-                <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Waitlist{waitlistCount !== undefined ? ` (${waitlistCount})` : ""}</span>
-              </Link>
+              {modules?.lockers !== false && (
+                <Link
+                  href="/lockers"
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "sm",
+                    className: "!min-h-10 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0",
+                  })}
+                >
+                  <Lock className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span>Lockers{lockersCount !== undefined ? ` (${lockersCount})` : ""}</span>
+                </Link>
+              )}
+              {modules?.waitlist !== false && (
+                <Link
+                  href="/waitlist"
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "sm",
+                    className: "!min-h-10 lg:!min-h-9 !px-3 whitespace-nowrap shrink-0",
+                  })}
+                >
+                  <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span>Waitlist{waitlistCount !== undefined ? ` (${waitlistCount})` : ""}</span>
+                </Link>
+              )}
             </div>
           </div>
 

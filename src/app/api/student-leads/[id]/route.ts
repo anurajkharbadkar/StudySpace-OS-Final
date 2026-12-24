@@ -12,6 +12,7 @@ import {
 } from "@/lib/domain/student-leads";
 import { pruneExpiredHolds } from "@/lib/domain/seat-holds";
 import { getTenantExtensionMeta as readMeta } from "@/lib/domain/tenant-meta";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { LeadActivity, LeadPriority, LeadTask, StudentLead } from "@/types";
 
 export async function GET(
@@ -27,6 +28,8 @@ export async function GET(
   const leadId = decodeURIComponent(id).trim();
 
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+  if (modBlocked) return modBlocked;
   const lead = (db.studentLeads || []).find(
     (l) => l.id === leadId && l.tenantId === sec.tenantId
   );
@@ -103,6 +106,8 @@ export async function PATCH(
     }
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+    if (modBlocked) return modBlocked;
     const leads = db.studentLeads || [];
     const idx = leads.findIndex((l) => l.id === leadId && l.tenantId === sec.tenantId);
     if (idx === -1) {
@@ -397,6 +402,8 @@ export async function DELETE(
     const permanent = new URL(request.url).searchParams.get("permanent") === "1";
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+    if (modBlocked) return modBlocked;
     const leads = db.studentLeads || [];
     const idx = leads.findIndex((l) => l.id === leadId && l.tenantId === sec.tenantId);
     if (idx === -1) {

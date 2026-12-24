@@ -710,6 +710,7 @@ export default function DashboardPage() {
           {/* Live now: Floor Capacity + Shift Grid */}
           <LiveNowSection
             live={dashboard.live}
+            attendanceEnabled={dashboard.modules?.attendance !== false}
             updatedText={updatedText}
             refreshError={Boolean(refreshError)}
             onRetryRefresh={() => void fetchDashboard()}
@@ -726,7 +727,7 @@ export default function DashboardPage() {
             />
           )}
 
-          {hasAppSummary && appSummary && (
+          {dashboard.modules?.studentApp !== false && hasAppSummary && appSummary && (
             <section
               aria-labelledby="student-app-overview-heading"
               className="space-y-3.5 sm:space-y-4"

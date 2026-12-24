@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTenantDatabase } from "@/lib/db";
 import { authenticateStudentRequest } from "@/lib/student-auth";
 import { getIstTodayDateString } from "@/lib/domain/student-checkin";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { parseTimeToMinutes } from "@/lib/domain/overstay";
 
 export async function GET(request: Request) {
@@ -16,6 +17,9 @@ export async function GET(request: Request) {
   const offset = Math.max(0, Number(searchParams.get("offset")) || 0);
 
   const db = await getTenantDatabase(auth.cookiePayload.tenantId);
+  const modBlocked = requireModuleEnabled(db, auth.cookiePayload.tenantId, "attendance");
+  if (modBlocked) return modBlocked;
+
   const studentRows = (db.attendance || [])
     .filter((a) => a.studentId === auth.student!.id)
     .sort((a, b) => {

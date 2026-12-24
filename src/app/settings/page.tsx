@@ -20,6 +20,7 @@ import {
   FileText,
   Sparkles,
   Camera,
+  Blocks,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -42,6 +43,7 @@ import { OwnerPinSecurityCard } from "@/components/settings/OwnerPinSecurityCard
 import { BranchManagementCard } from "@/components/settings/BranchManagementCard";
 import { LeadsSetupCard } from "@/components/settings/LeadsSetupCard";
 import { ShiftsAndPlansCard } from "@/components/settings/ShiftsAndPlansCard";
+import { ModulesSettingsCard } from "@/components/settings/ModulesSettingsCard";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import type { FocusRuleId, FocusRulesConfig } from "@/types";
 import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
@@ -49,6 +51,7 @@ import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
 type SettingsSectionId =
   | "profile"
   | "preferences"
+  | "modules"
   | "library"
   | "branches"
   | "plans"
@@ -70,6 +73,7 @@ export default function SettingsPage() {
     currentTenantId,
     tenantMeta,
     shiftsEnabled,
+    modules,
     currentRole,
     sessionUser,
     isAuthReady,
@@ -110,6 +114,7 @@ export default function SettingsPage() {
     const validSections: SettingsSectionId[] = [
       "profile",
       "preferences",
+      "modules",
       "library",
       "branches",
       "plans",
@@ -359,6 +364,13 @@ export default function SettingsPage() {
   const libraryItems: SettingsMenuItem[] = (
     [
       {
+        id: "modules",
+        label: "Modules & Features",
+        subtitle: "Turn shifts, attendance, waitlist, lockers & add-ons on/off",
+        icon: Blocks,
+        visible: canModifySettings,
+      },
+      {
         id: "library",
         label: "Library Details",
         subtitle: "Name, receipt prefix, address & phone",
@@ -418,9 +430,10 @@ export default function SettingsPage() {
   const sectionTitles: Record<SettingsSectionId, string> = {
     profile: "My Profile & Password",
     preferences: "Appearance & Language",
+    modules: "Modules & Features",
     library: "Library Details",
     branches: "Branches",
-    plans: "Shifts & Plans",
+    plans: shiftsEnabled ? "Shifts & Plans" : "Fee Plans",
     leads: "Leads Setup",
     staff: "Staff Directory",
     roles: "Roles & Permissions",
@@ -1191,6 +1204,23 @@ export default function SettingsPage() {
               <AccessRestrictedCard
                 title="Owner PIN Security Restricted"
                 description="Owner PIN setup and override governance are restricted to the library owner."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
+
+          {activeSection === "modules" &&
+            (canModifySettings ? (
+              <ModulesSettingsCard
+                modules={modules}
+                canModifySettings={canModifySettings}
+                onRefresh={retryHydration}
+                showToast={showToast}
+              />
+            ) : (
+              <AccessRestrictedCard
+                title="Modules Configuration Restricted"
+                description="Enabling or disabling workspace modules requires Library Settings permission."
                 backHref="/settings"
                 backLabel="Back to Settings"
               />

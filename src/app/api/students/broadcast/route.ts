@@ -3,6 +3,7 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import {
   dispatchStudentNotification,
   hasActiveConsentForPurpose,
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
 
     const filter = body?.filter || "ALL";
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "notices");
+    if (modBlocked) return modBlocked;
     const settings = getStudentAppSettings(db, sec.tenantId);
     const isMarketing = Boolean(body?.isMarketing);
     const purpose = isMarketing ? "WHATSAPP_MARKETING" : "WHATSAPP_SERVICE";

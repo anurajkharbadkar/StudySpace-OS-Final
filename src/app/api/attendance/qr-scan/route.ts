@@ -18,6 +18,7 @@ import {
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
 import { validateAttendanceCheckIn } from "@/lib/domain/attendance-validation";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { AttendanceRecord, ActiveSession } from "@/types";
 
 function getIstTodayDate(): string {
@@ -65,6 +66,8 @@ export async function POST(request: Request) {
         }
       }
       const db = await getDatabase();
+      const modBlocked = requireModuleEnabled(db, context.tenantId, "attendance");
+      if (modBlocked) return modBlocked;
 
       if (idempotencyKey) {
         const cached = findIdempotencyRecord(db, context.tenantId, "QR_SCAN", idempotencyKey);

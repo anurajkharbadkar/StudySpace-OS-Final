@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
+import { getDatabase } from "@/lib/db";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import {
   generateDailyBranchQrToken,
   generateQrToken,
@@ -18,6 +20,10 @@ export async function GET(request?: Request) {
       );
     }
     const context = auth.context;
+    const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, context.tenantId, "attendance");
+    if (modBlocked) return modBlocked;
+
     const posterMode = request ? new URL(request.url).searchParams.get("poster") : null;
     const branchId = context.defaultBranchId || "DEFAULT";
 

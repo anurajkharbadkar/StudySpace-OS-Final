@@ -9,10 +9,10 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { parseWallClockToMinutes, sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import {
-  ensureFullDayShiftForTenant,
-  isShiftsEnabled,
-  setShiftsEnabled,
+  getTenantModules,
+  setTenantModules,
 } from "@/lib/domain/tenant-meta";
+import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 import type { AuditLog, FocusRulesConfig } from "@/types";
 
 export async function GET(request: Request) {
@@ -37,13 +37,15 @@ export async function GET(request: Request) {
     (b) => b.tenantId === sec.tenantId && b.isDefault
   );
 
-  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+  const modules = getTenantModules(db, sec.tenantId);
+  const shiftsEnabled = modules.shifts;
 
   return NextResponse.json({
     tenantId: sec.tenantId,
     tenant: tenant ?? null,
     branch: defaultBranch ?? null,
     shiftsEnabled,
+    modules,
     shifts: shiftsEnabled
       ? (db.shifts ?? []).filter(
           (s) => !s.tenantId || s.tenantId === sec.tenantId
@@ -97,6 +99,7 @@ export async function POST(request: Request) {
       receiptFooter?: string;
       gstin?: string;
       shiftsEnabled?: boolean;
+      modules?: Partial<TenantModulesConfig>;
       customShift?: {
         id?: string;
         name: string;
@@ -220,13 +223,14 @@ export async function POST(request: Request) {
       db.branches = branches;
     }
 
-    if (typeof body.shiftsEnabled === "boolean") {
-      setShiftsEnabled(db, sec.tenantId, body.shiftsEnabled);
-      if (!body.shiftsEnabled) {
-        ensureFullDayShiftForTenant(db, sec.tenantId);
-      }
+    if (body.modules && typeof body.modules === "object") {
+      setTenantModules(db, sec.tenantId, body.modules);
     }
-    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+    if (typeof body.shiftsEnabled === "boolean") {
+      setTenantModules(db, sec.tenantId, { shifts: body.shiftsEnabled });
+    }
+    const updatedModules = getTenantModules(db, sec.tenantId);
+    const shiftsEnabled = updatedModules.shifts;
 
     // Create or update shift if provided (SET-03)
     let createdShift = null;
@@ -336,6 +340,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       shiftsEnabled,
+      modules: updatedModules,
       tenant: updatedTenant,
       branch: branchIdx !== -1 ? db.branches?.[branchIdx] : null,
       createdShift,

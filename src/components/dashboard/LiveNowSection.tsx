@@ -9,6 +9,7 @@ import type { LiveNowPayload } from "@/lib/domain/dashboard-engine";
 
 export interface LiveNowSectionProps {
   live: LiveNowPayload;
+  attendanceEnabled?: boolean;
   updatedText: string;
   refreshError: boolean;
   onRetryRefresh: () => void;
@@ -27,6 +28,7 @@ const SEAT_MATRIX_CELLS = 24;
  */
 export function LiveNowSection({
   live,
+  attendanceEnabled = true,
   updatedText,
   refreshError,
   onRetryRefresh,
@@ -102,7 +104,7 @@ export function LiveNowSection({
             id="live-now-heading"
             className="font-sans text-row font-medium text-fg tracking-tight"
           >
-            Live now
+            {attendanceEnabled ? "Live now" : "Seat occupancy"}
           </h2>
           <span className="inline-flex items-center px-2 py-0.5 rounded-pill bg-sunken border border-line text-caption font-medium text-fg-2 tabular-nums">
             {live.occupancyPercent}% full
@@ -110,13 +112,15 @@ export function LiveNowSection({
         </div>
 
         <div className="flex items-center gap-3 text-caption shrink-0">
-          <Link
-            href="/attendance"
-            className="min-h-8 sm:min-h-10 inline-flex items-center gap-1 font-semibold text-accent hover:underline"
-          >
-            <span>Attendance</span>
-            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-          </Link>
+          {attendanceEnabled && (
+            <Link
+              href="/attendance"
+              className="min-h-8 sm:min-h-10 inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+            >
+              <span>Attendance</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+            </Link>
+          )}
           <Link
             href="/seats"
             className="min-h-8 sm:min-h-10 inline-flex items-center gap-0.5 font-semibold text-fg-2 hover:text-fg hover:underline"
@@ -139,38 +143,66 @@ export function LiveNowSection({
                 aria-hidden="true"
                 className="-rotate-90"
               >
-                <circle
-                  cx={RING_SIZE / 2}
-                  cy={RING_SIZE / 2}
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="var(--sunken)"
-                  strokeWidth={RING_STROKE}
-                />
-                {onTimeArcLen > 0 && (
-                  <circle
-                    cx={RING_SIZE / 2}
-                    cy={RING_SIZE / 2}
-                    r={RING_RADIUS}
-                    fill="none"
-                    stroke={live.occupancyPercent >= 90 ? "var(--warn-dot)" : "var(--accent)"}
-                    strokeWidth={RING_STROKE}
-                    strokeLinecap="round"
-                    strokeDasharray={`${onTimeArcLen} ${RING_CIRCUMFERENCE}`}
-                  />
+                {attendanceEnabled && (
+                  <>
+                    <circle
+                      cx={RING_SIZE / 2}
+                      cy={RING_SIZE / 2}
+                      r={RING_RADIUS}
+                      fill="none"
+                      stroke="var(--sunken)"
+                      strokeWidth={RING_STROKE}
+                    />
+                    {onTimeArcLen > 0 && (
+                      <circle
+                        cx={RING_SIZE / 2}
+                        cy={RING_SIZE / 2}
+                        r={RING_RADIUS}
+                        fill="none"
+                        stroke={live.occupancyPercent >= 90 ? "var(--warn-dot)" : "var(--accent)"}
+                        strokeWidth={RING_STROKE}
+                        strokeLinecap="round"
+                        strokeDasharray={`${onTimeArcLen} ${RING_CIRCUMFERENCE}`}
+                      />
+                    )}
+                    {overstayArcLen > 0 && (
+                      <circle
+                        cx={RING_SIZE / 2}
+                        cy={RING_SIZE / 2}
+                        r={RING_RADIUS}
+                        fill="none"
+                        stroke="var(--warn-dot)"
+                        strokeWidth={RING_STROKE}
+                        strokeLinecap="round"
+                        strokeDasharray={`${overstayArcLen} ${RING_CIRCUMFERENCE}`}
+                        strokeDashoffset={-onTimeArcLen}
+                      />
+                    )}
+                  </>
                 )}
-                {overstayArcLen > 0 && (
-                  <circle
-                    cx={RING_SIZE / 2}
-                    cy={RING_SIZE / 2}
-                    r={RING_RADIUS}
-                    fill="none"
-                    stroke="var(--warn-dot)"
-                    strokeWidth={RING_STROKE}
-                    strokeLinecap="round"
-                    strokeDasharray={`${overstayArcLen} ${RING_CIRCUMFERENCE}`}
-                    strokeDashoffset={-onTimeArcLen}
-                  />
+                {!attendanceEnabled && (
+                  <>
+                    <circle
+                      cx={RING_SIZE / 2}
+                      cy={RING_SIZE / 2}
+                      r={RING_RADIUS}
+                      fill="none"
+                      stroke="var(--sunken)"
+                      strokeWidth={RING_STROKE}
+                    />
+                    {live.occupancyPercent > 0 && (
+                      <circle
+                        cx={RING_SIZE / 2}
+                        cy={RING_SIZE / 2}
+                        r={RING_RADIUS}
+                        fill="none"
+                        stroke={live.occupancyPercent >= 90 ? "var(--warn-dot)" : "var(--accent)"}
+                        strokeWidth={RING_STROKE}
+                        strokeLinecap="round"
+                        strokeDasharray={`${Math.max(6, (live.occupancyPercent / 100) * RING_CIRCUMFERENCE)} ${RING_CIRCUMFERENCE}`}
+                      />
+                    )}
+                  </>
                 )}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
@@ -183,43 +215,57 @@ export function LiveNowSection({
               </div>
             </div>
 
-            <div className="min-w-0 space-y-2">
-              <p className="text-price sm:text-page-title font-bold tabular-nums tracking-tight text-fg leading-none">
-                {inside}
-                <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
-                  / {live.capacity} inside
-                </span>
-              </p>
+            {attendanceEnabled ? (
+              <div className="min-w-0 space-y-2">
+                <p className="text-price sm:text-page-title font-bold tabular-nums tracking-tight text-fg leading-none">
+                  {inside}
+                  <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
+                    / {live.capacity} inside
+                  </span>
+                </p>
 
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-caption text-fg-2 tabular-nums">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-accent shrink-0"
-                  />
-                  <span>{onTimeInside} on time</span>
-                </span>
-                {overstay > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-caption text-fg-2 tabular-nums">
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       aria-hidden="true"
-                      className="w-2 h-2 rounded-full bg-warn-dot shrink-0"
+                      className="w-2 h-2 rounded-full bg-accent shrink-0"
                     />
-                    <span>{overstay} late</span>
+                    <span>{onTimeInside} on time</span>
                   </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 text-fg-3">
-                  <span
-                    aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-sunken border border-line-strong shrink-0"
-                  />
-                  <span>{freeSeatsHall} open</span>
-                </span>
+                  {overstay > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="w-2 h-2 rounded-full bg-warn-dot shrink-0"
+                      />
+                      <span>{overstay} late</span>
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 text-fg-3">
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-sunken border border-line-strong shrink-0"
+                    />
+                    <span>{freeSeatsHall} open</span>
+                  </span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-price sm:text-page-title font-bold tabular-nums tracking-tight text-fg leading-none">
+                  {live.capacity}
+                  <span className="text-caption sm:text-sm font-normal text-fg-3 ml-1.5">
+                    total desks
+                  </span>
+                </p>
+                <p className="text-caption text-fg-2">
+                  Attendance tracking is turned off for this library.
+                </p>
+              </div>
+            )}
           </div>
 
-          {overstay > 0 && (
+          {attendanceEnabled && overstay > 0 && (
             <Button
               type="button"
               variant="secondary"

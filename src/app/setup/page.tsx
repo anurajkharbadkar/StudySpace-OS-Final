@@ -26,9 +26,16 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
+import {
+  DEFAULT_TENANT_MODULES,
+  WORKSPACE_MODULE_CATALOG,
+  type TenantModulesConfig,
+  type ToggleableModuleKey,
+} from "@/lib/domain/workspace-modules";
 
 interface OnboardingSnapshot {
   shiftsEnabled?: boolean;
+  modules?: TenantModulesConfig;
   tenantName?: string;
   branchDefaults?: {
     id: string;
@@ -305,32 +312,38 @@ function SetupWizardContent() {
   const publicUrl = `${origin}/b/${encodeURIComponent(publicSlug)}`;
   const studentPortalUrl = `${origin}/student`;
 
-  const shiftsEnabled = snapshot?.shiftsEnabled !== false;
+  const setupModules: TenantModulesConfig = snapshot?.modules
+    ? { ...DEFAULT_TENANT_MODULES, ...snapshot.modules }
+    : { ...DEFAULT_TENANT_MODULES, shifts: snapshot?.shiftsEnabled !== false };
+  const shiftsEnabled = setupModules.shifts;
+  const attendanceEnabled = setupModules.attendance;
 
-  const handleToggleShifts = async (nextEnabled: boolean) => {
+  const handleToggleModule = async (
+    key: ToggleableModuleKey,
+    label: string,
+    nextEnabled: boolean
+  ) => {
     setTogglingShifts(true);
     setErrorMsg(null);
     try {
       const res = await fetch("/api/onboarding/state", {
         method: "PATCH",
         headers,
-        body: JSON.stringify({ shiftsEnabled: nextEnabled }),
+        body: JSON.stringify({ modules: { [key]: nextEnabled } }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setErrorMsg(json.error || "Could not update shift setting.");
+        setErrorMsg(json.error || `Could not update ${label}.`);
         return;
       }
       await loadSnapshot();
       void retryHydration();
       showToast(
-        nextEnabled
-          ? "Shift-based seating enabled."
-          : "Shift-based seating turned off. Library set to all-day seating.",
+        nextEnabled ? `${label} turned on.` : `${label} turned off.`,
         "success"
       );
     } catch {
-      setErrorMsg("Network error while updating shift setting.");
+      setErrorMsg("Network error while updating workspace module setting.");
     } finally {
       setTogglingShifts(false);
     }
@@ -682,34 +695,103 @@ function SetupWizardContent() {
             {/* STEP 3: Shifts & Plans */}
             {step === 2 && (
               <div className="space-y-4">
-                <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-fg">
-                      Shift-based seating
-                    </p>
-                    <p className="text-caption text-fg-3">
-                      Turn off if your library uses all-day passes without morning or evening shifts.
-                    </p>
+                <div className="rounded-container border border-line bg-sunken divide-y divide-line overflow-hidden">
+                  <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-fg">
+                        Shift-based seating
+                      </p>
+                      <p className="text-caption text-fg-3">
+                        Turn off if your library uses all-day passes without morning or evening shifts.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={togglingShifts}
+                        variant={shiftsEnabled ? "primary" : "secondary"}
+                        onClick={() =>
+                          void handleToggleModule("shifts", "Shift-based seating", true)
+                        }
+                      >
+                        On
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={togglingShifts}
+                        variant={!shiftsEnabled ? "primary" : "secondary"}
+                        onClick={() =>
+                          void handleToggleModule("shifts", "Shift-based seating", false)
+                        }
+                      >
+                        Off
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={togglingShifts}
-                      variant={shiftsEnabled ? "primary" : "secondary"}
-                      onClick={() => void handleToggleShifts(true)}
-                    >
-                      On
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={togglingShifts}
-                      variant={!shiftsEnabled ? "primary" : "secondary"}
-                      onClick={() => void handleToggleShifts(false)}
-                    >
-                      Off
-                    </Button>
+
+                  <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-fg">
+                        Attendance &amp; Gate QR
+                      </p>
+                      <p className="text-caption text-fg-3">
+                        Turn off if you do not track daily student check-ins or QR gate scans.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={togglingShifts}
+                        variant={attendanceEnabled ? "primary" : "secondary"}
+                        onClick={() =>
+                          void handleToggleModule("attendance", "Attendance & Gate QR", true)
+                        }
+                      >
+                        On
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={togglingShifts}
+                        variant={!attendanceEnabled ? "primary" : "secondary"}
+                        onClick={() =>
+                          void handleToggleModule("attendance", "Attendance & Gate QR", false)
+                        }
+                      >
+                        Off
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 space-y-2">
+                    <p className="text-caption font-semibold text-fg-2">
+                      Optional add-on modules (turn on only if your desk needs them)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {WORKSPACE_MODULE_CATALOG.filter(
+                        (m) => m.key !== "shifts" && m.key !== "attendance"
+                      ).map((mod) => {
+                        const active = setupModules[mod.key];
+                        return (
+                          <Button
+                            key={mod.key}
+                            type="button"
+                            size="sm"
+                            disabled={togglingShifts}
+                            variant={active ? "primary" : "secondary"}
+                            onClick={() =>
+                              void handleToggleModule(mod.key, mod.label, !active)
+                            }
+                            className="!min-h-8 !px-3 !rounded-full !text-caption !font-semibold"
+                          >
+                            {mod.label.replace(" & Petty Cash", "")}: {active ? "On" : "Off"}
+                          </Button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -946,31 +1028,33 @@ function SetupWizardContent() {
             {/* STEP 8: Go Live */}
             {step === 7 && (
               <div className="space-y-4">
-                <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-control bg-surface border border-line flex items-center justify-center text-accent shrink-0">
-                      <QrCode className="w-5 h-5" />
+                {attendanceEnabled && (
+                  <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-control bg-surface border border-line flex items-center justify-center text-accent shrink-0">
+                        <QrCode className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-fg">
+                          Gate QR Check-In &amp; Enquiry Poster
+                        </p>
+                        <p className="text-caption text-fg-3">
+                          Open printable A4 poster in Branch Settings.
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-fg">
-                        Gate QR Check-In &amp; Enquiry Poster
-                      </p>
-                      <p className="text-caption text-fg-3">
-                        Open printable A4 poster in Branch Settings.
-                      </p>
-                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        void patchOnboarding({ markGateQrOpened: true });
+                        router.push("/settings?section=branches");
+                      }}
+                    >
+                      <span>Open poster</span>
+                    </Button>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      void patchOnboarding({ markGateQrOpened: true });
-                      router.push("/settings?section=branches");
-                    }}
-                  >
-                    <span>Open poster</span>
-                  </Button>
-                </div>
+                )}
 
                 <div className="rounded-container border border-line divide-y divide-line">
                   <div className="p-3.5 flex items-center justify-between gap-3">

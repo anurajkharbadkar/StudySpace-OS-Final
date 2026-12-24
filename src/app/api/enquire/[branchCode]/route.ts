@@ -3,7 +3,7 @@ import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
-import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
+import { isModuleEnabled, isShiftsEnabled } from "@/lib/domain/tenant-meta";
 import {
   findBranchAndRedirectBySlugOrCode,
   UNAVAILABLE_PUBLIC_PAGE_MESSAGE,
@@ -29,7 +29,12 @@ export async function GET(
   const branch = findBranchAndRedirectBySlugOrCode(db, code).branch;
   const tenant = branch ? (db.tenants || []).find((t) => t.id === branch.tenantId) || null : null;
 
-  if (!branch || (tenant && tenant.status === "SUSPENDED") || (branch.publicStatus || "PUBLISHED") === "DRAFT") {
+  if (
+    !branch ||
+    (tenant && tenant.status === "SUSPENDED") ||
+    (branch.publicStatus || "PUBLISHED") === "DRAFT" ||
+    !isModuleEnabled(db, branch.tenantId, "publicPage")
+  ) {
     return NextResponse.json(
       { success: false, error: UNAVAILABLE_PUBLIC_PAGE_MESSAGE },
       { status: 404 }
@@ -182,7 +187,13 @@ export async function POST(
     const branch = findBranchAndRedirectBySlugOrCode(db, code).branch;
     const tenant = branch ? (db.tenants || []).find((t) => t.id === branch.tenantId) || null : null;
 
-    if (!branch || (tenant && tenant.status === "SUSPENDED") || (branch.publicStatus || "PUBLISHED") === "DRAFT") {
+    if (
+      !branch ||
+      (tenant && tenant.status === "SUSPENDED") ||
+      (branch.publicStatus || "PUBLISHED") === "DRAFT" ||
+      !isModuleEnabled(db, branch.tenantId, "publicPage") ||
+      !isModuleEnabled(db, branch.tenantId, "leads")
+    ) {
       return NextResponse.json(
         { success: false, error: UNAVAILABLE_PUBLIC_PAGE_MESSAGE },
         { status: 404 }

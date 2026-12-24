@@ -204,8 +204,10 @@ export interface StudySpaceContextType {
     subscriptionPlan?: "BASIC" | "PRO" | "ENTERPRISE";
     requiresInitialPayment?: boolean;
     shiftsEnabled?: boolean;
+    modules?: import("@/lib/domain/workspace-modules").TenantModulesConfig;
   } | null;
   shiftsEnabled: boolean;
+  modules: import("@/lib/domain/workspace-modules").TenantModulesConfig;
   branches: Branch[];
   currentBranchId: string | "ALL";
   setCurrentBranchId: (id: string | "ALL") => void;
@@ -2362,6 +2364,18 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         setCurrentTenantId: handleTenantSwitch,
         tenantMeta,
         shiftsEnabled: tenantMeta?.shiftsEnabled !== false,
+        modules: {
+          shifts: tenantMeta?.modules?.shifts ?? (tenantMeta?.shiftsEnabled !== false),
+          attendance: tenantMeta?.modules?.attendance !== false,
+          leads: tenantMeta?.modules?.leads !== false,
+          waitlist: tenantMeta?.modules?.waitlist !== false,
+          lockers: tenantMeta?.modules?.lockers !== false,
+          expenses: tenantMeta?.modules?.expenses !== false,
+          helpdesk: tenantMeta?.modules?.helpdesk !== false,
+          notices: tenantMeta?.modules?.notices !== false,
+          publicPage: tenantMeta?.modules?.publicPage !== false,
+          studentApp: tenantMeta?.modules?.studentApp !== false,
+        },
         branches,
         currentBranchId,
         setCurrentBranchId,

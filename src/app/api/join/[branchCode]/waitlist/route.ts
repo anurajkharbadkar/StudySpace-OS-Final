@@ -12,6 +12,7 @@ import {
 } from "@/lib/domain/student-leads";
 import {
   ensureFullDayShiftForTenant,
+  isModuleEnabled,
   isShiftsEnabled,
 } from "@/lib/domain/tenant-meta";
 import type { SeatZone, StudentLead, WaitlistEntry } from "@/types";
@@ -82,6 +83,12 @@ export async function POST(
     const tenant = (db.tenants || []).find((t) => t.id === branch.tenantId) || null;
     if (tenant && tenant.status === "SUSPENDED") {
       return NextResponse.json({ success: false, error: "Branch unavailable." }, { status: 404 });
+    }
+    if (!isModuleEnabled(db, branch.tenantId, "waitlist")) {
+      return NextResponse.json(
+        { success: false, error: "Waitlist is disabled for this library." },
+        { status: 403 }
+      );
     }
 
     const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);

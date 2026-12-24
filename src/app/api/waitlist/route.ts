@@ -3,6 +3,7 @@ import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import {
   ensureFullDayShiftForTenant,
   isShiftsEnabled,
@@ -31,6 +32,9 @@ export async function GET(request: Request) {
   const statusFilter = searchParams.get("status")?.trim().toUpperCase() || null;
 
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "waitlist");
+  if (modBlocked) return modBlocked;
+
   const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
   const branchFilter =
     sec.branchAccessMode === "LOCKED" && sec.defaultBranchId
@@ -96,6 +100,9 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "waitlist");
+    if (modBlocked) return modBlocked;
+
     const defaultBranchId = (db.branches ?? []).find(
       (b) => b.tenantId === sec.tenantId && b.isDefault
     )?.id;
@@ -197,6 +204,9 @@ export async function PATCH(request: Request) {
     }
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "waitlist");
+    if (modBlocked) return modBlocked;
+
     const waitlist = db.waitlist ?? [];
     const idx = waitlist.findIndex(
       (w) => w.id === body.id && w.tenantId === sec.tenantId
@@ -283,6 +293,9 @@ export async function DELETE(request: Request) {
 
   return withRouteMutex(async () => {
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "waitlist");
+    if (modBlocked) return modBlocked;
+
     const waitlist = db.waitlist ?? [];
     const target = waitlist.find(
       (w) => w.id === id && w.tenantId === sec.tenantId

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { getStudentAppSettings, isModuleEnabled } from "@/lib/domain/tenant-meta";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { authenticateStudentRequest, validateStudentSessionInDb } from "@/lib/student-auth";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
 
@@ -12,7 +13,11 @@ export async function GET(request: Request) {
 
   const tenantId = auth.cookiePayload.tenantId;
   const settings = getStudentAppSettings(db, tenantId);
-  if (!settings.features.notices) {
+  if (
+    !isModuleEnabled(db, tenantId, "studentApp") ||
+    !isModuleEnabled(db, tenantId, "notices") ||
+    !settings.features.notices
+  ) {
     return NextResponse.json({ success: true, notices: [] });
   }
 
@@ -49,6 +54,10 @@ export async function POST(request: Request) {
         { status: auth.statusCode }
       );
     }
+    const appBlocked = requireModuleEnabled(db, auth.cookiePayload.tenantId, "studentApp");
+    if (appBlocked) return appBlocked;
+    const noticeBlocked = requireModuleEnabled(db, auth.cookiePayload.tenantId, "notices");
+    if (noticeBlocked) return noticeBlocked;
 
     const body = (await request.json().catch(() => null)) as { noticeId?: string } | null;
     if (!body?.noticeId) {

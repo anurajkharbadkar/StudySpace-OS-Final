@@ -1824,7 +1824,8 @@ export function PublicBranchShowcaseClient({
             </span>
           )}
 
-          {branch.publicStatus === "PAUSED" || isSelectedShiftFull ? (
+          {(branch.publicStatus === "PAUSED" || isSelectedShiftFull) &&
+          showcase.waitlistEnabled !== false ? (
             <Button
               variant="primary"
               size="lg"

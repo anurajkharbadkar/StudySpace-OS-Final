@@ -4,6 +4,7 @@ import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
 import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 
 export async function GET(request: Request) {
   const auth = await authorizeRequest(request);
@@ -11,6 +12,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, auth.context.tenantId, "helpdesk");
+  if (modBlocked) return modBlocked;
   const meta = getTenantExtensionMeta(db, auth.context.tenantId);
   return NextResponse.json({ success: true, tickets: meta.helpdeskTickets || [] });
 }
@@ -34,6 +37,9 @@ export async function POST(request: Request) {
     } | null;
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "helpdesk");
+    if (modBlocked) return modBlocked;
+
     if (body?.action === "UPDATE_STATUS" && body.ticketId && body.status) {
       setTenantExtensionMeta(db, sec.tenantId, (prev) => ({
         ...prev,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   allocateLeadCode,
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+    if (modBlocked) return modBlocked;
     const tenant = (db.tenants || []).find((t) => t.id === sec.tenantId) || null;
     const tenantBranches = (db.branches || []).filter((b) => b.tenantId === sec.tenantId);
     const branchId =

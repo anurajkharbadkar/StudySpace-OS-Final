@@ -3,6 +3,7 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { validateStudentSessionInDb } from "@/lib/student-auth";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { performStudentCheckInOrOut } from "@/lib/domain/student-checkin";
 
 export async function POST(request: Request) {
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
     } | null;
 
     const tenantId = auth.cookiePayload.tenantId;
+    const modBlocked = requireModuleEnabled(db, tenantId, "attendance");
+    if (modBlocked) return modBlocked;
     const student = auth.student;
     const branch =
       (db.branches || []).find((b) => b.tenantId === tenantId && b.id === student.branchId) ||

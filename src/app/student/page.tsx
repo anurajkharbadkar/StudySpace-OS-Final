@@ -336,14 +336,19 @@ export default function StudentPortalPage() {
     );
   }
 
+  const attendanceEnabled = data.appConfig?.modules?.attendance !== false;
+  const noticesEnabled = data.appConfig?.modules?.notices !== false;
+
   return (
     <StudentShell
       libraryName={data.library.name}
-      activeTab={activeTab}
+      activeTab={activeTab === "attendance" && !attendanceEnabled ? "home" : activeTab}
       onChangeTab={(tab) => {
         setActiveTab(tab);
         if (tab !== "requests") setRequestPreset(null);
       }}
+      attendanceEnabled={attendanceEnabled}
+      noticesEnabled={noticesEnabled}
       unreadBellCount={unreadBell}
       onOpenNotifications={() => void loadNotices()}
       onOpenHelp={() => setHelpOpen(true)}

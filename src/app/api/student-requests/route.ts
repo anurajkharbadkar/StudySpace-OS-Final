@@ -5,6 +5,7 @@ import { authorizeRequest } from "@/lib/auth";
 import { transitionStudentRequestInDb } from "@/lib/domain/student-requests";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 
 export async function GET(request: Request) {
   const auth = await authorizeRequest(request, "STUDENT_APP_VIEW");
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
   const statusFilter = searchParams.get("status")?.trim();
 
   const db = await getTenantDatabase(sec.tenantId);
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "studentApp");
+  if (modBlocked) return modBlocked;
   const settings = getStudentAppSettings(db, sec.tenantId);
   const slaMs = Math.max(1, settings.requestSlaHours || 24) * 3600_000;
   const nowMs = Date.now();

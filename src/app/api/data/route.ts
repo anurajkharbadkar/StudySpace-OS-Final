@@ -7,7 +7,7 @@ import {
 } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
-import { getTenantSubscriptionState, isShiftsEnabled } from "@/lib/domain/tenant-meta";
+import { getTenantModules, getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
 
 export async function GET(request?: Request) {
   try {
@@ -22,7 +22,8 @@ export async function GET(request?: Request) {
     const fullDb = await getDatabase();
     const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
-    const shiftsEnabled = isShiftsEnabled(fullDb, sec.tenantId);
+    const modules = getTenantModules(fullDb, sec.tenantId);
+    const shiftsEnabled = modules.shifts;
     const canUnmaskPii = contextHasPermission(sec, "STUDENT_PII_UNMASK");
     const maskedStudents = canUnmaskPii
       ? tenantDb.students
@@ -71,6 +72,7 @@ export async function GET(request?: Request) {
                 ?.requiresInitialPayment
             ),
             shiftsEnabled,
+            modules,
           }
         : null,
       branches: tenantDb.branches ?? [],
@@ -78,18 +80,18 @@ export async function GET(request?: Request) {
       shifts: shiftsEnabled ? tenantDb.shifts : [],
       plans: shiftsEnabled
         ? tenantDb.plans
-        : tenantDb.plans.map(({ shiftId: _s, shiftIds: _ss, ...rest }) => rest),
+        : tenantDb.plans.map(({ shiftId: _s, shiftIds: _ss, shiftName: _sn, ...rest }) => rest),
       students: maskedStudents,
       memberships: tenantDb.memberships,
       payments: maskedPayments,
-      attendance: tenantDb.attendance,
-      attendances: tenantDb.attendances,
-      activeSessions: tenantDb.activeSessions,
+      attendance: modules.attendance ? tenantDb.attendance : [],
+      attendances: modules.attendance ? tenantDb.attendances : [],
+      activeSessions: modules.attendance ? tenantDb.activeSessions : [],
       dailyClosings: tenantDb.dailyClosings,
-      expenses: tenantDb.expenses ?? [],
+      expenses: modules.expenses ? (tenantDb.expenses ?? []) : [],
       roomLayouts: tenantDb.roomLayouts ?? [],
-      lockers: tenantDb.lockers ?? [],
-      waitlist: maskedWaitlist,
+      lockers: modules.lockers ? (tenantDb.lockers ?? []) : [],
+      waitlist: modules.waitlist ? maskedWaitlist : [],
       consentRecords: tenantDb.consentRecords ?? [],
       auditLogs: contextHasPermission(sec, "AUDIT_VIEW")
         ? tenantDb.auditLogs ?? []

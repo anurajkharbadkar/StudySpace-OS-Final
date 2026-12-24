@@ -25,6 +25,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
+import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 
 export type AppNavGroup = "operations" | "finance" | "workspace" | "account" | "platform";
 
@@ -60,6 +61,7 @@ export function getAppNavItems(params: {
     settings: string;
   };
   hasPermission: (perm: PermissionAction) => boolean;
+  modules?: Partial<TenantModulesConfig>;
   expiringMembershipsCount: number;
   leadsDueCount: number;
   currentlyInsideCount: number;
@@ -70,11 +72,13 @@ export function getAppNavItems(params: {
     locale,
     labels,
     hasPermission,
+    modules,
     expiringMembershipsCount,
     leadsDueCount,
     currentlyInsideCount,
     duesOutstandingCount,
   } = params;
+  const modOn = (key: keyof TenantModulesConfig) => modules?.[key] !== false;
 
   if (isPlatformAdmin) {
     return [
@@ -120,7 +124,7 @@ export function getAppNavItems(params: {
       href: "/attendance",
       icon: CheckSquare,
       group: "operations",
-      visible: true,
+      visible: modOn("attendance"),
       dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
       dotLabel:
         currentlyInsideCount > 0
@@ -162,7 +166,7 @@ export function getAppNavItems(params: {
       href: "/leads",
       icon: UserPlus,
       group: "operations",
-      visible: hasPermission("LEAD_VIEW"),
+      visible: modOn("leads") && hasPermission("LEAD_VIEW"),
       dotVariant: leadsDueCount > 0 ? "amber" : undefined,
       dotLabel:
         leadsDueCount > 0 ? `${leadsDueCount} follow-ups due` : undefined,
@@ -173,7 +177,7 @@ export function getAppNavItems(params: {
       href: "/waitlist",
       icon: Clock,
       group: "operations",
-      visible: true,
+      visible: modOn("waitlist"),
     },
     {
       name: "Lockers",
@@ -181,7 +185,7 @@ export function getAppNavItems(params: {
       href: "/lockers",
       icon: Lock,
       group: "operations",
-      visible: true,
+      visible: modOn("lockers"),
     },
     {
       name: locale === "en" ? "Payments & Ledger" : labels.money,
@@ -220,8 +224,9 @@ export function getAppNavItems(params: {
       icon: Wallet,
       group: "finance",
       visible:
-        hasPermission("EXPENSE_CREATE") ||
-        hasPermission("REPORTS_FINANCIAL_VIEW"),
+        modOn("expenses") &&
+        (hasPermission("EXPENSE_CREATE") ||
+          hasPermission("REPORTS_FINANCIAL_VIEW")),
     },
     {
       name: locale === "en" ? "Reports & Exports" : labels.reports,
@@ -239,9 +244,10 @@ export function getAppNavItems(params: {
       icon: Inbox,
       group: "workspace",
       visible:
-        hasPermission("STUDENT_APP_VIEW") ||
-        hasPermission("SETTINGS_MODIFY") ||
-        hasPermission("STUDENT_APP_SETTINGS"),
+        modOn("studentApp") &&
+        (hasPermission("STUDENT_APP_VIEW") ||
+          hasPermission("SETTINGS_MODIFY") ||
+          hasPermission("STUDENT_APP_SETTINGS")),
     },
     {
       name: "Notices & Broadcasts",
@@ -250,9 +256,10 @@ export function getAppNavItems(params: {
       icon: Megaphone,
       group: "workspace",
       visible:
-        hasPermission("STUDENT_APP_VIEW") ||
-        hasPermission("STUDENT_BROADCAST") ||
-        hasPermission("SETTINGS_MODIFY"),
+        modOn("notices") &&
+        (hasPermission("STUDENT_APP_VIEW") ||
+          hasPermission("STUDENT_BROADCAST") ||
+          hasPermission("SETTINGS_MODIFY")),
     },
     {
       name: "Helpdesk",
@@ -260,7 +267,7 @@ export function getAppNavItems(params: {
       href: "/helpdesk",
       icon: LifeBuoy,
       group: "workspace",
-      visible: true,
+      visible: modOn("helpdesk"),
     },
     {
       name: "Public Page",
@@ -268,7 +275,7 @@ export function getAppNavItems(params: {
       href: "/public-page",
       icon: Globe,
       group: "workspace",
-      visible: hasPermission("SETTINGS_MODIFY"),
+      visible: modOn("publicPage") && hasPermission("SETTINGS_MODIFY"),
     },
     {
       name: "Student App",
@@ -277,8 +284,9 @@ export function getAppNavItems(params: {
       icon: Smartphone,
       group: "workspace",
       visible:
-        hasPermission("STUDENT_APP_SETTINGS") ||
-        hasPermission("SETTINGS_MODIFY"),
+        modOn("studentApp") &&
+        (hasPermission("STUDENT_APP_SETTINGS") ||
+          hasPermission("SETTINGS_MODIFY")),
     },
     {
       name: "Subscription & Plans",

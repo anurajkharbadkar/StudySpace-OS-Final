@@ -26,6 +26,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     duesOutstandingCount,
     currentTenantId,
     tenantMeta,
+    modules,
     isHydrating,
     isAuthReady,
     branches,
@@ -62,7 +63,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const [logoLoadErrorUrl, setLogoLoadErrorUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!canViewLeads) return;
+    if (!canViewLeads || modules?.leads === false) return;
     let cancelled = false;
     fetch("/api/student-leads?limit=25")
       .then((r) => (r.ok ? r.json() : null))
@@ -75,7 +76,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     return () => {
       cancelled = true;
     };
-  }, [canViewLeads, pathname]);
+  }, [canViewLeads, modules?.leads, pathname]);
   const isSidebarLoading =
     !authReady || (isHydrating && !tenantMeta && !isPlatformAdmin);
   const isZenith = currentTenantId === "tenant-zenith";
@@ -101,6 +102,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     locale,
     labels: t.nav,
     hasPermission: hasUserPermission,
+    modules,
     expiringMembershipsCount,
     leadsDueCount,
     currentlyInsideCount,

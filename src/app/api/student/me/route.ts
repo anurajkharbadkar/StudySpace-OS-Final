@@ -6,7 +6,7 @@ import { renderQrSvg } from "@/lib/domain/qr-svg";
 import {
   getStudentAppSettings,
   getTenantExtensionMeta,
-  isShiftsEnabled,
+  getTenantModules,
 } from "@/lib/domain/tenant-meta";
 import { getIstTodayDateString } from "@/lib/domain/student-checkin";
 import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
@@ -31,7 +31,8 @@ export async function GET(request: Request) {
 
   const tenantId = auth.cookiePayload.tenantId;
   const db = await getTenantDatabase(tenantId);
-  const shiftsEnabled = isShiftsEnabled(db, tenantId);
+  const modules = getTenantModules(db, tenantId);
+  const shiftsEnabled = modules.shifts;
   const student = db.students.find((s) => s.id === auth.student!.id);
   if (!student) {
     return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
@@ -61,16 +62,21 @@ export async function GET(request: Request) {
   const effectiveFeatures = {
     ...settings.features,
     ...(student.studentAppFeaturesOverride || {}),
+    ...(modules.attendance ? {} : { streaks: false }),
+    ...(modules.lockers ? {} : { lockerRequests: false }),
+    ...(modules.notices ? {} : { notices: false }),
   };
 
   const qrPayload = generateQrToken(tenantId);
   const dailyQrToken = `${qrPayload.token}:${student.studentCode}`;
   const dailyQrSvg = await renderQrSvg(dailyQrToken, { width: 132 });
 
-  const activeSession =
-    (db.activeSessions || []).find((a) => a.studentId === student.id) || null;
-  const locker =
-    (db.lockers || []).find((l) => l.assignedStudentId === student.id) || null;
+  const activeSession = modules.attendance
+    ? (db.activeSessions || []).find((a) => a.studentId === student.id) || null
+    : null;
+  const locker = modules.lockers
+    ? (db.lockers || []).find((l) => l.assignedStudentId === student.id) || null
+    : null;
   const activeMembership = student.activeMembership || null;
   const matchedShift =
     shiftsEnabled && activeMembership?.shiftId
@@ -200,6 +206,8 @@ export async function GET(request: Request) {
       gstin: branch?.gstin || "",
     },
     appConfig: {
+      enabled: modules.studentApp && settings.enabled,
+      modules,
       qrCheckInMode: settings.qrCheckInMode,
       secondCheckMode: settings.secondCheckMode,
       features: effectiveFeatures,
@@ -264,13 +272,13 @@ export async function GET(request: Request) {
     locker,
     nextDue,
     openRequestsCount,
-    notices: activeNotices.slice(0, 2),
-    unreadNoticeCount,
+    notices: modules.notices ? activeNotices.slice(0, 2) : [],
+    unreadNoticeCount: modules.notices ? unreadNoticeCount : 0,
     unreadNotificationCount,
-    lastAttendanceRecord,
+    lastAttendanceRecord: modules.attendance ? lastAttendanceRecord : null,
     referralsCount: studentReferrals.length,
     payments: recentPayments,
-    attendance: recentAttendance,
+    attendance: modules.attendance ? recentAttendance : [],
     preferences: {
       whatsappServiceOptOut: (db.consentRecords || []).some(
         (c) => c.studentId === student.id && c.purpose === "WHATSAPP_SERVICE" && Boolean(c.withdrawnAt)

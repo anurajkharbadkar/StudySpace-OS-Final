@@ -31,7 +31,8 @@ import {
   getOnboardingState,
   getSampleBatchMeta,
   getStudentAppSettings,
-  isShiftsEnabled,
+  getTenantModules,
+  type TenantModulesConfig,
 } from "./tenant-meta";
 import { isSampleRecord } from "./sample-data";
 import {
@@ -103,6 +104,7 @@ export interface SetupChecklistPayload {
   branchCountPreset?: string;
   shiftPattern?: string;
   shiftsEnabled?: boolean;
+  modules?: TenantModulesConfig;
   seatCountPreset?: string;
   steps: SetupStepItem[];
 }
@@ -199,6 +201,7 @@ export interface DashboardPayload {
     canViewStaffNames: boolean;
     canModifySettings: boolean;
   };
+  modules?: TenantModulesConfig;
   setupChecklist?: SetupChecklistPayload;
   focus: FocusItem[];
   allFocus: FocusItem[];
@@ -345,17 +348,23 @@ function matchBranchId<T extends { branchId?: string | null }>(
   return item.branchId === branchId;
 }
 
-export function getAllowedTileIds(canViewFinancials: boolean): DashboardTileId[] {
+export function getAllowedTileIds(
+  canViewFinancials: boolean,
+  attendanceEnabled = true
+): DashboardTileId[] {
   return ALL_DASHBOARD_TILE_IDS.filter(
-    (id) => canViewFinancials || !MONEY_TILE_IDS.has(id)
+    (id) =>
+      (canViewFinancials || !MONEY_TILE_IDS.has(id)) &&
+      (attendanceEnabled || id !== "inside_now")
   );
 }
 
 export function resolveSelectedTileIds(
   prefs: UserDashboardPrefs | undefined,
-  canViewFinancials: boolean
+  canViewFinancials: boolean,
+  attendanceEnabled = true
 ): DashboardTileId[] {
-  const allowed = new Set(getAllowedTileIds(canViewFinancials));
+  const allowed = new Set(getAllowedTileIds(canViewFinancials, attendanceEnabled));
   const requested = (prefs?.selectedTiles ?? []).filter((id) => allowed.has(id));
   if (requested.length >= 3) {
     return requested.slice(0, 4);
@@ -363,7 +372,16 @@ export function resolveSelectedTileIds(
   const defaults = canViewFinancials
     ? DEFAULT_OWNER_TILES
     : DEFAULT_FRONT_DESK_TILES;
-  return defaults.filter((id) => allowed.has(id)).slice(0, 4);
+  const resolved = defaults.filter((id) => allowed.has(id));
+  if (resolved.length < 4 && !attendanceEnabled) {
+    for (const fallbackId of ALL_DASHBOARD_TILE_IDS) {
+      if (resolved.length >= 4) break;
+      if (allowed.has(fallbackId) && !resolved.includes(fallbackId)) {
+        resolved.push(fallbackId);
+      }
+    }
+  }
+  return resolved.slice(0, 4);
 }
 
 function formatInrCompact(paise: number): string {
@@ -567,7 +585,9 @@ export function computeDashboardPayload(params: {
   const scopedSeats: Seat[] = (db.seats ?? []).filter(
     (s) => s.isActive !== false && matchBranchId(s, effectiveBranchId, defaultBranchId)
   );
-  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+  const modules = getTenantModules(db, sec.tenantId);
+  const shiftsEnabled = modules.shifts;
+  const attendanceEnabled = modules.attendance;
   const allScopedShifts: Shift[] = (db.shifts ?? []).filter((s) =>
     matchBranchId(s, effectiveBranchId, defaultBranchId)
   );
@@ -579,22 +599,30 @@ export function computeDashboardPayload(params: {
   const scopedPayments: PaymentTransaction[] = (db.payments ?? []).filter((p) =>
     scopedStudentIds.has(p.studentId)
   );
-  const scopedAttendances: AttendanceRecord[] = (db.attendances ?? db.attendance ?? []).filter(
-    (a) => scopedStudentIds.has(a.studentId)
-  );
-  const scopedActiveSessions: ActiveSession[] = (db.activeSessions ?? []).filter(
-    (s) => !effectiveBranchId || scopedStudentIds.has(s.studentId)
-  );
+  const scopedAttendances: AttendanceRecord[] = attendanceEnabled
+    ? (db.attendances ?? db.attendance ?? []).filter((a) =>
+        scopedStudentIds.has(a.studentId)
+      )
+    : [];
+  const scopedActiveSessions: ActiveSession[] = attendanceEnabled
+    ? (db.activeSessions ?? []).filter(
+        (s) => !effectiveBranchId || scopedStudentIds.has(s.studentId)
+      )
+    : [];
   const scopedDailyClosings: DailyClosing[] = (db.dailyClosings ?? []).filter((dc) =>
     matchBranchId(dc as DailyClosing & { branchId?: string }, effectiveBranchId, defaultBranchId)
   );
-  const scopedWaitlist: WaitlistEntry[] = (db.waitlist ?? []).filter((w) =>
-    matchBranchId(w as WaitlistEntry & { branchId?: string }, effectiveBranchId, defaultBranchId)
-  );
-  const scopedExpenses: Expense[] = (db.expenses ?? []).filter((e) =>
-    matchBranchId(e as Expense & { branchId?: string }, effectiveBranchId, defaultBranchId)
-  );
-  const canViewLeads = contextHasPermission(sec, "LEAD_VIEW");
+  const scopedWaitlist: WaitlistEntry[] = modules.waitlist
+    ? (db.waitlist ?? []).filter((w) =>
+        matchBranchId(w as WaitlistEntry & { branchId?: string }, effectiveBranchId, defaultBranchId)
+      )
+    : [];
+  const scopedExpenses: Expense[] = modules.expenses
+    ? (db.expenses ?? []).filter((e) =>
+        matchBranchId(e as Expense & { branchId?: string }, effectiveBranchId, defaultBranchId)
+      )
+    : [];
+  const canViewLeads = modules.leads && contextHasPermission(sec, "LEAD_VIEW");
   const canViewAllLeads = contextHasPermission(sec, "LEAD_VIEW_ALL");
   const leadsCfg = resolveTenantLeadsConfig(tenant);
   const scopedStudentLeads: StudentLead[] = canViewLeads
@@ -751,29 +779,37 @@ export function computeDashboardPayload(params: {
       completed: realNonRefundPayments.length > 0,
       href: "/payments",
     },
-    {
-      id: "first_checkin",
-      group: "Run",
-      label: "Record first attendance check-in",
-      weight: 5,
-      estimateMinutes: 1,
-      required: false,
-      completed: realAttendances.length > 0,
-      href: "/attendance",
-    },
-    {
-      id: "reminders",
-      group: "Run",
-      label: "Enable fee reminders",
-      weight: 5,
-      estimateMinutes: 1,
-      required: false,
-      completed: Boolean(
-        onboarding?.remindersConfiguredAt ||
-          (db.reminderLogs ?? []).some((r) => (r.tenantId || "") === sec.tenantId)
-      ),
-      href: "/notices",
-    },
+    ...(attendanceEnabled
+      ? [
+          {
+            id: "first_checkin" as const,
+            group: "Run" as const,
+            label: "Record first attendance check-in",
+            weight: 5,
+            estimateMinutes: 1,
+            required: false,
+            completed: realAttendances.length > 0,
+            href: "/attendance",
+          },
+        ]
+      : []),
+    ...(modules.notices
+      ? [
+          {
+            id: "reminders" as const,
+            group: "Run" as const,
+            label: "Enable fee reminders",
+            weight: 5,
+            estimateMinutes: 1,
+            required: false,
+            completed: Boolean(
+              onboarding?.remindersConfiguredAt ||
+                (db.reminderLogs ?? []).some((r) => (r.tenantId || "") === sec.tenantId)
+            ),
+            href: "/notices",
+          },
+        ]
+      : []),
     {
       id: "team_invited",
       group: "Run",
@@ -784,35 +820,51 @@ export function computeDashboardPayload(params: {
       completed: tenantTeamMembers.length > 0,
       href: "/settings?section=team",
     },
-    {
-      id: "gate_qr",
-      group: "Grow",
-      label: "Open Gate QR poster",
-      weight: 2,
-      estimateMinutes: 1,
-      required: false,
-      completed: Boolean(
-        onboarding?.gateQrOpenedAt ||
-          realAttendances.some((a) => a.source === "QR_SCAN")
-      ),
-      href: "/settings?section=branches",
-    },
-    {
-      id: "public_page",
-      group: "Grow",
-      label: "Publish library public page",
-      weight: 3,
-      estimateMinutes: 2,
-      required: false,
-      completed: targetBranch?.publicStatus === "PUBLISHED",
-      href: "/settings?section=branches",
-    },
+    ...(attendanceEnabled
+      ? [
+          {
+            id: "gate_qr" as const,
+            group: "Grow" as const,
+            label: "Open Gate QR poster",
+            weight: 2,
+            estimateMinutes: 1,
+            required: false,
+            completed: Boolean(
+              onboarding?.gateQrOpenedAt ||
+                realAttendances.some((a) => a.source === "QR_SCAN")
+            ),
+            href: "/settings?section=branches",
+          },
+        ]
+      : []),
+    ...(modules.publicPage
+      ? [
+          {
+            id: "public_page" as const,
+            group: "Grow" as const,
+            label: "Publish library public page",
+            weight: 3,
+            estimateMinutes: 2,
+            required: false,
+            completed: targetBranch?.publicStatus === "PUBLISHED",
+            href: "/settings?section=branches",
+          },
+        ]
+      : []),
   ];
 
   const completedStepsCount = setupSteps.filter((s) => s.completed).length;
+  const totalStepWeight = Math.max(
+    1,
+    setupSteps.reduce((sum, s) => sum + s.weight, 0)
+  );
+  const completedStepWeight = setupSteps.reduce(
+    (sum, s) => sum + (s.completed ? s.weight : 0),
+    0
+  );
   const percentComplete = Math.min(
     100,
-    setupSteps.reduce((sum, s) => sum + (s.completed ? s.weight : 0), 0)
+    Math.round((completedStepWeight / totalStepWeight) * 100)
   );
   const requiredSteps = setupSteps.filter((s) => s.required);
   const requiredCompletedCount = requiredSteps.filter((s) => s.completed).length;
@@ -851,6 +903,7 @@ export function computeDashboardPayload(params: {
           isDismissed,
           nextAction,
           shiftsEnabled,
+          modules,
           ...(onboarding?.currentSystem ? { currentSystem: onboarding.currentSystem } : {}),
           ...(onboarding?.branchCountPreset ? { branchCountPreset: onboarding.branchCountPreset } : {}),
           ...(onboarding?.shiftPattern ? { shiftPattern: onboarding.shiftPattern } : {}),
@@ -901,17 +954,26 @@ export function computeDashboardPayload(params: {
   }
 
   const liveCapacity = scopedSeats.length;
-  const liveInside = scopedActiveSessions.length;
-  const liveOccupancyPercent =
-    liveCapacity > 0
+  const liveInside = attendanceEnabled ? scopedActiveSessions.length : 0;
+  const overallLiveOccupancy = getEffectiveOccupancyMap({
+    seats: scopedSeats,
+    students: scopedStudents,
+  });
+  const liveOccupancyPercent = attendanceEnabled
+    ? liveCapacity > 0
       ? Math.min(100, Math.round((liveInside / liveCapacity) * 100))
-      : 0;
+      : 0
+    : overallLiveOccupancy.totalCount > 0
+    ? Math.round(
+        (overallLiveOccupancy.occupiedCount / overallLiveOccupancy.totalCount) * 100
+      )
+    : 0;
 
   const live: LiveNowPayload = {
     inside: liveInside,
     capacity: liveCapacity,
     occupancyPercent: liveOccupancyPercent,
-    overstayCount: overstaySessions.length,
+    overstayCount: attendanceEnabled ? overstaySessions.length : 0,
     freeSeats: freeSeatsRecord,
     shifts: shiftStats,
   };
@@ -986,7 +1048,7 @@ export function computeDashboardPayload(params: {
   }
 
   // Rule 3: overstay (High)
-  if (isRuleEnabled(focusConfig, "overstay") && overstaySessions.length > 0) {
+  if (attendanceEnabled && isRuleEnabled(focusConfig, "overstay") && overstaySessions.length > 0) {
     rawFocus.push({
       rule: "overstay",
       priority: "high",
@@ -1340,8 +1402,12 @@ export function computeDashboardPayload(params: {
     return Boolean(jDate) && jDate >= rangeStartIso && jDate <= todayIso;
   }).length;
 
-  const allowedTileIds = getAllowedTileIds(canViewFinancials);
-  const selectedTileIds = resolveSelectedTileIds(prefs, canViewFinancials);
+  const allowedTileIds = getAllowedTileIds(canViewFinancials, attendanceEnabled);
+  const selectedTileIds = resolveSelectedTileIds(
+    prefs,
+    canViewFinancials,
+    attendanceEnabled
+  );
 
   const rangeLabel =
     range === "30d" ? "Last 30 days" : range === "7d" ? "Last 7 days" : "Today";
@@ -1433,14 +1499,17 @@ export function computeDashboardPayload(params: {
 
   // 5. Trend chart (7d default or 30d; Front desk allowed "attendance" only)
   const trendDays = range === "30d" ? 30 : 7;
-  const requestedTrendMetric = params.trendMetric || "attendance";
+  const requestedTrendMetric = params.trendMetric || (attendanceEnabled ? "attendance" : "collection");
   const effectiveTrendMetric: "attendance" | "collection" =
-    requestedTrendMetric === "collection" && canViewFinancials
+    !attendanceEnabled && canViewFinancials
+      ? "collection"
+      : requestedTrendMetric === "collection" && canViewFinancials
       ? "collection"
       : "attendance";
-  const allowedTrendMetrics: Array<"attendance" | "collection"> = canViewFinancials
-    ? ["attendance", "collection"]
-    : ["attendance"];
+  const allowedTrendMetrics: Array<"attendance" | "collection"> = [
+    ...(attendanceEnabled ? (["attendance"] as const) : []),
+    ...(canViewFinancials ? (["collection"] as const) : []),
+  ];
 
   const trendPoints: DashboardTrendPoint[] = [];
   for (let i = trendDays - 1; i >= 0; i -= 1) {
@@ -1449,18 +1518,19 @@ export function computeDashboardPayload(params: {
     trendPoints.push({
       date: dIso,
       label: formatShortDayLabel(dIso),
-      attendanceCount: daySum.checkInsCount,
+      attendanceCount: attendanceEnabled ? daySum.checkInsCount : 0,
       ...(canViewFinancials ? { collectionPaise: daySum.totalCollectionPaise } : {}),
     });
   }
 
-  const trend: DashboardTrendPayload | undefined = isNewCoreIncomplete
-    ? undefined
-    : {
-        metric: effectiveTrendMetric,
-        allowedMetrics: allowedTrendMetrics,
-        points: trendPoints,
-      };
+  const trend: DashboardTrendPayload | undefined =
+    isNewCoreIncomplete || allowedTrendMetrics.length === 0
+      ? undefined
+      : {
+          metric: effectiveTrendMetric,
+          allowedMetrics: allowedTrendMetrics,
+          points: trendPoints,
+        };
 
   // 6. Upcoming (Expiring passes in 7d, birthdays, renewals due; omit amounts for front desk)
   const upcomingItems: DashboardUpcomingItem[] = [];
@@ -1474,7 +1544,8 @@ export function computeDashboardPayload(params: {
       kind: "EXPIRING",
       studentId: s.id,
       title: s.fullName,
-      subtitle: `${m.planName} | ${m.shiftName}`,
+      subtitle:
+        shiftsEnabled && m.shiftName ? `${m.planName} | ${m.shiftName}` : m.planName,
       badgeLabel: daysLeft === 0 ? "Expires today" : `${daysLeft}d left`,
       tone: "warn",
       dateIso: endIso,
@@ -1655,13 +1726,13 @@ export function computeDashboardPayload(params: {
   if (contextHasPermission(sec, "ADMISSION_CREATE")) {
     quickActions.push({ id: "add_student", label: "Add student", href: "/admissions/new" });
   }
-  if (contextHasPermission(sec, "LEAD_CREATE")) {
+  if (modules.leads && contextHasPermission(sec, "LEAD_CREATE")) {
     quickActions.push({ id: "add_lead", label: "Add lead", href: "/leads?quickAdd=1" });
   }
   if (contextHasPermission(sec, "PAYMENT_COLLECT")) {
     quickActions.push({ id: "record_payment", label: "Record payment", href: "/payments" });
   }
-  if (contextHasPermission(sec, "ATTENDANCE_PUNCH")) {
+  if (attendanceEnabled && contextHasPermission(sec, "ATTENDANCE_PUNCH")) {
     quickActions.push({ id: "check_in", label: "Check in", href: "/attendance" });
   }
 
@@ -1683,6 +1754,7 @@ export function computeDashboardPayload(params: {
       canViewStaffNames,
       canModifySettings,
     },
+    modules,
     ...(setupChecklist ? { setupChecklist } : {}),
     focus: sortedFocus.slice(0, 3),
     allFocus: sortedFocus,

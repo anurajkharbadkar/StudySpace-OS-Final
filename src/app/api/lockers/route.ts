@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { rupeesToPaise } from "@/lib/money";
 import type { AuditLog, Locker, LockerKeyStatus } from "@/types";
 
@@ -32,6 +33,9 @@ export async function GET(request: Request) {
   const requestedBranchId = searchParams.get("branchId")?.trim() || null;
 
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "lockers");
+  if (modBlocked) return modBlocked;
+
   const defaultBranchId = (db.branches ?? []).find(
     (b) => b.tenantId === sec.tenantId && b.isDefault
   )?.id;
@@ -87,6 +91,9 @@ export async function POST(request: Request) {
     const depositPaise = rupeesToPaise(depositRupees);
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "lockers");
+    if (modBlocked) return modBlocked;
+
     const defaultBranchId = (db.branches ?? []).find(
       (b) => b.tenantId === sec.tenantId && b.isDefault
     )?.id;

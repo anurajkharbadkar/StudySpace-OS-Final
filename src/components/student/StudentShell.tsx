@@ -19,6 +19,8 @@ interface StudentShellProps {
   libraryName: string;
   activeTab: StudentTabId;
   onChangeTab: (tab: StudentTabId) => void;
+  attendanceEnabled?: boolean;
+  noticesEnabled?: boolean;
   unreadBellCount?: number;
   onOpenNotifications: () => void;
   onOpenHelp: () => void;
@@ -31,6 +33,8 @@ export function StudentShell({
   libraryName,
   activeTab,
   onChangeTab,
+  attendanceEnabled = true,
+  noticesEnabled = true,
   unreadBellCount = 0,
   onOpenNotifications,
   onOpenHelp,
@@ -44,7 +48,9 @@ export function StudentShell({
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: "home", label: copy.tabs.home, icon: Home },
-    { id: "attendance", label: copy.tabs.attendance, icon: Calendar },
+    ...(attendanceEnabled
+      ? [{ id: "attendance" as const, label: copy.tabs.attendance, icon: Calendar }]
+      : []),
     { id: "pay", label: copy.tabs.pay, icon: CreditCard },
     { id: "requests", label: copy.tabs.requests, icon: Inbox },
     { id: "me", label: copy.tabs.me, icon: User },
@@ -69,20 +75,22 @@ export function StudentShell({
             >
               <HelpCircle className="w-5 h-5" />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onOpenNotifications}
-              aria-label={copy.notices}
-            >
-              <Bell className="w-5 h-5" />
-              {unreadBellCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-overline font-bold leading-[18px] text-center tabular-nums">
-                  {unreadBellCount > 9 ? "9+" : unreadBellCount}
-                </span>
-              )}
-            </Button>
+            {noticesEnabled && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onOpenNotifications}
+                aria-label={copy.notices}
+              >
+                <Bell className="w-5 h-5" />
+                {unreadBellCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-overline font-bold leading-[18px] text-center tabular-nums">
+                    {unreadBellCount > 9 ? "9+" : unreadBellCount}
+                  </span>
+                )}
+              </Button>
+            )}
           </div>
         </header>
 

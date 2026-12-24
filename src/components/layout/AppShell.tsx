@@ -12,6 +12,7 @@ import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { WorkspaceGuideKit } from "@/components/onboarding/WorkspaceGuideKit";
 import { Button } from "@/components/ui/Button";
 import { useStudySpace } from "@/context/StudySpaceContext";
+import { resolveDisabledModuleForPath } from "@/lib/domain/workspace-modules";
 import {
   TopbarActionsProvider,
   useOptionalTopbarActions,
@@ -114,10 +115,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     isAuthReady,
     sessionUser,
     tenantMeta,
+    modules,
   } = useStudySpace();
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+  const disabledModule =
+    authReady && !isPlatformAdmin
+      ? resolveDisabledModuleForPath(pathname, modules)
+      : null;
   const isAllowedPlatformRoute =
     Boolean(pathname) &&
     (pathname.startsWith("/admin") ||
@@ -216,6 +222,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               description="Your library workspace is created and ready. Complete your Cashfree subscription payment to unlock daily operations."
               backHref="/subscription"
               backLabel="Complete Payment"
+            />
+          ) : disabledModule ? (
+            <AccessRestrictedCard
+              title={`${disabledModule.label} is turned off`}
+              description={`Turn on ${disabledModule.label} in Settings or Guided Setup whenever your library needs it.`}
+              backHref="/settings?section=modules"
+              backLabel="Manage Modules"
             />
           ) : (
             children

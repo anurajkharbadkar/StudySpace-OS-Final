@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, scopeDatabaseToTenant } from "@/lib/db";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import {
   computeLeadFunnelReport,
   resolveTenantLeadsConfig,
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
   const branchId = url.searchParams.get("branchId");
 
   const fullDb = await getDatabase();
+  const modBlocked = requireModuleEnabled(fullDb, sec.tenantId, "leads");
+  if (modBlocked) return modBlocked;
   const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
   const tenant = (fullDb.tenants || []).find((t) => t.id === sec.tenantId) || null;
   const config = resolveTenantLeadsConfig(tenant);

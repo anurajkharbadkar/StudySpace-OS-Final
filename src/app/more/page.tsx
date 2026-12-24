@@ -34,6 +34,7 @@ export default function MoreNavigationPage() {
     duesOutstandingCount,
     currentTenantId,
     tenantMeta,
+    modules,
     isAuthReady,
     isHydrating,
     branches,
@@ -59,7 +60,7 @@ export default function MoreNavigationPage() {
   const [leadsDueCount, setLeadsDueCount] = useState(0);
 
   useEffect(() => {
-    if (!canViewLeads) return;
+    if (!canViewLeads || modules?.leads === false) return;
     let cancelled = false;
     fetch("/api/student-leads?limit=25")
       .then((r) => (r.ok ? r.json() : null))
@@ -72,7 +73,7 @@ export default function MoreNavigationPage() {
     return () => {
       cancelled = true;
     };
-  }, [canViewLeads]);
+  }, [canViewLeads, modules?.leads]);
 
   const tenantName = isPlatformAdmin
     ? "StudySpace Platform HQ"
@@ -103,6 +104,7 @@ export default function MoreNavigationPage() {
         locale,
         labels: t.nav,
         hasPermission: hasUserPermission,
+        modules,
         expiringMembershipsCount,
         leadsDueCount,
         currentlyInsideCount,

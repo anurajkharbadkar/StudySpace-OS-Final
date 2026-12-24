@@ -1,4 +1,15 @@
 import type { StudentAppSettings, StudySpaceDatabase } from "@/types";
+import {
+  DEFAULT_TENANT_MODULES,
+  VALID_MODULE_KEYS,
+  WORKSPACE_MODULE_CATALOG,
+  resolveTenantModulesConfig,
+  type TenantModulesConfig,
+  type ToggleableModuleKey,
+} from "./workspace-modules";
+
+export type { TenantModulesConfig, ToggleableModuleKey };
+export { DEFAULT_TENANT_MODULES, WORKSPACE_MODULE_CATALOG };
 
 export interface HoldAbuseCounter {
   dateIst: string;
@@ -67,6 +78,7 @@ export interface TenantExtensionMeta {
   }>;
   creditWalletPaise?: number;
   shiftsEnabled?: boolean;
+  modules?: Partial<TenantModulesConfig>;
   featureFlags?: Record<string, boolean>;
   onboardingState?: TenantOnboardingState;
   guideProgressByUser?: Record<string, Record<string, GuideProgressRecord>>;
@@ -353,13 +365,67 @@ export function upsertStudentAppSettings(
 }
 
 /**
+ * Returns normalized per-tenant module toggles (defaults every module to true when unset).
+ */
+export function getTenantModules(
+  db: StudySpaceDatabase,
+  tenantId: string
+): TenantModulesConfig {
+  const meta = getTenantExtensionMeta(db, tenantId);
+  return resolveTenantModulesConfig(meta.modules, meta.shiftsEnabled);
+}
+
+/**
+ * Persists a partial patch of workspace module toggles and keeps shiftsEnabled synchronized.
+ */
+export function setTenantModules(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  patch: Partial<Record<string, unknown>>
+): TenantModulesConfig {
+  const cleanPatch: Partial<TenantModulesConfig> = {};
+  for (const key of VALID_MODULE_KEYS) {
+    if (typeof patch[key] === "boolean") {
+      cleanPatch[key] = patch[key] as boolean;
+    }
+  }
+
+  let resolved: TenantModulesConfig = { ...DEFAULT_TENANT_MODULES };
+  setTenantExtensionMeta(db, tenantId, (prev) => {
+    const current = resolveTenantModulesConfig(prev.modules, prev.shiftsEnabled);
+    resolved = { ...current, ...cleanPatch };
+    return {
+      ...prev,
+      shiftsEnabled: resolved.shifts,
+      modules: resolved,
+    };
+  });
+
+  if (cleanPatch.shifts === false) {
+    ensureFullDayShiftForTenant(db, tenantId);
+  }
+  return resolved;
+}
+
+/**
+ * Returns whether a specific optional workspace module is currently enabled for the tenant.
+ */
+export function isModuleEnabled(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  key: ToggleableModuleKey
+): boolean {
+  return getTenantModules(db, tenantId)[key];
+}
+
+/**
  * Returns whether shift-based seating is enabled for the given tenant (defaults to true).
  */
 export function isShiftsEnabled(
   db: StudySpaceDatabase,
   tenantId: string
 ): boolean {
-  return getTenantExtensionMeta(db, tenantId).shiftsEnabled !== false;
+  return getTenantModules(db, tenantId).shifts;
 }
 
 /**
@@ -370,11 +436,7 @@ export function setShiftsEnabled(
   tenantId: string,
   enabled: boolean
 ): boolean {
-  const nextMeta = setTenantExtensionMeta(db, tenantId, (prev) => ({
-    ...prev,
-    shiftsEnabled: enabled,
-  }));
-  return nextMeta.shiftsEnabled !== false;
+  return setTenantModules(db, tenantId, { shifts: enabled }).shifts;
 }
 
 /**

@@ -4,6 +4,7 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { Expense, ExpenseCategory } from "@/types";
 
 const VALID_CATEGORIES: ExpenseCategory[] = [
@@ -28,6 +29,9 @@ export async function GET(request: Request) {
     const context = auth.context;
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, context.tenantId, "expenses");
+    if (modBlocked) return modBlocked;
+
     const expenses = (db.expenses || []).filter(
       (e) => (e.tenantId || "tenant-apex") === context.tenantId
     );
@@ -104,6 +108,9 @@ export async function POST(request: Request) {
       }
 
       const db = await getDatabase();
+      const modBlocked = requireModuleEnabled(db, context.tenantId, "expenses");
+      if (modBlocked) return modBlocked;
+
       const expenseDate =
         typeof date === "string" && date.trim()
           ? date.trim()

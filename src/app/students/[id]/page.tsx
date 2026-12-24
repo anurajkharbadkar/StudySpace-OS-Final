@@ -137,6 +137,7 @@ export default function StudentDetailPage() {
     plans,
     shifts,
     shiftsEnabled,
+    modules,
     seats,
     currentTenantId,
     tenantMeta,
@@ -186,11 +187,11 @@ export default function StudentDetailPage() {
 
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
   const canCollect = hasUserPermission("PAYMENT_COLLECT");
-  const canPunch = hasUserPermission("ATTENDANCE_PUNCH");
+  const canPunch = modules?.attendance !== false && hasUserPermission("ATTENDANCE_PUNCH");
   const canTransfer = hasUserPermission("SEAT_ALLOCATE");
   const canWaive = hasUserPermission("DUES_WAIVE");
   const canRefund = hasUserPermission("REFUND_ISSUE");
-  const canLocker = hasUserPermission("LOCKER_MANAGE");
+  const canLocker = modules?.lockers !== false && hasUserPermission("LOCKER_MANAGE");
   const canUnmask = hasUserPermission("STUDENT_PII_UNMASK");
   const canAudit = hasUserPermission("AUDIT_VIEW");
   const isOwner =
@@ -760,13 +761,27 @@ export default function StudentDetailPage() {
     lockerCode: detail.locker?.lockerCode,
   });
 
-  const canViewAppAccess = hasUserPermission("STUDENT_APP_VIEW");
+  const canViewAppAccess = modules?.studentApp !== false && hasUserPermission("STUDENT_APP_VIEW");
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
     { id: "membership", label: "Membership" },
     { id: "payments", label: "Payments", count: detail.payments.length },
-    { id: "attendance", label: "Attendance", count: detail.attendances.length },
-    { id: "locker", label: "Locker & Waitlist" },
+    ...(modules?.attendance !== false
+      ? [{ id: "attendance" as const, label: "Attendance", count: detail.attendances.length }]
+      : []),
+    ...(modules?.lockers !== false || modules?.waitlist !== false
+      ? [
+          {
+            id: "locker" as const,
+            label:
+              modules?.lockers !== false && modules?.waitlist !== false
+                ? "Locker & Waitlist"
+                : modules?.lockers !== false
+                ? "Locker"
+                : "Waitlist",
+          },
+        ]
+      : []),
     ...(canViewAppAccess
       ? [{ id: "app_access" as const, label: "App Access" }]
       : []),

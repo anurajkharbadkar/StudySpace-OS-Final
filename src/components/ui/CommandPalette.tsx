@@ -38,6 +38,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
   const {
     students,
     seats,
+    modules,
     hasUserPermission,
     sessionUser,
     isAuthReady,
@@ -118,7 +119,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             icon: CheckSquare,
             href: "/attendance",
             category: "Actions",
-            visible: true,
+            visible: modules?.attendance !== false,
           },
           {
             label: "Interactive Seat Map",
@@ -146,21 +147,21 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             icon: UserPlus,
             href: "/leads",
             category: "Navigation",
-            visible: hasUserPermission("LEAD_VIEW"),
+            visible: modules?.leads !== false && hasUserPermission("LEAD_VIEW"),
           },
           {
             label: "Quick Add Lead (<10s)",
             icon: UserPlus,
             href: "/leads?quickAdd=1",
             category: "Actions",
-            visible: hasUserPermission("LEAD_CREATE"),
+            visible: modules?.leads !== false && hasUserPermission("LEAD_CREATE"),
           },
           {
             label: "Helpdesk Support Tickets",
             icon: LifeBuoy,
             href: "/helpdesk",
             category: "Navigation",
-            visible: true,
+            visible: modules?.helpdesk !== false,
           },
           {
             label: "Payments Ledger & Dues",
@@ -175,8 +176,9 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             href: "/expenses",
             category: "Navigation",
             visible:
-              hasUserPermission("EXPENSE_CREATE") ||
-              hasUserPermission("REPORTS_FINANCIAL_VIEW"),
+              modules?.expenses !== false &&
+              (hasUserPermission("EXPENSE_CREATE") ||
+                hasUserPermission("REPORTS_FINANCIAL_VIEW")),
           },
           {
             label: "Reports & CSV Exports",

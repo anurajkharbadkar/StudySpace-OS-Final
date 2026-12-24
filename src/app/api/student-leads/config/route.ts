@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   buildPresetLeadsConfig,
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
   }
   const sec = auth.context;
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+  if (modBlocked) return modBlocked;
   const tenant = (db.tenants || []).find((t) => t.id === sec.tenantId) || null;
   const config = resolveTenantLeadsConfig(tenant);
 
@@ -50,6 +53,8 @@ export async function PATCH(request: Request) {
     }
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+    if (modBlocked) return modBlocked;
     const tenants = db.tenants || [];
     const idx = tenants.findIndex((t) => t.id === sec.tenantId);
     if (idx === -1) {
@@ -137,6 +142,8 @@ export async function POST(request: Request) {
   }
   const sec = auth.context;
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "leads");
+  if (modBlocked) return modBlocked;
   const tenant = (db.tenants || []).find((t) => t.id === sec.tenantId) || null;
   const body = (await request.json().catch(() => null)) as { config?: Partial<LeadsConfig> } | null;
   const baseCfg = resolveTenantLeadsConfig(tenant);

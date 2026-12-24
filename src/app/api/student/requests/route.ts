@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { appendAuditLog, getDatabase, getTenantDatabase, saveDatabase } from "@/lib/db";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
+import { isModuleEnabled } from "@/lib/domain/tenant-meta";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authenticateStudentRequest, validateStudentSessionInDb } from "@/lib/student-auth";
 import { createStudentRequestInDb } from "@/lib/domain/student-requests";
@@ -25,6 +27,9 @@ export async function GET(request: Request) {
   const { auth } = sessionCheck;
 
   const db = await getTenantDatabase(auth.cookiePayload.tenantId);
+  if (!isModuleEnabled(db, auth.cookiePayload.tenantId, "studentApp")) {
+    return NextResponse.json({ success: true, requests: [] });
+  }
   const requests = (db.studentRequests || [])
     .filter((r) => r.studentId === auth.student!.id)
     .sort((a, b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt));
@@ -42,6 +47,8 @@ export async function POST(request: Request) {
         { status: auth.statusCode }
       );
     }
+    const appBlocked = requireModuleEnabled(db, auth.cookiePayload.tenantId, "studentApp");
+    if (appBlocked) return appBlocked;
 
     const body = (await request.json().catch(() => null)) as {
       type?: StudentRequestType;

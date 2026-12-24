@@ -10,7 +10,12 @@ import {
 } from "@/lib/auth/session";
 import { buildStarterShiftsForPattern, STARTER_PLANS } from "@/lib/domain/starter-catalog";
 import { createSampleBatchInDb } from "@/lib/domain/sample-data";
-import { setOnboardingState, setShiftsEnabled, setTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import {
+  setOnboardingState,
+  setTenantModules,
+  setTenantSubscriptionState,
+} from "@/lib/domain/tenant-meta";
+import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 import {
   createCashfreeOrder,
   getCashfreeConfig,
@@ -64,6 +69,7 @@ export async function POST(request: Request) {
     planInterest?: string;
     billingCycle?: BillingCycle;
     startWithSample?: boolean;
+    modules?: Partial<TenantModulesConfig>;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -384,7 +390,13 @@ export async function POST(request: Request) {
       startedAt: now.toISOString(),
       updatedAt: now.toISOString(),
     }));
-    setShiftsEnabled(db, tenantId, shiftPattern !== "NO_SHIFTS");
+    setTenantModules(db, tenantId, {
+      ...(body.modules && typeof body.modules === "object" ? body.modules : {}),
+      shifts:
+        typeof body.modules?.shifts === "boolean"
+          ? body.modules.shifts
+          : shiftPattern !== "NO_SHIFTS",
+    });
     if (cfOrderPayload) {
       setTenantSubscriptionState(db, tenantId, () => ({
         billingCycle,

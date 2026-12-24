@@ -26,6 +26,12 @@ import {
   mapPlanInterestToTier,
   type BillingCycle,
 } from "@/lib/domain/subscription-plans";
+import {
+  NEW_WORKSPACE_STARTER_MODULES,
+  WORKSPACE_MODULE_CATALOG,
+  type TenantModulesConfig,
+  type ToggleableModuleKey,
+} from "@/lib/domain/workspace-modules";
 import { formatPaise } from "@/lib/money";
 
 interface TrialOnboardingWizardProps {
@@ -130,6 +136,13 @@ export function TrialOnboardingWizard({
   const [customShiftText, setCustomShiftText] = useState("");
   const [branchCount, setBranchCount] = useState<string>("1 Branch");
   const [currentSystem, setCurrentSystem] = useState<string>("Paper Register");
+  const [modules, setModules] = useState<TenantModulesConfig>(() => ({
+    ...NEW_WORKSPACE_STARTER_MODULES,
+  }));
+
+  const toggleOptionalModule = (key: ToggleableModuleKey) => {
+    setModules((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   // Step 3: Paid Plan Selection & Billing Cycle
   const resolvedInitialPlan: Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM"> =
@@ -237,6 +250,10 @@ export function TrialOnboardingWizard({
           planInterest,
           billingCycle,
           startWithSample,
+          modules: {
+            ...modules,
+            shifts: shiftPattern !== "NO_SHIFTS",
+          },
         }),
       });
       if (!result.ok || !result.data?.success) {
@@ -685,6 +702,71 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
+                {/* Attendance & Optional Modules */}
+                <div className="space-y-3 pt-1">
+                  <div className="p-3.5 rounded-card border-[1.5px] border-line-strong bg-surface flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-secondary font-semibold text-ink">
+                        Attendance &amp; Gate QR
+                      </p>
+                      <p className="text-caption text-ink-2">
+                        Turn on if you track student check-ins, QR scans, or overstays.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={modules.attendance ? "primary" : "secondary"}
+                        onClick={() =>
+                          setModules((prev) => ({ ...prev, attendance: true }))
+                        }
+                      >
+                        On
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={!modules.attendance ? "primary" : "secondary"}
+                        onClick={() =>
+                          setModules((prev) => ({ ...prev, attendance: false }))
+                        }
+                      >
+                        Off
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-secondary font-semibold text-ink mb-2">
+                      Optional modules <span className="text-caption font-normal text-ink-2">(turn on anytime later)</span>
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {WORKSPACE_MODULE_CATALOG.filter(
+                        (m) => m.key !== "shifts" && m.key !== "attendance"
+                      ).map((mod) => {
+                        const active = modules[mod.key];
+                        return (
+                          <Button
+                            key={mod.key}
+                            type="button"
+                            size="sm"
+                            variant={active ? "primary" : "secondary"}
+                            onClick={() => toggleOptionalModule(mod.key)}
+                            className={`!min-h-9 !px-3 !rounded-full !text-caption !font-semibold ${
+                              active
+                                ? "!bg-accent !text-on-accent !border-accent"
+                                : "!bg-surface !text-ink-2 !border-line-strong"
+                            }`}
+                          >
+                            {mod.label.replace(" & Petty Cash", "").replace(" & Gate QR", "")}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
                   <Button
                     type="button"
@@ -830,6 +912,71 @@ export function TrialOnboardingWizard({
                       Subtotal {formatPaise(selectedPlanBreakdown.subtotalPaise)} + 18% GST{" "}
                       {formatPaise(selectedPlanBreakdown.gstPaise)}
                     </span>
+                  </div>
+                </div>
+
+                {/* Attendance & Optional Modules */}
+                <div className="space-y-3 pt-1">
+                  <div className="p-3.5 rounded-card border-[1.5px] border-line-strong bg-surface flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-secondary font-semibold text-ink">
+                        Attendance &amp; Gate QR
+                      </p>
+                      <p className="text-caption text-ink-2">
+                        Turn on if you track student check-ins, QR scans, or overstays.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={modules.attendance ? "primary" : "secondary"}
+                        onClick={() =>
+                          setModules((prev) => ({ ...prev, attendance: true }))
+                        }
+                      >
+                        On
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={!modules.attendance ? "primary" : "secondary"}
+                        onClick={() =>
+                          setModules((prev) => ({ ...prev, attendance: false }))
+                        }
+                      >
+                        Off
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-secondary font-semibold text-ink mb-2">
+                      Optional modules <span className="text-caption font-normal text-ink-2">(turn on anytime later)</span>
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {WORKSPACE_MODULE_CATALOG.filter(
+                        (m) => m.key !== "shifts" && m.key !== "attendance"
+                      ).map((mod) => {
+                        const active = modules[mod.key];
+                        return (
+                          <Button
+                            key={mod.key}
+                            type="button"
+                            size="sm"
+                            variant={active ? "primary" : "secondary"}
+                            onClick={() => toggleOptionalModule(mod.key)}
+                            className={`!min-h-9 !px-3 !rounded-full !text-caption !font-semibold ${
+                              active
+                                ? "!bg-accent !text-on-accent !border-accent"
+                                : "!bg-surface !text-ink-2 !border-line-strong"
+                            }`}
+                          >
+                            {mod.label.replace(" & Petty Cash", "").replace(" & Gate QR", "")}
+                          </Button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 

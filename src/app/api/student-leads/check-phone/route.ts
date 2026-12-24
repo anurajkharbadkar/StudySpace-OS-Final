@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { getDatabase, scopeDatabaseToTenant } from "@/lib/db";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { findLeadAndStudentMatches, maskLeadPhone } from "@/lib/domain/student-leads";
 
 export async function GET(request: Request) {
@@ -13,6 +14,8 @@ export async function GET(request: Request) {
   const rawPhone = url.searchParams.get("phone") || "";
 
   const fullDb = await getDatabase();
+  const modBlocked = requireModuleEnabled(fullDb, sec.tenantId, "leads");
+  if (modBlocked) return modBlocked;
   const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
   const matches = findLeadAndStudentMatches(tenantDb, sec.tenantId, rawPhone);
 

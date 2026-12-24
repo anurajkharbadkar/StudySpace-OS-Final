@@ -4,6 +4,7 @@ import { appendAuditLog, getDatabase, getTenantDatabase, saveDatabase } from "@/
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { dispatchStudentNotification } from "@/lib/domain/notifications";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { Notice } from "@/types";
 
 export async function GET(request: Request) {
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
   }
 
   const db = await getTenantDatabase(sec.tenantId);
+  const modBlocked = requireModuleEnabled(db, sec.tenantId, "notices");
+  if (modBlocked) return modBlocked;
   const notices = (db.notices || []).sort(
     (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
   );
@@ -61,6 +64,8 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "notices");
+    if (modBlocked) return modBlocked;
     const nowIso = new Date().toISOString();
     const notice: Notice = {
       id: `not-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,

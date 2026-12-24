@@ -14,7 +14,7 @@ import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import {
   getStudentAppSettings,
   getTenantExtensionMeta,
-  isShiftsEnabled,
+  getTenantModules,
 } from "@/lib/domain/tenant-meta";
 import { isLiveOtpConfigured } from "@/lib/providers/messaging";
 import type {
@@ -148,6 +148,7 @@ export interface PublicBranchShowcase {
   };
   shiftAvailability: PublicShiftAvailability[];
   shiftsEnabled?: boolean;
+  waitlistEnabled?: boolean;
   plans: PublicPlanSummary[];
   shifts: Array<{
     id: string;
@@ -332,6 +333,10 @@ export function resolvePublicBranchShowcase(params: {
   if (tenant && tenant.status === "SUSPENDED") {
     return { ok: false, statusCode: 404, error: UNAVAILABLE_PUBLIC_PAGE_MESSAGE };
   }
+  const modules = getTenantModules(db, branch.tenantId);
+  if (!modules.publicPage) {
+    return { ok: false, statusCode: 404, error: UNAVAILABLE_PUBLIC_PAGE_MESSAGE };
+  }
 
   const publicStatus: PublicBranchStatus = branch.publicStatus || "PUBLISHED";
   if (publicStatus === "DRAFT" && !includeDraft) {
@@ -360,7 +365,7 @@ export function resolvePublicBranchShowcase(params: {
     branch.availabilityDisplay || "BANDS";
   const otpLiveReady = isLiveOtpConfigured();
 
-  const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
+  const shiftsEnabled = modules.shifts;
 
   const shifts = sortShiftsChronologically(
     (db.shifts || []).filter(
@@ -776,6 +781,7 @@ export function resolvePublicBranchShowcase(params: {
       },
       shiftAvailability,
       shiftsEnabled,
+      waitlistEnabled: modules.waitlist,
       plans: planSummaries,
       shifts: shiftsEnabled
         ? shifts.map((s) => ({

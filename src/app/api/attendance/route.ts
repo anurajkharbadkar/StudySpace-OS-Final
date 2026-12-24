@@ -6,6 +6,7 @@ import {
   resolveShiftWindow,
   summarizeOverstayStatuses,
 } from "@/lib/domain/overstay";
+import { isModuleEnabled } from "@/lib/domain/tenant-meta";
 import type { ActiveSession } from "@/types";
 
 export async function GET(request?: Request) {
@@ -20,6 +21,17 @@ export async function GET(request?: Request) {
     const context = auth.context;
 
     const db = await getTenantDatabase(context.tenantId);
+    const attendanceEnabled = isModuleEnabled(db, context.tenantId, "attendance");
+    if (!attendanceEnabled) {
+      return NextResponse.json({
+        success: true,
+        attendanceEnabled: false,
+        tenantId: context.tenantId,
+        attendance: [],
+        activeSessions: [],
+        overstaySummary: summarizeOverstayStatuses([]),
+      });
+    }
     const now = new Date();
     const rawSessions = db.activeSessions || [];
 
