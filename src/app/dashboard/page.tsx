@@ -181,6 +181,7 @@ export default function DashboardPage() {
 
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
+  const fetchedAtMsRef = useRef<number | null>(null);
   const prevScopeRef = useRef({ tenantId: currentTenantId, role: currentRole });
   useEffect(() => {
     mountedRef.current = true;
@@ -239,34 +240,12 @@ export default function DashboardPage() {
         setDashboard(payload);
         setRefreshError(null);
         const now = Date.now();
+        fetchedAtMsRef.current = now;
         setFetchedAtMs(now);
         setClockMs(now);
-
-        fetch("/api/settings/student-app", { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : null))
-          .then(
-            (meta: {
-              success?: boolean;
-              settings?: { enabled?: boolean };
-              adoption?: {
-                totalStudents: number;
-                activatedCount: number;
-                signedIn7dCount: number;
-                pendingRequestsCount: number;
-              };
-            } | null) => {
-              if (mountedRef.current && meta?.success && meta.adoption) {
-                setAppSummary({
-                  enabled: Boolean(meta.settings?.enabled),
-                  totalStudents: meta.adoption.totalStudents,
-                  activatedCount: meta.adoption.activatedCount,
-                  signedIn7dCount: meta.adoption.signedIn7dCount,
-                  pendingRequestsCount: meta.adoption.pendingRequestsCount,
-                });
-              }
-            }
-          )
-          .catch(() => {});
+        if (payload.appSummary) {
+          setAppSummary(payload.appSummary);
+        }
       } catch (err) {
         if (!mountedRef.current || reqSeq !== requestSeqRef.current) return;
         setRefreshError((err as Error).message || "Could not refresh live data.");
@@ -311,10 +290,13 @@ export default function DashboardPage() {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         void fetchDashboard({ silent: true });
       }
-    }, 30_000);
+    }, 60_000);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
+        if (fetchedAtMsRef.current && Date.now() - fetchedAtMsRef.current < 15_000) {
+          return;
+        }
         void fetchDashboard({ silent: true });
       }
     };

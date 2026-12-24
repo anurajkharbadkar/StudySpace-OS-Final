@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
   const defaultBranch = (db.branches ?? []).find(
     (b) => b.tenantId === sec.tenantId && b.isDefault

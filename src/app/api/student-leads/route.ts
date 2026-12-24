@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const q = (url.searchParams.get("q") || "").trim().toLowerCase();
     const limit = Math.min(500, Math.max(10, Number(url.searchParams.get("limit")) || 200));
 
-    const fullDb = await getDatabase();
+    const fullDb = await getDatabase({ readonly: true });
     const modBlocked = requireModuleEnabled(fullDb, sec.tenantId, "leads");
     if (modBlocked) return modBlocked;
 

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
   const sec = auth.context;
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const state = getOnboardingState(db, sec.tenantId) ?? null;
   const branch =
     (db.branches ?? []).find((b) => b.tenantId === sec.tenantId && b.isDefault) ||

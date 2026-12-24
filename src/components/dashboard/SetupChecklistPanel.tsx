@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Clock,
   ListChecks,
   PhoneCall,
   X,
@@ -240,10 +239,6 @@ export function SetupChecklistPanel({
     checklist.requiredCompletedCount < checklist.requiredTotalCount;
   const remainingSteps = checklist.steps.filter((s) => !s.completed);
   const completedSteps = checklist.steps.filter((s) => s.completed);
-  const remainingMinutes = remainingSteps.reduce(
-    (sum, s) => sum + s.estimateMinutes,
-    0
-  );
   const nextStep = checklist.nextAction;
   const queuedSteps = nextStep
     ? remainingSteps.filter((s) => s.id !== nextStep.id)
@@ -319,8 +314,7 @@ export function SetupChecklistPanel({
                   1
                     ? "step"
                     : "steps"}{" "}
-                  to admit your first student (~{Math.max(1, remainingMinutes)}{" "}
-                  min total)
+                  to admit your first student
                 </p>
               </div>
 
@@ -481,12 +475,7 @@ export function SetupChecklistPanel({
                   </Button>
                 </div>
                 <p className="text-caption text-white/75 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                  <span>
-                    {remainingSteps.length} remaining
-                    {remainingMinutes > 0
-                      ? ` (~${Math.max(1, remainingMinutes)} min)`
-                      : ""}
-                  </span>
+                  <span>{remainingSteps.length} remaining</span>
                   <span
                     aria-hidden="true"
                     className="inline-block w-1 h-1 rounded-full bg-white/40 shrink-0"
@@ -560,17 +549,8 @@ export function SetupChecklistPanel({
                 </span>
                 <span className="text-caption text-fg-3">ready</span>
               </div>
-              <span className="text-caption text-fg-2 tabular-nums inline-flex items-center gap-2">
-                <span>{remainingSteps.length} left</span>
-                {remainingMinutes > 0 && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
-                    />
-                    <span>~{Math.max(1, remainingMinutes)} min</span>
-                  </>
-                )}
+              <span className="text-caption text-fg-2 tabular-nums">
+                {remainingSteps.length} left
               </span>
             </div>
 
@@ -595,12 +575,6 @@ export function SetupChecklistPanel({
                   />
                   <span>{GROUP_DISPLAY_NAMES[nextStep.group]}</span>
                 </span>
-                {nextStep.estimateMinutes > 0 && (
-                  <span className="inline-flex items-center gap-1 text-caption text-fg-3 tabular-nums">
-                    <Clock className="w-3 h-3" strokeWidth={1.75} />
-                    <span>~{nextStep.estimateMinutes} min</span>
-                  </span>
-                )}
               </div>
 
               <div>
@@ -642,19 +616,8 @@ export function SetupChecklistPanel({
                         <p className="text-sm font-semibold text-fg leading-snug">
                           {step.label}
                         </p>
-                        <p className="text-caption text-fg-3 mt-0.5 inline-flex items-center gap-2">
-                          <span>{GROUP_DISPLAY_NAMES[step.group]}</span>
-                          {step.estimateMinutes > 0 && (
-                            <>
-                              <span
-                                aria-hidden="true"
-                                className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
-                              />
-                              <span className="tabular-nums">
-                                ~{step.estimateMinutes} min
-                              </span>
-                            </>
-                          )}
+                        <p className="text-caption text-fg-3 mt-0.5">
+                          {GROUP_DISPLAY_NAMES[step.group]}
                         </p>
                       </div>
                     </div>

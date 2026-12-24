@@ -28,7 +28,7 @@ export async function GET(request: Request) {
         ? rawTrend
         : undefined;
 
-    const fullDb = await getDatabase();
+    const fullDb = await getDatabase({ readonly: true });
     const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentUser =
       (fullDb.users ?? []).find(

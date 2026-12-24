@@ -159,6 +159,7 @@ describe("SetupChecklistPanel — Hierarchical Drawer Checklist", () => {
 
     expect(screen.getByText(/Up next: Save UPI ID for fee collection/i)).toBeDefined();
     expect(screen.getByText(/4 remaining/i)).toBeDefined();
+    expect(screen.queryByText(/~\d+\s*min/i)).toBeNull();
 
     // Open structured Drawer
     fireEvent.click(screen.getByRole("button", { name: /Checklist \(8\/12\)/i }));
@@ -168,6 +169,7 @@ describe("SetupChecklistPanel — Hierarchical Drawer Checklist", () => {
     expect(within(dialog).getByText(/Up next/i)).toBeDefined();
     expect(within(dialog).getByText(/Remaining \(3\)/i)).toBeDefined();
     expect(within(dialog).getByText(/Enable fee reminders/i)).toBeDefined();
+    expect(within(dialog).queryByText(/~\d+\s*min/i)).toBeNull();
 
     // Completed milestones stay collapsed cleanly by default without strikethrough clutter
     expect(within(dialog).queryByText(/Confirm branch address, hours & phone/i)).toBeNull();

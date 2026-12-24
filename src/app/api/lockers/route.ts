@@ -32,7 +32,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const requestedBranchId = searchParams.get("branchId")?.trim() || null;
 
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const modBlocked = requireModuleEnabled(db, sec.tenantId, "lockers");
   if (modBlocked) return modBlocked;
 

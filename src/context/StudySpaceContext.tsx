@@ -447,6 +447,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [lastError, setLastError] = useState<{ title: string; message: string; timestamp: number } | null>(null);
   const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const mutationEpochRef = useRef<number>(0);
+  const hasHydratedRef = useRef<boolean>(false);
 
   const showToast = (
     message: string,
@@ -575,16 +576,21 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     [buildSecurityHeaders]
   );
 
-  const hydrateFromApi = useCallback(async (showSpinner = false) => {
+  const hydrateFromApi = useCallback(async (showSpinner = false, skipSession = false) => {
     const startEpoch = mutationEpochRef.current;
-    if (showSpinner) {
+    if (showSpinner && !hasHydratedRef.current) {
       setIsHydrating(true);
       setHydrationError(null);
     }
     try {
       let resolvedTenantId = securityStateRef.current.currentTenantId;
-      if (!IS_TEST_ENV) {
-        const sessionInfo = await fetchSessionInfo();
+      let res: Response;
+
+      if (!IS_TEST_ENV && !skipSession) {
+        const [sessionInfo, dataRes] = await Promise.all([
+          fetchSessionInfo(),
+          fetch("/api/data", { headers: buildSecurityHeaders() }),
+        ]);
         if (!sessionInfo || !sessionInfo.authenticated) {
           setHydrationError(null);
           return;
@@ -597,11 +603,17 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
           resolvedTenantId = sessionInfo.user.tenantId;
           securityStateRef.current.currentTenantId = resolvedTenantId;
         }
+        res = dataRes;
+      } else {
+        if (!IS_TEST_ENV && securityStateRef.current.sessionUser?.canonicalRole === "PLATFORM_ADMIN") {
+          setHydrationError(null);
+          return;
+        }
+        res = await fetch("/api/data", {
+          headers: buildSecurityHeaders(),
+        });
       }
 
-      const res = await fetch("/api/data", {
-        headers: buildSecurityHeaders(),
-      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
         throw new Error(data.error || `Failed to fetch initial state (HTTP ${res.status})`);
@@ -610,6 +622,11 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         return;
       }
       const payload = data.data || data;
+      if (payload.session?.authenticated && payload.session.user) {
+        setOwnerPinConfigured(Boolean(payload.session.ownerPinConfigured));
+        setSessionUser(payload.session.user);
+        setIsAuthReady(true);
+      }
       if (payload.tenantMeta) {
         setTenantMeta(payload.tenantMeta);
       }
@@ -669,8 +686,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       if (Array.isArray(payload.expenses)) {
         setExpenses(payload.expenses.filter(matchesTenant));
       }
+      if (payload.overstaySummary) {
+        setOverstaySummary(payload.overstaySummary);
+      } else {
+        await refreshAttendance();
+      }
+      hasHydratedRef.current = true;
       setHydrationError(null);
-      await refreshAttendance();
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -683,7 +705,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   }, [buildSecurityHeaders, refreshAttendance, fetchSessionInfo]);
 
   const retryHydration = useCallback(async () => {
-    await hydrateFromApi(true);
+    const canSkipSession =
+      !IS_TEST_ENV && Boolean(securityStateRef.current.sessionUser?.authenticatedByCookie);
+    await hydrateFromApi(!hasHydratedRef.current, canSkipSession);
   }, [hydrateFromApi]);
 
   // Initial Data Hydration & Session Sync

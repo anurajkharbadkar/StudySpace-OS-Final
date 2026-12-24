@@ -3,11 +3,15 @@ import { renderHook, act, render, screen, fireEvent } from '@testing-library/rea
 import React from 'react';
 import { StudySpaceProvider, useStudySpace } from '@/context/StudySpaceContext';
 import { AdmissionFormData, Seat, Shift, MembershipPlan } from '@/types';
-import { Step1StudentKYC } from '@/components/admissions/Step1StudentKYC';
+import { Step1StudentKYC, type StudentKYCData } from '@/components/admissions/Step1StudentKYC';
 import { Step2PlanShift } from '@/components/admissions/Step2PlanShift';
 import { Step3SeatPicker } from '@/components/admissions/Step3SeatPicker';
 import { Step4Commercials } from '@/components/admissions/Step4Commercials';
 import { Step5ReviewEnact } from '@/components/admissions/Step5ReviewEnact';
+import {
+  getMissingStudentDetails,
+  isStudentProfileNeedsCompletion,
+} from '@/lib/domain/profile-completeness';
 
 const ProviderWrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(StudySpaceProvider, null, children);
@@ -653,6 +657,53 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
     expect(enactBtn).toBeDefined();
     fireEvent.click(enactBtn);
     expect(handleConfirm).toHaveBeenCalled();
+  });
+
+  it('[Component & Domain] marks Emergency / Guardian Phone optional and does not flag missing emergencyContact as incomplete', () => {
+    const kycData: StudentKYCData = {
+      fullName: 'Rohan Desai',
+      phone: '9822011223',
+      email: '',
+      kycType: 'Aadhaar Card',
+      kycDocNumber: '',
+      emergencyContact: '',
+      academicGoal: 'UPSC_CIVIL_SERVICES',
+    };
+
+    render(
+      React.createElement(Step1StudentKYC, {
+        formData: kycData,
+        onChange: vi.fn(),
+      })
+    );
+
+    const labelEl = screen.getByText(/Emergency \/ Guardian Phone/i).closest('label');
+    expect(labelEl?.textContent).toContain('(Optional)');
+    expect(labelEl?.textContent).not.toContain('*');
+
+    const missing = getMissingStudentDetails({
+      id: 'stu-test-1',
+      studentCode: 'APX-9999',
+      fullName: 'Rohan Desai',
+      phone: '9822011223',
+      email: 'rohan@example.com',
+      status: 'ACTIVE',
+      joinDate: '2026-12-24',
+      examTarget: 'UPSC_CIVIL_SERVICES',
+    });
+    expect(missing).toEqual([]);
+    expect(
+      isStudentProfileNeedsCompletion({
+        id: 'stu-test-1',
+        studentCode: 'APX-9999',
+        fullName: 'Rohan Desai',
+        phone: '9822011223',
+        email: 'rohan@example.com',
+        status: 'ACTIVE',
+        joinDate: '2026-12-24',
+        examTarget: 'UPSC_CIVIL_SERVICES',
+      })
+    ).toBe(false);
   });
 });
 

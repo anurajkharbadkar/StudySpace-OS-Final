@@ -174,12 +174,73 @@ let baselineSnapshot: TableSnapshot = createEmptySnapshot();
 let hasLoadedBaseline = false;
 let confirmedEmptyDb = false;
 let hasPostgresLeadTables = false;
+let lastLoadedPgWatermark: string | null = null;
 let prismaOverrideForTest: ReturnType<typeof getPrismaClient> | null = null;
+
+const HOT_AUDIT_LOG_WINDOW = 60;
+
+export function getLastLoadedPostgresWatermark(): string | null {
+  return lastLoadedPgWatermark;
+}
+
+export async function fetchPostgresDbWatermark(): Promise<string | null> {
+  if (prismaOverrideForTest) return null;
+  const prisma = getRepoPrisma();
+  if (typeof (prisma as { $queryRaw?: unknown }).$queryRaw !== "function") {
+    return null;
+  }
+  try {
+    const res = await prisma.$queryRaw<Array<{ wm: string }>>`
+      SELECT concat_ws('|',
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Tenant"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Branch"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "User"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Student"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Membership"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Seat"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Plan"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Shift"),
+        (SELECT COALESCE(MAX("recordedAt")::text, '') FROM "Payment"),
+        (SELECT COALESCE(MAX("timestamp")::text, '') FROM "Attendance"),
+        (SELECT COALESCE(MAX("timestamp")::text, '') FROM "AuditLog"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "RoomLayout"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Locker"),
+        (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "WaitlistEntry"),
+        (SELECT COALESCE(MAX("createdAt")::text, '') FROM "Expense"),
+        (SELECT COALESCE(MAX("createdAt")::text, '') FROM "DailyClosing"),
+        (SELECT COALESCE(MAX("createdAt")::text, '') FROM "IdempotencyRecord"),
+        (SELECT COUNT(*)::text FROM "ActiveSession"),
+        (SELECT COUNT(*)::text FROM "PauseRecord"),
+        (SELECT COUNT(*)::text FROM "LeadRequest"),
+        (SELECT COUNT(*)::text FROM "ConsentRecord"),
+        (SELECT COALESCE(SUM("value")::text, '0') FROM "TenantCounter")
+      ) AS wm
+    `;
+    const base = res?.[0]?.wm ?? null;
+    if (!base) return null;
+    if (hasPostgresLeadTables) {
+      const leadRes = await prisma.$queryRaw<Array<{ wm: string }>>`
+        SELECT concat_ws('|',
+          (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "StudentLead"),
+          (SELECT COUNT(*)::text FROM "LeadActivity"),
+          (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "LeadTask")
+        ) AS wm
+      `.catch(() => null);
+      if (leadRes?.[0]?.wm) {
+        return `${base}|${leadRes[0].wm}`;
+      }
+    }
+    return base;
+  } catch {
+    return null;
+  }
+}
 
 export function resetPrismaRepoBaselineForTest(): void {
   baselineSnapshot = createEmptySnapshot();
   hasLoadedBaseline = false;
   confirmedEmptyDb = false;
+  lastLoadedPgWatermark = null;
 }
 
 export function hasPrismaBaseline(): boolean {
@@ -1058,7 +1119,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
             'lockers', COALESCE((SELECT json_agg(l ORDER BY l."lockerCode" ASC) FROM "Locker" l), '[]'::json),
             'waitlist', COALESCE((SELECT json_agg(w ORDER BY w."createdAt" DESC) FROM "WaitlistEntry" w), '[]'::json),
             'consents', COALESCE((SELECT json_agg(c ORDER BY c."givenAt" DESC) FROM "ConsentRecord" c), '[]'::json),
-            'auditLogs', COALESCE((SELECT json_agg(al ORDER BY al."timestamp" DESC) FROM "AuditLog" al), '[]'::json),
+            'auditLogs', COALESCE((SELECT json_agg(al) FROM (SELECT * FROM "AuditLog" ORDER BY "timestamp" DESC LIMIT 60) al), '[]'::json),
             'idempotency', COALESCE((SELECT json_agg(ir ORDER BY ir."createdAt" DESC) FROM "IdempotencyRecord" ir), '[]'::json),
             'leads', COALESCE((SELECT json_agg(lr ORDER BY lr."createdAt" DESC) FROM "LeadRequest" lr), '[]'::json),
             'counters', COALESCE((SELECT json_agg(tc ORDER BY tc."id" ASC) FROM "TenantCounter" tc), '[]'::json),
@@ -1069,7 +1130,36 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
             'focusEvents', COALESCE((SELECT json_agg(fe ORDER BY fe."createdAt" DESC) FROM "FocusEvent" fe), '[]'::json),
             'studentLeads', COALESCE((SELECT json_agg(sl ORDER BY sl."createdAt" DESC) FROM "StudentLead" sl), '[]'::json),
             'leadActivities', COALESCE((SELECT json_agg(la ORDER BY la."createdAt" DESC) FROM "LeadActivity" la), '[]'::json),
-            'leadTasks', COALESCE((SELECT json_agg(lt ORDER BY lt."dueAt" ASC) FROM "LeadTask" lt), '[]'::json)
+            'leadTasks', COALESCE((SELECT json_agg(lt ORDER BY lt."dueAt" ASC) FROM "LeadTask" lt), '[]'::json),
+            '__wmBase', concat_ws('|',
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Tenant"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Branch"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "User"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Student"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Membership"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Seat"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Plan"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Shift"),
+              (SELECT COALESCE(MAX("recordedAt")::text, '') FROM "Payment"),
+              (SELECT COALESCE(MAX("timestamp")::text, '') FROM "Attendance"),
+              (SELECT COALESCE(MAX("timestamp")::text, '') FROM "AuditLog"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "RoomLayout"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Locker"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "WaitlistEntry"),
+              (SELECT COALESCE(MAX("createdAt")::text, '') FROM "Expense"),
+              (SELECT COALESCE(MAX("createdAt")::text, '') FROM "DailyClosing"),
+              (SELECT COALESCE(MAX("createdAt")::text, '') FROM "IdempotencyRecord"),
+              (SELECT COUNT(*)::text FROM "ActiveSession"),
+              (SELECT COUNT(*)::text FROM "PauseRecord"),
+              (SELECT COUNT(*)::text FROM "LeadRequest"),
+              (SELECT COUNT(*)::text FROM "ConsentRecord"),
+              (SELECT COALESCE(SUM("value")::text, '0') FROM "TenantCounter")
+            ),
+            '__wmLeads', concat_ws('|',
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "StudentLead"),
+              (SELECT COUNT(*)::text FROM "LeadActivity"),
+              (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "LeadTask")
+            )
           ) AS snapshot
         `;
         snap = (unifiedResult[0]?.snapshot ?? {}) as Record<string, never[]>;
@@ -1080,6 +1170,10 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         leadTaskRows = snap.leadTasks ?? [];
         hasPostgresLeadTables = true;
         loadedUnified = true;
+        const wmBase = (snap as unknown as { __wmBase?: string }).__wmBase;
+        const wmLeads = (snap as unknown as { __wmLeads?: string }).__wmLeads;
+        lastLoadedPgWatermark =
+          wmBase && wmLeads ? `${wmBase}|${wmLeads}` : wmBase ?? null;
       } catch {
         repoFlags.supportsUnifiedSnapshotQuery = false;
       }
@@ -1105,7 +1199,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
             'lockers', COALESCE((SELECT json_agg(l ORDER BY l."lockerCode" ASC) FROM "Locker" l), '[]'::json),
             'waitlist', COALESCE((SELECT json_agg(w ORDER BY w."createdAt" DESC) FROM "WaitlistEntry" w), '[]'::json),
             'consents', COALESCE((SELECT json_agg(c ORDER BY c."givenAt" DESC) FROM "ConsentRecord" c), '[]'::json),
-            'auditLogs', COALESCE((SELECT json_agg(al ORDER BY al."timestamp" DESC) FROM "AuditLog" al), '[]'::json),
+            'auditLogs', COALESCE((SELECT json_agg(al) FROM (SELECT * FROM "AuditLog" ORDER BY "timestamp" DESC LIMIT 60) al), '[]'::json),
             'idempotency', COALESCE((SELECT json_agg(ir ORDER BY ir."createdAt" DESC) FROM "IdempotencyRecord" ir), '[]'::json),
             'leads', COALESCE((SELECT json_agg(lr ORDER BY lr."createdAt" DESC) FROM "LeadRequest" lr), '[]'::json),
             'counters', COALESCE((SELECT json_agg(tc ORDER BY tc."id" ASC) FROM "TenantCounter" tc), '[]'::json),
@@ -1222,7 +1316,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
       prisma.locker.findMany({ orderBy: { lockerCode: "asc" } }),
       prisma.waitlistEntry.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.consentRecord.findMany({ orderBy: { givenAt: "desc" } }),
-      prisma.auditLog.findMany({ orderBy: { timestamp: "desc" } }),
+      prisma.auditLog.findMany({ orderBy: { timestamp: "desc" }, take: HOT_AUDIT_LOG_WINDOW }),
       prisma.idempotencyRecord.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.leadRequest.findMany({ orderBy: { createdAt: "desc" } }),
       prisma.tenantCounter.findMany({ orderBy: { id: "asc" } }),
@@ -2766,7 +2860,9 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
   const dLockers = diffTable(lockerPayloads, baselineSnapshot.lockers);
   const dWaitlist = diffTable(waitlistPayloads, baselineSnapshot.waitlist);
   const dConsents = diffTable(consentPayloads, baselineSnapshot.consentRecords);
-  const dAuditLogs = diffTable(auditLogPayloads, baselineSnapshot.auditLogs);
+  const dAuditLogsRaw = diffTable(auditLogPayloads, baselineSnapshot.auditLogs);
+  // Audit logs are immutable append-only records; never delete aged logs outside the hot window
+  const dAuditLogs = { ...dAuditLogsRaw, toDelete: [] as string[] };
   const dIdempotency = diffTable(idempotencyPayloads, baselineSnapshot.idempotencyRecords);
   const dLeads = diffTable(leadPayloads, baselineSnapshot.leads);
   const dCounters = diffTable(counterPayloads, baselineSnapshot.counters);
@@ -2930,6 +3026,7 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
         await tx.user.deleteMany({ where: { id: { in: dUsers.toDelete } } });
       }
       if (dTenants.toDelete.length > 0) {
+        await tx.auditLog.deleteMany({ where: { tenantId: { in: dTenants.toDelete } } });
         await tx.tenant.deleteMany({ where: { id: { in: dTenants.toDelete } } });
       }
 

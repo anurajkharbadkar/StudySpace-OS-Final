@@ -1,4 +1,4 @@
-import type { OverstayStatus, Shift } from "@/types";
+import type { ActiveSession, OverstayStatus, Shift, Student } from "@/types";
 import { STARTER_SHIFTS } from "./starter-catalog";
 import { CANONICAL_SHIFTS, normalizeShiftCode } from "./shift-collision";
 
@@ -399,4 +399,71 @@ export function pickActiveShiftForClock(
     sorted.find((s) => isFullDayShift(s)) ||
     sorted[0]
   );
+}
+
+/**
+ * Enriches active attendance sessions with shift end times, elapsed duration,
+ * and overstay summary counters using shared server clock evaluation.
+ */
+export function computeEnrichedAttendanceState(params: {
+  tenantId: string;
+  rawSessions: ActiveSession[];
+  students: Student[];
+  shifts: Shift[];
+  now?: Date;
+}): {
+  activeSessions: ActiveSession[];
+  overstaySummary: OverstaySummary;
+} {
+  const now = params.now ?? new Date();
+  const activeSessions: ActiveSession[] = params.rawSessions.map((session) => {
+    const student = params.students.find((s) => s.id === session.studentId);
+    const shiftLookupKey =
+      session.shiftId || student?.activeMembership?.shiftId || session.shiftName;
+    const matchedShift = params.shifts.find(
+      (sh) =>
+        sh.id === shiftLookupKey ||
+        sh.code.toLowerCase() === shiftLookupKey.toLowerCase() ||
+        sh.name.toLowerCase() === shiftLookupKey.toLowerCase()
+    );
+
+    try {
+      const shiftWindow = resolveShiftWindow(shiftLookupKey, params.shifts);
+      const calc = calculateSessionOverstay({
+        checkInDate: session.date,
+        checkInTime: session.checkInTime,
+        shift: shiftWindow,
+        now,
+      });
+
+      return {
+        ...session,
+        tenantId: session.tenantId || params.tenantId,
+        shiftId: matchedShift?.id || session.shiftId || student?.activeMembership?.shiftId,
+        shiftEndTime: matchedShift?.endTime || shiftWindow.endTime,
+        scheduledEndIso: calc.scheduledEndIso,
+        elapsedMinutes: calc.elapsedMinutes,
+        isOverstaying: calc.isOverstaying,
+        overstayStatus: calc.status,
+        overstayMinutes: calc.overstayMinutes,
+      };
+    } catch {
+      return {
+        ...session,
+        tenantId: session.tenantId || params.tenantId,
+        shiftId: matchedShift?.id || session.shiftId,
+        shiftEndTime: matchedShift?.endTime || session.shiftEndTime,
+        elapsedMinutes: session.elapsedMinutes ?? 0,
+        isOverstaying: session.isOverstaying ?? false,
+        overstayStatus: session.overstayStatus ?? "ON_TIME",
+        overstayMinutes: session.overstayMinutes ?? 0,
+      };
+    }
+  });
+
+  const overstaySummary = summarizeOverstayStatuses(
+    activeSessions.map((s) => ({ status: s.overstayStatus ?? "ON_TIME" }))
+  );
+
+  return { activeSessions, overstaySummary };
 }

@@ -202,6 +202,13 @@ export interface DashboardPayload {
     canModifySettings: boolean;
   };
   modules?: TenantModulesConfig;
+  appSummary?: {
+    enabled: boolean;
+    totalStudents: number;
+    activatedCount: number;
+    signedIn7dCount: number;
+    pendingRequestsCount: number;
+  };
   setupChecklist?: SetupChecklistPayload;
   focus: FocusItem[];
   allFocus: FocusItem[];
@@ -1741,6 +1748,31 @@ export function computeDashboardPayload(params: {
       ? `All Branches (${tenantBranches.length})`
       : activeBranch?.name || tenant?.name || "Study Library";
 
+  const canViewAppSummary =
+    modules.studentApp &&
+    (contextHasPermission(sec, "STUDENT_APP_VIEW") ||
+      contextHasPermission(sec, "STUDENT_APP_SETTINGS") ||
+      contextHasPermission(sec, "SETTINGS_MODIFY"));
+
+  let dashboardAppSummary: DashboardPayload["appSummary"];
+  if (canViewAppSummary) {
+    const activeStudentsForApp = scopedStudents.filter(
+      (st) => st.status !== "EXITED" && st.status !== "INACTIVE"
+    );
+    const sevenDaysAgoMs = now.getTime() - 7 * 86_400_000;
+    dashboardAppSummary = {
+      enabled: Boolean(appSettings.enabled),
+      totalStudents: activeStudentsForApp.length,
+      activatedCount: activeStudentsForApp.filter((st) => Boolean(st.lastActivatedAt)).length,
+      signedIn7dCount: activeStudentsForApp.filter(
+        (st) => st.lastSignedInAt && Date.parse(st.lastSignedInAt) >= sevenDaysAgoMs
+      ).length,
+      pendingRequestsCount: (db.studentRequests ?? []).filter(
+        (r) => r.tenantId === sec.tenantId && (r.status === "SENT" || r.status === "SEEN")
+      ).length,
+    };
+  }
+
   const payload: DashboardPayload = {
     asOf: clock.isoTimestamp,
     branchId: effectiveBranchId,
@@ -1755,6 +1787,7 @@ export function computeDashboardPayload(params: {
       canModifySettings,
     },
     modules,
+    ...(dashboardAppSummary ? { appSummary: dashboardAppSummary } : {}),
     ...(setupChecklist ? { setupChecklist } : {}),
     focus: sortedFocus.slice(0, 3),
     allFocus: sortedFocus,

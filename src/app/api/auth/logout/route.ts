@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import { getSecurityContext, invalidateActiveSessionCache } from "@/lib/auth";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
 
-export async function POST() {
+export async function POST(request?: Request) {
+  const sec = getSecurityContext(request);
+  if (sec.isAuthorized && sec.tenantId && sec.userId) {
+    invalidateActiveSessionCache(sec.tenantId, sec.userId);
+  }
   const response = NextResponse.json({ success: true });
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,

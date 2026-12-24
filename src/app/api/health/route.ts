@@ -5,7 +5,7 @@ import { getPersistenceDriver } from "@/lib/db/adapter";
 export async function GET() {
   const startedAt = Date.now();
   try {
-    const db = await getDatabase();
+    const db = await getDatabase({ readonly: true });
     const memory = process.memoryUsage();
 
     return NextResponse.json({

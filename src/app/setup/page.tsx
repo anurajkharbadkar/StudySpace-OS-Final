@@ -26,9 +26,9 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
+import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
 import {
   DEFAULT_TENANT_MODULES,
-  WORKSPACE_MODULE_CATALOG,
   type TenantModulesConfig,
   type ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
@@ -65,6 +65,7 @@ interface OnboardingSnapshot {
 
 const SETUP_STEPS = [
   { id: "branch", title: "Your library", minutes: 2, required: true },
+  { id: "features", title: "Features & modules", minutes: 1, required: false },
   { id: "seats", title: "Rooms and seats", minutes: 3, required: true },
   { id: "plans", title: "Shifts and plans", minutes: 3, required: true },
   { id: "payments", title: "Getting paid", minutes: 2, required: false },
@@ -126,7 +127,8 @@ function SetupWizardContent() {
   }, []);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [togglingShifts, setTogglingShifts] = useState(false);
+  const [busyModuleKey, setBusyModuleKey] = useState<ToggleableModuleKey | null>(null);
+  const [busyModuleTarget, setBusyModuleTarget] = useState<boolean | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<OnboardingSnapshot | null>(null);
 
@@ -208,10 +210,6 @@ function SetupWizardContent() {
   }
 
   const currentMeta = SETUP_STEPS[step];
-  const minutesLeft = SETUP_STEPS.slice(step).reduce(
-    (sum, item) => sum + item.minutes,
-    0
-  );
   const branchName =
     snapshot?.tenantName || snapshot?.branchDefaults?.name || "Your library";
   const publicSlug = snapshot?.branchDefaults?.publicSlug || "main";
@@ -246,7 +244,8 @@ function SetupWizardContent() {
 
   const handleNextStep = async () => {
     setErrorMsg(null);
-    if (step === 0) {
+    const stepId = currentMeta.id;
+    if (stepId === "branch") {
       if (address.trim().length < 4 || phone.replace(/\D/g, "").length < 10) {
         setErrorMsg("Enter a complete branch address and 10-digit desk phone.");
         return;
@@ -260,10 +259,10 @@ function SetupWizardContent() {
         },
       });
       if (!ok) return;
-    } else if (step === 2) {
+    } else if (stepId === "plans") {
       const ok = await patchOnboarding({ confirmShiftsAndFees: true });
       if (!ok) return;
-    } else if (step === 3) {
+    } else if (stepId === "payments") {
       const clean = upiId.trim();
       if (clean && !/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}$/.test(clean)) {
         setErrorMsg("Enter a valid UPI ID (e.g. mylibrary@okicici).");
@@ -273,9 +272,9 @@ function SetupWizardContent() {
         const ok = await patchOnboarding({ upiId: clean });
         if (!ok) return;
       }
-    } else if (step === 6) {
+    } else if (stepId === "reminders") {
       await patchOnboarding({ markRemindersConfigured: true });
-    } else if (step === 7) {
+    } else if (stepId === "golive") {
       await patchOnboarding({
         publicStatus: publicPublished ? "PUBLISHED" : "DRAFT",
       });
@@ -320,10 +319,11 @@ function SetupWizardContent() {
 
   const handleToggleModule = async (
     key: ToggleableModuleKey,
-    label: string,
-    nextEnabled: boolean
+    nextEnabled: boolean,
+    label: string
   ) => {
-    setTogglingShifts(true);
+    setBusyModuleKey(key);
+    setBusyModuleTarget(nextEnabled);
     setErrorMsg(null);
     try {
       const res = await fetch("/api/onboarding/state", {
@@ -331,12 +331,28 @@ function SetupWizardContent() {
         headers,
         body: JSON.stringify({ modules: { [key]: nextEnabled } }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        modules?: TenantModulesConfig;
+        shiftsEnabled?: boolean;
+      };
       if (!res.ok) {
         setErrorMsg(json.error || `Could not update ${label}.`);
         return;
       }
-      await loadSnapshot();
+      if (json.modules) {
+        setSnapshot((prev) =>
+          prev
+            ? {
+                ...prev,
+                modules: json.modules,
+                shiftsEnabled: json.shiftsEnabled ?? json.modules?.shifts,
+              }
+            : prev
+        );
+      } else {
+        await loadSnapshot();
+      }
       void retryHydration();
       showToast(
         nextEnabled ? `${label} turned on.` : `${label} turned off.`,
@@ -345,7 +361,8 @@ function SetupWizardContent() {
     } catch {
       setErrorMsg("Network error while updating workspace module setting.");
     } finally {
-      setTogglingShifts(false);
+      setBusyModuleKey(null);
+      setBusyModuleTarget(null);
     }
   };
 
@@ -355,15 +372,16 @@ function SetupWizardContent() {
     const studentsCount = snapshot?.summary?.studentsCount ?? 0;
     return [
       Boolean(address.trim().length >= 4 && phone.replace(/\D/g, "").length >= 10),
+      step > 1 || Boolean(snapshot?.modules),
       seatCount > 0,
       (!shiftsEnabled || shifts.length > 0) && plans.length > 0,
       Boolean(upiId.trim()),
       teamCount > 1,
       studentsCount > 0,
-      step > 6,
+      step > 7,
       publicPublished,
     ];
-  }, [address, phone, snapshot?.summary?.seatCount, snapshot?.summary?.teamCount, snapshot?.summary?.studentsCount, shiftsEnabled, shifts.length, plans.length, upiId, step, publicPublished]);
+  }, [address, phone, snapshot?.modules, snapshot?.summary?.seatCount, snapshot?.summary?.teamCount, snapshot?.summary?.studentsCount, shiftsEnabled, shifts.length, plans.length, upiId, step, publicPublished]);
 
   return (
     <div className="max-w-2xl mx-auto pb-28 space-y-3.5 sm:space-y-4">
@@ -372,7 +390,7 @@ function SetupWizardContent() {
         onBack={() => router.push("/dashboard")}
         backAriaLabel="Back to Dashboard"
         title="Guided Library Setup"
-        subtitle={`Step ${step + 1} of ${SETUP_STEPS.length} — ~${minutesLeft} min left`}
+        subtitle={`Step ${step + 1} of ${SETUP_STEPS.length}`}
         rightActions={
           <Link
             href="/dashboard"
@@ -456,14 +474,15 @@ function SetupWizardContent() {
             </div>
           </div>
           <p className="text-secondary text-ink-2">
-            {step === 0 && "Appears on fee receipts and your public branch page."}
-            {step === 1 && "Configure floors, silent cabins, and seating capacity."}
-            {step === 2 && "Starter monthly shifts and derived day/week/quarter plans."}
-            {step === 3 && "Student fees settle straight to your own UPI ID and cash drawer."}
-            {step === 4 && "Give managers or front-desk operators branch-scoped logins."}
-            {step === 5 && "Add your first member, import from Excel, or explore sample data."}
-            {step === 6 && "Automate due reminders with 9 pm to 8 am quiet hours built in."}
-            {step === 7 && "Share your Gate QR poster, student app, and live branch showcase."}
+            {currentMeta.id === "branch" && "Appears on fee receipts and your public branch page."}
+            {currentMeta.id === "features" && "Turn on only the features your library uses. Changes apply immediately and can be updated anytime in Settings."}
+            {currentMeta.id === "seats" && "Configure floors, silent cabins, and seating capacity."}
+            {currentMeta.id === "plans" && "Starter monthly shifts and derived day/week/quarter plans."}
+            {currentMeta.id === "payments" && "Student fees settle straight to your own UPI ID and cash drawer."}
+            {currentMeta.id === "team" && "Give managers or front-desk operators branch-scoped logins."}
+            {currentMeta.id === "students" && "Add your first member, import from Excel, or explore sample data."}
+            {currentMeta.id === "reminders" && "Automate due reminders with 9 pm to 8 am quiet hours built in."}
+            {currentMeta.id === "golive" && "Share your Gate QR poster, student app, and live branch showcase."}
           </p>
         </div>
 
@@ -472,7 +491,7 @@ function SetupWizardContent() {
         ) : (
           <>
             {/* STEP 1: Library & Branch */}
-            {step === 0 && (
+            {currentMeta.id === "branch" && (
               <div className="space-y-4">
                 <div>
                   <label
@@ -555,8 +574,18 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 2: Rooms & Seats */}
-            {step === 1 && (
+            {/* STEP 2: Features & Modules */}
+            {currentMeta.id === "features" && (
+              <WorkspaceModulesPanel
+                modules={setupModules}
+                busyKey={busyModuleKey}
+                busyTarget={busyModuleTarget}
+                onToggle={handleToggleModule}
+              />
+            )}
+
+            {/* STEP 3: Rooms & Seats */}
+            {currentMeta.id === "seats" && (
               <div className="space-y-4">
                 <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -692,109 +721,9 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 3: Shifts & Plans */}
-            {step === 2 && (
+            {/* STEP 4: Shifts & Plans */}
+            {currentMeta.id === "plans" && (
               <div className="space-y-4">
-                <div className="rounded-container border border-line bg-sunken divide-y divide-line overflow-hidden">
-                  <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-fg">
-                        Shift-based seating
-                      </p>
-                      <p className="text-caption text-fg-3">
-                        Turn off if your library uses all-day passes without morning or evening shifts.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={togglingShifts}
-                        variant={shiftsEnabled ? "primary" : "secondary"}
-                        onClick={() =>
-                          void handleToggleModule("shifts", "Shift-based seating", true)
-                        }
-                      >
-                        On
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={togglingShifts}
-                        variant={!shiftsEnabled ? "primary" : "secondary"}
-                        onClick={() =>
-                          void handleToggleModule("shifts", "Shift-based seating", false)
-                        }
-                      >
-                        Off
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-fg">
-                        Attendance &amp; Gate QR
-                      </p>
-                      <p className="text-caption text-fg-3">
-                        Turn off if you do not track daily student check-ins or QR gate scans.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={togglingShifts}
-                        variant={attendanceEnabled ? "primary" : "secondary"}
-                        onClick={() =>
-                          void handleToggleModule("attendance", "Attendance & Gate QR", true)
-                        }
-                      >
-                        On
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={togglingShifts}
-                        variant={!attendanceEnabled ? "primary" : "secondary"}
-                        onClick={() =>
-                          void handleToggleModule("attendance", "Attendance & Gate QR", false)
-                        }
-                      >
-                        Off
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-2">
-                    <p className="text-caption font-semibold text-fg-2">
-                      Optional add-on modules (turn on only if your desk needs them)
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WORKSPACE_MODULE_CATALOG.filter(
-                        (m) => m.key !== "shifts" && m.key !== "attendance"
-                      ).map((mod) => {
-                        const active = setupModules[mod.key];
-                        return (
-                          <Button
-                            key={mod.key}
-                            type="button"
-                            size="sm"
-                            disabled={togglingShifts}
-                            variant={active ? "primary" : "secondary"}
-                            onClick={() =>
-                              void handleToggleModule(mod.key, mod.label, !active)
-                            }
-                            className="!min-h-8 !px-3 !rounded-full !text-caption !font-semibold"
-                          >
-                            {mod.label.replace(" & Petty Cash", "")}: {active ? "On" : "Off"}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
                 {shiftsEnabled ? (
                   <>
                     <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
@@ -875,8 +804,8 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 4: Getting Paid */}
-            {step === 3 && (
+            {/* STEP 5: Getting Paid */}
+            {currentMeta.id === "payments" && (
               <div className="space-y-4">
                 <div>
                   <label
@@ -918,8 +847,8 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 5: Your Team */}
-            {step === 4 && (
+            {/* STEP 6: Your Team */}
+            {currentMeta.id === "team" && (
               <div className="space-y-4">
                 <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -949,8 +878,8 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 6: Your Students */}
-            {step === 5 && (
+            {/* STEP 7: Your Students */}
+            {currentMeta.id === "students" && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Link
@@ -998,8 +927,8 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 7: Reminders */}
-            {step === 6 && (
+            {/* STEP 8: Reminders */}
+            {currentMeta.id === "reminders" && (
               <div className="space-y-4">
                 <div className="p-4 rounded-container bg-sunken border border-line space-y-2.5">
                   <div className="flex items-center gap-2 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
@@ -1025,8 +954,8 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 8: Go Live */}
-            {step === 7 && (
+            {/* STEP 9: Go Live */}
+            {currentMeta.id === "golive" && (
               <div className="space-y-4">
                 {attendanceEnabled && (
                   <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">

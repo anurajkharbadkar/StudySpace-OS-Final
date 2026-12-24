@@ -65,18 +65,23 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   useEffect(() => {
     if (!canViewLeads || modules?.leads === false) return;
     let cancelled = false;
-    fetch("/api/student-leads?limit=25")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.summary?.dueNow) {
-          setLeadsDueCount(Number(d.summary.dueNow) || 0);
-        }
-      })
-      .catch(() => {});
+    const loadLeadsBadge = () => {
+      fetch("/api/student-leads?limit=25")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!cancelled && d?.summary?.dueNow !== undefined) {
+            setLeadsDueCount(Number(d.summary.dueNow) || 0);
+          }
+        })
+        .catch(() => {});
+    };
+    loadLeadsBadge();
+    window.addEventListener("studyspace:leads-updated", loadLeadsBadge);
     return () => {
       cancelled = true;
+      window.removeEventListener("studyspace:leads-updated", loadLeadsBadge);
     };
-  }, [canViewLeads, modules?.leads, pathname]);
+  }, [canViewLeads, modules?.leads]);
   const isSidebarLoading =
     !authReady || (isHydrating && !tenantMeta && !isPlatformAdmin);
   const isZenith = currentTenantId === "tenant-zenith";

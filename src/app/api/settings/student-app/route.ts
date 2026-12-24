@@ -37,7 +37,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
   }
 
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const settings = getStudentAppSettings(db, sec.tenantId);
 
   // Adoption metrics for dashboard / settings overview (Section 8.4 — aggregate counts only)

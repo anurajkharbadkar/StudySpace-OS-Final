@@ -2,14 +2,10 @@
 
 import React, { useState } from "react";
 import { Blocks } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Section } from "@/components/ui/Section";
-import {
-  WORKSPACE_MODULE_CATALOG,
-  type TenantModulesConfig,
-  type ToggleableModuleKey,
-  type WorkspaceModuleCategory,
+import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
+import type {
+  TenantModulesConfig,
+  ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
 
 interface ModulesSettingsCardProps {
@@ -19,12 +15,6 @@ interface ModulesSettingsCardProps {
   showToast: (m: string, type?: "success" | "error" | "warning" | "info") => void;
 }
 
-const CATEGORY_LABELS: Record<WorkspaceModuleCategory, string> = {
-  core_flex: "Seating & Attendance",
-  operations: "Optional Add-on Modules",
-  portals: "Public & Member Portals",
-};
-
 export function ModulesSettingsCard({
   modules,
   canModifySettings,
@@ -32,14 +22,16 @@ export function ModulesSettingsCard({
   showToast,
 }: ModulesSettingsCardProps) {
   const [busyKey, setBusyKey] = useState<ToggleableModuleKey | null>(null);
+  const [busyTarget, setBusyTarget] = useState<boolean | null>(null);
 
   const handleToggle = async (
     key: ToggleableModuleKey,
-    label: string,
-    nextVal: boolean
+    nextVal: boolean,
+    label: string
   ) => {
     if (!canModifySettings) return;
     setBusyKey(key);
+    setBusyTarget(nextVal);
     try {
       const res = await fetch("/api/settings", {
         method: "POST",
@@ -63,14 +55,9 @@ export function ModulesSettingsCard({
       showToast("Network error while saving module preference.", "error");
     } finally {
       setBusyKey(null);
+      setBusyTarget(null);
     }
   };
-
-  const categories: WorkspaceModuleCategory[] = [
-    "core_flex",
-    "operations",
-    "portals",
-  ];
 
   return (
     <div className="space-y-6">
@@ -84,71 +71,13 @@ export function ModulesSettingsCard({
         </div>
       </div>
 
-      {categories.map((cat) => {
-        const items = WORKSPACE_MODULE_CATALOG.filter((m) => m.category === cat);
-        return (
-          <div key={cat} className="space-y-2.5">
-            <h3 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 px-0.5">
-              {CATEGORY_LABELS[cat]}
-            </h3>
-            <Section variant="list" className="divide-y divide-line overflow-hidden">
-              {items.map((mod) => {
-                const enabled = modules[mod.key] !== false;
-                const isBusy = busyKey === mod.key;
-                return (
-                  <div
-                    key={mod.key}
-                    className="p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 bg-surface"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-semibold text-fg">
-                          {mod.label}
-                        </p>
-                        <Badge variant={enabled ? "active" : "neutral"}>
-                          {enabled ? "On" : "Off"}
-                        </Badge>
-                      </div>
-                      <p className="text-caption text-fg-3">
-                        {mod.description}
-                      </p>
-                    </div>
-
-                    {canModifySettings && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={Boolean(busyKey)}
-                          loading={isBusy && !enabled}
-                          variant={enabled ? "primary" : "secondary"}
-                          onClick={() => {
-                            if (!enabled) void handleToggle(mod.key, mod.label, true);
-                          }}
-                        >
-                          On
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={Boolean(busyKey)}
-                          loading={isBusy && enabled}
-                          variant={!enabled ? "primary" : "secondary"}
-                          onClick={() => {
-                            if (enabled) void handleToggle(mod.key, mod.label, false);
-                          }}
-                        >
-                          Off
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </Section>
-          </div>
-        );
-      })}
+      <WorkspaceModulesPanel
+        modules={modules}
+        onToggle={handleToggle}
+        busyKey={busyKey}
+        busyTarget={busyTarget}
+        disabled={!canModifySettings}
+      />
     </div>
   );
 }

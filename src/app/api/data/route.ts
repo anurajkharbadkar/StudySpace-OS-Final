@@ -6,8 +6,13 @@ import {
   scopeDatabaseToTenant,
 } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
+import { resolveEffectivePermissions } from "@/lib/auth/permissions";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
 import { getTenantModules, getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import {
+  computeEnrichedAttendanceState,
+  summarizeOverstayStatuses,
+} from "@/lib/domain/overstay";
 
 export async function GET(request?: Request) {
   try {
@@ -19,20 +24,38 @@ export async function GET(request?: Request) {
       );
     }
     const sec = auth.context;
-    const fullDb = await getDatabase();
+    const fullDb = await getDatabase({ readonly: true });
     const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const currentUser = (fullDb.users ?? []).find(
+      (u) => u.id === sec.userId && u.tenantId === sec.tenantId
+    );
     const modules = getTenantModules(fullDb, sec.tenantId);
     const shiftsEnabled = modules.shifts;
     const canUnmaskPii = contextHasPermission(sec, "STUDENT_PII_UNMASK");
-    const maskedStudents = canUnmaskPii
-      ? tenantDb.students
-      : tenantDb.students.map((s) => ({
-          ...s,
-          phone: s.phone ? maskLeadPhone(s.phone) : "",
-          emergencyContact: s.emergencyContact ? "******" : undefined,
-          guardianPhone: s.guardianPhone ? "******" : undefined,
-        }));
+    const maskedStudents = tenantDb.students.map((s) => ({
+      ...s,
+      phone: canUnmaskPii ? s.phone : s.phone ? maskLeadPhone(s.phone) : "",
+      emergencyContact: canUnmaskPii
+        ? s.emergencyContact
+        : s.emergencyContact
+        ? "******"
+        : undefined,
+      guardianPhone: canUnmaskPii
+        ? s.guardianPhone
+        : s.guardianPhone
+        ? "******"
+        : undefined,
+      // Omit heavy base64 document blobs from workspace-wide bootstrap; loaded on student detail page
+      ...(Array.isArray(s.documents)
+        ? {
+            documents: s.documents.map(({ dataUrl: _d, ...meta }) => ({
+              ...meta,
+              dataUrl: "",
+            })),
+          }
+        : {}),
+    }));
     const maskedSeats = canUnmaskPii
       ? tenantDb.seats
       : tenantDb.seats.map((s) => ({
@@ -54,9 +77,43 @@ export async function GET(request?: Request) {
           phone: w.phone ? maskLeadPhone(w.phone) : "",
         }));
 
+    const attendanceState = modules.attendance
+      ? computeEnrichedAttendanceState({
+          tenantId: sec.tenantId,
+          rawSessions: tenantDb.activeSessions || [],
+          students: tenantDb.students,
+          shifts: tenantDb.shifts,
+        })
+      : {
+          activeSessions: [],
+          overstaySummary: summarizeOverstayStatuses([]),
+        };
+
     // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)
+    // and avoid shipping large auditLogs history on workspace bootstrap (/api/audit fetches them directly).
     const safeSnapshot = {
       tenantId: sec.tenantId,
+      session: {
+        authenticated: true,
+        ownerPinConfigured: Boolean(currentTenant?.ownerPinHash),
+        user: {
+          id: sec.userId,
+          fullName: sec.userName,
+          tenantId: sec.tenantId,
+          role: sec.role,
+          canonicalRole: sec.canonicalRole,
+          defaultBranchId: sec.defaultBranchId ?? null,
+          branchAccessMode:
+            sec.branchAccessMode ?? (sec.isOwnerOrAdmin ? "MULTI_BRANCH" : "LOCKED"),
+          avatarUrl: currentUser?.avatarUrl ?? null,
+          permissionOverrides: sec.permissionOverrides ?? {},
+          effectivePermissions: resolveEffectivePermissions(
+            sec.canonicalRole,
+            sec.permissionOverrides
+          ),
+          authenticatedByCookie: Boolean(sec.authenticatedByCookie),
+        },
+      },
       tenantMeta: currentTenant
         ? {
             id: currentTenant.id,
@@ -86,16 +143,13 @@ export async function GET(request?: Request) {
       payments: maskedPayments,
       attendance: modules.attendance ? tenantDb.attendance : [],
       attendances: modules.attendance ? tenantDb.attendances : [],
-      activeSessions: modules.attendance ? tenantDb.activeSessions : [],
+      activeSessions: attendanceState.activeSessions,
+      overstaySummary: attendanceState.overstaySummary,
       dailyClosings: tenantDb.dailyClosings,
       expenses: modules.expenses ? (tenantDb.expenses ?? []) : [],
       roomLayouts: tenantDb.roomLayouts ?? [],
       lockers: modules.lockers ? (tenantDb.lockers ?? []) : [],
       waitlist: modules.waitlist ? maskedWaitlist : [],
-      consentRecords: tenantDb.consentRecords ?? [],
-      auditLogs: contextHasPermission(sec, "AUDIT_VIEW")
-        ? tenantDb.auditLogs ?? []
-        : [],
       lastUpdated: tenantDb.lastUpdated,
     };
 

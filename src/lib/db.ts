@@ -38,6 +38,8 @@ import type {
 import { rupeesToPaise, paiseToRupees } from "./money";
 import { backfillDefaultBranches } from "./domain/reconciliation";
 import {
+  fetchPostgresDbWatermark,
+  getLastLoadedPostgresWatermark,
   hasPrismaBaseline,
   loadDatabaseFromPrisma,
   saveDatabaseToPrisma,
@@ -539,9 +541,10 @@ function shouldUsePostgresStore(): boolean {
 
 import { isInsideRouteMutation } from "@/lib/domain/route-mutex";
 
-// Short-lived Postgres read cache + in-flight request coalescing (invalidated on every write)
+// Short-lived Postgres read cache + watermark validation + in-flight coalescing
 // Stored on globalThis so separate Next.js route/RSC bundles share the same pool cache.
-const POSTGRES_READ_CACHE_TTL_MS = 2500;
+const POSTGRES_READ_CACHE_TTL_MS = 3_000;
+const POSTGRES_WATERMARK_TTL_MS = 60_000;
 
 interface GlobalDbState {
   memoryCache: StudySpaceDatabase | null;
@@ -549,6 +552,7 @@ interface GlobalDbState {
   postgresCacheLoadedAtPerfMs: number;
   postgresWriteEpoch: number;
   activeWriteCount: number;
+  lastPgWatermark: string | null;
   inflightPgRead: {
     epoch: number;
     promise: Promise<StudySpaceDatabase>;
@@ -568,6 +572,7 @@ function getDbState(): GlobalDbState {
       postgresCacheLoadedAtPerfMs: -Infinity,
       postgresWriteEpoch: 0,
       activeWriteCount: 0,
+      lastPgWatermark: null,
       inflightPgRead: null,
       writeMutex: Promise.resolve(),
     };
@@ -668,6 +673,7 @@ export function invalidateDatabaseCache(): void {
   const state = getDbState();
   state.postgresWriteEpoch += 1;
   state.postgresCacheLoadedAtPerfMs = -Infinity;
+  state.lastPgWatermark = null;
   state.inflightPgRead = null;
 }
 
@@ -680,6 +686,7 @@ async function loadDatabaseInternal(capturedEpoch?: number): Promise<StudySpaceD
       if (capturedEpoch === undefined || capturedEpoch === state.postgresWriteEpoch) {
         state.memoryCache = normalized;
         state.postgresCacheLoadedAtPerfMs = performance.now();
+        state.lastPgWatermark = getLastLoadedPostgresWatermark();
       }
       return normalized;
     }
@@ -688,6 +695,7 @@ async function loadDatabaseInternal(capturedEpoch?: number): Promise<StudySpaceD
     if (capturedEpoch === undefined || capturedEpoch === state.postgresWriteEpoch) {
       state.memoryCache = initial;
       state.postgresCacheLoadedAtPerfMs = performance.now();
+      state.lastPgWatermark = null;
     }
     return initial;
   }
@@ -697,23 +705,41 @@ async function loadDatabaseInternal(capturedEpoch?: number): Promise<StudySpaceD
 
 /**
  * Retrieves full database snapshot, coalescing concurrent reads and using a
- * short-lived write-invalidated cache in Postgres mode for read-only requests.
+ * write-invalidated + watermark-verified cache in Postgres mode.
  */
 export async function getDatabase(options?: {
   bypassCache?: boolean;
+  readonly?: boolean;
 }): Promise<StudySpaceDatabase> {
+  const readonly = Boolean(options?.readonly);
   if (!shouldUsePostgresStore()) {
     return withMutex(async () => loadFromDisk());
   }
 
   const state = getDbState();
   const forceFresh = Boolean(options?.bypassCache) || isInsideRouteMutation();
+  const returnSnapshot = (db: StudySpaceDatabase) =>
+    readonly ? db : cloneDatabaseSnapshot(db);
 
   if (forceFresh || state.activeWriteCount > 0) {
     return withMutex(async () => {
+      if (
+        !options?.bypassCache &&
+        state.activeWriteCount === 0 &&
+        state.memoryCache &&
+        state.lastPgWatermark
+      ) {
+        const currentWm = await withPrismaReconnectRetry(() =>
+          fetchPostgresDbWatermark()
+        ).catch(() => null);
+        if (currentWm && currentWm === state.lastPgWatermark) {
+          state.postgresCacheLoadedAtPerfMs = performance.now();
+          return returnSnapshot(state.memoryCache);
+        }
+      }
       const epoch = state.postgresWriteEpoch;
       const loaded = await loadDatabaseInternal(epoch);
-      return cloneDatabaseSnapshot(loaded);
+      return returnSnapshot(loaded);
     });
   }
 
@@ -722,12 +748,26 @@ export async function getDatabase(options?: {
     state.memoryCache &&
     nowPerf - state.postgresCacheLoadedAtPerfMs < POSTGRES_READ_CACHE_TTL_MS
   ) {
-    return cloneDatabaseSnapshot(state.memoryCache);
+    return returnSnapshot(state.memoryCache);
+  }
+
+  if (
+    state.memoryCache &&
+    state.lastPgWatermark &&
+    nowPerf - state.postgresCacheLoadedAtPerfMs < POSTGRES_WATERMARK_TTL_MS
+  ) {
+    const currentWm = await withPrismaReconnectRetry(() =>
+      fetchPostgresDbWatermark()
+    ).catch(() => null);
+    if (currentWm && currentWm === state.lastPgWatermark) {
+      state.postgresCacheLoadedAtPerfMs = performance.now();
+      return returnSnapshot(state.memoryCache);
+    }
   }
 
   if (state.inflightPgRead && state.inflightPgRead.epoch === state.postgresWriteEpoch) {
     const shared = await state.inflightPgRead.promise;
-    return cloneDatabaseSnapshot(shared);
+    return returnSnapshot(shared);
   }
 
   const requestEpoch = state.postgresWriteEpoch;
@@ -739,7 +779,7 @@ export async function getDatabase(options?: {
   state.inflightPgRead = { epoch: requestEpoch, promise };
 
   const loaded = await promise;
-  return cloneDatabaseSnapshot(loaded);
+  return returnSnapshot(loaded);
 }
 
 /**
@@ -966,9 +1006,16 @@ export function scopeDatabaseToTenant(
  * Returns a tenant-scoped database view where all collections are isolated to the requested tenantId.
  * Orphaned memberships/sessions without a valid tenant student/membership link are excluded (fail-closed).
  */
-export async function getTenantDatabase(tenantId: string): Promise<StudySpaceDatabase> {
-  const db = await getDatabase();
-  return scopeDatabaseToTenant(db, tenantId);
+export async function getTenantDatabase(
+  tenantId: string,
+  options?: { bypassCache?: boolean; readonly?: boolean }
+): Promise<StudySpaceDatabase> {
+  const db = await getDatabase({
+    bypassCache: options?.bypassCache,
+    readonly: true,
+  });
+  const scoped = scopeDatabaseToTenant(db, tenantId);
+  return options?.readonly ? scoped : cloneDatabaseSnapshot(scoped);
 }
 
 /**

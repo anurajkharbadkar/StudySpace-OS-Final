@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const requestedBranchId = searchParams.get("branchId")?.trim() || null;
   const statusFilter = searchParams.get("status")?.trim().toUpperCase() || null;
 
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const modBlocked = requireModuleEnabled(db, sec.tenantId, "waitlist");
   if (modBlocked) return modBlocked;
 

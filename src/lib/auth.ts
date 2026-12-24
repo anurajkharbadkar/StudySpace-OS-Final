@@ -318,6 +318,53 @@ export async function authorizeRequest(
 }
 
 /**
+ * Short-lived active-session cache (invalidated on staff/role/logout/reset mutations)
+ * eliminating redundant remote PostgreSQL RTTs on every API call.
+ */
+const ACTIVE_SESSION_CACHE_TTL_MS = 20_000;
+const ACTIVE_SESSION_CACHE_MAX = 2_000;
+
+interface CachedActiveSession {
+  active: boolean;
+  error?: string;
+  role?: UserRole;
+  canonicalRole?: CanonicalUserRole;
+  isOwnerOrAdmin?: boolean;
+  defaultBranchId?: string | null;
+  branchAccessMode?: BranchAccessMode;
+  permissionOverrides?: Record<string, boolean>;
+  expiresAtPerfMs: number;
+}
+
+const globalForAuthCache = globalThis as unknown as {
+  __studyspaceActiveSessionCache?: Map<string, CachedActiveSession>;
+};
+
+function getActiveSessionCache(): Map<string, CachedActiveSession> {
+  if (!globalForAuthCache.__studyspaceActiveSessionCache) {
+    globalForAuthCache.__studyspaceActiveSessionCache = new Map();
+  }
+  return globalForAuthCache.__studyspaceActiveSessionCache;
+}
+
+export function invalidateActiveSessionCache(
+  tenantId?: string,
+  userId?: string
+): void {
+  const cache = getActiveSessionCache();
+  if (!tenantId) {
+    cache.clear();
+    return;
+  }
+  const prefix = userId ? `${tenantId}:${userId}:` : `${tenantId}:`;
+  for (const key of cache.keys()) {
+    if (key.startsWith(prefix)) {
+      cache.delete(key);
+    }
+  }
+}
+
+/**
  * Verifies that a cookie-authenticated user is still active, syncs live role/overrides,
  * and confirms their tokenVersion has not been revoked by an owner/admin.
  */
@@ -330,6 +377,40 @@ export async function verifyActiveSession(
   if (!context.authenticatedByCookie) {
     return { active: true };
   }
+
+  const cacheKey = `${context.tenantId}:${context.userId}:${context.tokenVersion ?? 0}`;
+  const cache = getActiveSessionCache();
+  const cached = cache.get(cacheKey);
+  const nowPerf = performance.now();
+  if (cached && cached.expiresAtPerfMs > nowPerf) {
+    if (!cached.active) {
+      return { active: false, error: cached.error || "Account access has been revoked." };
+    }
+    if (cached.role) context.role = cached.role;
+    if (cached.canonicalRole) context.canonicalRole = cached.canonicalRole;
+    if (typeof cached.isOwnerOrAdmin === "boolean") {
+      context.isOwnerOrAdmin = cached.isOwnerOrAdmin;
+    }
+    if (cached.defaultBranchId !== undefined) {
+      context.defaultBranchId = cached.defaultBranchId;
+    }
+    if (cached.branchAccessMode) context.branchAccessMode = cached.branchAccessMode;
+    if (cached.permissionOverrides) {
+      context.permissionOverrides = cached.permissionOverrides;
+    }
+    return { active: true };
+  }
+
+  const setCache = (entry: Omit<CachedActiveSession, "expiresAtPerfMs">) => {
+    if (cache.size >= ACTIVE_SESSION_CACHE_MAX) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey) cache.delete(oldestKey);
+    }
+    cache.set(cacheKey, {
+      ...entry,
+      expiresAtPerfMs: performance.now() + ACTIVE_SESSION_CACHE_TTL_MS,
+    });
+  };
 
   const { isPostgresConfigured } = await import("@/lib/db/adapter");
   if (isPostgresConfigured()) {
@@ -353,10 +434,14 @@ export async function verifyActiveSession(
         })
       );
       if (!user || !user.isActive) {
-        return { active: false, error: "Account access has been revoked." };
+        const error = "Account access has been revoked.";
+        setCache({ active: false, error });
+        return { active: false, error };
       }
       if ((user.tokenVersion ?? 0) !== (context.tokenVersion ?? 0)) {
-        return { active: false, error: "Session has been revoked. Please sign in again." };
+        const error = "Session has been revoked. Please sign in again.";
+        setCache({ active: false, error });
+        return { active: false, error };
       }
       context.role = user.role as UserRole;
       context.canonicalRole = normalizeCanonicalRole(context.role);
@@ -376,6 +461,15 @@ export async function verifyActiveSession(
       } catch {
         // Ignore malformed overrides JSON
       }
+      setCache({
+        active: true,
+        role: context.role,
+        canonicalRole: context.canonicalRole,
+        isOwnerOrAdmin: context.isOwnerOrAdmin,
+        defaultBranchId: context.defaultBranchId,
+        branchAccessMode: context.branchAccessMode,
+        permissionOverrides: context.permissionOverrides,
+      });
       return { active: true };
     } catch (err) {
       if (process.env.NODE_ENV === "production") {

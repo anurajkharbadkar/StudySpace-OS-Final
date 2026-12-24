@@ -416,9 +416,6 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
     if (cleanPhone.length < 10) {
       errors.phone = "Please enter a valid 10-digit mobile number.";
     }
-    if (!kycData.emergencyContact.trim()) {
-      errors.emergencyContact = "Please provide an emergency contact / guardian phone number.";
-    }
     if (kycData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kycData.email.trim())) {
       errors.email = "Please enter a valid email address.";
     }

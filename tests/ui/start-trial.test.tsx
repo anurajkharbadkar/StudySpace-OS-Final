@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { TrialOnboardingWizard } from "@/components/onboarding/TrialOnboardingWizard";
+import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
+import { DEFAULT_TENANT_MODULES } from "@/lib/domain/workspace-modules";
 import RequestDemoPage from "@/app/request-demo/page";
 
 vi.mock("next/navigation", () => ({
@@ -13,7 +15,7 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     vi.restoreAllMocks();
   });
 
-  it("collects Mobile/Email + Password on Step 1, supports Other shift on Step 2, and launches from Plan Step 3", async () => {
+  it("collects Mobile/Email + Password on Step 1, configures library on Step 2, toggles features on Step 3, and launches from Plan Step 4", async () => {
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ success: true, redirectTo: "/setup" }), {
         status: 201,
@@ -49,6 +51,13 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     fireEvent.change(screen.getByLabelText(/Custom shift schedule/i), {
       target: { value: "4 shifts 6am-10pm" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Continue to Features/i }));
+
+    const attendanceRow = screen.getByTestId("module-toggle-row-attendance");
+    fireEvent.click(within(attendanceRow).getByRole("switch"));
+    const lockersRow = screen.getByTestId("module-toggle-row-lockers");
+    fireEvent.click(within(lockersRow).getByRole("switch"));
+
     fireEvent.click(screen.getByRole("button", { name: /Continue to Plan & Launch/i }));
 
     expect(screen.queryByLabelText(/Create Password/i)).toBeNull();
@@ -68,11 +77,33 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
       customShiftText?: string;
       branchCount?: string;
       currentSystem?: string;
+      modules?: Record<string, boolean>;
     };
     expect(postedBody.shiftPattern).toBe("OTHER");
     expect(postedBody.customShiftText).toBe("4 shifts 6am-10pm");
     expect(postedBody.branchCount).toBe("1 Branch");
     expect(postedBody.currentSystem).toBe("Paper Register");
+    expect(postedBody.modules?.attendance).toBe(true);
+    expect(postedBody.modules?.lockers).toBe(true);
+  });
+
+  it("renders WorkspaceModulesPanel with inline spinner inside active switch while loading", () => {
+    render(
+      <WorkspaceModulesPanel
+        modules={{ ...DEFAULT_TENANT_MODULES, attendance: false }}
+        busyKey="attendance"
+        onToggle={vi.fn()}
+      />
+    );
+
+    const row = screen.getByTestId("module-toggle-row-attendance");
+    const switchEl = within(row).getByRole("switch") as HTMLInputElement;
+    expect(switchEl.disabled).toBe(true);
+    expect(row.querySelector(".animate-spin")).not.toBeNull();
+
+    const lockersRow = screen.getByTestId("module-toggle-row-lockers");
+    expect((within(lockersRow).getByRole("switch") as HTMLInputElement).disabled).toBe(true);
+    expect(lockersRow.querySelector(".animate-spin")).toBeNull();
   });
 
   it("renders dedicated /request-demo page and submits to /api/leads", async () => {

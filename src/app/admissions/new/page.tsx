@@ -341,9 +341,6 @@ function NewAdmissionContent() {
       errors.phone = "Please enter a valid 10-digit mobile number.";
     }
     if (admissionMode !== "quick") {
-      if (!kycData.emergencyContact.trim()) {
-        errors.emergencyContact = "Please provide an emergency contact / guardian phone number.";
-      }
       if (kycData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kycData.email.trim())) {
         errors.email = "Please enter a valid email address.";
       }
@@ -451,7 +448,7 @@ function NewAdmissionContent() {
         kycType: isQuick && !kycData.kycDocNumber?.trim() && !kycData.kycDocUrl ? "" : kycData.kycType,
         kycDocNumber: isQuick ? undefined : kycData.kycDocNumber?.trim() || undefined,
         kycDocUrl: isQuick ? undefined : kycData.kycDocUrl?.trim() || undefined,
-        emergencyContact: isQuick ? "" : kycData.emergencyContact,
+        emergencyContact: isQuick ? "" : kycData.emergencyContact.trim(),
         dateOfBirth: isQuick ? undefined : kycData.dateOfBirth || undefined,
         gender: isQuick ? undefined : kycData.gender || undefined,
         address: isQuick ? undefined : kycData.address?.trim() || undefined,

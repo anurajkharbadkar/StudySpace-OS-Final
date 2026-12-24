@@ -174,7 +174,7 @@ export function Step1StudentKYC({
           {!isQuickWalkIn && (
             <div>
               <label className="block font-semibold text-fg mb-1">
-                Emergency / Guardian Phone <span className="text-bad">*</span>
+                Emergency / Guardian Phone <span className="text-fg-3 font-normal">(Optional)</span>
               </label>
               <div className="relative">
                 <ShieldAlert className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-3" />

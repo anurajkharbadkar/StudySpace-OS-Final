@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useId } from "react";
+import { Loader2 } from "lucide-react";
 
 export interface SwitchProps {
   checked: boolean;
   onChange: (next: boolean) => void;
-  label: string;
+  label?: string;
+  ariaLabel?: string;
   description?: string;
   disabled?: boolean;
+  loading?: boolean;
+  showStateText?: boolean;
   onLabel?: string;
   offLabel?: string;
   id?: string;
@@ -16,14 +20,18 @@ export interface SwitchProps {
 
 /**
  * Canonical Switch (52x32 track, 44px minimum touch height, explicit On/Off text).
- * Built on native checkbox role="switch" so state is accessible without raw <button>.
+ * Built on native checkbox role="switch" so state is accessible without raw <button>,
+ * with an optional inline spinner inside the sliding thumb while saving.
  */
 export function Switch({
   checked,
   onChange,
-  label,
+  label = "",
+  ariaLabel,
   description,
   disabled = false,
+  loading = false,
+  showStateText = true,
   onLabel = "On",
   offLabel = "Off",
   id,
@@ -31,36 +39,43 @@ export function Switch({
 }: SwitchProps) {
   const autoId = useId();
   const inputId = id || autoId;
+  const isDisabled = disabled || loading;
 
   return (
     <label
       htmlFor={inputId}
       className={`min-h-11 flex items-center justify-between gap-3 py-1.5 select-none ${
-        disabled ? "opacity-55 cursor-not-allowed" : "cursor-pointer"
+        isDisabled ? "opacity-65 cursor-not-allowed" : "cursor-pointer"
       } ${className}`}
     >
-      <div className="min-w-0 flex-1">
-        <span className="block text-row font-medium text-ink">{label}</span>
-        {description && (
-          <span className="block text-secondary text-ink-3 mt-0.5">
-            {description}
-          </span>
-        )}
-      </div>
+      {(label || description) && (
+        <div className="min-w-0 flex-1">
+          {label && <span className="block text-row font-medium text-ink">{label}</span>}
+          {description && (
+            <span className="block text-secondary text-ink-3 mt-0.5">
+              {description}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center gap-2 shrink-0">
-        <span className="text-secondary font-medium text-ink-3 tabular-nums">
-          {checked ? onLabel : offLabel}
-        </span>
+        {showStateText && (
+          <span className="text-secondary font-medium text-ink-3 tabular-nums">
+            {checked ? onLabel : offLabel}
+          </span>
+        )}
 
         <span className="relative inline-flex items-center">
           <input
             id={inputId}
             type="checkbox"
             role="switch"
+            aria-label={ariaLabel || label || undefined}
             aria-checked={checked}
+            aria-busy={loading || undefined}
             checked={checked}
-            disabled={disabled}
+            disabled={isDisabled}
             onChange={(e) => onChange(e.target.checked)}
             className="peer sr-only"
           />
@@ -71,10 +86,17 @@ export function Switch({
             }`}
           >
             <span
-              className={`w-7 h-7 rounded-full bg-white shadow-xs transition-transform duration-150 ${
+              className={`w-7 h-7 rounded-full bg-white shadow-xs transition-transform duration-150 flex items-center justify-center ${
                 checked ? "translate-x-5" : "translate-x-0"
               }`}
-            />
+            >
+              {loading && (
+                <Loader2
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 animate-spin text-accent"
+                />
+              )}
+            </span>
           </span>
         </span>
       </div>

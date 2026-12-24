@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     agentUpgrade: false,
+    optimizePackageImports: ["lucide-react"],
   },
   turbopack: {
     rules: {

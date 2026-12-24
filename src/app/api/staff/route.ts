@@ -3,6 +3,7 @@ import {
   getSecurityContext,
   verifyActiveSession,
   contextHasPermission,
+  invalidateActiveSessionCache,
   normalizeCanonicalRole,
 } from "@/lib/auth";
 import { generateTemporaryPassword, hashPassword } from "@/lib/auth/session";
@@ -453,6 +454,7 @@ export async function PATCH(request: Request) {
 
     db.auditLogs = [auditEntry, ...(db.auditLogs ?? [])];
     await saveDatabase(db);
+    invalidateActiveSessionCache(sec.tenantId, updated.id);
 
     return NextResponse.json({
       success: true,

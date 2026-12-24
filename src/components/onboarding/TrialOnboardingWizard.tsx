@@ -21,6 +21,7 @@ import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
 import {
   computeCheckoutOrderBreakdown,
   mapPlanInterestToTier,
@@ -28,7 +29,6 @@ import {
 } from "@/lib/domain/subscription-plans";
 import {
   NEW_WORKSPACE_STARTER_MODULES,
-  WORKSPACE_MODULE_CATALOG,
   type TenantModulesConfig,
   type ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
@@ -120,7 +120,7 @@ function parseContact(raw: string): { email: string; phone: string; valid: boole
 export function TrialOnboardingWizard({
   initialPlan = "GROWTH_999",
 }: TrialOnboardingWizardProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
   // Step 1: Owner Account & Library
   const [libraryName, setLibraryName] = useState("");
@@ -140,8 +140,13 @@ export function TrialOnboardingWizard({
     ...NEW_WORKSPACE_STARTER_MODULES,
   }));
 
-  const toggleOptionalModule = (key: ToggleableModuleKey) => {
-    setModules((prev) => ({ ...prev, [key]: !prev[key] }));
+  const handleToggleFeature = (key: ToggleableModuleKey, nextEnabled: boolean) => {
+    setModules((prev) => ({ ...prev, [key]: nextEnabled }));
+    if (key === "shifts") {
+      setShiftPattern((prevPattern) =>
+        nextEnabled ? (prevPattern === "NO_SHIFTS" ? "3_SHIFTS" : prevPattern) : "NO_SHIFTS"
+      );
+    }
   };
 
   // Step 3: Paid Plan Selection & Billing Cycle
@@ -318,8 +323,9 @@ export function TrialOnboardingWizard({
 
   const stepItems = [
     { num: 1 as const, label: "Account" },
-    { num: 2 as const, label: "Setup" },
-    { num: 3 as const, label: "Plan & Launch" },
+    { num: 2 as const, label: "Library" },
+    { num: 3 as const, label: "Features" },
+    { num: 4 as const, label: "Plan" },
   ];
 
   return (
@@ -373,7 +379,7 @@ export function TrialOnboardingWizard({
           {/* Minimal Visual Step Indicator */}
           <nav
             aria-label="Onboarding progress"
-            className="flex items-center justify-between max-w-md mx-auto px-2"
+            className="flex items-center justify-between max-w-lg mx-auto px-1 sm:px-2"
           >
             {stepItems.map((item, idx) => {
               const isActive = step === item.num;
@@ -702,71 +708,6 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                {/* Attendance & Optional Modules */}
-                <div className="space-y-3 pt-1">
-                  <div className="p-3.5 rounded-card border-[1.5px] border-line-strong bg-surface flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-secondary font-semibold text-ink">
-                        Attendance &amp; Gate QR
-                      </p>
-                      <p className="text-caption text-ink-2">
-                        Turn on if you track student check-ins, QR scans, or overstays.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={modules.attendance ? "primary" : "secondary"}
-                        onClick={() =>
-                          setModules((prev) => ({ ...prev, attendance: true }))
-                        }
-                      >
-                        On
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={!modules.attendance ? "primary" : "secondary"}
-                        onClick={() =>
-                          setModules((prev) => ({ ...prev, attendance: false }))
-                        }
-                      >
-                        Off
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="block text-secondary font-semibold text-ink mb-2">
-                      Optional modules <span className="text-caption font-normal text-ink-2">(turn on anytime later)</span>
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WORKSPACE_MODULE_CATALOG.filter(
-                        (m) => m.key !== "shifts" && m.key !== "attendance"
-                      ).map((mod) => {
-                        const active = modules[mod.key];
-                        return (
-                          <Button
-                            key={mod.key}
-                            type="button"
-                            size="sm"
-                            variant={active ? "primary" : "secondary"}
-                            onClick={() => toggleOptionalModule(mod.key)}
-                            className={`!min-h-9 !px-3 !rounded-full !text-caption !font-semibold ${
-                              active
-                                ? "!bg-accent !text-on-accent !border-accent"
-                                : "!bg-surface !text-ink-2 !border-line-strong"
-                            }`}
-                          >
-                            {mod.label.replace(" & Petty Cash", "").replace(" & Gate QR", "")}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
                 <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
                   <Button
                     type="button"
@@ -783,6 +724,52 @@ export function TrialOnboardingWizard({
                     size="lg"
                     onClick={handleNextFromStep2}
                   >
+                    <span>Continue to Features</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 3: Features & Modules Toggle */}
+            {step === 3 && (
+              <div className="space-y-5">
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold text-fg">
+                    Choose your features &amp; modules
+                  </h2>
+                  <p className="text-caption text-fg-3">
+                    Turn on only what your reading room uses today. You can switch any feature on or off later in Settings.
+                  </p>
+                </div>
+
+                <WorkspaceModulesPanel
+                  modules={{
+                    ...modules,
+                    shifts: shiftPattern !== "NO_SHIFTS",
+                  }}
+                  onToggle={(key, nextEnabled) => handleToggleFeature(key, nextEnabled)}
+                />
+
+                <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setStep(2)}
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Back</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={() => {
+                      setError(null);
+                      setStep(4);
+                    }}
+                  >
                     <span>Continue to Plan &amp; Launch</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
@@ -790,8 +777,8 @@ export function TrialOnboardingWizard({
               </div>
             )}
 
-            {/* STEP 3: Plan Selection & Cashfree Checkout */}
-            {step === 3 && (
+            {/* STEP 4: Plan Selection & Cashfree Checkout */}
+            {step === 4 && (
               <div className="space-y-5">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -915,77 +902,12 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                {/* Attendance & Optional Modules */}
-                <div className="space-y-3 pt-1">
-                  <div className="p-3.5 rounded-card border-[1.5px] border-line-strong bg-surface flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-secondary font-semibold text-ink">
-                        Attendance &amp; Gate QR
-                      </p>
-                      <p className="text-caption text-ink-2">
-                        Turn on if you track student check-ins, QR scans, or overstays.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={modules.attendance ? "primary" : "secondary"}
-                        onClick={() =>
-                          setModules((prev) => ({ ...prev, attendance: true }))
-                        }
-                      >
-                        On
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={!modules.attendance ? "primary" : "secondary"}
-                        onClick={() =>
-                          setModules((prev) => ({ ...prev, attendance: false }))
-                        }
-                      >
-                        Off
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="block text-secondary font-semibold text-ink mb-2">
-                      Optional modules <span className="text-caption font-normal text-ink-2">(turn on anytime later)</span>
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {WORKSPACE_MODULE_CATALOG.filter(
-                        (m) => m.key !== "shifts" && m.key !== "attendance"
-                      ).map((mod) => {
-                        const active = modules[mod.key];
-                        return (
-                          <Button
-                            key={mod.key}
-                            type="button"
-                            size="sm"
-                            variant={active ? "primary" : "secondary"}
-                            onClick={() => toggleOptionalModule(mod.key)}
-                            className={`!min-h-9 !px-3 !rounded-full !text-caption !font-semibold ${
-                              active
-                                ? "!bg-accent !text-on-accent !border-accent"
-                                : "!bg-surface !text-ink-2 !border-line-strong"
-                            }`}
-                          >
-                            {mod.label.replace(" & Petty Cash", "").replace(" & Gate QR", "")}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
                 <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
                   <Button
                     type="button"
                     variant="secondary"
                     size="lg"
-                    onClick={() => setStep(2)}
+                    onClick={() => setStep(3)}
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
