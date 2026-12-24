@@ -22,7 +22,6 @@ export function ModulesSettingsCard({
   showToast,
 }: ModulesSettingsCardProps) {
   const [busyKey, setBusyKey] = useState<ToggleableModuleKey | null>(null);
-  const [busyTarget, setBusyTarget] = useState<boolean | null>(null);
 
   const handleToggle = async (
     key: ToggleableModuleKey,
@@ -31,7 +30,6 @@ export function ModulesSettingsCard({
   ) => {
     if (!canModifySettings) return;
     setBusyKey(key);
-    setBusyTarget(nextVal);
     try {
       const res = await fetch("/api/settings", {
         method: "POST",
@@ -55,13 +53,12 @@ export function ModulesSettingsCard({
       showToast("Network error while saving module preference.", "error");
     } finally {
       setBusyKey(null);
-      setBusyTarget(null);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start gap-2.5 text-fg">
+    <div className="space-y-4">
+      <div className="flex items-start gap-2 text-fg">
         <Blocks className="w-4 h-4 text-accent mt-0.5 shrink-0" />
         <div>
           <h2 className="font-semibold text-sm">Modules &amp; Features</h2>
@@ -75,7 +72,6 @@ export function ModulesSettingsCard({
         modules={modules}
         onToggle={handleToggle}
         busyKey={busyKey}
-        busyTarget={busyTarget}
         disabled={!canModifySettings}
       />
     </div>

@@ -15,7 +15,17 @@ export function OfflineSyncChip() {
     setPendingCount(getPendingOfflineCount());
 
     if ("serviceWorker" in window.navigator) {
-      window.navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      const isLocalHost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      if (process.env.NODE_ENV !== "production" || isLocalHost) {
+        window.navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => undefined);
+      } else {
+        window.navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      }
     }
 
     const syncNow = async () => {

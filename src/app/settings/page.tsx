@@ -183,24 +183,6 @@ export default function SettingsPage() {
     }
   }, [activeBranch, address, phone]);
 
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sec = new URLSearchParams(window.location.search).get("section");
-    if (
-      sec === "plans" ||
-      sec === "leads" ||
-      sec === "library" ||
-      sec === "branches" ||
-      sec === "staff" ||
-      sec === "roles" ||
-      sec === "security" ||
-      sec === "preferences"
-    ) {
-      setActiveSection(sec);
-      setMobileDetailOpen(true);
-    }
-  }, []);
-
   const canModifySettings =
     authReady && !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
   const canSetupLeads =

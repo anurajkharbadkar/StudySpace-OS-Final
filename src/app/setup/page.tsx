@@ -128,7 +128,6 @@ function SetupWizardContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyModuleKey, setBusyModuleKey] = useState<ToggleableModuleKey | null>(null);
-  const [busyModuleTarget, setBusyModuleTarget] = useState<boolean | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<OnboardingSnapshot | null>(null);
 
@@ -323,7 +322,6 @@ function SetupWizardContent() {
     label: string
   ) => {
     setBusyModuleKey(key);
-    setBusyModuleTarget(nextEnabled);
     setErrorMsg(null);
     try {
       const res = await fetch("/api/onboarding/state", {
@@ -362,7 +360,6 @@ function SetupWizardContent() {
       setErrorMsg("Network error while updating workspace module setting.");
     } finally {
       setBusyModuleKey(null);
-      setBusyModuleTarget(null);
     }
   };
 
@@ -579,7 +576,7 @@ function SetupWizardContent() {
               <WorkspaceModulesPanel
                 modules={setupModules}
                 busyKey={busyModuleKey}
-                busyTarget={busyModuleTarget}
+                embedded
                 onToggle={handleToggleModule}
               />
             )}

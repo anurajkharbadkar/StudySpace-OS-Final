@@ -744,6 +744,7 @@ export function TrialOnboardingWizard({
                 </div>
 
                 <WorkspaceModulesPanel
+                  embedded
                   modules={{
                     ...modules,
                     shifts: shiftPattern !== "NO_SHIFTS",
