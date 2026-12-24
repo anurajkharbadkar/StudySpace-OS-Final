@@ -240,10 +240,17 @@ export default function SubscriptionPlansPage() {
           return false;
         }
         if (json.settled && json.tenant) {
+          const wasInitialPayment =
+            Boolean(payload?.subscription?.requiresInitialPayment) ||
+            (json.subscription?.invoices?.length ?? 0) <= 1;
           setPayload(json);
           syncFormFields(json);
           showToast(json.message || "Payment verified and plan activated.", "success");
           void retryHydration();
+          if (wasInitialPayment) {
+            router.replace("/setup");
+            return "REDIRECTED_SETUP" as const;
+          }
           return true;
         }
         showToast(json.message || "Payment is awaiting confirmation.", "warning");
@@ -260,7 +267,9 @@ export default function SubscriptionPlansPage() {
     [
       currentRole,
       currentTenantId,
+      payload?.subscription?.requiresInitialPayment,
       retryHydration,
+      router,
       sessionUser?.authenticatedByCookie,
       showToast,
       syncFormFields,
@@ -273,8 +282,10 @@ export default function SubscriptionPlansPage() {
     if (!returnOrderId) return;
     if (verifiedReturnOrderRef.current === returnOrderId) return;
     verifiedReturnOrderRef.current = returnOrderId;
-    void verifyCashfreeOrder(returnOrderId).finally(() => {
-      router.replace("/subscription");
+    void verifyCashfreeOrder(returnOrderId).then((result) => {
+      if (result !== "REDIRECTED_SETUP") {
+        router.replace("/subscription");
+      }
     });
   }, [authReady, isPlatformAdmin, router, verifyCashfreeOrder]);
 

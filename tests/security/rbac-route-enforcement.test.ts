@@ -269,7 +269,7 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
       redirectTo: string;
     };
     expect(signupJson.success).toBe(true);
-    expect(signupJson.redirectTo).toBe("/dashboard");
+    expect(signupJson.redirectTo).toBe("/setup");
     expect(signupRes.headers.get("set-cookie")).toContain(SESSION_COOKIE_NAME);
 
     // Owner cannot read global leads

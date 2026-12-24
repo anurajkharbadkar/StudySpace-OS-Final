@@ -284,14 +284,14 @@ export function TrialOnboardingWizard({
         });
         if (typeof window !== "undefined") {
           window.location.assign(
-            verifyRes.ok && verifyRes.data?.settled ? "/dashboard" : "/subscription"
+            verifyRes.ok && verifyRes.data?.settled ? "/setup" : "/subscription"
           );
         }
         return;
       }
 
       if (typeof window !== "undefined") {
-        window.location.assign(result.data.redirectTo || "/dashboard");
+        window.location.assign(result.data.redirectTo || "/setup");
       }
     } finally {
       setIsSubmitting(false);

@@ -15,7 +15,7 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
 
   it("collects Mobile/Email + Password on Step 1, supports Other shift on Step 2, and launches from Plan Step 3", async () => {
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ success: true, redirectTo: "/dashboard" }), {
+      new Response(JSON.stringify({ success: true, redirectTo: "/setup" }), {
         status: 201,
         headers: { "Content-Type": "application/json" },
       })

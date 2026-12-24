@@ -441,7 +441,7 @@ export async function POST(request: Request) {
           : {}),
         tenantId,
         receiptPrefix,
-        redirectTo: cfOrderPayload ? "/subscription" : "/dashboard",
+        redirectTo: cfOrderPayload ? "/subscription" : "/setup",
       },
       { status: 201 }
     );
