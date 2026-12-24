@@ -11,7 +11,7 @@ import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 interface Step5ReviewEnactProps {
   kycData: StudentKYCData;
   plan: MembershipPlan;
-  shift: Shift;
+  shift?: Shift;
   seat: Seat;
   startDate: string;
   deposit: number;
@@ -99,10 +99,10 @@ export function Step5ReviewEnact({
           <div className="space-y-1">
             <span className="text-fg-3 font-medium flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-accent" />
-              Plan &amp; Operating Shift:
+              {shift ? "Plan & Operating Shift:" : "Membership Plan:"}
             </span>
             <p className="font-semibold text-fg">
-              {plan.name} | {shift.name}
+              {shift ? `${plan.name} | ${shift.name}` : plan.name}
             </p>
             <p className="text-fg-3 tabular-nums">
               {startDate} to {planCharge.endDate} ({planCharge.daysCovered} days)

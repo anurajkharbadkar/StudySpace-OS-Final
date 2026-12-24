@@ -19,6 +19,7 @@ function getPlanShiftIds(plan?: MembershipPlan | null): string[] {
 interface Step2PlanShiftProps {
   plans: MembershipPlan[];
   shifts: Shift[];
+  shiftsEnabled?: boolean;
   selectedPlanId: string;
   onSelectPlan: (planId: string) => void;
   selectedShiftId: string;
@@ -30,6 +31,7 @@ interface Step2PlanShiftProps {
 export function Step2PlanShift({
   plans,
   shifts,
+  shiftsEnabled = shifts.length > 0,
   selectedPlanId,
   onSelectPlan,
   selectedShiftId,
@@ -54,20 +56,24 @@ export function Step2PlanShift({
     ? computePlanAdmissionCharge({ plan: selectedPlan, startDate: effectiveStartDate })
     : null;
 
-  if (plans.length === 0 || shifts.length === 0) {
+  if (plans.length === 0 || (shiftsEnabled && shifts.length === 0)) {
     return (
       <div className="p-6 rounded-card border border-line bg-sunken text-center space-y-2" data-testid="admissions-step-2">
         <p className="text-sm font-semibold text-fg">
-          No active membership plans or shifts configured
+          {shiftsEnabled
+            ? "No active membership plans or shifts configured"
+            : "No active membership plans configured"}
         </p>
         <p className="text-caption text-fg-3">
-          Configure at least one active shift and plan before admitting students.
+          {shiftsEnabled
+            ? "Configure at least one active shift and plan before admitting students."
+            : "Configure at least one active plan before admitting students."}
         </p>
         <Link
           href="/settings?section=plans"
           className="inline-flex items-center justify-center min-h-10 px-4 rounded-control bg-accent text-on-accent text-caption font-semibold"
         >
-          Configure Shifts &amp; Plans
+          {shiftsEnabled ? "Configure Shifts & Plans" : "Configure Plans"}
         </Link>
       </div>
     );
@@ -78,10 +84,12 @@ export function Step2PlanShift({
       <div className="border-b border-line pb-3">
         <h2 className="text-base font-semibold text-fg flex items-center gap-2">
           <Calendar className="w-5 h-5 text-accent" />
-          Membership Plan &amp; Operating Shift
+          {shiftsEnabled ? "Membership Plan & Operating Shift" : "Membership Plan"}
         </h2>
         <p className="text-caption text-fg-3 mt-0.5">
-          Step 2: Choose subscription duration and operational shift slot.
+          {shiftsEnabled
+            ? "Step 2: Choose subscription duration and operational shift slot."
+            : "Step 2: Choose subscription duration pass."}
         </p>
       </div>
 
@@ -194,6 +202,7 @@ export function Step2PlanShift({
       </div>
 
       {/* Shift Selection */}
+      {shiftsEnabled && shifts.length > 0 && (
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <label className="block text-overline font-semibold text-fg-2 uppercase tracking-wider">
@@ -245,6 +254,7 @@ export function Step2PlanShift({
           })}
         </div>
       </div>
+      )}
 
       {/* Start Date and Calculated Expiry */}
       <div className="p-4 rounded-control bg-sunken border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">

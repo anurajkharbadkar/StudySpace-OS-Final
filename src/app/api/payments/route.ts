@@ -21,6 +21,10 @@ import {
   contextHasPermission,
 } from "@/lib/auth";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import {
+  ensureFullDayShiftForTenant,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import type {
   PaymentTransaction,
   PaymentMethod,
@@ -190,6 +194,7 @@ export async function POST(request: Request) {
           );
         }
 
+        const shiftsEnabled = isShiftsEnabled(db, effectiveTenantId);
         const tenantShifts = db.shifts.filter(
           (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
         );
@@ -197,10 +202,14 @@ export async function POST(request: Request) {
         const targetShiftId =
           (typeof shiftId === "string" && shiftId) ||
           student.activeMembership?.shiftId ||
-          shiftPool[0].id;
+          shiftPool[0]?.id;
         const targetShift =
-          shiftPool.find((s) => s.id === targetShiftId || s.code === targetShiftId) ||
-          shiftPool[0];
+          (targetShiftId
+            ? shiftPool.find((s) => s.id === targetShiftId || s.code === targetShiftId)
+            : undefined) ||
+          (shiftsEnabled
+            ? shiftPool[0]
+            : ensureFullDayShiftForTenant(db, effectiveTenantId));
 
         const tenantSeats = db.seats.filter(
           (s) => (s.tenantId || "tenant-apex") === effectiveTenantId

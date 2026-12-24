@@ -13,7 +13,12 @@ import {
   pruneExpiredHolds,
 } from "@/lib/domain/seat-holds";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
-import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  ensureFullDayShiftForTenant,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+  setTenantExtensionMeta,
+} from "@/lib/domain/tenant-meta";
 import {
   extractClientIp,
   hashIpAddress,
@@ -77,7 +82,12 @@ export async function POST(
       shiftId?: string;
     } | null;
 
-    if (!body?.seatId || !body?.shiftId) {
+    const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
+    const resolvedShiftId = shiftsEnabled
+      ? body?.shiftId
+      : body?.shiftId || ensureFullDayShiftForTenant(db, branch.tenantId).id;
+
+    if (!body?.seatId || !resolvedShiftId) {
       return NextResponse.json(
         { success: false, error: "seatId and shiftId are required." },
         { status: 400 }
@@ -101,7 +111,7 @@ export async function POST(
     const derived = deriveSeatStatusForShift(
       seat,
       (db.students || []).filter((st) => (st.tenantId || "tenant-apex") === branch.tenantId),
-      body.shiftId,
+      resolvedShiftId,
       shifts
     );
     if (derived.status !== "AVAILABLE") {
@@ -189,7 +199,7 @@ export async function POST(
     const conflictHold = isSeatHeldForShift(
       activeHolds,
       seat.id,
-      body.shiftId,
+      resolvedShiftId,
       holderRef
     );
     if (conflictHold) {
@@ -207,7 +217,7 @@ export async function POST(
     const hold = createSeatHoldRecord({
       tenantId: branch.tenantId,
       seatId: seat.id,
-      shiftId: body.shiftId,
+      shiftId: resolvedShiftId,
       holderRef,
       holdMinutes: branch.seatHoldMinutes ?? 10,
     });

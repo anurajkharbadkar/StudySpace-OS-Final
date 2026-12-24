@@ -12,6 +12,10 @@ import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { computeProRataPlanChange } from "@/lib/domain/membership-metrics";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import {
+  ensureFullDayShiftForTenant,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type {
   ActiveMembership,
@@ -104,10 +108,14 @@ export async function POST(request: Request) {
         );
       }
 
+      const shiftsEnabled = isShiftsEnabled(db, effectiveTenantId);
       const shiftIdResolved = newShiftId || student.activeMembership.shiftId;
-      const shift =
-        db.shifts.find((sh) => sh.id === shiftIdResolved && (!sh.tenantId || sh.tenantId === effectiveTenantId)) ||
-        db.shifts.find((sh) => sh.id === shiftIdResolved);
+      const shift = shiftsEnabled
+        ? db.shifts.find((sh) => sh.id === shiftIdResolved && (!sh.tenantId || sh.tenantId === effectiveTenantId)) ||
+          db.shifts.find((sh) => sh.id === shiftIdResolved)
+        : (shiftIdResolved
+            ? db.shifts.find((sh) => sh.id === shiftIdResolved && (!sh.tenantId || sh.tenantId === effectiveTenantId))
+            : undefined) || ensureFullDayShiftForTenant(db, effectiveTenantId);
       if (!shift) {
         return NextResponse.json(
           { success: false, error: "Target shift not found." },

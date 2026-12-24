@@ -3,9 +3,12 @@ import { authorizeRequest, requireRole } from "@/lib/auth";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
+  ensureFullDayShiftForTenant,
   getOnboardingState,
   getStudentAppSettings,
+  isShiftsEnabled,
   setOnboardingState,
+  setShiftsEnabled,
   upsertStudentAppSettings,
 } from "@/lib/domain/tenant-meta";
 import type { Branch } from "@/types";
@@ -24,9 +27,12 @@ export async function GET(request: Request) {
   const appSettings = getStudentAppSettings(db, sec.tenantId);
   const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
   const branchId = branch?.id;
-  const branchShifts = (db.shifts ?? []).filter(
-    (s) => s.tenantId === sec.tenantId && (!branchId || s.branchId === branchId) && s.isActive
-  );
+  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+  const branchShifts = shiftsEnabled
+    ? (db.shifts ?? []).filter(
+        (s) => s.tenantId === sec.tenantId && (!branchId || s.branchId === branchId) && s.isActive
+      )
+    : [];
   const branchPlans = (db.plans ?? []).filter(
     (p) => p.tenantId === sec.tenantId && (!branchId || p.branchId === branchId) && p.isActive
   );
@@ -42,6 +48,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     success: true,
+    shiftsEnabled,
     onboarding: state,
     tenantName: tenant?.name || "Study Library",
     branchDefaults: branch
@@ -110,6 +117,7 @@ export async function PATCH(request: Request) {
       markGateQrOpened?: boolean;
       markRemindersConfigured?: boolean;
       publicStatus?: "PUBLISHED" | "DRAFT";
+      shiftsEnabled?: boolean;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -202,6 +210,13 @@ export async function PATCH(request: Request) {
       return next;
     });
 
+    if (typeof body.shiftsEnabled === "boolean") {
+      setShiftsEnabled(db, sec.tenantId, body.shiftsEnabled);
+      if (!body.shiftsEnabled) {
+        ensureFullDayShiftForTenant(db, sec.tenantId);
+      }
+    }
+
     appendAuditLog(db, {
       tenantId: sec.tenantId,
       actorId: sec.userId,
@@ -210,10 +225,17 @@ export async function PATCH(request: Request) {
       action: "SETTINGS_UPDATE",
       entityType: "TENANT",
       entityId: sec.tenantId,
-      details: "Updated library onboarding progress",
+      details:
+        typeof body.shiftsEnabled === "boolean"
+          ? `${body.shiftsEnabled ? "Enabled" : "Disabled"} shift-based seating during setup`
+          : "Updated library onboarding progress",
     });
 
     await saveDatabase(db);
-    return NextResponse.json({ success: true, onboarding: updatedState });
+    return NextResponse.json({
+      success: true,
+      shiftsEnabled: isShiftsEnabled(db, sec.tenantId),
+      onboarding: updatedState,
+    });
   });
 }

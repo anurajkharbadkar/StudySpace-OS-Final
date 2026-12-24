@@ -8,7 +8,12 @@ import {
   isSeatHeldForShift,
   pruneExpiredHolds,
 } from "@/lib/domain/seat-holds";
-import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  ensureFullDayShiftForTenant,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+  setTenantExtensionMeta,
+} from "@/lib/domain/tenant-meta";
 import {
   canAccessLeadRecord,
   createLeadEntityId,
@@ -32,14 +37,21 @@ export async function POST(
       | { seatId?: string; shiftId?: string; holdMinutes?: number }
       | null;
 
-    if (!body?.seatId || !body?.shiftId) {
+    if (!body?.seatId) {
       return NextResponse.json(
-        { success: false, error: "seatId and shiftId are required." },
+        { success: false, error: "seatId is required." },
         { status: 400 }
       );
     }
 
     const db = await getDatabase();
+    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+    if (shiftsEnabled && !body?.shiftId) {
+      return NextResponse.json(
+        { success: false, error: "seatId and shiftId are required." },
+        { status: 400 }
+      );
+    }
     const leads = db.studentLeads || [];
     const lIdx = leads.findIndex((l) => l.id === leadId && l.tenantId === sec.tenantId);
     if (lIdx === -1) {
@@ -63,9 +75,15 @@ export async function POST(
     const seat = (db.seats || []).find(
       (s) => s.id === body.seatId && (s.tenantId || "tenant-apex") === sec.tenantId
     );
-    const shift = (db.shifts || []).find(
-      (sh) => sh.id === body.shiftId && (!sh.tenantId || sh.tenantId === sec.tenantId)
-    );
+    const shift = shiftsEnabled
+      ? (db.shifts || []).find(
+          (sh) => sh.id === body.shiftId && (!sh.tenantId || sh.tenantId === sec.tenantId)
+        )
+      : (body.shiftId
+          ? (db.shifts || []).find(
+              (sh) => sh.id === body.shiftId && (!sh.tenantId || sh.tenantId === sec.tenantId)
+            )
+          : undefined) || ensureFullDayShiftForTenant(db, sec.tenantId);
     if (!seat || !shift) {
       return NextResponse.json({ success: false, error: "Seat or shift not found." }, { status: 404 });
     }

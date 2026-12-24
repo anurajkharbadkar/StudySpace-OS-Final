@@ -78,6 +78,7 @@ export default function WaitlistPage() {
   const {
     seats,
     shifts,
+    shiftsEnabled,
     students,
     branches,
     currentBranchId,
@@ -535,19 +536,21 @@ export default function WaitlistPage() {
             : []),
         ]}
         extraControl={
-          <SelectDropdown
-            variant="compact"
-            aria-label="Filter by shift"
-            value={shiftFilter}
-            onChange={(e) => setShiftFilter(e.target.value)}
-          >
-            <option value="ALL">All Shifts</option>
-            {shifts.map((sh) => (
-              <option key={sh.id} value={sh.id}>
-                {sh.name} ({sh.startTime})
-              </option>
-            ))}
-          </SelectDropdown>
+          shifts.length > 0 ? (
+            <SelectDropdown
+              variant="compact"
+              aria-label="Filter by shift"
+              value={shiftFilter}
+              onChange={(e) => setShiftFilter(e.target.value)}
+            >
+              <option value="ALL">All Shifts</option>
+              {shifts.map((sh) => (
+                <option key={sh.id} value={sh.id}>
+                  {sh.name} ({sh.startTime})
+                </option>
+              ))}
+            </SelectDropdown>
+          ) : undefined
         }
         resultCount={sortedAndFiltered.length}
         resultNoun={sortedAndFiltered.length === 1 ? "entry" : "entries"}
@@ -598,8 +601,9 @@ export default function WaitlistPage() {
               </div>
             ) : (
               sortedAndFiltered.map((entry, idx) => {
-                const shiftName =
-                  shiftNameById.get(entry.preferredShiftId) || "Preferred Shift";
+                const shiftName = shiftsEnabled
+                  ? shiftNameById.get(entry.preferredShiftId) || "Preferred Shift"
+                  : null;
                 const freeCount = countMatchingFreeSeats(entry);
                 const contextParts = [
                   shiftName,
@@ -662,7 +666,9 @@ export default function WaitlistPage() {
               <thead>
                 <tr className="h-10 bg-page sticky top-0 z-10 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 border-b border-line">
                   <th className="py-2 px-4">Student</th>
-                  <th className="py-2 px-4">Shift &amp; Preferences</th>
+                  <th className="py-2 px-4">
+                    {shiftsEnabled ? "Shift & Preferences" : "Preferences"}
+                  </th>
                   <th className="py-2 px-4">Seat Match</th>
                   <th className="py-2 px-4">Waited</th>
                   <th className="py-2 px-4">Status</th>
@@ -732,8 +738,8 @@ export default function WaitlistPage() {
                           />
                         </td>
                         <td className="py-2 px-4">
-                          <p className="font-medium text-fg">{shiftName}</p>
-                          <p className="text-caption text-fg-3">
+                          {shiftsEnabled && <p className="font-medium text-fg">{shiftName}</p>}
+                          <p className={shiftsEnabled ? "text-caption text-fg-3" : "font-medium text-fg"}>
                             {prefMeta || entry.notes || "Any floor / zone"}
                           </p>
                         </td>
@@ -837,23 +843,25 @@ export default function WaitlistPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-caption font-semibold text-fg-2 mb-1">
-              Preferred Shift
-            </label>
-            <SelectDropdown
-              fullWidth
-              aria-label="Preferred shift"
-              value={wlShiftId}
-              onChange={(e) => setWlShiftId(e.target.value)}
-            >
-              {(activeShifts.length > 0 ? activeShifts : shifts).map((sh) => (
-                <option key={sh.id} value={sh.id}>
-                  {sh.name} ({sh.startTime} – {sh.endTime})
-                </option>
-              ))}
-            </SelectDropdown>
-          </div>
+          {shiftsEnabled && (
+            <div>
+              <label className="block text-caption font-semibold text-fg-2 mb-1">
+                Preferred Shift
+              </label>
+              <SelectDropdown
+                fullWidth
+                aria-label="Preferred shift"
+                value={wlShiftId}
+                onChange={(e) => setWlShiftId(e.target.value)}
+              >
+                {(activeShifts.length > 0 ? activeShifts : shifts).map((sh) => (
+                  <option key={sh.id} value={sh.id}>
+                    {sh.name} ({sh.startTime} – {sh.endTime})
+                  </option>
+                ))}
+              </SelectDropdown>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -1010,22 +1018,24 @@ export default function WaitlistPage() {
                   Edit Preferences &amp; Status
                 </p>
 
-                <div>
-                  <label className="block text-caption text-fg-2 mb-1">
-                    Preferred Shift
-                  </label>
-                  <SelectDropdown
-                    fullWidth
-                    value={editShiftId}
-                    onChange={(e) => setEditShiftId(e.target.value)}
-                  >
-                    {shifts.map((sh) => (
-                      <option key={sh.id} value={sh.id}>
-                        {sh.name} ({sh.startTime})
-                      </option>
-                    ))}
-                  </SelectDropdown>
-                </div>
+                {shiftsEnabled && (
+                  <div>
+                    <label className="block text-caption text-fg-2 mb-1">
+                      Preferred Shift
+                    </label>
+                    <SelectDropdown
+                      fullWidth
+                      value={editShiftId}
+                      onChange={(e) => setEditShiftId(e.target.value)}
+                    >
+                      {shifts.map((sh) => (
+                        <option key={sh.id} value={sh.id}>
+                          {sh.name} ({sh.startTime})
+                        </option>
+                      ))}
+                    </SelectDropdown>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>

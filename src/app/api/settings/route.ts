@@ -8,6 +8,11 @@ import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { parseWallClockToMinutes, sortShiftsChronologically } from "@/lib/domain/shift-collision";
+import {
+  ensureFullDayShiftForTenant,
+  isShiftsEnabled,
+  setShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import type { AuditLog, FocusRulesConfig } from "@/types";
 
 export async function GET(request: Request) {
@@ -32,13 +37,18 @@ export async function GET(request: Request) {
     (b) => b.tenantId === sec.tenantId && b.isDefault
   );
 
+  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+
   return NextResponse.json({
     tenantId: sec.tenantId,
     tenant: tenant ?? null,
     branch: defaultBranch ?? null,
-    shifts: (db.shifts ?? []).filter(
-      (s) => !s.tenantId || s.tenantId === sec.tenantId
-    ),
+    shiftsEnabled,
+    shifts: shiftsEnabled
+      ? (db.shifts ?? []).filter(
+          (s) => !s.tenantId || s.tenantId === sec.tenantId
+        )
+      : [],
     plans: (db.plans ?? []).filter(
       (p) => !p.tenantId || p.tenantId === sec.tenantId
     ),
@@ -86,6 +96,7 @@ export async function POST(request: Request) {
       refundPolicy?: string;
       receiptFooter?: string;
       gstin?: string;
+      shiftsEnabled?: boolean;
       customShift?: {
         id?: string;
         name: string;
@@ -209,9 +220,23 @@ export async function POST(request: Request) {
       db.branches = branches;
     }
 
+    if (typeof body.shiftsEnabled === "boolean") {
+      setShiftsEnabled(db, sec.tenantId, body.shiftsEnabled);
+      if (!body.shiftsEnabled) {
+        ensureFullDayShiftForTenant(db, sec.tenantId);
+      }
+    }
+    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+
     // Create or update shift if provided (SET-03)
     let createdShift = null;
     if (body.customShift?.name && body.customShift?.code) {
+      if (!shiftsEnabled) {
+        return NextResponse.json(
+          { error: "Shift functionality is disabled for this library. Enable shifts first." },
+          { status: 409 }
+        );
+      }
       const shiftCode = body.customShift.code.trim().toUpperCase().slice(0, 12);
       const startTimeStr = (body.customShift.startTime || "06:00 AM").trim();
       const endTimeStr = (body.customShift.endTime || "12:00 PM").trim();
@@ -310,6 +335,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      shiftsEnabled,
       tenant: updatedTenant,
       branch: branchIdx !== -1 ? db.branches?.[branchIdx] : null,
       createdShift,

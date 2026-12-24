@@ -59,6 +59,7 @@ export default function StudentsDirectoryPage() {
     students,
     currentTenantId,
     tenantMeta,
+    shiftsEnabled,
     sessionUser,
     currentRole,
     isHydrating,
@@ -762,7 +763,7 @@ export default function StudentsDirectoryPage() {
               <tr className="h-10 bg-page sticky top-0 z-20 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 border-b border-line">
                 <th className="py-2 px-4">Student</th>
                 <th className="py-2 px-4">Seat</th>
-                <th className="py-2 px-4">Shift &amp; Plan</th>
+                <th className="py-2 px-4">{shiftsEnabled ? "Shift & Plan" : "Plan"}</th>
                 <th className="py-2 px-4">Status</th>
                 <th className="py-2 px-4">Expires</th>
                 <th className="py-2 px-4 text-right">Balance</th>
@@ -873,9 +874,11 @@ export default function StudentsDirectoryPage() {
                         <p className="text-sm font-medium text-fg">
                           {student.activeMembership?.planName || "No active plan"}
                         </p>
-                        <p className="text-caption text-fg-3">
-                          {student.activeMembership?.shiftName || "Unassigned"}
-                        </p>
+                        {shiftsEnabled && (
+                          <p className="text-caption text-fg-3">
+                            {student.activeMembership?.shiftName || "Unassigned"}
+                          </p>
+                        )}
                       </td>
 
                       <td className="py-2 px-4">

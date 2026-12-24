@@ -84,6 +84,7 @@ function SeatMapContent() {
   const {
     seats,
     shifts,
+    shiftsEnabled,
     students,
     branches,
     currentBranchId,
@@ -1272,7 +1273,9 @@ function SeatMapContent() {
     setVacantLoading(true);
     setVacantError(null);
     try {
-      const targetShift = vacantShiftId || selectedShiftId || shifts[0]?.id || "";
+      const targetShift = shiftsEnabled
+        ? vacantShiftId || selectedShiftId || shifts[0]?.id || ""
+        : "ALL";
       const params = new URLSearchParams({
         shiftId: targetShift,
         startDate: vacantStartDate,
@@ -1631,29 +1634,29 @@ function SeatMapContent() {
             ))}
           </SelectDropdown>
 
-          <span
-            aria-hidden="true"
-            className="w-px h-6 bg-line-strong shrink-0 mx-0.5"
-          />
+          {shiftsEnabled && shifts.length > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="w-px h-6 bg-line-strong shrink-0 mx-0.5"
+              />
 
-          <SelectDropdown
-            variant="compact"
-            value={selectedShiftId}
-            onChange={(e) => setSelectedShiftId(e.target.value)}
-            aria-label="Select shift"
-            containerClassName="shrink-0 max-w-[180px] sm:max-w-none"
-            className="w-full sm:w-auto"
-          >
-            {shifts.length === 0 ? (
-              <option value="">All Shifts</option>
-            ) : (
-              shifts.map((sh) => (
-                <option key={sh.id} value={sh.id}>
-                  {sh.name} ({sh.startTime} – {sh.endTime})
-                </option>
-              ))
-            )}
-          </SelectDropdown>
+              <SelectDropdown
+                variant="compact"
+                value={selectedShiftId}
+                onChange={(e) => setSelectedShiftId(e.target.value)}
+                aria-label="Select shift"
+                containerClassName="shrink-0 max-w-[180px] sm:max-w-none"
+                className="w-full sm:w-auto"
+              >
+                {shifts.map((sh) => (
+                  <option key={sh.id} value={sh.id}>
+                    {sh.name} ({sh.startTime} – {sh.endTime})
+                  </option>
+                ))}
+              </SelectDropdown>
+            </>
+          )}
 
           {!isEditing && (
             <>
@@ -2175,24 +2178,30 @@ function SeatMapContent() {
         isOpen={showVacantFinder}
         onClose={() => setShowVacantFinder(false)}
         title="Vacant-Slot Finder"
-        subtitle="Check free seats across any date range & shift"
+        subtitle={
+          shiftsEnabled
+            ? "Check free seats across any date range & shift"
+            : "Check free seats across any date range"
+        }
       >
         <form onSubmit={(e) => void handleFindVacantSlots(e)} className="space-y-3 text-secondary">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-fg mb-1">Shift</label>
-              <SelectDropdown
-                fullWidth
-                value={vacantShiftId || selectedShiftId}
-                onChange={(e) => setVacantShiftId(e.target.value)}
-              >
-                {shifts.map((sh) => (
-                  <option key={sh.id} value={sh.id}>
-                    {sh.name} ({sh.startTime})
-                  </option>
-                ))}
-              </SelectDropdown>
-            </div>
+          <div className={`grid grid-cols-1 ${shiftsEnabled && shifts.length > 0 ? "sm:grid-cols-2" : ""} gap-3`}>
+            {shiftsEnabled && shifts.length > 0 && (
+              <div>
+                <label className="block font-semibold text-fg mb-1">Shift</label>
+                <SelectDropdown
+                  fullWidth
+                  value={vacantShiftId || selectedShiftId}
+                  onChange={(e) => setVacantShiftId(e.target.value)}
+                >
+                  {shifts.map((sh) => (
+                    <option key={sh.id} value={sh.id}>
+                      {sh.name} ({sh.startTime})
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </div>
+            )}
             <div>
               <label className="block font-semibold text-fg mb-1">Floor</label>
               <SelectDropdown

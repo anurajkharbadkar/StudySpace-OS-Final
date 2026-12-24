@@ -556,7 +556,8 @@ export function OverstayCheckOutSheet({
                     {sess.studentName}
                   </p>
                   <p className="text-caption text-fg-3 tabular-nums">
-                    Seat <span className="font-mono">{sess.seatCode}</span> | {sess.shiftName} | In {sess.checkInTime}
+                    Seat <span className="font-mono">{sess.seatCode}</span>
+                    {sess.shiftName ? ` | ${sess.shiftName}` : ""} | In {sess.checkInTime}
                   </p>
                 </div>
                 <Button

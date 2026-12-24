@@ -203,7 +203,9 @@ export interface StudySpaceContextType {
     trialEndsAt?: string;
     subscriptionPlan?: "BASIC" | "PRO" | "ENTERPRISE";
     requiresInitialPayment?: boolean;
+    shiftsEnabled?: boolean;
   } | null;
+  shiftsEnabled: boolean;
   branches: Branch[];
   currentBranchId: string | "ALL";
   setCurrentBranchId: (id: string | "ALL") => void;
@@ -632,6 +634,8 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
               ? prev
               : pickActiveShiftForClock(clockPool)?.id || clockPool[0].id
           );
+        } else {
+          setSelectedShiftId("");
         }
       }
       if (Array.isArray(payload.plans)) {
@@ -732,12 +736,13 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       };
     }
 
+    const isShiftsOn = tenantMeta?.shiftsEnabled !== false;
     const occupyingStatuses = new Set(["ACTIVE", "EXPIRING", "GRACE", "PENDING"]);
     const student = students.find((s) => {
       const m = s.activeMembership;
       if (!m || m.seatId !== seat.id) return false;
       if (!occupyingStatuses.has(String(m.status))) return false;
-      if (!targetShiftId || targetShiftId === "ALL") return true;
+      if (!isShiftsOn || !targetShiftId || targetShiftId === "ALL") return true;
       try {
         return doesShiftOverlap(m.shiftId, targetShiftId, shifts);
       } catch {
@@ -975,8 +980,20 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   // 3. Admit New Student (Granular: POST /api/admissions)
   // =========================================================================
   const admitNewStudent = (data: AdmissionFormData) => {
+    const isShiftsOn = tenantMeta?.shiftsEnabled !== false;
     const plan = plans.find((p) => p.id === data.planId) || plans[0];
-    const shift = shifts.find((s) => s.id === data.shiftId) || shifts[0];
+    const shift =
+      shifts.find((s) => s.id === data.shiftId) ||
+      shifts[0] ||
+      (!isShiftsOn
+        ? {
+            id: "shift-fullday",
+            name: "Full Day Pass",
+            code: "FULL",
+            startTime: "06:00 AM",
+            endTime: "10:00 PM",
+          }
+        : undefined);
     const targetSeat = seats.find((s) => s.id === data.seatId) || seats[0];
 
     if (!plan || !shift || !targetSeat) {
@@ -1344,8 +1361,20 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     const student = students.find((s) => s.id === studentId);
     if (!student) throw new Error("Student not found");
 
+    const isShiftsOn = tenantMeta?.shiftsEnabled !== false;
     const plan = plans.find((p) => p.id === planId) || plans[0];
-    const shift = shifts.find((s) => s.id === shiftId) || shifts[0];
+    const shift =
+      shifts.find((s) => s.id === shiftId) ||
+      shifts[0] ||
+      (!isShiftsOn
+        ? {
+            id: "shift-fullday",
+            name: "Full Day Pass",
+            code: "FULL",
+            startTime: "06:00 AM",
+            endTime: "10:00 PM",
+          }
+        : undefined);
     const targetSeat = seats.find((s) => s.id === seatId) || seats[0];
 
     const currentExpiry = student.activeMembership?.endDate ? new Date(student.activeMembership.endDate) : new Date();
@@ -2332,6 +2361,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         currentTenantId,
         setCurrentTenantId: handleTenantSwitch,
         tenantMeta,
+        shiftsEnabled: tenantMeta?.shiftsEnabled !== false,
         branches,
         currentBranchId,
         setCurrentBranchId,

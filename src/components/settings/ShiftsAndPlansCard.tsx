@@ -27,6 +27,7 @@ import type { Branch, MembershipPlan, SeatingType, Shift, Student } from "@/type
 
 interface ShiftsAndPlansCardProps {
   shifts: Shift[];
+  shiftsEnabled?: boolean;
   plans: MembershipPlan[];
   branches: Branch[];
   students?: Student[];
@@ -69,6 +70,7 @@ function to12HourDisplay(hhmm: string): string {
 
 export function ShiftsAndPlansCard({
   shifts,
+  shiftsEnabled = true,
   plans,
   branches,
   students = [],
@@ -95,6 +97,7 @@ export function ShiftsAndPlansCard({
   const [shiftBranchId, setShiftBranchId] = useState("");
   const [shiftIsActive, setShiftIsActive] = useState(true);
   const [isSavingShift, setIsSavingShift] = useState(false);
+  const [togglingShiftsEnabled, setTogglingShiftsEnabled] = useState(false);
   const [shiftError, setShiftError] = useState<string | null>(null);
 
   // Plan Drawer state
@@ -358,7 +361,7 @@ export function ShiftsAndPlansCard({
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
     setPlanError(null);
-    if (planShiftIds.length === 0) {
+    if (shiftsEnabled && planShiftIds.length === 0) {
       setPlanError("Please select at least one shift for this plan.");
       return;
     }
@@ -450,9 +453,70 @@ export function ShiftsAndPlansCard({
     }
   };
 
+  const handleToggleShiftsEnabled = async (nextEnabled: boolean) => {
+    if (!canModifySettings) return;
+    setTogglingShiftsEnabled(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shiftsEnabled: nextEnabled }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Could not update shift setting.", "error");
+        return;
+      }
+      await onRefresh();
+      showToast(
+        nextEnabled
+          ? "Shift-based seating enabled."
+          : "Shift-based seating turned off across your library.",
+        "success"
+      );
+    } catch {
+      showToast("Network error while updating shift setting.", "error");
+    } finally {
+      setTogglingShiftsEnabled(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* Shift Feature Toggle */}
+      <Section variant="card" className="p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-fg">Shift-based seating</p>
+          <p className="text-caption text-fg-3">
+            Turn off if your library sells all-day seats without morning, afternoon, or evening shifts.
+          </p>
+        </div>
+        {canModifySettings && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              disabled={togglingShiftsEnabled}
+              variant={shiftsEnabled ? "primary" : "secondary"}
+              onClick={() => void handleToggleShiftsEnabled(true)}
+            >
+              On
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={togglingShiftsEnabled}
+              variant={!shiftsEnabled ? "primary" : "secondary"}
+              onClick={() => void handleToggleShiftsEnabled(false)}
+            >
+              Off
+            </Button>
+          </div>
+        )}
+      </Section>
+
       {/* 1. Shift Schedules */}
+      {shiftsEnabled && (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-fg">
           <div className="flex items-center gap-2 min-w-0">
@@ -479,7 +543,7 @@ export function ShiftsAndPlansCard({
           </div>
         </div>
 
-        {orderedShifts.filter((sh) => sh.isActive !== false).length > 0 && (
+        {shiftsEnabled && orderedShifts.filter((sh) => sh.isActive !== false).length > 0 && (
           <FilterChips
             ariaLabel="Filter plans by shift"
             wrap
@@ -643,6 +707,7 @@ export function ShiftsAndPlansCard({
           )}
         </Section>
       </div>
+      )}
 
       {/* 2. Membership Plans & Pricing */}
       <div className="space-y-3">
@@ -671,7 +736,7 @@ export function ShiftsAndPlansCard({
           </div>
         </div>
 
-        {orderedShifts.filter((sh) => sh.isActive !== false).length > 0 && (
+        {shiftsEnabled && orderedShifts.filter((sh) => sh.isActive !== false).length > 0 && (
           <FilterChips
             ariaLabel="Filter plans by shift"
             wrap
@@ -1201,6 +1266,7 @@ export function ShiftsAndPlansCard({
               />
             </div>
 
+            {shiftsEnabled && (
             <div>
               <label htmlFor="drawer-plan-shifts" className="block font-semibold text-fg-2 mb-1.5">
                 Linked Shifts
@@ -1217,6 +1283,7 @@ export function ShiftsAndPlansCard({
                   .map((sh) => ({ value: sh.id, label: sh.name }))}
               />
             </div>
+            )}
 
             <div>
               <label className="block font-semibold text-fg-2 mb-1.5">Billing Mode</label>

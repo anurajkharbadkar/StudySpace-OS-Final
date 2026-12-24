@@ -29,7 +29,7 @@ export function SelfAdmissionShareDrawer({
   initialPlanId = "",
   initialShiftId = "",
 }: SelfAdmissionShareDrawerProps) {
-  const { branches, plans, shifts, currentBranchId, tenantMeta, showToast } =
+  const { branches, plans, shifts, shiftsEnabled, currentBranchId, tenantMeta, showToast } =
     useStudySpace();
 
   const activeBranches = useMemo(
@@ -94,7 +94,7 @@ export function SelfAdmissionShareDrawer({
 
   const messageText = [
     studentName.trim() ? `Hello ${studentName.trim()},` : "Hello,",
-    `Please fill your admission form, select your seat & shift, and submit KYC using this link for ${libraryLabel}${branchSuffix}:`,
+    `Please fill your admission form, select your ${shiftsEnabled ? "seat & shift" : "seat"}, and submit KYC using this link for ${libraryLabel}${branchSuffix}:`,
     fullUrl,
   ].join("\n\n");
 
@@ -181,7 +181,7 @@ export function SelfAdmissionShareDrawer({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${shiftsEnabled ? "sm:grid-cols-2" : ""} gap-3`}>
           <div>
             <label className="block font-semibold text-fg mb-1">
               Preselect Plan <span className="text-fg-3 font-normal">(Optional)</span>
@@ -203,26 +203,28 @@ export function SelfAdmissionShareDrawer({
             </SelectDropdown>
           </div>
 
-          <div>
-            <label className="block font-semibold text-fg mb-1">
-              Preselect Shift <span className="text-fg-3 font-normal">(Optional)</span>
-            </label>
-            <SelectDropdown
-              fullWidth
-              aria-label="Preselect shift"
-              value={shiftId}
-              onChange={(e) => setShiftId(e.target.value)}
-            >
-              <option value="">Any shift</option>
-              {shifts
-                .filter((s) => s.isActive !== false)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-            </SelectDropdown>
-          </div>
+          {shiftsEnabled && (
+            <div>
+              <label className="block font-semibold text-fg mb-1">
+                Preselect Shift <span className="text-fg-3 font-normal">(Optional)</span>
+              </label>
+              <SelectDropdown
+                fullWidth
+                aria-label="Preselect shift"
+                value={shiftId}
+                onChange={(e) => setShiftId(e.target.value)}
+              >
+                <option value="">Any shift</option>
+                {shifts
+                  .filter((s) => s.isActive !== false)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </SelectDropdown>
+            </div>
+          )}
         </div>
 
         {/* Shareable Link Box */}

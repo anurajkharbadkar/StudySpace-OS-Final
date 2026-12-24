@@ -292,7 +292,7 @@ export function LeadInspectorDrawer({
   };
 
   const handleCreateSeatHold = async () => {
-    if (!lead || !holdSeatId || !holdShiftId) return;
+    if (!lead || !holdSeatId || (shifts.length > 0 && !holdShiftId)) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/student-leads/${encodeURIComponent(lead.id)}/seat-hold`, {
@@ -751,13 +751,15 @@ export function LeadInspectorDrawer({
 
                   {showSeatHoldBox && (
                     <div className="p-3 rounded-control bg-sunken border border-line space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <SelectDropdown
-                          className="w-full"
-                          value={holdShiftId}
-                          onChange={(e) => setHoldShiftId(e.target.value)}
-                          options={shifts.map((s) => ({ value: s.id, label: s.name }))}
-                        />
+                      <div className={`grid grid-cols-1 ${shifts.length > 0 ? "sm:grid-cols-2" : ""} gap-2`}>
+                        {shifts.length > 0 && (
+                          <SelectDropdown
+                            className="w-full"
+                            value={holdShiftId}
+                            onChange={(e) => setHoldShiftId(e.target.value)}
+                            options={shifts.map((s) => ({ value: s.id, label: s.name }))}
+                          />
+                        )}
                         <SelectDropdown
                           className="w-full"
                           value={holdSeatId}
@@ -773,7 +775,7 @@ export function LeadInspectorDrawer({
                       </div>
                       <Button
                         size="sm"
-                        disabled={!holdSeatId || !holdShiftId || busy}
+                        disabled={!holdSeatId || (shifts.length > 0 && !holdShiftId) || busy}
                         onClick={() => void handleCreateSeatHold()}
                       >
                         Lock Seat for 2 Hours

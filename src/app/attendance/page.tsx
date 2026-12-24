@@ -89,6 +89,7 @@ export default function AttendanceTerminalPage() {
     students,
     seats,
     shifts,
+    shiftsEnabled,
     selectedShiftId,
     attendance,
     activeSessions,
@@ -424,7 +425,7 @@ export default function AttendanceTerminalPage() {
             label: `Floor ${f} Inside`,
             value: resolvedSessions.filter((s) => getSessionFloor(s) === f).length,
           })),
-          ...shifts.slice(0, 4).map((sh) => ({
+          ...(shiftsEnabled ? shifts.slice(0, 4) : []).map((sh) => ({
             label: `${sh.name} Inside`,
             value: resolvedSessions.filter(
               (s) => s.shiftId === sh.id || s.shiftName === sh.name
@@ -525,7 +526,9 @@ export default function AttendanceTerminalPage() {
                   <span className="font-mono font-medium text-fg bg-sunken px-2 py-0.5 rounded-tag border border-line">
                     Seat {matchedStudent.activeMembership?.seatCode || "FLEX"}
                   </span>
-                  <span>{matchedStudent.activeMembership?.shiftName}</span>
+                  {shiftsEnabled && matchedStudent.activeMembership?.shiftName && (
+                    <span>{matchedStudent.activeMembership.shiftName}</span>
+                  )}
                   <span className="text-warn tabular-nums font-medium">
                     Valid till {matchedStudent.activeMembership?.endDate}
                   </span>
@@ -684,7 +687,7 @@ export default function AttendanceTerminalPage() {
                   <th className="py-2 px-4">Student</th>
                   <th className="py-2 px-4">Seat</th>
                   <th className="py-2 px-4">Check-In Time</th>
-                  <th className="py-2 px-4">Shift</th>
+                  {shiftsEnabled && <th className="py-2 px-4">Shift</th>}
                   <th className="py-2 px-4">Overstay Status</th>
                   <th className="py-2 px-4 text-right">Action</th>
                 </tr>
@@ -692,7 +695,7 @@ export default function AttendanceTerminalPage() {
               <tbody>
                 {filteredSessions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 px-6 text-center text-fg-3">
+                    <td colSpan={shiftsEnabled ? 6 : 5} className="py-12 px-6 text-center text-fg-3">
                       <div className="space-y-3">
                         <p className="text-sm font-medium text-fg">
                           No students currently checked in under this filter.
@@ -755,14 +758,16 @@ export default function AttendanceTerminalPage() {
                             </p>
                           )}
                         </td>
-                        <td className="py-2 px-4">
-                          <div className="font-medium text-sm text-fg">{session.shiftName}</div>
-                          {session.shiftEndTime && (
-                            <div className="text-caption text-fg-3 tabular-nums">
-                              Ends {session.shiftEndTime}
-                            </div>
-                          )}
-                        </td>
+                        {shiftsEnabled && (
+                          <td className="py-2 px-4">
+                            <div className="font-medium text-sm text-fg">{session.shiftName}</div>
+                            {session.shiftEndTime && (
+                              <div className="text-caption text-fg-3 tabular-nums">
+                                Ends {session.shiftEndTime}
+                              </div>
+                            )}
+                          </td>
+                        )}
                         <td className="py-2 px-4">
                           <Badge variant={badgeProps.variant} dot>
                             <span className="tabular-nums">{badgeProps.label}</span>
@@ -822,7 +827,9 @@ export default function AttendanceTerminalPage() {
           selectedSession
             ? [
                 { label: "Seat", value: selectedSession.seatCode, mono: true },
-                { label: "Shift", value: selectedSession.shiftName },
+                ...(shiftsEnabled
+                  ? [{ label: "Shift", value: selectedSession.shiftName }]
+                  : []),
                 {
                   label: "Time inside",
                   value: formatCompactDuration(selectedSession.elapsedMinutes ?? 0),

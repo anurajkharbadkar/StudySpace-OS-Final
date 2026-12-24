@@ -28,7 +28,13 @@ import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
-import { getStudentAppSettings, getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  ensureFullDayShiftForTenant,
+  getStudentAppSettings,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+  setTenantExtensionMeta,
+} from "@/lib/domain/tenant-meta";
 import { paiseToRupees } from "@/lib/money";
 import type { ActiveMembership, PaymentOrder, Student, StudentRequest } from "@/types";
 
@@ -77,14 +83,17 @@ export async function GET(
       (!p.tenantId || p.tenantId === branch.tenantId) &&
       (!p.branchId || p.branchId === branch.id)
   );
-  const shifts = sortShiftsChronologically(
-    (db.shifts || []).filter(
-      (s) =>
-        s.isActive !== false &&
-        (!s.tenantId || s.tenantId === branch.tenantId) &&
-        (!s.branchId || s.branchId === branch.id)
-    )
-  );
+  const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
+  const shifts = shiftsEnabled
+    ? sortShiftsChronologically(
+        (db.shifts || []).filter(
+          (s) =>
+            s.isActive !== false &&
+            (!s.tenantId || s.tenantId === branch.tenantId) &&
+            (!s.branchId || s.branchId === branch.id)
+        )
+      )
+    : [];
   const branchStudents = db.students.filter((s) => s.tenantId === branch.tenantId);
   const branchSeats = db.seats.filter(
     (s) => s.isActive !== false && s.tenantId === branch.tenantId && (!s.branchId || s.branchId === branch.id)
@@ -105,8 +114,11 @@ export async function GET(
       availableSeats,
       totalSeats: branchSeats.length,
     },
-    plans,
+    plans: shiftsEnabled
+      ? plans
+      : plans.map(({ shiftId: _s, shiftIds: _ss, shiftName: _sn, ...rest }) => rest),
     shifts,
+    shiftsEnabled,
     showcase: showcaseRes.showcase,
     verifiedPhoneMasked: verified ? `******${verified.phone.slice(-4)}` : null,
   });
@@ -231,12 +243,14 @@ export async function POST(
       );
     }
 
+    const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
     const plan =
       db.plans.find((p) => p.id === body.planId) ||
       db.plans.find((p) => !p.tenantId || p.tenantId === branch.tenantId);
-    const shift =
-      db.shifts.find((s) => s.id === body.shiftId) ||
-      db.shifts.find((s) => !s.tenantId || s.tenantId === branch.tenantId);
+    const shift = shiftsEnabled
+      ? db.shifts.find((s) => s.id === body.shiftId) ||
+        db.shifts.find((s) => !s.tenantId || s.tenantId === branch.tenantId)
+      : ensureFullDayShiftForTenant(db, branch.tenantId);
 
     if (!plan || !shift) {
       return NextResponse.json(

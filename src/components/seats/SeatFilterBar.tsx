@@ -50,6 +50,7 @@ export function SeatFilterBar({
       {/* Floor and Shift Selector Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-3 border-b border-line">
         {/* Shift selector pills */}
+        {shifts.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
           {shifts.map((shift) => {
             const isSelected = selectedShiftId === shift.id;
@@ -74,6 +75,7 @@ export function SeatFilterBar({
             );
           })}
         </div>
+        )}
 
         {/* Floor switcher */}
         <SegmentedControl

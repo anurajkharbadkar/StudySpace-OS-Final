@@ -7,7 +7,7 @@ import {
 } from "@/lib/db";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
-import { getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import { getTenantSubscriptionState, isShiftsEnabled } from "@/lib/domain/tenant-meta";
 
 export async function GET(request?: Request) {
   try {
@@ -22,6 +22,7 @@ export async function GET(request?: Request) {
     const fullDb = await getDatabase();
     const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const shiftsEnabled = isShiftsEnabled(fullDb, sec.tenantId);
     const canUnmaskPii = contextHasPermission(sec, "STUDENT_PII_UNMASK");
     const maskedStudents = canUnmaskPii
       ? tenantDb.students
@@ -69,12 +70,15 @@ export async function GET(request?: Request) {
               getTenantSubscriptionState(tenantDb, currentTenant.id)
                 ?.requiresInitialPayment
             ),
+            shiftsEnabled,
           }
         : null,
       branches: tenantDb.branches ?? [],
       seats: maskedSeats,
-      shifts: tenantDb.shifts,
-      plans: tenantDb.plans,
+      shifts: shiftsEnabled ? tenantDb.shifts : [],
+      plans: shiftsEnabled
+        ? tenantDb.plans
+        : tenantDb.plans.map(({ shiftId: _s, shiftIds: _ss, ...rest }) => rest),
       students: maskedStudents,
       memberships: tenantDb.memberships,
       payments: maskedPayments,

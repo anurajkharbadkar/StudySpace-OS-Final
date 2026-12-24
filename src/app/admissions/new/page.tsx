@@ -39,6 +39,7 @@ function NewAdmissionContent() {
     students,
     seats,
     shifts,
+    shiftsEnabled,
     plans,
     admitNewStudent,
     getSeatForShift,
@@ -416,7 +417,7 @@ function NewAdmissionContent() {
       setCurrentStep(1);
       return;
     }
-    if (!plan || !shift) {
+    if (!plan || (shiftsEnabled && !shift)) {
       setValidationError("Plans and shifts are still loading from the database. Please try again.");
       setCurrentStep(2);
       return;
@@ -436,7 +437,7 @@ function NewAdmissionContent() {
 
       const notesWithGoal = kycData.notes?.trim() || undefined;
 
-      if (!plan || !shift) {
+      if (!plan || (shiftsEnabled && !shift)) {
         setValidationError("Select a plan and shift (or configure them in Settings) before admitting.");
         setIsSubmitting(false);
         return;
@@ -462,7 +463,7 @@ function NewAdmissionContent() {
         allowSharedFamilyPhone,
         privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
         planId: plan.id,
-        shiftId: shift.id,
+        shiftId: shift?.id || "",
         seatId: selectedSeatId,
         startDate,
         fee: paiseToRupees(effectivePlanFeePaise + registrationFeePaise),
@@ -495,7 +496,7 @@ function NewAdmissionContent() {
 
   const stepperItems = [
     { num: 1, label: "Student & KYC" },
-    { num: 2, label: "Plan & Shift" },
+    { num: 2, label: shiftsEnabled ? "Plan & Shift" : "Plan" },
     { num: 3, label: "Seat Locking" },
     { num: 4, label: "Commercials" },
     { num: 5, label: "Review & Enact" },
@@ -683,6 +684,7 @@ function NewAdmissionContent() {
               <Step2PlanShift
                 plans={availablePlans}
                 shifts={availableShifts}
+                shiftsEnabled={shiftsEnabled}
                 selectedPlanId={selectedPlanId}
                 onSelectPlan={setSelectedPlanId}
                 selectedShiftId={selectedShiftId}

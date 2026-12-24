@@ -100,6 +100,7 @@ export default function AdmissionsQueuePage() {
     currentTenantId,
     currentBranchId,
     currentRole,
+    shiftsEnabled,
     sessionUser,
     isAuthReady,
     hasUserPermission,
@@ -476,8 +477,12 @@ export default function AdmissionsQueuePage() {
 
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-fg-2">
                       <span>{item.planName}</span>
-                      <span aria-hidden="true" className="w-1 h-1 rounded-full bg-fg-3/50 shrink-0" />
-                      <span>{item.shiftName}</span>
+                      {shiftsEnabled && item.shiftName && (
+                        <>
+                          <span aria-hidden="true" className="w-1 h-1 rounded-full bg-fg-3/50 shrink-0" />
+                          <span>{item.shiftName}</span>
+                        </>
+                      )}
                       <span aria-hidden="true" className="w-1 h-1 rounded-full bg-fg-3/50 shrink-0" />
                       <span className="tabular-nums text-fg-3">{item.phone || item.phoneMasked}</span>
                     </div>
@@ -735,9 +740,11 @@ export default function AdmissionsQueuePage() {
             {/* Selected Plan, Shift & Seat Summary */}
             <div className="p-3.5 rounded-control bg-sunken border border-line space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-fg-3">Plan &amp; Shift</span>
+                <span className="text-fg-3">{shiftsEnabled && reviewItem.shiftName ? "Plan & Shift" : "Plan"}</span>
                 <span className="font-semibold text-fg">
-                  {reviewItem.planName} — {reviewItem.shiftName}
+                  {shiftsEnabled && reviewItem.shiftName
+                    ? `${reviewItem.planName} — ${reviewItem.shiftName}`
+                    : reviewItem.planName}
                 </span>
               </div>
               <div className="flex justify-between">

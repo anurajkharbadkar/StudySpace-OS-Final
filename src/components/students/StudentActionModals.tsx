@@ -122,6 +122,7 @@ export function RenewPlanModal({
   students = [],
   plans,
   shifts,
+  shiftsEnabled = shifts.length > 0,
   seats,
   onSubmit,
 }: {
@@ -131,6 +132,7 @@ export function RenewPlanModal({
   students?: Student[];
   plans: MembershipPlan[];
   shifts: Shift[];
+  shiftsEnabled?: boolean;
   seats: Seat[];
   onSubmit: (
     planId: string,
@@ -224,19 +226,21 @@ export function RenewPlanModal({
             ))}
           </SelectDropdown>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block font-medium text-fg mb-1.5">
-              Shift
-            </label>
-            <SelectDropdown value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
-              {shifts.map((sh) => (
-                <option key={sh.id} value={sh.id}>
-                  {sh.name} ({sh.startTime})
-                </option>
-              ))}
-            </SelectDropdown>
-          </div>
+        <div className={`grid grid-cols-1 ${shiftsEnabled ? "sm:grid-cols-2" : ""} gap-3`}>
+          {shiftsEnabled && (
+            <div>
+              <label className="block font-medium text-fg mb-1.5">
+                Shift
+              </label>
+              <SelectDropdown value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+                {shifts.map((sh) => (
+                  <option key={sh.id} value={sh.id}>
+                    {sh.name} ({sh.startTime})
+                  </option>
+                ))}
+              </SelectDropdown>
+            </div>
+          )}
           <div>
             <label className="block font-medium text-fg mb-1.5">
               Seat
@@ -301,7 +305,7 @@ export function RenewPlanModal({
             type="submit"
             variant="primary"
             size="md"
-            disabled={busy || !planId || !shiftId || !seatId}
+            disabled={busy || !planId || (shiftsEnabled && !shiftId) || !seatId}
           >
             {busy ? "Processing..." : "Confirm Renewal"}
           </Button>

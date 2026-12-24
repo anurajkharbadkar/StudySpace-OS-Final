@@ -10,7 +10,7 @@ import {
 } from "@/lib/auth/session";
 import { buildStarterShiftsForPattern, STARTER_PLANS } from "@/lib/domain/starter-catalog";
 import { createSampleBatchInDb } from "@/lib/domain/sample-data";
-import { setOnboardingState, setTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import { setOnboardingState, setShiftsEnabled, setTenantSubscriptionState } from "@/lib/domain/tenant-meta";
 import {
   createCashfreeOrder,
   getCashfreeConfig,
@@ -384,6 +384,7 @@ export async function POST(request: Request) {
       startedAt: now.toISOString(),
       updatedAt: now.toISOString(),
     }));
+    setShiftsEnabled(db, tenantId, shiftPattern !== "NO_SHIFTS");
     if (cfOrderPayload) {
       setTenantSubscriptionState(db, tenantId, () => ({
         billingCycle,

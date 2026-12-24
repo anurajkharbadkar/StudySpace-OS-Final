@@ -77,6 +77,7 @@ export default function MembershipsPage() {
     students,
     plans,
     shifts,
+    shiftsEnabled,
     seats,
     pauseMembership,
     resumeMembership,
@@ -758,7 +759,7 @@ export default function MembershipsPage() {
                       context={[
                         timelineContext,
                         m.planName,
-                        m.shiftName,
+                        shiftsEnabled ? m.shiftName : null,
                       ].filter(Boolean)}
                       keyMetric={balanceDuePaise > 0 ? formatWholeRupees(balanceDuePaise) : ""}
                       keyUnit={balanceDuePaise > 0 ? "due" : undefined}
@@ -878,9 +879,11 @@ export default function MembershipsPage() {
                             <p className="font-medium text-sm text-fg">
                               {m.planName}
                             </p>
-                            <p className="text-caption text-fg-3">
-                              {m.shiftName}
-                            </p>
+                            {shiftsEnabled && m.shiftName && (
+                              <p className="text-caption text-fg-3">
+                                {m.shiftName}
+                              </p>
+                            )}
                           </td>
 
                           <td className="py-2 px-4">
@@ -1034,7 +1037,9 @@ export default function MembershipsPage() {
         title={selectedMembershipItem?.studentName || "Membership Pass"}
         subtitle={
           selectedMetrics?.m
-            ? `${selectedMetrics.m.planName} (${selectedMetrics.m.shiftName})`
+            ? shiftsEnabled && selectedMetrics.m.shiftName
+              ? `${selectedMetrics.m.planName} (${selectedMetrics.m.shiftName})`
+              : selectedMetrics.m.planName
             : undefined
         }
         fields={
@@ -1079,6 +1084,7 @@ export default function MembershipsPage() {
         students={students}
         plans={plans}
         shifts={shifts}
+        shiftsEnabled={shiftsEnabled}
         seats={seats}
         canOverridePrice={canOverridePrice}
         canCollect={canCollect}
@@ -1123,6 +1129,7 @@ export default function MembershipsPage() {
           students={students}
           plans={plans}
           shifts={shifts}
+          shiftsEnabled={shiftsEnabled}
           seats={seats}
           onSubmit={async (planId, shiftId, seatId, paidAmount, method, refId) => {
             const res = await renewMembership(
@@ -1153,6 +1160,7 @@ export default function MembershipsPage() {
           students={students}
           plans={plans}
           shifts={shifts}
+          shiftsEnabled={shiftsEnabled}
           seats={seats}
           canCollect={canCollect}
           onNotify={showToast}

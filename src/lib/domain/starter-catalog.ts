@@ -12,6 +12,11 @@ export const STARTER_SHIFTS: Shift[] = [
 ];
 
 export function buildStarterShiftsForPattern(pattern?: string): Shift[] {
+  if (pattern === "NO_SHIFTS") {
+    return [
+      { id: "shift-fullday", name: "Full Day Pass", code: "FULL", startTime: "06:00 AM", endTime: "10:00 PM" },
+    ];
+  }
   if (pattern === "2_SHIFTS") {
     return [
       { id: "shift-morning", name: "Morning Shift", code: "MORN", startTime: "06:00 AM", endTime: "02:00 PM" },

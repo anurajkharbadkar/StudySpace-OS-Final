@@ -16,6 +16,10 @@ import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
 import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import {
+  ensureFullDayShiftForTenant,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type { ActiveMembership, PaymentMethod, PaymentTransaction } from "@/types";
 
@@ -52,7 +56,7 @@ export async function POST(request: Request) {
       const shiftId = typeof body.shiftId === "string" ? body.shiftId.trim() : "";
       const seatId = typeof body.seatId === "string" ? body.seatId.trim() : "";
 
-      if (!studentId || !planId || !shiftId || !seatId) {
+      if (!studentId || !planId || !seatId) {
         return NextResponse.json(
           { success: false, error: "studentId, planId, shiftId, and seatId are required." },
           { status: 400 }
@@ -122,6 +126,13 @@ export async function POST(request: Request) {
         );
       }
       const effectiveTenantId = student.tenantId || context.tenantId;
+      const shiftsEnabled = isShiftsEnabled(db, effectiveTenantId);
+      if (shiftsEnabled && !shiftId) {
+        return NextResponse.json(
+          { success: false, error: "studentId, planId, shiftId, and seatId are required." },
+          { status: 400 }
+        );
+      }
 
       const plan =
         db.plans.find((p) => p.id === planId && (!p.tenantId || p.tenantId === effectiveTenantId)) ||
@@ -133,9 +144,12 @@ export async function POST(request: Request) {
         );
       }
 
-      const shift =
-        db.shifts.find((sh) => sh.id === shiftId && (!sh.tenantId || sh.tenantId === effectiveTenantId)) ||
-        db.shifts.find((sh) => sh.id === shiftId);
+      const shift = shiftsEnabled
+        ? db.shifts.find((sh) => sh.id === shiftId && (!sh.tenantId || sh.tenantId === effectiveTenantId)) ||
+          db.shifts.find((sh) => sh.id === shiftId)
+        : (shiftId
+            ? db.shifts.find((sh) => sh.id === shiftId && (!sh.tenantId || sh.tenantId === effectiveTenantId))
+            : undefined) || ensureFullDayShiftForTenant(db, effectiveTenantId);
       if (!shift) {
         return NextResponse.json(
           { success: false, error: "Shift not found." },

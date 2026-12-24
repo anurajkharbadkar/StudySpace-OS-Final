@@ -11,7 +11,11 @@ import { isSeatHeldForShift, pruneExpiredHolds } from "@/lib/domain/seat-holds";
 import { isSampleRecord } from "@/lib/domain/sample-data";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
-import { getStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  getStudentAppSettings,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { isLiveOtpConfigured } from "@/lib/providers/messaging";
 import type {
   AcousticZoneMode,
@@ -143,6 +147,7 @@ export interface PublicBranchShowcase {
     photos: BranchPhoto[];
   };
   shiftAvailability: PublicShiftAvailability[];
+  shiftsEnabled?: boolean;
   plans: PublicPlanSummary[];
   shifts: Array<{
     id: string;
@@ -355,6 +360,8 @@ export function resolvePublicBranchShowcase(params: {
     branch.availabilityDisplay || "BANDS";
   const otpLiveReady = isLiveOtpConfigured();
 
+  const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
+
   const shifts = sortShiftsChronologically(
     (db.shifts || []).filter(
       (s) =>
@@ -392,8 +399,9 @@ export function resolvePublicBranchShowcase(params: {
       }).free
   ).length;
 
-  const shiftAvailability: PublicShiftAvailability[] = includeAvailability
-    ? shifts.map((shift) => {
+  const shiftAvailability: PublicShiftAvailability[] =
+    includeAvailability && shiftsEnabled
+      ? shifts.map((shift) => {
         const zoneStats = new Map<string, { total: number; available: number }>();
         const freeSeatIds: string[] = [];
 
@@ -479,8 +487,8 @@ export function resolvePublicBranchShowcase(params: {
         seatType: (p.seatType === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED") as
           | "FLEXIBLE"
           | "DEDICATED",
-        shiftId: p.shiftId || null,
-        shiftName: p.shiftName || null,
+        shiftId: shiftsEnabled ? p.shiftId || null : null,
+        shiftName: shiftsEnabled ? p.shiftName || null : null,
         feePaise: charge.feePaise,
         registrationFeePaise: regFee,
         depositPaise: dep,
@@ -767,15 +775,18 @@ export function resolvePublicBranchShowcase(params: {
         photos: branch.photos || [],
       },
       shiftAvailability,
+      shiftsEnabled,
       plans: planSummaries,
-      shifts: shifts.map((s) => ({
-        id: s.id,
-        code: s.code,
-        name: s.name,
-        startTime: s.startTime,
-        endTime: s.endTime,
-        crossesMidnight: Boolean(s.crossesMidnight),
-      })),
+      shifts: shiftsEnabled
+        ? shifts.map((s) => ({
+            id: s.id,
+            code: s.code,
+            name: s.name,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            crossesMidnight: Boolean(s.crossesMidnight),
+          }))
+        : [],
       rooms,
       ...(includeSeatMapForOtp
         ? {

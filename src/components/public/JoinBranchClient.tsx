@@ -52,6 +52,7 @@ interface PublicBranchPayload {
   };
   plans: MembershipPlan[];
   shifts: Shift[];
+  shiftsEnabled?: boolean;
   showcase?: PublicBranchShowcase;
 }
 
@@ -197,7 +198,10 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   }, [heldSeat]);
 
   const selectedPlan = info?.plans.find((pl) => pl.id === planId) || info?.plans[0];
-  const selectedShift = info?.shifts.find((sh) => sh.id === shiftId) || info?.shifts[0];
+  const shiftsEnabled = info?.shiftsEnabled ?? ((info?.shifts?.length ?? 0) > 0);
+  const selectedShift = shiftsEnabled
+    ? info?.shifts.find((sh) => sh.id === shiftId) || info?.shifts[0]
+    : undefined;
   const charge = selectedPlan
     ? computePlanAdmissionCharge({
         plan: selectedPlan,
@@ -343,7 +347,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   }, [sc?.rooms, sc?.freeSeats, shiftFreeSet, heldSeat?.seatId, selectedPlan?.seatType]);
 
   const handleHoldSeat = async (seatId: string) => {
-    if (!shiftId) return;
+    if (shiftsEnabled && !shiftId) return;
     setHoldError(null);
     setHoldBusy(true);
     try {
@@ -810,6 +814,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   <Step2PlanShift
                     plans={info.plans}
                     shifts={info.shifts}
+                    shiftsEnabled={shiftsEnabled}
                     selectedPlanId={planId}
                     onSelectPlan={(nextPlanId) => {
                       setPlanId(nextPlanId);
@@ -836,7 +841,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                           <span>
                             {selectedPlan?.seatType === "FLEXIBLE"
                               ? "Floating Pool Pass"
-                              : `Select Desk (${selectedShift?.name || "Shift"})`}
+                              : shiftsEnabled && selectedShift?.name
+                              ? `Select Desk (${selectedShift.name})`
+                              : "Select Desk"}
                           </span>
                         </h2>
                         <p className="text-caption text-fg-3 mt-0.5">
@@ -875,7 +882,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                     ) : freeSeatCount === 0 && visualSeats.length > 0 ? (
                       <div className="p-4 rounded-control bg-warn-bg border border-warn/30 space-y-2">
                         <p className="text-caption text-warn font-medium">
-                          No dedicated desks are free in this shift right now.
+                          {shiftsEnabled
+                            ? "No dedicated desks are free in this shift right now."
+                            : "No dedicated desks are free right now."}
                         </p>
                         {waitlistMsg ? (
                           <p className="text-caption text-ok font-semibold">{waitlistMsg}</p>
@@ -887,7 +896,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                             disabled={submitting}
                             onClick={() => void handleJoinWaitlist()}
                           >
-                            Join Shift Waitlist Instead
+                            {shiftsEnabled ? "Join Shift Waitlist Instead" : "Join Waitlist Instead"}
                           </Button>
                         )}
                       </div>
@@ -1052,13 +1061,17 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   </div>
 
                   <div className="pt-2 border-t border-line">
-                    <span className="text-fg-3 block text-overline font-medium">Plan &amp; Shift</span>
-                    <span className="font-semibold text-fg">{selectedPlan?.name || "—"}</span>
-                    <span className="text-fg-2 block">
-                      {selectedShift
-                        ? `${selectedShift.name} (${selectedShift.startTime} – ${selectedShift.endTime})`
-                        : "—"}
+                    <span className="text-fg-3 block text-overline font-medium">
+                      {shiftsEnabled ? "Plan & Shift" : "Plan"}
                     </span>
+                    <span className="font-semibold text-fg">{selectedPlan?.name || "—"}</span>
+                    {shiftsEnabled && (
+                      <span className="text-fg-2 block">
+                        {selectedShift
+                          ? `${selectedShift.name} (${selectedShift.startTime} – ${selectedShift.endTime})`
+                          : "—"}
+                      </span>
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-line">

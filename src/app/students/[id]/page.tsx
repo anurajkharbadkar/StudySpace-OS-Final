@@ -136,6 +136,7 @@ export default function StudentDetailPage() {
     students,
     plans,
     shifts,
+    shiftsEnabled,
     seats,
     currentTenantId,
     tenantMeta,
@@ -928,8 +929,12 @@ export default function StudentDetailPage() {
                       <span className="font-mono text-fg font-medium">
                         {activeMembership.seatCode}
                       </span>
-                      <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
-                      <span>{activeMembership.shiftName}</span>
+                      {shiftsEnabled && activeMembership.shiftName && (
+                        <>
+                          <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
+                          <span>{activeMembership.shiftName}</span>
+                        </>
+                      )}
                       <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
                       <span>{activeMembership.planName}</span>
                     </>
@@ -1294,7 +1299,11 @@ export default function StudentDetailPage() {
                   <>
                     <KvRow
                       label="Plan"
-                      value={`${activeMembership.planName} — ${activeMembership.shiftName}`}
+                      value={
+                        shiftsEnabled && activeMembership.shiftName
+                          ? `${activeMembership.planName} — ${activeMembership.shiftName}`
+                          : activeMembership.planName
+                      }
                     />
                     <KvRow
                       label="Seat"
@@ -1374,7 +1383,7 @@ export default function StudentDetailPage() {
                 )}
 
                 <h2 className="mt-5 mb-1 text-overline font-semibold uppercase tracking-wider text-fg-3">
-                  Seat &amp; shift history
+                  {shiftsEnabled ? "Seat & shift history" : "Seat history"}
                 </h2>
                 {(detail.seatAssignments?.length ?? 0) === 0 &&
                 (student.pastMemberships?.length ?? 0) === 0 ? (
@@ -1390,7 +1399,8 @@ export default function StudentDetailPage() {
                       >
                         <div>
                           <p className="font-semibold text-sm text-fg">
-                            Seat <span className="font-mono">{sa.seatCode}</span> — {sa.shiftCode}
+                            Seat <span className="font-mono">{sa.seatCode}</span>
+                            {shiftsEnabled && sa.shiftCode ? ` — ${sa.shiftCode}` : ""}
                           </p>
                           <p className="text-caption text-fg-3 tabular-nums">
                             {formatShortDateLabel(sa.startDate)} –{" "}
@@ -1409,7 +1419,9 @@ export default function StudentDetailPage() {
                       >
                         <div>
                           <p className="font-semibold text-sm text-fg">
-                            {pm.planName} — {pm.shiftName}
+                            {shiftsEnabled && pm.shiftName
+                              ? `${pm.planName} — ${pm.shiftName}`
+                              : pm.planName}
                           </p>
                           <p className="text-caption text-fg-3">
                             {pm.period} | <span className="font-mono">{pm.seatCode}</span>
@@ -1974,6 +1986,7 @@ export default function StudentDetailPage() {
           students={students}
           plans={plans}
           shifts={shifts}
+          shiftsEnabled={shiftsEnabled}
           seats={seats}
           onSubmit={async (
             planId,

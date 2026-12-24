@@ -4,6 +4,7 @@ import { appendAuditLog, getDatabase, getTenantDatabase, saveDatabase } from "@/
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
+import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
 import type { MembershipPlan, SeatingType } from "@/types";
 
 /**
@@ -53,15 +54,20 @@ export async function POST(request: Request) {
     }
 
     const db = await getDatabase();
-    const tenantShifts = (db.shifts || []).filter(
-      (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
-    );
-    const rawShiftIds = Array.isArray(body.shiftIds)
-      ? body.shiftIds
-          .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-          .map((v) => v.trim())
-      : typeof body.shiftId === "string" && body.shiftId.trim()
-      ? [body.shiftId.trim()]
+    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+    const tenantShifts = shiftsEnabled
+      ? (db.shifts || []).filter(
+          (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
+        )
+      : [];
+    const rawShiftIds = shiftsEnabled
+      ? Array.isArray(body.shiftIds)
+        ? body.shiftIds
+            .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+            .map((v) => v.trim())
+        : typeof body.shiftId === "string" && body.shiftId.trim()
+        ? [body.shiftId.trim()]
+        : []
       : [];
     const requestedShiftIds = Array.from(new Set(rawShiftIds));
     if (tenantShifts.length > 0 && requestedShiftIds.length === 0) {
@@ -158,10 +164,13 @@ export async function PATCH(request: Request) {
     }
 
     const before = { ...db.plans[idx] };
-    const tenantShifts = (db.shifts || []).filter(
-      (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
-    );
-    const hasExplicitShift = Boolean(body && ("shiftIds" in body || "shiftId" in body));
+    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+    const tenantShifts = shiftsEnabled
+      ? (db.shifts || []).filter(
+          (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
+        )
+      : [];
+    const hasExplicitShift = shiftsEnabled && Boolean(body && ("shiftIds" in body || "shiftId" in body));
     const rawShiftIds = hasExplicitShift
       ? Array.isArray(body?.shiftIds)
         ? body.shiftIds

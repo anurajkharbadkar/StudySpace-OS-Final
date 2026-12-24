@@ -38,7 +38,7 @@ interface SeatDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   seat: Seat | null;
-  shift: Shift;
+  shift?: Shift;
   occupantStudent?: Student;
   students?: Student[];
   getSeatForShift?: (seat: Seat, shiftId?: string) => Seat;
@@ -279,18 +279,20 @@ export function SeatDetailModal({
           <div className="flex items-center justify-between gap-2">
             <span className="text-fg-3 flex items-center gap-1.5 font-medium">
               <Clock className="w-3.5 h-3.5 text-accent" />
-              Viewing Shift
+              {shift ? "Viewing Shift" : "Seating Mode"}
             </span>
             <span className="font-semibold text-fg">
-              {shift.name}
+              {shift ? shift.name : "All-day seating"}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 text-fg-2">
-            <span>Shift Hours</span>
-            <span className="tabular-nums font-semibold text-fg">
-              {shift.startTime} – {shift.endTime}
-            </span>
-          </div>
+          {shift && (
+            <div className="flex items-center justify-between gap-2 text-fg-2">
+              <span>Shift Hours</span>
+              <span className="tabular-nums font-semibold text-fg">
+                {shift.startTime} – {shift.endTime}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Station Amenities (collapsed by default) */}
@@ -509,8 +511,9 @@ export function SeatDetailModal({
             <div className="p-4 rounded-card bg-ok-bg border border-line text-caption text-ok space-y-1">
               <p className="font-semibold text-sm">Desk is Vacant</p>
               <p className="text-fg-2">
-                Ready for assignment in {shift.name} ({shift.startTime} –{" "}
-                {shift.endTime}).
+                {shift
+                  ? `Ready for assignment in ${shift.name} (${shift.startTime} – ${shift.endTime}).`
+                  : "Ready for all-day seat assignment."}
               </p>
             </div>
 
@@ -575,7 +578,7 @@ export function SeatDetailModal({
                   <Link
                     href={`/admissions/new?preselectSeat=${encodeURIComponent(
                       seat.id
-                    )}&preselectShift=${encodeURIComponent(shift.id)}`}
+                    )}&preselectShift=${encodeURIComponent(shift?.id || "")}`}
                     onClick={onClose}
                     data-testid="assign-seat-confirm-btn"
                     className={buttonClasses({

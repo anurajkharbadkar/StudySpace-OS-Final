@@ -7,6 +7,7 @@ import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
+import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
 import { paiseToRupees } from "@/lib/money";
 import type { PaymentMethod, PaymentTransaction } from "@/types";
 
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const branchIdFilter = searchParams.get("branchId")?.trim();
   const db = await getDatabase();
+  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
   const nowMs = Date.now();
 
   const branchScopeId =
@@ -77,7 +79,7 @@ export async function GET(request: Request) {
         planId: m?.planId || "",
         planName: m?.planName || "Plan",
         shiftId: m?.shiftId || "",
-        shiftName: m?.shiftName || "Shift",
+        shiftName: shiftsEnabled ? m?.shiftName || "Shift" : "",
         seatId: m?.seatId || "",
         seatCode: m?.seatCode || "TBD",
         startDate: m?.startDate || s.joinDate,
@@ -94,7 +96,7 @@ export async function GET(request: Request) {
     })
     .sort((a, b) => Date.parse(b.pendingSubmittedAt) - Date.parse(a.pendingSubmittedAt));
 
-  return NextResponse.json({ success: true, pending });
+  return NextResponse.json({ success: true, shiftsEnabled, pending });
 }
 
 export async function PATCH(request: Request) {

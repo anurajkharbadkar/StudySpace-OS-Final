@@ -3,6 +3,7 @@ import { authorizeRequest } from "@/lib/auth";
 import { getTenantDatabase } from "@/lib/db";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
+import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
 import type { ActiveMembership } from "@/types";
 
 function getIstTodayDate(): string {
@@ -29,9 +30,14 @@ export async function GET(request: Request) {
   const zoneParam = searchParams.get("zone")?.trim();
 
   const db = await getTenantDatabase(sec.tenantId);
-  const shiftId = requestedShiftId || db.shifts[0]?.id || "shift-morning";
+  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+  const shiftId = shiftsEnabled
+    ? requestedShiftId || db.shifts[0]?.id || "shift-morning"
+    : requestedShiftId || "ALL";
   const resolvedShiftCode =
-    db.shifts.find((sh) => sh.id === shiftId)?.code || shiftId;
+    shiftId === "ALL"
+      ? "FULL"
+      : db.shifts.find((sh) => sh.id === shiftId)?.code || shiftId;
   const activeMemberships = (db.memberships ?? []).filter(
     (m): m is ActiveMembership =>
       "seatId" in m && "shiftId" in m && "startDate" in m && "endDate" in m

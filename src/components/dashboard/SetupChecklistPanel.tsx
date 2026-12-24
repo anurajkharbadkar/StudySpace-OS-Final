@@ -68,6 +68,7 @@ export function SetupChecklistPanel({
   const [drawerError, setDrawerError] = useState<string | null>(null);
 
   // Branch quick-confirm state
+  const shiftsEnabled = checklist.shiftsEnabled !== false;
   const [branchAddress, setBranchAddress] = useState("");
   const [branchPhone, setBranchPhone] = useState("");
   const [branchHours, setBranchHours] = useState("06:00 AM - 11:00 PM");
@@ -832,8 +833,12 @@ export function SetupChecklistPanel({
       <Drawer
         isOpen={activeDrawer === "shifts"}
         onClose={() => setActiveDrawer(null)}
-        title="Confirm shifts, fees & UPI ID"
-        subtitle="Your starter shifts and monthly/quarterly plans are already created."
+        title={shiftsEnabled ? "Confirm shifts, fees & UPI ID" : "Confirm fee plans & UPI ID"}
+        subtitle={
+          shiftsEnabled
+            ? "Your starter shifts and monthly/quarterly plans are already created."
+            : "Your starter monthly and quarterly plans are already created."
+        }
         width="max-w-[460px]"
       >
         <form
@@ -847,12 +852,12 @@ export function SetupChecklistPanel({
           )}
           <div className="p-3.5 rounded-control bg-sunken border border-line space-y-1 text-fg-2">
             <p className="font-semibold text-fg">
-              Starter schedule &amp; rates
+              {shiftsEnabled ? "Starter schedule & rates" : "Starter fee plans"}
             </p>
             <p>
-              Shifts ({checklist.shiftPattern || "3_SHIFTS"}) and plans (Monthly
-              ₹1,200 / Quarterly ₹3,200 / 15-Day ₹750) are active. You can
-              customize exact fees anytime in Settings.
+              {shiftsEnabled
+                ? `Shifts (${checklist.shiftPattern || "3_SHIFTS"}) and plans (Monthly ₹1,200 / Quarterly ₹3,200 / 15-Day ₹750) are active. You can customize exact fees anytime in Settings.`
+                : "Plans (Monthly ₹1,200 / Quarterly ₹3,200 / 15-Day ₹750) are active for all-day seating. You can customize exact fees anytime in Settings."}
             </p>
           </div>
           <div>
@@ -873,10 +878,10 @@ export function SetupChecklistPanel({
           </div>
           <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line">
             <Link
-              href="/settings?section=shifts"
+              href="/settings?section=plans"
               className={buttonClasses({ variant: "link", size: "sm" })}
             >
-              Edit shift times &amp; plan prices
+              {shiftsEnabled ? "Edit shift times & plan prices" : "Edit plan prices"}
             </Link>
             <div className="flex gap-2">
               <Button

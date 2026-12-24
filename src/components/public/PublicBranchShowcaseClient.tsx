@@ -27,6 +27,7 @@ import {
   Wifi,
   Zap,
 } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -819,7 +820,23 @@ export function PublicBranchShowcaseClient({
             })}
           </div>
 
-          {availabilityLoading && shiftAvailability.length === 0 ? (
+          {showcase.shiftsEnabled === false ? (
+            <div className="p-4 rounded-control bg-sunken border border-line flex items-center justify-between gap-3 mb-3">
+              <div>
+                <p className="text-sm font-semibold text-fg">
+                  All-day open seating
+                </p>
+                <p className="text-caption text-fg-3">
+                  {branch.availableSeats !== null && branch.totalSeats !== null
+                    ? `${branch.availableSeats} of ${branch.totalSeats} desks available today`
+                    : "Flexible all-day study desk access"}
+                </p>
+              </div>
+              <Badge variant={branch.availableSeats === 0 ? "overdue" : "active"}>
+                {branch.availableSeats === 0 ? "Waitlist" : "Open"}
+              </Badge>
+            </div>
+          ) : availabilityLoading && shiftAvailability.length === 0 ? (
             <div className="space-y-2 pb-4">
               <div className="h-16 rounded-control bg-sunken animate-pulse" />
               <div className="h-16 rounded-control bg-sunken animate-pulse" />
@@ -1013,6 +1030,7 @@ export function PublicBranchShowcaseClient({
           </div>
 
           {/* Shift Filter Tabs */}
+          {showcase.shiftsEnabled !== false && showcase.shifts.length > 0 && (
           <div
             role="group"
             aria-label="Filter plans by shift"
@@ -1053,6 +1071,7 @@ export function PublicBranchShowcaseClient({
               );
             })}
           </div>
+          )}
 
           {/* Selectable Hairline Plan Rows */}
           {filteredPlans.length === 0 ? (
@@ -1814,13 +1833,11 @@ export function PublicBranchShowcaseClient({
             >
               {t.joinWaitlistBtn}
             </Button>
-          ) : canSelfJoin && shiftAvailability.length > 0 ? (
+          ) : canSelfJoin && (shiftAvailability.length > 0 || showcase.shiftsEnabled === false) ? (
             <Link
               href={`/b/${encodeURIComponent(
                 branch.slug
-              )}/join?shiftId=${encodeURIComponent(
-                activeShiftObj?.shiftId || ""
-              )}&source=${encodeURIComponent(sourceParam)}`}
+              )}/join?${activeShiftObj?.shiftId ? `shiftId=${encodeURIComponent(activeShiftObj.shiftId)}&` : ""}source=${encodeURIComponent(sourceParam)}`}
               className={buttonClasses({
                 variant: "primary",
                 size: "lg",

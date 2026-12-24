@@ -66,6 +66,7 @@ export interface TenantExtensionMeta {
     createdAt: string;
   }>;
   creditWalletPaise?: number;
+  shiftsEnabled?: boolean;
   featureFlags?: Record<string, boolean>;
   onboardingState?: TenantOnboardingState;
   guideProgressByUser?: Record<string, Record<string, GuideProgressRecord>>;
@@ -349,4 +350,59 @@ export function upsertStudentAppSettings(
   const rest = (db.studentAppSettings || []).filter((s) => s.tenantId !== tenantId);
   db.studentAppSettings = [next, ...rest];
   return next;
+}
+
+/**
+ * Returns whether shift-based seating is enabled for the given tenant (defaults to true).
+ */
+export function isShiftsEnabled(
+  db: StudySpaceDatabase,
+  tenantId: string
+): boolean {
+  return getTenantExtensionMeta(db, tenantId).shiftsEnabled !== false;
+}
+
+/**
+ * Persists the shift-based seating flag for a tenant in TenantExtensionMeta.
+ */
+export function setShiftsEnabled(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  enabled: boolean
+): boolean {
+  const nextMeta = setTenantExtensionMeta(db, tenantId, (prev) => ({
+    ...prev,
+    shiftsEnabled: enabled,
+  }));
+  return nextMeta.shiftsEnabled !== false;
+}
+
+/**
+ * Ensures a canonical Full Day shift exists for non-shift (all-day) seating operations.
+ */
+export function ensureFullDayShiftForTenant(
+  db: StudySpaceDatabase,
+  tenantId: string
+): import("@/types").Shift {
+  const existing = (db.shifts ?? []).find(
+    (s) =>
+      (!s.tenantId || s.tenantId === tenantId) &&
+      s.isActive !== false &&
+      (s.code.toUpperCase() === "FULL" ||
+        s.code.toUpperCase() === "ALL24" ||
+        s.id.toLowerCase().includes("fullday"))
+  );
+  if (existing) return existing;
+
+  const fallback: import("@/types").Shift = {
+    id: `shift-${tenantId}-fullday`,
+    tenantId,
+    name: "Full Day Pass",
+    code: "FULL",
+    startTime: "06:00 AM",
+    endTime: "10:00 PM",
+    isActive: true,
+  };
+  db.shifts = [...(db.shifts ?? []), fallback];
+  return fallback;
 }

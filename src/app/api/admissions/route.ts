@@ -26,7 +26,11 @@ import {
 } from "@/lib/domain/dpdp";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { recordDepositLedgerEntry } from "@/lib/domain/deposit-ledger";
-import { getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  ensureFullDayShiftForTenant,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { isSeatHeldForShift } from "@/lib/domain/seat-holds";
 import { completeLeadConversion } from "@/lib/domain/student-leads";
@@ -140,7 +144,14 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (!planId || typeof planId !== "string" || !shiftId || typeof shiftId !== "string" || !seatId || typeof seatId !== "string") {
+      if (!planId || typeof planId !== "string" || !seatId || typeof seatId !== "string") {
+        return NextResponse.json(
+          { success: false, error: "Plan ID, Shift ID, and Seat ID are required" },
+          { status: 400 }
+        );
+      }
+      const shiftsEnabled = isShiftsEnabled(db, context.tenantId);
+      if (shiftsEnabled && (!shiftId || typeof shiftId !== "string")) {
         return NextResponse.json(
           { success: false, error: "Plan ID, Shift ID, and Seat ID are required" },
           { status: 400 }
@@ -220,12 +231,19 @@ export async function POST(request: Request) {
         );
       }
 
-      const shift =
-        db.shifts.find(
-          (s) =>
-            (s.tenantId || "tenant-apex") === context.tenantId &&
-            (s.id === shiftId || s.code === shiftId)
-        ) || db.shifts.find((s) => s.id === shiftId || s.code === shiftId);
+      const shift = shiftsEnabled
+        ? db.shifts.find(
+            (s) =>
+              (s.tenantId || "tenant-apex") === context.tenantId &&
+              (s.id === shiftId || s.code === shiftId)
+          ) || db.shifts.find((s) => s.id === shiftId || s.code === shiftId)
+        : (shiftId
+            ? db.shifts.find(
+                (s) =>
+                  (s.tenantId || "tenant-apex") === context.tenantId &&
+                  (s.id === shiftId || s.code === shiftId)
+              )
+            : undefined) || ensureFullDayShiftForTenant(db, context.tenantId);
       if (!shift) {
         return NextResponse.json(
           { success: false, error: `Shift "${shiftId}" not found` },

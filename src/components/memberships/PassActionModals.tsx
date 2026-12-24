@@ -24,6 +24,7 @@ export function CreatePassSheet({
   students,
   plans,
   shifts,
+  shiftsEnabled = shifts.length > 0,
   seats,
   canOverridePrice,
   canCollect,
@@ -36,6 +37,7 @@ export function CreatePassSheet({
   students: Student[];
   plans: MembershipPlan[];
   shifts: Shift[];
+  shiftsEnabled?: boolean;
   seats: Seat[];
   canOverridePrice: boolean;
   canCollect: boolean;
@@ -99,7 +101,7 @@ export function CreatePassSheet({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentId || !planId || !shiftId || !seatId) return;
+    if (!studentId || !planId || (shiftsEnabled && !shiftId) || !seatId) return;
     setBusy(true);
     try {
       const paidAmountPaise = canCollect
@@ -146,7 +148,11 @@ export function CreatePassSheet({
       isOpen={isOpen}
       onClose={onClose}
       title="Create Membership Pass"
-      subtitle="Assign plan, shift, seat, and optional initial payment"
+      subtitle={
+        shiftsEnabled
+          ? "Assign plan, shift, seat, and optional initial payment"
+          : "Assign plan, seat, and optional initial payment"
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
         <div className="flex items-center justify-between gap-2 bg-sunken px-3 py-2.5 rounded-control border border-line">
@@ -213,19 +219,21 @@ export function CreatePassSheet({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block font-medium text-fg mb-1.5">
-              Shift
-            </label>
-            <SelectDropdown value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
-              {shifts.map((sh) => (
-                <option key={sh.id} value={sh.id}>
-                  {sh.name} ({sh.startTime})
-                </option>
-              ))}
-            </SelectDropdown>
-          </div>
+        <div className={`grid grid-cols-1 ${shiftsEnabled ? "sm:grid-cols-2" : ""} gap-3`}>
+          {shiftsEnabled && (
+            <div>
+              <label className="block font-medium text-fg mb-1.5">
+                Shift
+              </label>
+              <SelectDropdown value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+                {shifts.map((sh) => (
+                  <option key={sh.id} value={sh.id}>
+                    {sh.name} ({sh.startTime})
+                  </option>
+                ))}
+              </SelectDropdown>
+            </div>
+          )}
           <div>
             <label className="block font-medium text-fg mb-1.5">
               Seat
@@ -321,7 +329,7 @@ export function CreatePassSheet({
             type="submit"
             variant="primary"
             size="md"
-            disabled={busy || !studentId || !planId || !shiftId || !seatId}
+            disabled={busy || !studentId || !planId || (shiftsEnabled && !shiftId) || !seatId}
           >
             {busy ? "Creating..." : "Create Pass"}
           </Button>
@@ -338,6 +346,7 @@ export function ChangePlanSheet({
   students = [],
   plans,
   shifts,
+  shiftsEnabled = shifts.length > 0,
   seats,
   canCollect,
   onSuccess,
@@ -349,6 +358,7 @@ export function ChangePlanSheet({
   students?: Student[];
   plans: MembershipPlan[];
   shifts: Shift[];
+  shiftsEnabled?: boolean;
   seats: Seat[];
   canCollect: boolean;
   onSuccess: (receipt?: PaymentTransaction | null) => Promise<void>;
@@ -434,17 +444,19 @@ export function ChangePlanSheet({
           </SelectDropdown>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block font-medium text-fg mb-1.5">Shift</label>
-            <SelectDropdown value={newShiftId} onChange={(e) => setNewShiftId(e.target.value)}>
-              {shifts.map((sh) => (
-                <option key={sh.id} value={sh.id}>
-                  {sh.name}
-                </option>
-              ))}
-            </SelectDropdown>
-          </div>
+        <div className={`grid ${shiftsEnabled ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
+          {shiftsEnabled && (
+            <div>
+              <label className="block font-medium text-fg mb-1.5">Shift</label>
+              <SelectDropdown value={newShiftId} onChange={(e) => setNewShiftId(e.target.value)}>
+                {shifts.map((sh) => (
+                  <option key={sh.id} value={sh.id}>
+                    {sh.name}
+                  </option>
+                ))}
+              </SelectDropdown>
+            </div>
+          )}
           <div>
             <label className="block font-medium text-fg mb-1.5">Seat</label>
             <SelectDropdown value={newSeatId} onChange={(e) => setNewSeatId(e.target.value)}>

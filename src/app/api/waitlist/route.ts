@@ -3,6 +3,10 @@ import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import {
+  ensureFullDayShiftForTenant,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { normalizeIndianPhone } from "@/lib/domain/bulk-import";
 import type { AuditLog, SeatZone, WaitlistEntry, WaitlistStatus } from "@/types";
 
@@ -27,6 +31,7 @@ export async function GET(request: Request) {
   const statusFilter = searchParams.get("status")?.trim().toUpperCase() || null;
 
   const db = await getDatabase();
+  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
   const branchFilter =
     sec.branchAccessMode === "LOCKED" && sec.defaultBranchId
       ? sec.defaultBranchId
@@ -48,7 +53,11 @@ export async function GET(request: Request) {
         phone: w.phone ? maskLeadPhone(w.phone) : "",
       }));
 
-  return NextResponse.json({ tenantId: sec.tenantId, waitlist: entries });
+  return NextResponse.json({
+    tenantId: sec.tenantId,
+    shiftsEnabled,
+    waitlist: entries,
+  });
 }
 
 export async function POST(request: Request) {
@@ -97,11 +106,14 @@ export async function POST(request: Request) {
         ? body.branchId.trim()
         : defaultBranchId;
 
-    const preferredShiftId =
-      body.preferredShiftId?.trim() ||
-      db.shifts.find((s) => (s.tenantId || "") === sec.tenantId)?.id ||
-      db.shifts[0]?.id ||
-      "";
+    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+    const preferredShiftId = shiftsEnabled
+      ? body.preferredShiftId?.trim() ||
+        db.shifts.find((s) => (s.tenantId || "") === sec.tenantId)?.id ||
+        db.shifts[0]?.id ||
+        ""
+      : body.preferredShiftId?.trim() ||
+        ensureFullDayShiftForTenant(db, sec.tenantId).id;
     if (!preferredShiftId) {
       return NextResponse.json(
         { error: "Preferred shift is required." },

@@ -43,6 +43,7 @@ const SHIFT_OPTIONS = [
   { id: "2_SHIFTS", label: "2 Shifts", sub: "Morning + Evening" },
   { id: "3_SHIFTS", label: "3 Shifts", sub: "M / A / Evening" },
   { id: "24X7", label: "24x7 Open", sub: "Full-day access" },
+  { id: "NO_SHIFTS", label: "No shifts", sub: "All-day seating" },
   { id: "OTHER", label: "Other", sub: "Custom schedule" },
 ] as const;
 

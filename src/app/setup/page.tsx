@@ -28,6 +28,7 @@ import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 
 interface OnboardingSnapshot {
+  shiftsEnabled?: boolean;
   tenantName?: string;
   branchDefaults?: {
     id: string;
@@ -118,6 +119,7 @@ function SetupWizardContent() {
   }, []);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [togglingShifts, setTogglingShifts] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<OnboardingSnapshot | null>(null);
 
@@ -303,6 +305,37 @@ function SetupWizardContent() {
   const publicUrl = `${origin}/b/${encodeURIComponent(publicSlug)}`;
   const studentPortalUrl = `${origin}/student`;
 
+  const shiftsEnabled = snapshot?.shiftsEnabled !== false;
+
+  const handleToggleShifts = async (nextEnabled: boolean) => {
+    setTogglingShifts(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/onboarding/state", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ shiftsEnabled: nextEnabled }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setErrorMsg(json.error || "Could not update shift setting.");
+        return;
+      }
+      await loadSnapshot();
+      void retryHydration();
+      showToast(
+        nextEnabled
+          ? "Shift-based seating enabled."
+          : "Shift-based seating turned off. Library set to all-day seating.",
+        "success"
+      );
+    } catch {
+      setErrorMsg("Network error while updating shift setting.");
+    } finally {
+      setTogglingShifts(false);
+    }
+  };
+
   const stepCompletedByIndex = useMemo(() => {
     const seatCount = snapshot?.summary?.seatCount ?? 0;
     const teamCount = snapshot?.summary?.teamCount ?? 0;
@@ -310,14 +343,14 @@ function SetupWizardContent() {
     return [
       Boolean(address.trim().length >= 4 && phone.replace(/\D/g, "").length >= 10),
       seatCount > 0,
-      shifts.length > 0 && plans.length > 0,
+      (!shiftsEnabled || shifts.length > 0) && plans.length > 0,
       Boolean(upiId.trim()),
       teamCount > 1,
       studentsCount > 0,
       step > 6,
       publicPublished,
     ];
-  }, [address, phone, snapshot?.summary?.seatCount, snapshot?.summary?.teamCount, snapshot?.summary?.studentsCount, shifts.length, plans.length, upiId, step, publicPublished]);
+  }, [address, phone, snapshot?.summary?.seatCount, snapshot?.summary?.teamCount, snapshot?.summary?.studentsCount, shiftsEnabled, shifts.length, plans.length, upiId, step, publicPublished]);
 
   return (
     <div className="max-w-2xl mx-auto pb-28 space-y-3.5 sm:space-y-4">
@@ -376,7 +409,9 @@ function SetupWizardContent() {
               ) : (
                 <span className="tabular-nums">{idx + 1}.</span>
               )}
-              <span>{item.title}</span>
+              <span>
+                {item.id === "plans" && !shiftsEnabled ? "Fee plans" : item.title}
+              </span>
             </Button>
           );
         })}
@@ -395,7 +430,9 @@ function SetupWizardContent() {
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <h1 className="font-display text-wizard font-extrabold tracking-tight text-ink min-w-0">
-              {currentMeta.title}
+              {currentMeta.id === "plans" && !shiftsEnabled
+                ? "Fee plans"
+                : currentMeta.title}
             </h1>
             <div className="shrink-0">
               {currentMeta.required ? (
@@ -645,47 +682,114 @@ function SetupWizardContent() {
             {/* STEP 3: Shifts & Plans */}
             {step === 2 && (
               <div className="space-y-4">
-                <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
-                  {shifts.length === 0 ? (
-                    <div className="p-4 text-caption text-fg-3">
-                      Configure shifts and monthly fees in Settings.
-                    </div>
-                  ) : (
-                    shifts.map((sh) => {
-                      const matchedPlan =
-                        plans.find(
-                          (p) => p.shiftId === sh.id && p.durationDays >= 28
-                        ) || plans[0];
-                      const monthly = matchedPlan?.price || 1200;
-                      const rates = deriveRates(monthly);
-                      return (
-                        <div key={sh.id} className="p-3.5 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-fg">
-                              {sh.name}
-                            </span>
-                            <span className="text-sm font-semibold text-fg tabular-nums">
-                              ₹{monthly.toLocaleString("en-IN")}/mo
-                            </span>
-                          </div>
-                          <p className="text-caption text-fg-3 tabular-nums">
-                            {sh.startTime} - {sh.endTime} | Day ₹{rates.day} | Week ₹
-                            {rates.week.toLocaleString("en-IN")} | Quarter ₹
-                            {rates.quarter.toLocaleString("en-IN")}
-                          </p>
-                        </div>
-                      );
-                    })
-                  )}
+                <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-fg">
+                      Shift-based seating
+                    </p>
+                    <p className="text-caption text-fg-3">
+                      Turn off if your library uses all-day passes without morning or evening shifts.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={togglingShifts}
+                      variant={shiftsEnabled ? "primary" : "secondary"}
+                      onClick={() => void handleToggleShifts(true)}
+                    >
+                      On
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={togglingShifts}
+                      variant={!shiftsEnabled ? "primary" : "secondary"}
+                      onClick={() => void handleToggleShifts(false)}
+                    >
+                      Off
+                    </Button>
+                  </div>
                 </div>
 
-                <Link
-                  href="/settings?section=shifts"
-                  className={buttonClasses({ variant: "secondary", size: "sm" })}
-                >
-                  <span>Edit shift windows &amp; fee plans in Settings</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
+                {shiftsEnabled ? (
+                  <>
+                    <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
+                      {shifts.length === 0 ? (
+                        <div className="p-4 text-caption text-fg-3">
+                          Configure shifts and monthly fees in Settings.
+                        </div>
+                      ) : (
+                        shifts.map((sh) => {
+                          const matchedPlan =
+                            plans.find(
+                              (p) => p.shiftId === sh.id && p.durationDays >= 28
+                            ) || plans[0];
+                          const monthly = matchedPlan?.price || 1200;
+                          const rates = deriveRates(monthly);
+                          return (
+                            <div key={sh.id} className="p-3.5 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-semibold text-fg">
+                                  {sh.name}
+                                </span>
+                                <span className="text-sm font-semibold text-fg tabular-nums">
+                                  ₹{monthly.toLocaleString("en-IN")}/mo
+                                </span>
+                              </div>
+                              <p className="text-caption text-fg-3 tabular-nums">
+                                {sh.startTime} - {sh.endTime} | Day ₹{rates.day} | Week ₹
+                                {rates.week.toLocaleString("en-IN")} | Quarter ₹
+                                {rates.quarter.toLocaleString("en-IN")}
+                              </p>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <Link
+                      href="/settings?section=plans"
+                      className={buttonClasses({ variant: "secondary", size: "sm" })}
+                    >
+                      <span>Edit shift windows &amp; fee plans in Settings</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
+                      {plans.length === 0 ? (
+                        <div className="p-4 text-caption text-fg-3">
+                          Configure your all-day duration plans in Settings.
+                        </div>
+                      ) : (
+                        plans.map((p) => (
+                          <div key={p.id} className="p-3.5 flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-semibold text-fg">{p.name}</p>
+                              <p className="text-caption text-fg-3 tabular-nums">
+                                {p.durationDays} days validity
+                              </p>
+                            </div>
+                            <span className="text-sm font-semibold text-fg tabular-nums">
+                              ₹{p.price.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <Link
+                      href="/settings?section=plans"
+                      className={buttonClasses({ variant: "secondary", size: "sm" })}
+                    >
+                      <span>Edit fee plans in Settings</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                  </>
+                )}
               </div>
             )}
 

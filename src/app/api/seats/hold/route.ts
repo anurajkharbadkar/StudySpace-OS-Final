@@ -7,7 +7,12 @@ import {
   isSeatHeldForShift,
   pruneExpiredHolds,
 } from "@/lib/domain/seat-holds";
-import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  ensureFullDayShiftForTenant,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+  setTenantExtensionMeta,
+} from "@/lib/domain/tenant-meta";
 
 export async function POST(request: Request) {
   const auth = await authorizeRequest(request);
@@ -23,14 +28,19 @@ export async function POST(request: Request) {
       holderRef?: string;
     } | null;
 
-    if (!body?.seatId || !body?.shiftId) {
+    const db = await getDatabase();
+    const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+    const resolvedShiftId = shiftsEnabled
+      ? body?.shiftId
+      : body?.shiftId || ensureFullDayShiftForTenant(db, sec.tenantId).id;
+
+    if (!body?.seatId || !resolvedShiftId) {
       return NextResponse.json(
         { success: false, error: "seatId and shiftId are required." },
         { status: 400 }
       );
     }
 
-    const db = await getDatabase();
     const branch =
       (db.branches || []).find((b) => b.tenantId === sec.tenantId && b.isDefault) ||
       (db.branches || []).find((b) => b.tenantId === sec.tenantId);
@@ -41,7 +51,7 @@ export async function POST(request: Request) {
     const existing = isSeatHeldForShift(
       meta.seatHolds || [],
       body.seatId,
-      body.shiftId,
+      resolvedShiftId,
       holderRef
     );
     if (existing) {
@@ -58,7 +68,7 @@ export async function POST(request: Request) {
     const hold = createSeatHoldRecord({
       tenantId: sec.tenantId,
       seatId: body.seatId,
-      shiftId: body.shiftId,
+      shiftId: resolvedShiftId,
       holderRef,
       holdMinutes,
     });
@@ -67,7 +77,7 @@ export async function POST(request: Request) {
       ...prev,
       seatHolds: [
         ...pruneExpiredHolds(prev.seatHolds || []).filter(
-          (h) => !(h.seatId === body.seatId && h.shiftId === body.shiftId)
+          (h) => !(h.seatId === body.seatId && h.shiftId === resolvedShiftId)
         ),
         hold,
       ],

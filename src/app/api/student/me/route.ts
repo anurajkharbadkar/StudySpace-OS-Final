@@ -3,7 +3,11 @@ import { getTenantDatabase, saveDatabase } from "@/lib/db";
 import { authenticateStudentRequest } from "@/lib/student-auth";
 import { generateQrToken } from "@/lib/domain/qr-token";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
-import { getStudentAppSettings, getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
+import {
+  getStudentAppSettings,
+  getTenantExtensionMeta,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { getIstTodayDateString } from "@/lib/domain/student-checkin";
 import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
 
@@ -27,6 +31,7 @@ export async function GET(request: Request) {
 
   const tenantId = auth.cookiePayload.tenantId;
   const db = await getTenantDatabase(tenantId);
+  const shiftsEnabled = isShiftsEnabled(db, tenantId);
   const student = db.students.find((s) => s.id === auth.student!.id);
   if (!student) {
     return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
@@ -67,12 +72,14 @@ export async function GET(request: Request) {
   const locker =
     (db.lockers || []).find((l) => l.assignedStudentId === student.id) || null;
   const activeMembership = student.activeMembership || null;
-  const matchedShift = activeMembership?.shiftId
-    ? (db.shifts || []).find((sh) => sh.id === activeMembership.shiftId)
-    : undefined;
-  const shiftWindow = matchedShift
-    ? `${matchedShift.startTime} - ${matchedShift.endTime}`
-    : undefined;
+  const matchedShift =
+    shiftsEnabled && activeMembership?.shiftId
+      ? (db.shifts || []).find((sh) => sh.id === activeMembership.shiftId)
+      : undefined;
+  const shiftWindow =
+    shiftsEnabled && matchedShift
+      ? `${matchedShift.startTime} - ${matchedShift.endTime}`
+      : undefined;
   const libraryName = settings.branding.displayName || tenant?.name || "StudySpace Library";
   const resolvedIdCard = resolveStudentDigitalIdCard({
     student,
@@ -220,6 +227,7 @@ export async function GET(request: Request) {
         qrSvg: digitalIdQrSvg,
         shiftWindow,
       },
+      shiftsEnabled,
       fullName: student.fullName,
       firstName: student.fullName.trim().split(/\s+/)[0] || student.fullName,
       maskedPhone: maskPhone(student.phone),
@@ -244,7 +252,10 @@ export async function GET(request: Request) {
         uploadedAt: d.uploadedAt,
         verified: Boolean(d.verified),
       })),
-      activeMembership,
+      activeMembership:
+        activeMembership && !shiftsEnabled
+          ? { ...activeMembership, shiftName: "" }
+          : activeMembership,
       daysLeft,
     },
     dailyQrToken,

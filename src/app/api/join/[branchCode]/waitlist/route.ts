@@ -10,6 +10,10 @@ import {
   isValidIndianMobile,
   normalizeLeadPhone,
 } from "@/lib/domain/student-leads";
+import {
+  ensureFullDayShiftForTenant,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import type { SeatZone, StudentLead, WaitlistEntry } from "@/types";
 
 export async function POST(
@@ -80,15 +84,17 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Branch unavailable." }, { status: 404 });
     }
 
-    const shift =
-      (body.preferredShiftId
-        ? (db.shifts || []).find(
-            (s) => s.id === body.preferredShiftId && (!s.tenantId || s.tenantId === branch.tenantId)
-          )
-        : undefined) ||
-      (db.shifts || []).find(
-        (s) => (!s.tenantId || s.tenantId === branch.tenantId) && (!s.branchId || s.branchId === branch.id)
-      );
+    const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
+    const shift = shiftsEnabled
+      ? (body.preferredShiftId
+          ? (db.shifts || []).find(
+              (s) => s.id === body.preferredShiftId && (!s.tenantId || s.tenantId === branch.tenantId)
+            )
+          : undefined) ||
+        (db.shifts || []).find(
+          (s) => (!s.tenantId || s.tenantId === branch.tenantId) && (!s.branchId || s.branchId === branch.id)
+        )
+      : ensureFullDayShiftForTenant(db, branch.tenantId);
 
     if (!shift) {
       return NextResponse.json({ success: false, error: "Select a valid shift." }, { status: 400 });

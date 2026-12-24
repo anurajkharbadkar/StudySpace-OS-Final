@@ -27,7 +27,12 @@ import type {
 import type { RequestSecurityContext } from "@/lib/auth";
 import { contextHasPermission } from "@/lib/auth";
 import { rupeesToPaise } from "@/lib/money";
-import { getOnboardingState, getSampleBatchMeta, getStudentAppSettings } from "./tenant-meta";
+import {
+  getOnboardingState,
+  getSampleBatchMeta,
+  getStudentAppSettings,
+  isShiftsEnabled,
+} from "./tenant-meta";
 import { isSampleRecord } from "./sample-data";
 import {
   IST_OFFSET_MINUTES,
@@ -97,6 +102,7 @@ export interface SetupChecklistPayload {
   currentSystem?: string;
   branchCountPreset?: string;
   shiftPattern?: string;
+  shiftsEnabled?: boolean;
   seatCountPreset?: string;
   steps: SetupStepItem[];
 }
@@ -561,9 +567,11 @@ export function computeDashboardPayload(params: {
   const scopedSeats: Seat[] = (db.seats ?? []).filter(
     (s) => s.isActive !== false && matchBranchId(s, effectiveBranchId, defaultBranchId)
   );
-  const scopedShifts: Shift[] = (db.shifts ?? []).filter((s) =>
+  const shiftsEnabled = isShiftsEnabled(db, sec.tenantId);
+  const allScopedShifts: Shift[] = (db.shifts ?? []).filter((s) =>
     matchBranchId(s, effectiveBranchId, defaultBranchId)
   );
+  const scopedShifts: Shift[] = shiftsEnabled ? allScopedShifts : [];
   const scopedStudents: Student[] = (db.students ?? []).filter((s) =>
     matchBranchId(s, effectiveBranchId, defaultBranchId)
   );
@@ -658,7 +666,7 @@ export function computeDashboardPayload(params: {
       Boolean(targetBranch?.mapUrl?.trim()) ||
       realStudents.length > 0);
   const shiftsPlansDone =
-    scopedShifts.length > 0 &&
+    (!shiftsEnabled || allScopedShifts.length > 0) &&
     activePlans.length > 0 &&
     (!onboarding ||
       Boolean(onboarding.launchStepsConfirmed?.shiftsAndFees) ||
@@ -698,7 +706,7 @@ export function computeDashboardPayload(params: {
     {
       id: "shifts_plans",
       group: "Start",
-      label: "Confirm shifts & plan rates",
+      label: shiftsEnabled ? "Confirm shifts & plan rates" : "Confirm plan rates",
       weight: 10,
       estimateMinutes: 2,
       required: true,
@@ -842,6 +850,7 @@ export function computeDashboardPayload(params: {
           roleMode: checklistRoleMode,
           isDismissed,
           nextAction,
+          shiftsEnabled,
           ...(onboarding?.currentSystem ? { currentSystem: onboarding.currentSystem } : {}),
           ...(onboarding?.branchCountPreset ? { branchCountPreset: onboarding.branchCountPreset } : {}),
           ...(onboarding?.shiftPattern ? { shiftPattern: onboarding.shiftPattern } : {}),
@@ -1322,7 +1331,7 @@ export function computeDashboardPayload(params: {
   const membershipMetrics = computeMembershipMetrics({
     students: scopedStudents,
     payments: scopedPayments,
-    shifts: scopedShifts,
+    shifts: allScopedShifts,
     seats: scopedSeats,
     todayIso,
   });

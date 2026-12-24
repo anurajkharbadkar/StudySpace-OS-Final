@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTenantDatabase } from "@/lib/db";
 import { authenticateStudentRequest } from "@/lib/student-auth";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
+import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
 
 export async function GET(request: Request) {
   const sessionCheck = await authenticateStudentRequest(request);
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
 
   const tenantId = auth.cookiePayload.tenantId;
   const db = await getTenantDatabase(tenantId);
+  const shiftsEnabled = isShiftsEnabled(db, tenantId);
   const student = db.students.find((s) => s.id === auth.student!.id);
   if (!student) {
     return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
@@ -58,23 +60,26 @@ export async function GET(request: Request) {
       durationDays: p.durationDays,
       basePricePaise: p.basePricePaise ?? 0,
       seatType: p.seatType || "DEDICATED",
-      shiftId: p.shiftId || null,
-      shiftName: p.shiftName || null,
+      shiftId: shiftsEnabled ? p.shiftId || null : null,
+      shiftName: shiftsEnabled ? p.shiftName || null : null,
     }));
 
-  const availableShifts = db.shifts
-    .filter((sh) => sh.isActive !== false && (!sh.branchId || !student.branchId || sh.branchId === student.branchId))
-    .map((sh) => ({
-      id: sh.id,
-      code: sh.code,
-      name: sh.name,
-      startTime: sh.startTime,
-      endTime: sh.endTime,
-    }));
+  const availableShifts = shiftsEnabled
+    ? db.shifts
+        .filter((sh) => sh.isActive !== false && (!sh.branchId || !student.branchId || sh.branchId === student.branchId))
+        .map((sh) => ({
+          id: sh.id,
+          code: sh.code,
+          name: sh.name,
+          startTime: sh.startTime,
+          endTime: sh.endTime,
+        }))
+    : [];
 
   return NextResponse.json({
     success: true,
-    activeMembership: m,
+    shiftsEnabled,
+    activeMembership: m && !shiftsEnabled ? { ...m, shiftName: "All-day pass" } : m,
     pastMemberships: student.pastMemberships || [],
     depositPaise: student.depositPaise ?? 0,
     locker,

@@ -69,6 +69,7 @@ export default function SettingsPage() {
   const {
     currentTenantId,
     tenantMeta,
+    shiftsEnabled,
     currentRole,
     sessionUser,
     isAuthReady,
@@ -1199,6 +1200,7 @@ export default function SettingsPage() {
             (canManagePlans || canModifySettings ? (
               <ShiftsAndPlansCard
                 shifts={shifts}
+                shiftsEnabled={shiftsEnabled}
                 plans={plans}
                 branches={branches}
                 students={students}

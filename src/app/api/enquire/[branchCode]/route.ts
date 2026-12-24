@@ -3,6 +3,7 @@ import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
+import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
 import {
   findBranchAndRedirectBySlugOrCode,
   UNAVAILABLE_PUBLIC_PAGE_MESSAGE,
@@ -35,14 +36,17 @@ export async function GET(
     );
   }
   const config = resolveTenantLeadsConfig(tenant);
-  const shifts = (db.shifts || [])
-    .filter((s) => (!s.tenantId || s.tenantId === branch.tenantId) && (!s.branchId || s.branchId === branch.id))
-    .map((s) => ({
-      id: s.id,
-      name: s.name,
-      startTime: s.startTime,
-      endTime: s.endTime,
-    }));
+  const shiftsEnabled = isShiftsEnabled(db, branch.tenantId);
+  const shifts = shiftsEnabled
+    ? (db.shifts || [])
+        .filter((s) => (!s.tenantId || s.tenantId === branch.tenantId) && (!s.branchId || s.branchId === branch.id))
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          startTime: s.startTime,
+          endTime: s.endTime,
+        }))
+    : [];
 
   const plans = (db.plans || [])
     .filter((p) => (!p.tenantId || p.tenantId === branch.tenantId) && (!p.branchId || p.branchId === branch.id))
@@ -65,6 +69,7 @@ export async function GET(
       mapUrl: branch.mapUrl || "",
       openingHours: branch.openingHours || "",
     },
+    shiftsEnabled,
     shifts,
     plans,
     categories: config.categories,
