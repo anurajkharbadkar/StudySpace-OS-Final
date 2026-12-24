@@ -15,7 +15,7 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     vi.restoreAllMocks();
   });
 
-  it("collects Mobile/Email + Password on Step 1, configures library on Step 2, toggles features on Step 3, and launches from Plan Step 4", async () => {
+  it("collects Mobile/Email + Password on Step 1, configures library on Step 2, and launches from Plan Step 3", async () => {
     const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ success: true, redirectTo: "/setup" }), {
         status: 201,
@@ -51,16 +51,10 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     fireEvent.change(screen.getByLabelText(/Custom shift schedule/i), {
       target: { value: "4 shifts 6am-10pm" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Continue to Features/i }));
-
-    const attendanceRow = screen.getByTestId("module-toggle-row-attendance");
-    fireEvent.click(within(attendanceRow).getByRole("switch"));
-    const lockersRow = screen.getByTestId("module-toggle-row-lockers");
-    fireEvent.click(within(lockersRow).getByRole("switch"));
-
     fireEvent.click(screen.getByRole("button", { name: /Continue to Plan & Launch/i }));
 
     expect(screen.queryByLabelText(/Create Password/i)).toBeNull();
+    expect(screen.queryByText(/Choose your features/i)).toBeNull();
     expect(screen.queryByText(/14-Day Free Trial/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Growth/i }));
     fireEvent.click(screen.getByRole("button", { name: /Pay .*Launch VSP/i }));
@@ -83,8 +77,8 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     expect(postedBody.customShiftText).toBe("4 shifts 6am-10pm");
     expect(postedBody.branchCount).toBe("1 Branch");
     expect(postedBody.currentSystem).toBe("Paper Register");
-    expect(postedBody.modules?.attendance).toBe(true);
-    expect(postedBody.modules?.lockers).toBe(true);
+    expect(postedBody.modules?.shifts).toBe(true);
+    expect(postedBody.modules?.attendance).toBe(false);
   });
 
   it("renders WorkspaceModulesPanel with inline spinner inside active switch while loading", () => {

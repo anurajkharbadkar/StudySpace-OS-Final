@@ -26,6 +26,7 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
+import { Switch } from "@/components/ui/Switch";
 import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
 import {
   DEFAULT_TENANT_MODULES,
@@ -65,13 +66,13 @@ interface OnboardingSnapshot {
 
 const SETUP_STEPS = [
   { id: "branch", title: "Your library", minutes: 2, required: true },
-  { id: "features", title: "Features & modules", minutes: 1, required: false },
   { id: "seats", title: "Rooms and seats", minutes: 3, required: true },
   { id: "plans", title: "Shifts and plans", minutes: 3, required: true },
   { id: "payments", title: "Getting paid", minutes: 2, required: false },
   { id: "team", title: "Your team", minutes: 1, required: false },
   { id: "students", title: "Your students", minutes: 3, required: false },
   { id: "reminders", title: "Reminders", minutes: 1, required: false },
+  { id: "features", title: "Features & modules", minutes: 1, required: false },
   { id: "golive", title: "Go live", minutes: 1, required: false },
 ] as const;
 
@@ -348,6 +349,9 @@ function SetupWizardContent() {
               }
             : prev
         );
+        if (key === "shifts") {
+          void loadSnapshot();
+        }
       } else {
         await loadSnapshot();
       }
@@ -363,22 +367,40 @@ function SetupWizardContent() {
     }
   };
 
-  const stepCompletedByIndex = useMemo(() => {
+  const stepCompletedById = useMemo<
+    Record<(typeof SETUP_STEPS)[number]["id"], boolean>
+  >(() => {
     const seatCount = snapshot?.summary?.seatCount ?? 0;
     const teamCount = snapshot?.summary?.teamCount ?? 0;
     const studentsCount = snapshot?.summary?.studentsCount ?? 0;
-    return [
-      Boolean(address.trim().length >= 4 && phone.replace(/\D/g, "").length >= 10),
-      step > 1 || Boolean(snapshot?.modules),
-      seatCount > 0,
-      (!shiftsEnabled || shifts.length > 0) && plans.length > 0,
-      Boolean(upiId.trim()),
-      teamCount > 1,
-      studentsCount > 0,
-      step > 7,
-      publicPublished,
-    ];
-  }, [address, phone, snapshot?.modules, snapshot?.summary?.seatCount, snapshot?.summary?.teamCount, snapshot?.summary?.studentsCount, shiftsEnabled, shifts.length, plans.length, upiId, step, publicPublished]);
+    const remindersIndex = SETUP_STEPS.findIndex((s) => s.id === "reminders");
+    const featuresIndex = SETUP_STEPS.findIndex((s) => s.id === "features");
+    return {
+      branch: Boolean(
+        address.trim().length >= 4 && phone.replace(/\D/g, "").length >= 10
+      ),
+      seats: seatCount > 0,
+      plans: (!shiftsEnabled || shifts.length > 0) && plans.length > 0,
+      payments: Boolean(upiId.trim()),
+      team: teamCount > 1,
+      students: studentsCount > 0,
+      reminders: step > remindersIndex,
+      features: step > featuresIndex,
+      golive: publicPublished,
+    };
+  }, [
+    address,
+    phone,
+    snapshot?.summary?.seatCount,
+    snapshot?.summary?.teamCount,
+    snapshot?.summary?.studentsCount,
+    shiftsEnabled,
+    shifts.length,
+    plans.length,
+    upiId,
+    step,
+    publicPublished,
+  ]);
 
   return (
     <div className="max-w-2xl mx-auto pb-28 space-y-3.5 sm:space-y-4">
@@ -415,7 +437,7 @@ function SetupWizardContent() {
       >
         {SETUP_STEPS.map((item, idx) => {
           const active = idx === step;
-          const done = Boolean(stepCompletedByIndex[idx]);
+          const done = Boolean(stepCompletedById[item.id]);
           return (
             <Button
               key={item.id}
@@ -571,17 +593,7 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 2: Features & Modules */}
-            {currentMeta.id === "features" && (
-              <WorkspaceModulesPanel
-                modules={setupModules}
-                busyKey={busyModuleKey}
-                embedded
-                onToggle={handleToggleModule}
-              />
-            )}
-
-            {/* STEP 3: Rooms & Seats */}
+            {/* STEP 2: Rooms & Seats */}
             {currentMeta.id === "seats" && (
               <div className="space-y-4">
                 <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
@@ -718,9 +730,25 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 4: Shifts & Plans */}
+            {/* STEP 3: Shifts & Plans */}
             {currentMeta.id === "plans" && (
               <div className="space-y-4">
+                <div
+                  data-testid="setup-shifts-toggle-card"
+                  className="rounded-control border border-line bg-surface px-3.5 sm:px-4 py-2.5"
+                >
+                  <Switch
+                    checked={shiftsEnabled}
+                    loading={busyModuleKey === "shifts"}
+                    disabled={Boolean(busyModuleKey)}
+                    label="Shift-based seating"
+                    description="Divide seats across morning, afternoon, evening, or night shifts. Turn off for all-day seating."
+                    onChange={(next) =>
+                      void handleToggleModule("shifts", next, "Shift-based seating")
+                    }
+                  />
+                </div>
+
                 {shiftsEnabled ? (
                   <>
                     <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
@@ -949,6 +977,17 @@ function SetupWizardContent() {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
               </div>
+            )}
+
+            {/* STEP 8: Features & Modules */}
+            {currentMeta.id === "features" && (
+              <WorkspaceModulesPanel
+                modules={setupModules}
+                busyKey={busyModuleKey}
+                excludeKeys={["shifts"]}
+                embedded
+                onToggle={handleToggleModule}
+              />
             )}
 
             {/* STEP 9: Go Live */}

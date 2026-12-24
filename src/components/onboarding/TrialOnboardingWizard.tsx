@@ -21,17 +21,12 @@ import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
 import {
   computeCheckoutOrderBreakdown,
   mapPlanInterestToTier,
   type BillingCycle,
 } from "@/lib/domain/subscription-plans";
-import {
-  NEW_WORKSPACE_STARTER_MODULES,
-  type TenantModulesConfig,
-  type ToggleableModuleKey,
-} from "@/lib/domain/workspace-modules";
+import { NEW_WORKSPACE_STARTER_MODULES } from "@/lib/domain/workspace-modules";
 import { formatPaise } from "@/lib/money";
 
 interface TrialOnboardingWizardProps {
@@ -120,7 +115,7 @@ function parseContact(raw: string): { email: string; phone: string; valid: boole
 export function TrialOnboardingWizard({
   initialPlan = "GROWTH_999",
 }: TrialOnboardingWizardProps) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Step 1: Owner Account & Library
   const [libraryName, setLibraryName] = useState("");
@@ -136,18 +131,6 @@ export function TrialOnboardingWizard({
   const [customShiftText, setCustomShiftText] = useState("");
   const [branchCount, setBranchCount] = useState<string>("1 Branch");
   const [currentSystem, setCurrentSystem] = useState<string>("Paper Register");
-  const [modules, setModules] = useState<TenantModulesConfig>(() => ({
-    ...NEW_WORKSPACE_STARTER_MODULES,
-  }));
-
-  const handleToggleFeature = (key: ToggleableModuleKey, nextEnabled: boolean) => {
-    setModules((prev) => ({ ...prev, [key]: nextEnabled }));
-    if (key === "shifts") {
-      setShiftPattern((prevPattern) =>
-        nextEnabled ? (prevPattern === "NO_SHIFTS" ? "3_SHIFTS" : prevPattern) : "NO_SHIFTS"
-      );
-    }
-  };
 
   // Step 3: Paid Plan Selection & Billing Cycle
   const resolvedInitialPlan: Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM"> =
@@ -256,7 +239,7 @@ export function TrialOnboardingWizard({
           billingCycle,
           startWithSample,
           modules: {
-            ...modules,
+            ...NEW_WORKSPACE_STARTER_MODULES,
             shifts: shiftPattern !== "NO_SHIFTS",
           },
         }),
@@ -324,8 +307,7 @@ export function TrialOnboardingWizard({
   const stepItems = [
     { num: 1 as const, label: "Account" },
     { num: 2 as const, label: "Library" },
-    { num: 3 as const, label: "Features" },
-    { num: 4 as const, label: "Plan" },
+    { num: 3 as const, label: "Plan" },
   ];
 
   return (
@@ -724,53 +706,6 @@ export function TrialOnboardingWizard({
                     size="lg"
                     onClick={handleNextFromStep2}
                   >
-                    <span>Continue to Features</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 3: Features & Modules Toggle */}
-            {step === 3 && (
-              <div className="space-y-5">
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold text-fg">
-                    Choose your features &amp; modules
-                  </h2>
-                  <p className="text-caption text-fg-3">
-                    Turn on only what your reading room uses today. You can switch any feature on or off later in Settings.
-                  </p>
-                </div>
-
-                <WorkspaceModulesPanel
-                  embedded
-                  modules={{
-                    ...modules,
-                    shifts: shiftPattern !== "NO_SHIFTS",
-                  }}
-                  onToggle={(key, nextEnabled) => handleToggleFeature(key, nextEnabled)}
-                />
-
-                <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    onClick={() => setStep(2)}
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>Back</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="lg"
-                    onClick={() => {
-                      setError(null);
-                      setStep(4);
-                    }}
-                  >
                     <span>Continue to Plan &amp; Launch</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
@@ -778,8 +713,8 @@ export function TrialOnboardingWizard({
               </div>
             )}
 
-            {/* STEP 4: Plan Selection & Cashfree Checkout */}
-            {step === 4 && (
+            {/* STEP 3: Plan Selection & Cashfree Checkout */}
+            {step === 3 && (
               <div className="space-y-5">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -908,7 +843,7 @@ export function TrialOnboardingWizard({
                     type="button"
                     variant="secondary"
                     size="lg"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(2)}
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
