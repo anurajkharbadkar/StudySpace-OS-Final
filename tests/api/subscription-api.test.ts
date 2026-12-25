@@ -15,7 +15,7 @@ describe("Tenant Subscription & Plans API (/api/subscription)", () => {
     await resetDatabase();
   });
 
-  it("computes integer-paise pricing with 20% annual discount and 18% GST accurately", () => {
+  it("computes integer-paise tax-inclusive pricing with 20% annual discount and extracted 18% GST accurately", () => {
     const monthly = computeSubscriptionPricing({
       tier: "PRO",
       billingCycle: "MONTHLY",
@@ -23,9 +23,13 @@ describe("Tenant Subscription & Plans API (/api/subscription)", () => {
     });
     expect(monthly.planMonthlyEquivalentPaise).toBe(99900);
     expect(monthly.monthlyAddonsPaise).toBe(29900);
-    expect(monthly.cycleSubtotalPaise).toBe(129800);
-    expect(monthly.gstPaise).toBe(23364);
-    expect(monthly.cycleTotalWithGstPaise).toBe(153164);
+    // ₹999 + ₹299 = ₹1,298 inclusive of 18% GST => ₹1,100.00 taxable + ₹198.00 GST
+    expect(monthly.cycleTotalWithGstPaise).toBe(129800);
+    expect(monthly.cycleSubtotalPaise).toBe(110000);
+    expect(monthly.gstPaise).toBe(19800);
+    expect(monthly.cycleSubtotalPaise + monthly.gstPaise).toBe(
+      monthly.cycleTotalWithGstPaise
+    );
 
     const annual = computeSubscriptionPricing({
       tier: "PRO",
@@ -34,6 +38,10 @@ describe("Tenant Subscription & Plans API (/api/subscription)", () => {
     });
     expect(annual.planMonthlyEquivalentPaise).toBe(79900);
     expect(annual.annualSavingsPaise).toBe(240000);
+    expect(annual.cycleTotalWithGstPaise).toBe(79900 * 12);
+    expect(annual.cycleSubtotalPaise + annual.gstPaise).toBe(
+      annual.cycleTotalWithGstPaise
+    );
   });
 
   it("allows tenant reading of subscription state and restricts PATCH to SETTINGS_MODIFY roles", async () => {

@@ -422,7 +422,22 @@ export function validateModuleUpdatesForSubscription(params: {
 }
 
 /**
- * Computes integer-paise recurring & invoice totals (including 18% GST) for the active configuration.
+ * Splits a tax-inclusive integer-paise amount into taxable subtotal and included 18% GST
+ * so subtotalPaise + gstPaise === totalPaise without rounding drift.
+ */
+export function splitGstInclusiveAmountPaise(totalInclusivePaise: number): {
+  subtotalPaise: number;
+  gstPaise: number;
+  totalPaise: number;
+} {
+  const totalPaise = Math.max(0, Math.round(totalInclusivePaise));
+  const subtotalPaise = Math.round((totalPaise * 100) / 118);
+  const gstPaise = totalPaise - subtotalPaise;
+  return { subtotalPaise, gstPaise, totalPaise };
+}
+
+/**
+ * Computes integer-paise recurring & invoice totals (prices are inclusive of 18% GST).
  */
 export function computeSubscriptionPricing(params: {
   tier: TenantSubscriptionTier;
@@ -454,9 +469,12 @@ export function computeSubscriptionPricing(params: {
 
   const recurringMonthlyEquivalentPaise =
     planMonthlyEquivalentPaise + monthlyAddonsPaise;
-  const cycleSubtotalPaise = planCycleBasePaise + monthlyAddonsPaise * multiplier;
-  const gstPaise = Math.round((cycleSubtotalPaise * 18) / 100);
-  const cycleTotalWithGstPaise = cycleSubtotalPaise + gstPaise;
+  const cycleInclusiveTotalPaise = planCycleBasePaise + monthlyAddonsPaise * multiplier;
+  const {
+    subtotalPaise: cycleSubtotalPaise,
+    gstPaise,
+    totalPaise: cycleTotalWithGstPaise,
+  } = splitGstInclusiveAmountPaise(cycleInclusiveTotalPaise);
   const annualSavingsPaise =
     (plan.monthlyPricePaise - plan.annualMonthlyPricePaise) * 12;
 
@@ -560,7 +578,7 @@ export function normalizeRenewalDateIso(todayIso: string, cycle: BillingCycle): 
 }
 
 /**
- * Computes server-authoritative checkout charge (subtotal + 18% GST) for any subscription checkout intent.
+ * Computes server-authoritative tax-inclusive checkout charge (with extracted 18% GST split) for any subscription checkout intent.
  */
 export function computeCheckoutOrderBreakdown(params: {
   intent: SubscriptionCheckoutIntent;
@@ -582,16 +600,16 @@ export function computeCheckoutOrderBreakdown(params: {
     }
     const multiplier =
       addon.billingKind === "MONTHLY" && params.targetCycle === "ANNUAL" ? 12 : 1;
-    const subtotalPaise = addon.pricePaise * multiplier;
-    const gstPaise = Math.round((subtotalPaise * 18) / 100);
+    const inclusiveTotalPaise = addon.pricePaise * multiplier;
+    const split = splitGstInclusiveAmountPaise(inclusiveTotalPaise);
     return {
       periodLabel:
         addon.billingKind === "ONE_TIME"
           ? `${addon.name} (One-time)`
           : `${addon.name} (${params.targetCycle === "ANNUAL" ? "Annual" : "Monthly"})`,
-      subtotalPaise,
-      gstPaise,
-      totalPaise: subtotalPaise + gstPaise,
+      subtotalPaise: split.subtotalPaise,
+      gstPaise: split.gstPaise,
+      totalPaise: split.totalPaise,
     };
   }
 

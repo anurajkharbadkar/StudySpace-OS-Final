@@ -832,8 +832,7 @@ export function TrialOnboardingWizard({
                   <div>
                     <span>{selectedPlanBreakdown.periodLabel}</span> |{" "}
                     <span className="tabular-nums">
-                      Subtotal {formatPaise(selectedPlanBreakdown.subtotalPaise)} + 18% GST{" "}
-                      {formatPaise(selectedPlanBreakdown.gstPaise)}
+                      All taxes included (incl. 18% GST {formatPaise(selectedPlanBreakdown.gstPaise)})
                     </span>
                   </div>
                 </div>

@@ -16,6 +16,7 @@ import {
   computeSubscriptionPricing,
   computeTrialStatus,
   getSaasPlanByTier,
+  splitGstInclusiveAmountPaise,
   getSubscriptionTierRank,
   normalizeRenewalDateIso,
   validatePlanDowngradeQuota,
@@ -297,7 +298,8 @@ export async function PATCH(request: Request) {
           if (body.enabled && !wasEnabled && addonDef.billingKind === "ONE_TIME") {
             const seqNum = updatedInvoices.length + 1;
             const code = (tenant.code || tenant.receiptPrefix || "SS").toUpperCase();
-            const gstPaise = Math.round((addonDef.pricePaise * 18) / 100);
+            const { subtotalPaise, gstPaise, totalPaise } =
+              splitGstInclusiveAmountPaise(addonDef.pricePaise);
             const addonInv: TenantBillingInvoice = {
               id: `inv-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
               invoiceNo: `SS-${code}-${String(seqNum).padStart(3, "0")}`,
@@ -305,9 +307,9 @@ export async function PATCH(request: Request) {
               periodLabel: `${addonDef.name} (One-time)`,
               planName: getSaasPlanByTier(prevTier).name,
               billingCycle: prevState.billingCycle,
-              subtotalPaise: addonDef.pricePaise,
+              subtotalPaise,
               gstPaise,
-              totalPaise: addonDef.pricePaise + gstPaise,
+              totalPaise,
               status: "PAID",
               paidAt: todayIso,
               paymentRef: `SS/${code}/${String(seqNum).padStart(4, "0")}`,

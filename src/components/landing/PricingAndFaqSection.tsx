@@ -249,7 +249,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                           {displayedPrice}
                         </span>
                         <span className="text-caption text-fg-3">
-                          {tier.unitLabel}
+                          {tier.unitLabel} incl. taxes
                         </span>
                       </div>
                       <p className="text-caption font-medium text-accent tabular-nums">

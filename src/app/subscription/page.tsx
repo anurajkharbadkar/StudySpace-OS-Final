@@ -614,7 +614,7 @@ export default function SubscriptionPlansPage() {
         breakdownTitle="Subscription Cost Breakdown"
         breakdownRows={[
           {
-            label: `${currentPlan.name} Base`,
+            label: `${currentPlan.name} Plan`,
             value: formatPaise(pricing.planCycleBasePaise),
           },
           {
@@ -624,7 +624,7 @@ export default function SubscriptionPlansPage() {
                 (subscription.billingCycle === "ANNUAL" ? 12 : 1)
             ),
           },
-          { label: "GST (18%)", value: formatPaise(pricing.gstPaise) },
+          { label: "Includes GST (18%)", value: formatPaise(pricing.gstPaise) },
           {
             label: "Cycle Payable",
             value: formatPaise(pricing.cycleTotalWithGstPaise),
@@ -839,8 +839,8 @@ export default function SubscriptionPlansPage() {
                     </div>
                     <p className="text-overline text-fg-3 tabular-nums">
                       {subscription.billingCycle === "ANNUAL"
-                        ? `Billed ${formatWholeRupees(displayPaise * 12)}/yr + 18% GST`
-                        : "Billed monthly + 18% GST"}
+                        ? `Billed ${formatWholeRupees(displayPaise * 12)}/yr (incl. all taxes)`
+                        : "Billed monthly (incl. all taxes)"}
                     </p>
                   </div>
 
@@ -1022,11 +1022,10 @@ export default function SubscriptionPlansPage() {
                               subscription.billingCycle === "ANNUAL"
                                 ? 12
                                 : 1;
-                            const sub = addon.pricePaise * mult;
-                            const totalWithGst = sub + Math.round((sub * 18) / 100);
+                            const totalInclusive = addon.pricePaise * mult;
                             return mult === 12
-                              ? `${formatPaise(totalWithGst)}/yr incl. 18% GST`
-                              : `${formatPaise(totalWithGst)} incl. 18% GST`;
+                              ? `${formatPaise(totalInclusive)}/yr incl. all taxes`
+                              : `${formatPaise(totalInclusive)} incl. all taxes`;
                           })()}
                         </span>
                       )}
@@ -1352,13 +1351,13 @@ export default function SubscriptionPlansPage() {
                 </span>
               </div>
               <div className="px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-fg-2">Subtotal</span>
+                <span className="text-fg-2">Taxable Value</span>
                 <span className="tabular-nums font-medium text-fg">
                   {formatPaise(selectedInvoice.subtotalPaise)}
                 </span>
               </div>
               <div className="px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-fg-2">GST (18%)</span>
+                <span className="text-fg-2">Included GST (18%)</span>
                 <span className="tabular-nums font-medium text-fg">
                   {formatPaise(selectedInvoice.gstPaise)}
                 </span>

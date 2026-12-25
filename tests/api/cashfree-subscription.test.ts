@@ -173,7 +173,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
           order_amount: number;
           order_meta: { notify_url?: string };
         };
-        expect(parsedBody.order_amount).toBe(2358.82); // 1999 + 18% GST = 2358.82
+        expect(parsedBody.order_amount).toBe(1999); // Scale monthly is ₹1,999 inclusive of 18% GST
         expect(parsedBody.order_meta.notify_url).toBe(
           "https://app.studyspace.in/api/subscription/webhook"
         );
@@ -193,7 +193,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
           JSON.stringify({
             cf_order_id: 987654321,
             order_id: orderId,
-            order_amount: 2358.82,
+            order_amount: 1999,
             order_status: "PAID",
           }),
           { status: 200 }
@@ -225,7 +225,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
       totalPaise: number;
     };
     expect(checkoutJson.paymentSessionId).toBe("session_cf_test_abc123");
-    expect(checkoutJson.totalPaise).toBe(235882);
+    expect(checkoutJson.totalPaise).toBe(199900);
 
     // Cross-tenant verify blocked
     const wrongTenantVerify = await verifyPostHandler(
@@ -245,7 +245,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     const webhookBody = JSON.stringify({
       type: "PAYMENT_SUCCESS_WEBHOOK",
       data: {
-        order: { order_id: checkoutJson.orderId, order_amount: 2358.82 },
+        order: { order_id: checkoutJson.orderId, order_amount: 1999 },
         payment: { cf_payment_id: "55443322", payment_status: "SUCCESS" },
       },
     });
@@ -271,7 +271,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     expect(badWebhookRes.status).toBe(401);
 
     // Reject tampered amount even with valid signature
-    const tamperedBody = webhookBody.replace("2358.82", "1.00");
+    const tamperedBody = webhookBody.replace("1999", "1");
     const tamperedSig = signCashfreeWebhookPayload({
       rawBody: tamperedBody,
       timestamp: ts,
@@ -334,7 +334,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
       (i) => i.paymentRef === "CF-55443322"
     );
     expect(matchingInvoices.length).toBe(1);
-    expect(matchingInvoices[0].totalPaise).toBe(235882);
+    expect(matchingInvoices[0].totalPaise).toBe(199900);
   });
 
   it("blocks unpaid plan upgrades/add-ons when Cashfree is live and enforces branch + seat plan quotas", async () => {
@@ -471,7 +471,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
           JSON.stringify({
             order_id: requestedOrderId,
             order_status: cashfreeVerifyStatus,
-            order_amount: 588.82,
+            order_amount: 499,
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
@@ -507,7 +507,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     expect(signupJson.requiresPayment).toBe(true);
     expect(signupJson.orderId).toBeTruthy();
     expect(signupJson.paymentSessionId).toBe("session_paid_signup_123");
-    expect(signupJson.totalPaise).toBe(58882);
+    expect(signupJson.totalPaise).toBe(49900);
 
     const cookieHeader = signupRes.headers.get("set-cookie") ?? "";
     const sessionCookieMatch = cookieHeader.match(/studyspace_session=[^;]+/);
