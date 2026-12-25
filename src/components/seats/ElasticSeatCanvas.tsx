@@ -9,6 +9,7 @@ interface ElasticSeatCanvasProps {
   disabledPan?: boolean;
   headerLeft?: React.ReactNode;
   fitTriggerKey?: string | number;
+  viewportClassName?: string;
 }
 
 const MIN_SCALE = 0.5;
@@ -46,6 +47,7 @@ export function ElasticSeatCanvas({
   disabledPan = false,
   headerLeft,
   fitTriggerKey,
+  viewportClassName,
 }: ElasticSeatCanvasProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HTMLDivElement | null>(null);
@@ -60,6 +62,8 @@ export function ElasticSeatCanvas({
   panRef.current = pan;
 
   const wheelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const needsFitRef = useRef(false);
+  const lastViewportWidthRef = useRef(0);
   const pinchStateRef = useRef<{
     startDist: number;
     startScale: number;
@@ -112,11 +116,15 @@ export function ElasticSeatCanvas({
     const vp = viewportRef.current;
     const world = worldRef.current;
     if (!vp || !world || vp.clientWidth === 0 || world.offsetWidth === 0) {
+      // Wait for non-zero layout dimensions so first paint never stays stuck offscreen or unscaled
+      needsFitRef.current = true;
       setIsAnimating(true);
       setScale(1);
       setPan({ x: 0, y: 0 });
       return;
     }
+    needsFitRef.current = false;
+    lastViewportWidthRef.current = vp.clientWidth;
     const vw = vp.clientWidth;
     const ww = world.offsetWidth;
     const rawScale = (vw - 16) / Math.max(1, ww);
@@ -151,6 +159,29 @@ export function ElasticSeatCanvas({
     });
     return () => cancelAnimationFrame(id);
   }, [fitTriggerKey, fitToViewport]);
+
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const vp = viewportRef.current;
+    const world = worldRef.current;
+    if (!vp || !world) return;
+    const observer = new ResizeObserver(() => {
+      const widthChanged =
+        lastViewportWidthRef.current > 0 &&
+        vp.clientWidth > 0 &&
+        Math.abs(vp.clientWidth - lastViewportWidthRef.current) > 8;
+      if (
+        (needsFitRef.current || widthChanged) &&
+        vp.clientWidth > 0 &&
+        world.offsetWidth > 0
+      ) {
+        fitToViewport();
+      }
+    });
+    observer.observe(vp);
+    observer.observe(world);
+    return () => observer.disconnect();
+  }, [fitToViewport]);
 
   useEffect(() => {
     return () => {
@@ -317,14 +348,17 @@ export function ElasticSeatCanvas({
         onDoubleClick={fitToViewport}
         className={`relative w-full overflow-hidden bg-page select-none ${
           disabledPan
-            ? "min-h-[400px] touch-pan-y"
-            : "h-[calc(100dvh-348px)] sm:h-[calc(100dvh-300px)] lg:h-[calc(100dvh-248px)] touch-none cursor-grab active:cursor-grabbing"
+            ? viewportClassName || "min-h-[400px] touch-pan-y"
+            : `${
+                viewportClassName ||
+                "h-[calc(100dvh-348px)] sm:h-[calc(100dvh-300px)] lg:h-[calc(100dvh-248px)]"
+              } touch-none cursor-grab active:cursor-grabbing`
         }`}
       >
         <div
           ref={worldRef}
           data-testid="seat-canvas-surface"
-          className="inline-block min-w-max px-4 sm:px-8 py-6 pb-16"
+          className="inline-block min-w-max px-4 sm:px-8 py-4 pb-10"
           style={{
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
             transformOrigin: "0 0",
@@ -336,7 +370,7 @@ export function ElasticSeatCanvas({
         </div>
 
         {/* Minimal Floating Vertical Zoom Controls */}
-        <div className="fixed right-3 sm:right-6 bottom-[calc(114px+env(safe-area-inset-bottom))] lg:bottom-14 z-20 flex flex-col rounded-control border border-line bg-surface/95 elevation-1 overflow-hidden divide-y divide-line">
+        <div className="absolute right-3 bottom-3 z-20 flex flex-col rounded-control border border-line bg-surface/95 elevation-1 overflow-hidden divide-y divide-line">
           <Button
             type="button"
             variant="ghost"

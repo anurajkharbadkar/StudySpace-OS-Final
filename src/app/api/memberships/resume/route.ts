@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
+import { getDatabase, saveDatabase, appendAuditLog } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
@@ -140,9 +140,7 @@ export async function POST(request: Request) {
         pauseRecord.actualResumeDate = todayStr;
       }
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: student.tenantId || "tenant-apex",
         actorId: isolationCheck.context.userId,
         actorName: isolationCheck.context.userName,
@@ -155,6 +153,8 @@ export async function POST(request: Request) {
         afterState: { status: "ACTIVE", endDate: newEndDateStr, restoredDays: daysToRestore },
         reason: "Membership resumed from pause",
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json({
         success: true,

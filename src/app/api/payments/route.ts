@@ -11,7 +11,7 @@ import {
 } from "@/lib/db";
 import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
-import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
+import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
@@ -47,7 +47,7 @@ export async function GET(request?: Request) {
     }
     const context = auth.context;
 
-    const db = await getTenantDatabase(context.tenantId);
+    const db = await getTenantDatabase(context.tenantId, { readonly: true });
     return NextResponse.json({
       success: true,
       tenantId: context.tenantId,
@@ -528,10 +528,7 @@ export async function POST(request: Request) {
       const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
       const receiptPrefix =
         tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-      const receiptNo = await generateReceiptNumber(receiptPrefix);
-
-      const latestAfterSeq = await getDatabase();
-      db.counters = latestAfterSeq.counters;
+      const receiptNo = allocateReceiptNumberInDb(db, receiptPrefix);
 
       const resolvedMethod = (method as PaymentMethod) || "CASH";
       const transactionType = isRenewal ? "RENEWAL" : "DUES";

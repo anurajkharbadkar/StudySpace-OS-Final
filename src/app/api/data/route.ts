@@ -25,11 +25,50 @@ export async function GET(request?: Request) {
     }
     const sec = auth.context;
     const fullDb = await getDatabase({ readonly: true });
-    const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const currentTenant = (fullDb.tenants ?? []).find((t) => t.id === sec.tenantId);
     const currentUser = (fullDb.users ?? []).find(
       (u) => u.id === sec.userId && u.tenantId === sec.tenantId
     );
+    const sessionBlock = {
+      authenticated: true,
+      ownerPinConfigured: Boolean(currentTenant?.ownerPinHash),
+      user: {
+        id: sec.userId,
+        fullName: sec.userName,
+        tenantId: sec.tenantId,
+        role: sec.role,
+        canonicalRole: sec.canonicalRole,
+        defaultBranchId: sec.defaultBranchId ?? null,
+        branchAccessMode:
+          sec.branchAccessMode ?? (sec.isOwnerOrAdmin ? "MULTI_BRANCH" : "LOCKED"),
+        avatarUrl: currentUser?.avatarUrl ?? null,
+        mustChangePassword: Boolean(
+          currentUser?.mustChangePassword || sec.mustChangePassword
+        ),
+        permissionOverrides: sec.permissionOverrides ?? {},
+        effectivePermissions: resolveEffectivePermissions(
+          sec.canonicalRole,
+          sec.permissionOverrides
+        ),
+        authenticatedByCookie: Boolean(sec.authenticatedByCookie),
+      },
+    };
+
+    // Platform Admin only needs session bootstrap; skip tenant operational slicing
+    if (sec.canonicalRole === "PLATFORM_ADMIN") {
+      const adminSnapshot = {
+        tenantId: sec.tenantId,
+        adminOnly: true,
+        session: sessionBlock,
+      };
+      return NextResponse.json({
+        success: true,
+        data: adminSnapshot,
+        ...adminSnapshot,
+      });
+    }
+
+    const tenantDb = scopeDatabaseToTenant(fullDb, sec.tenantId);
     const modules = getTenantModules(fullDb, sec.tenantId);
     const shiftsEnabled = modules.shifts;
     const canUnmaskPii = contextHasPermission(sec, "STUDENT_PII_UNMASK");
@@ -89,31 +128,24 @@ export async function GET(request?: Request) {
           overstaySummary: summarizeOverstayStatuses([]),
         };
 
-    // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes)
-    // and avoid shipping large auditLogs history on workspace bootstrap (/api/audit fetches them directly).
+    const nowIso = new Date().toISOString();
+    const leadsDueCount =
+      modules.leads !== false && contextHasPermission(sec, "LEAD_VIEW")
+        ? (tenantDb.studentLeads ?? []).filter(
+            (l) =>
+              !l.isArchived &&
+              l.outcome === "OPEN" &&
+              Boolean(l.nextActionAt) &&
+              l.nextActionAt! <= nowIso
+          ).length
+        : 0;
+
+    // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes),
+    // redundant duplicate attendances copy, and sub-module arrays fetched directly on their own routes.
     const safeSnapshot = {
       tenantId: sec.tenantId,
-      session: {
-        authenticated: true,
-        ownerPinConfigured: Boolean(currentTenant?.ownerPinHash),
-        user: {
-          id: sec.userId,
-          fullName: sec.userName,
-          tenantId: sec.tenantId,
-          role: sec.role,
-          canonicalRole: sec.canonicalRole,
-          defaultBranchId: sec.defaultBranchId ?? null,
-          branchAccessMode:
-            sec.branchAccessMode ?? (sec.isOwnerOrAdmin ? "MULTI_BRANCH" : "LOCKED"),
-          avatarUrl: currentUser?.avatarUrl ?? null,
-          permissionOverrides: sec.permissionOverrides ?? {},
-          effectivePermissions: resolveEffectivePermissions(
-            sec.canonicalRole,
-            sec.permissionOverrides
-          ),
-          authenticatedByCookie: Boolean(sec.authenticatedByCookie),
-        },
-      },
+      session: sessionBlock,
+      leadsDueCount,
       tenantMeta: currentTenant
         ? {
             id: currentTenant.id,
@@ -124,6 +156,8 @@ export async function GET(request?: Request) {
             logoUrl: currentTenant.logoUrl,
             trialEndsAt: currentTenant.trialEndsAt,
             subscriptionPlan: currentTenant.subscriptionPlan,
+            subscriptionAddons:
+              getTenantSubscriptionState(tenantDb, currentTenant.id)?.addons ?? [],
             requiresInitialPayment: Boolean(
               getTenantSubscriptionState(tenantDb, currentTenant.id)
                 ?.requiresInitialPayment
@@ -139,15 +173,12 @@ export async function GET(request?: Request) {
         ? tenantDb.plans
         : tenantDb.plans.map(({ shiftId: _s, shiftIds: _ss, shiftName: _sn, ...rest }) => rest),
       students: maskedStudents,
-      memberships: tenantDb.memberships,
       payments: maskedPayments,
       attendance: modules.attendance ? tenantDb.attendance : [],
-      attendances: modules.attendance ? tenantDb.attendances : [],
       activeSessions: attendanceState.activeSessions,
       overstaySummary: attendanceState.overstaySummary,
       dailyClosings: tenantDb.dailyClosings,
       expenses: modules.expenses ? (tenantDb.expenses ?? []) : [],
-      roomLayouts: tenantDb.roomLayouts ?? [],
       lockers: modules.lockers ? (tenantDb.lockers ?? []) : [],
       waitlist: modules.waitlist ? maskedWaitlist : [],
       lastUpdated: tenantDb.lastUpdated,

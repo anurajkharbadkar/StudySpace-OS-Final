@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
+import { getDatabase, saveDatabase, appendAuditLog } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import type { PauseRecord } from "@/types";
@@ -131,8 +131,7 @@ export async function POST(request: Request) {
         };
         if (!db.pauseRecords) db.pauseRecords = [];
         db.pauseRecords.unshift(requestRecord);
-        await saveDatabase(db);
-        await logAuditEvent({
+        appendAuditLog(db, {
           tenantId: effectiveTenantId,
           actorId: isolationCheck.context.userId,
           actorName: isolationCheck.context.userName,
@@ -143,6 +142,7 @@ export async function POST(request: Request) {
           details: `Requested membership pause for ${student.fullName} until ${resumeTarget}. Reason: ${reason.trim()}`,
           reason: reason.trim(),
         });
+        await saveDatabase(db);
         return NextResponse.json(
           {
             success: true,
@@ -194,9 +194,7 @@ export async function POST(request: Request) {
       if (!db.pauseRecords) db.pauseRecords = [];
       db.pauseRecords.unshift(pauseRecord);
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: effectiveTenantId,
         actorId: isolationCheck.context.userId,
         actorName: isolationCheck.context.userName,
@@ -209,6 +207,8 @@ export async function POST(request: Request) {
         afterState: { status: "PAUSED", remainingDaysAtPause: remainingDays, seatPolicy },
         reason: reason.trim(),
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json({
         success: true,

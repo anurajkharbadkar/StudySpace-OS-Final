@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
+import { getDatabase, saveDatabase, appendAuditLog } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import type { Seat } from "@/types";
@@ -96,9 +96,7 @@ export async function POST(request: Request) {
         };
 
         db.seats = db.seats.map((s) => (s.id === seat.id ? updatedSeat : s));
-        await saveDatabase(db);
-
-        await logAuditEvent({
+        appendAuditLog(db, {
           tenantId: effectiveTenantId,
           actorId: context.userId,
           actorName: context.userName,
@@ -111,6 +109,7 @@ export async function POST(request: Request) {
           afterState: { status: updatedSeat.status, blockedReason: updatedSeat.blockedReason },
           reason: reason.trim(),
         });
+        await saveDatabase(db);
 
         return NextResponse.json(
           {
@@ -143,11 +142,9 @@ export async function POST(request: Request) {
         };
 
         db.seats = db.seats.map((s) => (s.id === seat.id ? updatedSeat : s));
-        await saveDatabase(db);
-
         const unblockReason = reason.trim() || "Maintenance completed";
 
-        await logAuditEvent({
+        appendAuditLog(db, {
           tenantId: effectiveTenantId,
           actorId: context.userId,
           actorName: context.userName,
@@ -160,6 +157,7 @@ export async function POST(request: Request) {
           afterState: { status: updatedSeat.status, blockedReason: null },
           reason: unblockReason,
         });
+        await saveDatabase(db);
 
         return NextResponse.json(
           {

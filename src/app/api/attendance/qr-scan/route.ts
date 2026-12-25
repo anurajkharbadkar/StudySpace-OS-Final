@@ -3,6 +3,7 @@ import crypto from "crypto";
 import {
   getDatabase,
   saveDatabase,
+  appendAuditLog,
   logAuditEvent,
   extractIdempotencyKey,
   findIdempotencyRecord,
@@ -395,9 +396,7 @@ export async function POST(request: Request) {
         });
       }
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: effectiveTenantId,
         actorId: context.userId,
         actorName: context.userName,
@@ -419,6 +418,8 @@ export async function POST(request: Request) {
         },
         reason: "Dynamic QR attendance check-out",
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json(responseBody, { status: 200 });
     } catch (error: unknown) {

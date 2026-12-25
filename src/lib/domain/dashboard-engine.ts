@@ -209,6 +209,16 @@ export interface DashboardPayload {
     signedIn7dCount: number;
     pendingRequestsCount: number;
   };
+  pendingAdmissionsCount?: number;
+  todaySummary?: {
+    totalCollectionPaise: number;
+    cashPaise: number;
+    upiPaise: number;
+    cardPaise: number;
+    bankPaise: number;
+    expensesPaise: number;
+    isRegisterClosed: boolean;
+  };
   setupChecklist?: SetupChecklistPayload;
   focus: FocusItem[];
   allFocus: FocusItem[];
@@ -1773,6 +1783,13 @@ export function computeDashboardPayload(params: {
     };
   }
 
+  const pendingAdmissionsCount = contextHasPermission(sec, "ADMISSION_CREATE")
+    ? scopedStudents.filter((s) => s.status === "PENDING").length
+    : undefined;
+
+  const todayDaySummary =
+    canViewFinancials && !isNewCoreIncomplete ? getDaySummary(todayIso) : null;
+
   const payload: DashboardPayload = {
     asOf: clock.isoTimestamp,
     branchId: effectiveBranchId,
@@ -1787,6 +1804,22 @@ export function computeDashboardPayload(params: {
       canModifySettings,
     },
     modules,
+    ...(typeof pendingAdmissionsCount === "number"
+      ? { pendingAdmissionsCount }
+      : {}),
+    ...(todayDaySummary
+      ? {
+          todaySummary: {
+            totalCollectionPaise: todayDaySummary.totalCollectionPaise,
+            cashPaise: todayDaySummary.cashPaise,
+            upiPaise: todayDaySummary.upiPaise,
+            cardPaise: todayDaySummary.cardPaise,
+            bankPaise: todayDaySummary.bankPaise,
+            expensesPaise: todayDaySummary.expensesPaise,
+            isRegisterClosed: todayClosed,
+          },
+        }
+      : {}),
     ...(dashboardAppSummary ? { appSummary: dashboardAppSummary } : {}),
     ...(setupChecklist ? { setupChecklist } : {}),
     focus: sortedFocus.slice(0, 3),

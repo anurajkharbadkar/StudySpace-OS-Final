@@ -120,6 +120,7 @@ export async function POST(request: Request) {
       role: canonicalRole,
       userName: user.fullName,
       tokenVersion: user.tokenVersion ?? 0,
+      mustChangePassword: Boolean(user.mustChangePassword),
       defaultBranchId: user.defaultBranchId ?? null,
       branchAccessMode,
       permissionOverrides: user.permissionOverrides,
@@ -137,6 +138,7 @@ export async function POST(request: Request) {
         defaultBranchId: user.defaultBranchId ?? null,
         branchAccessMode,
         permissionOverrides: user.permissionOverrides ?? {},
+        mustChangePassword: Boolean(user.mustChangePassword),
       },
     });
 

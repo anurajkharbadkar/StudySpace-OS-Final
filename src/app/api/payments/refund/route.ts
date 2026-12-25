@@ -3,14 +3,14 @@ import crypto from "crypto";
 import {
   getDatabase,
   saveDatabase,
-  logAuditEvent,
+  appendAuditLog,
   extractIdempotencyKey,
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
 import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
-import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
+import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   getSecurityContext,
@@ -241,10 +241,7 @@ export async function POST(request: Request) {
       const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
       const receiptPrefix =
         tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-      const receiptNo = await generateReceiptNumber(receiptPrefix);
-
-      const latestAfterSeq = await getDatabase();
-      db.counters = latestAfterSeq.counters;
+      const receiptNo = allocateReceiptNumberInDb(db, receiptPrefix);
 
       const originalPaymentId =
         typeof body.originalPaymentId === "string" && body.originalPaymentId.trim()
@@ -321,9 +318,7 @@ export async function POST(request: Request) {
         });
       }
 
-      await saveDatabase(db);
-
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: effectiveTenantId,
         actorId: context.userId,
         actorName: context.userName,
@@ -344,6 +339,8 @@ export async function POST(request: Request) {
         },
         reason: reasonText,
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json(responseBody, { status: 200 });
     } catch (error: unknown) {

@@ -39,13 +39,13 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
       />
     );
 
-    // Step 1: Increase floors from 1 -> 2 and rooms on Floor 1 from 1 -> 2
-    fireEvent.click(screen.getByRole("button", { name: "Increase floor count" }));
+    // Step 1: Add Floor 2 via bottom "+ Add floor" button and add a 2nd room on Floor 1
+    fireEvent.click(screen.getByRole("button", { name: /^Add floor$/i }));
     fireEvent.click(
       screen.getByRole("button", { name: "Increase rooms on Floor 1" })
     );
 
-    expect(screen.getByLabelText("Number of floors")).toBeTruthy();
+    expect(screen.getByText("2 floors")).toBeTruthy();
     expect(screen.getAllByText("Floor 2").length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole("button", { name: /Next: Room Sizing/i }));
@@ -92,6 +92,35 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
     expect(sentBody.numberingMode).toBe("ROW_COL");
     expect(sentBody.floors).toHaveLength(2);
     expect(sentBody.floors[0].rooms).toHaveLength(2);
+  });
+
+  it("warns and blocks seat blueprint creation when projected seats exceed opted plan maxSeats", () => {
+    render(
+      <SeatMapBuilder
+        tenantId="tenant-starter"
+        branchId="br-main"
+        branchName="Main Branch"
+        existingLayouts={[]}
+        existingSeats={[]}
+        occupiedSeatCountsByRoom={{}}
+        maxSeats={100}
+        planName="Starter"
+        otherBranchesSeatCount={0}
+        onCancel={vi.fn()}
+        onSuccess={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Next: Room Sizing/i }));
+    const seatCountInput = screen.getByLabelText(/Seats in/i) as HTMLInputElement;
+    fireEvent.change(seatCountInput, { target: { value: "120" } });
+
+    expect(screen.getByRole("alert").textContent).toMatch(/Starter supports up to 100 active seats/i);
+    expect(screen.getByRole("link", { name: /Upgrade plan/i }).getAttribute("href")).toBe("/subscription");
+
+    fireEvent.click(screen.getByRole("button", { name: /Next: Review & Numbering/i }));
+    const submitBtn = screen.getByRole("button", { name: /Create Seat Map/i }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
   });
 
   it("Step3SeatPicker dynamically renders Floor 3 and room sections", () => {

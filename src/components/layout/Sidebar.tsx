@@ -36,6 +36,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentRole,
     hasUserPermission,
     totalSeatsCount,
+    leadsDueCount: contextLeadsDueCount = 0,
     showToast,
   } = useStudySpace();
   const { locale, t } = useLanguage();
@@ -59,8 +60,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
-  const [leadsDueCount, setLeadsDueCount] = useState(0);
+  const [leadsDueOverride, setLeadsDueOverride] = useState<number | null>(null);
   const [logoLoadErrorUrl, setLogoLoadErrorUrl] = useState<string | null>(null);
+  const leadsDueCount = leadsDueOverride ?? contextLeadsDueCount;
+
+  useEffect(() => {
+    setLeadsDueOverride(null);
+  }, [contextLeadsDueCount]);
 
   useEffect(() => {
     if (!canViewLeads || modules?.leads === false) return;
@@ -70,12 +76,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (!cancelled && d?.summary?.dueNow !== undefined) {
-            setLeadsDueCount(Number(d.summary.dueNow) || 0);
+            setLeadsDueOverride(Number(d.summary.dueNow) || 0);
           }
         })
         .catch(() => {});
     };
-    loadLeadsBadge();
     window.addEventListener("studyspace:leads-updated", loadLeadsBadge);
     return () => {
       cancelled = true;

@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
-  Building2,
+  ArrowLeft,
+  ArrowRight,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -10,7 +12,9 @@ import {
   LayoutGrid,
   Lock,
   Monitor,
+  Plus,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import type {
   Branch,
@@ -58,6 +62,15 @@ export interface SeatMapBuilderProps {
   existingLayouts: RoomLayout[];
   existingSeats: Seat[];
   occupiedSeatCountsByRoom: Record<string, number>;
+  occupiedSeatCodes?: string[];
+  /** Render inline inside /seats Customize mode or /setup without a duplicate SubpageHeader. */
+  embedded?: boolean;
+  /** Hide the right-hand Live Blueprint Preview when mounted inside /seats left sidebar alongside live SeatGrid. */
+  hidePreview?: boolean;
+  /** Opted plan seat cap and name for pre-submit capacity guidance. */
+  maxSeats?: number;
+  planName?: string;
+  otherBranchesSeatCount?: number;
   onCancel: () => void;
   onSuccess: (result: {
     branchId: string | null;
@@ -179,7 +192,7 @@ function buildInitialFloorDrafts(
             aisleAfterCols: layout.aisleAfterCols,
             doorPosition: layout.doorPosition ?? null,
             includeReceptionDesk: layout.cells.some((c) => c.cellType === "RECEPTION"),
-            preserveExisting: occupiedCount > 0,
+            preserveExisting: false,
             occupiedCount,
           };
         }),
@@ -213,9 +226,16 @@ export function SeatMapBuilder({
   existingLayouts,
   existingSeats,
   occupiedSeatCountsByRoom,
+  occupiedSeatCodes = [],
+  embedded = false,
+  hidePreview = false,
+  maxSeats,
+  planName,
+  otherBranchesSeatCount = 0,
   onCancel,
   onSuccess,
 }: SeatMapBuilderProps) {
+  const builderTopRef = useRef<HTMLDivElement | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [floorsDraft, setFloorsDraft] = useState<BuilderFloorDraft[]>(() =>
     buildInitialFloorDrafts(existingLayouts, existingSeats, occupiedSeatCountsByRoom)
@@ -234,6 +254,18 @@ export function SeatMapBuilder({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const goToStep = (nextStep: 1 | 2 | 3) => {
+    setStep(nextStep);
+    if (!hidePreview && typeof window !== "undefined") {
+      window.requestAnimationFrame?.(() => {
+        window.scrollTo?.(0, 0);
+        if (typeof document !== "undefined") {
+          document.documentElement.scrollTop = 0;
+        }
+      });
+    }
+  };
 
   const hasExistingSeats = existingSeats.some((s) => s.isActive !== false);
 
@@ -312,6 +344,66 @@ export function SeatMapBuilder({
         }
         setSubmitError(null);
         return { ...fl, rooms: fl.rooms.slice(0, clamped) };
+      })
+    );
+  };
+
+  const duplicateFloorAsNew = (sourceFloorNum: number) => {
+    if (floorsDraft.length >= 10) {
+      setSubmitError("Maximum 10 floors supported per branch.");
+      return;
+    }
+    const source = floorsDraft.find((f) => f.floorNumber === sourceFloorNum);
+    if (!source) return;
+    setSubmitError(null);
+    const nextFloorNum = floorsDraft.length + 1;
+    const clonedFloor: BuilderFloorDraft = {
+      floorNumber: nextFloorNum,
+      rooms: source.rooms.map((rm, idx) =>
+        makeRoomDraft({
+          floorNumber: nextFloorNum,
+          index: idx,
+          totalOnFloor: source.rooms.length,
+          template: {
+            name:
+              source.rooms.length === 1
+                ? `Floor ${nextFloorNum} Hall`
+                : rm.name,
+            zone: rm.zone,
+            seatingType: rm.seatingType,
+            sizingMode: rm.sizingMode,
+            targetSeatCount: rm.targetSeatCount,
+            rows: rm.rows,
+            cols: rm.cols,
+            aislePreset: rm.aislePreset,
+            aisleAfterCols: rm.aisleAfterCols,
+            doorPosition: rm.doorPosition,
+            includeReceptionDesk: rm.includeReceptionDesk,
+          },
+        })
+      ),
+    };
+    setFloorsDraft((prev) => [...prev, clonedFloor]);
+    setPreviewFloorNum(nextFloorNum);
+  };
+
+  const removeRoomFromFloor = (floorNumber: number, draftKey: string) => {
+    setFloorsDraft((prev) =>
+      prev.map((fl) => {
+        if (fl.floorNumber !== floorNumber || fl.rooms.length <= 1) return fl;
+        const target = fl.rooms.find((r) => r.draftKey === draftKey);
+        if (target && target.occupiedCount > 0) {
+          setSubmitError(
+            `"${target.name}" on Floor ${floorNumber} has ${target.occupiedCount} occupied seat(s) and cannot be removed.`
+          );
+          return fl;
+        }
+        setSubmitError(null);
+        const remaining = fl.rooms.filter((r) => r.draftKey !== draftKey);
+        if (activeRoomKey === draftKey && remaining[0]) {
+          setActiveRoomKey(remaining[0].draftKey);
+        }
+        return { ...fl, rooms: remaining };
       })
     );
   };
@@ -490,6 +582,16 @@ export function SeatMapBuilder({
     ? compiledPreview.seats.filter((s) => s.type === "DEDICATED").length
     : 0;
   const floatingCount = Math.max(0, totalSeatsPlanned - dedicatedCount);
+  const existingActiveSeatsCount = useMemo(
+    () => existingSeats.filter((s) => s.isActive !== false).length,
+    [existingSeats]
+  );
+  const seatDelta = totalSeatsPlanned - existingActiveSeatsCount;
+  const projectedWorkspaceSeats = otherBranchesSeatCount + totalSeatsPlanned;
+  const seatQuotaExceeded =
+    typeof maxSeats === "number" &&
+    maxSeats > 0 &&
+    projectedWorkspaceSeats > maxSeats;
 
   const handleApplyBlueprint = async () => {
     setSubmitError(null);
@@ -507,7 +609,7 @@ export function SeatMapBuilder({
             ? { targetSeatCount: rm.targetSeatCount }
             : { rows: rm.rows, cols: rm.cols }),
           ...(rm.aislePreset ? { aislePreset: rm.aislePreset } : {}),
-          ...(rm.sizingMode === "DIMENSIONS" && rm.aisleAfterCols
+          ...(rm.aisleAfterCols !== undefined
             ? { aisleAfterCols: rm.aisleAfterCols }
             : {}),
           doorPosition: rm.doorPosition ?? null,
@@ -553,30 +655,51 @@ export function SeatMapBuilder({
     }
   };
 
-  const renderPreviewPanel = () => (
-    <Section variant="card" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
-        <div>
-          <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
-            Live Blueprint Preview
+  const renderPreviewPanel = () => {
+    const occupiedCodes = new Set([
+      ...occupiedSeatCodes.map((c) => c.toUpperCase()),
+      ...existingSeats
+        .filter((s) => s.isActive !== false && s.status === "OCCUPIED")
+        .map((s) => s.seatCode.toUpperCase()),
+    ]);
+
+    return (
+    <Section variant="card" className="sm:shadow-sm space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-line">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <p className="font-display text-section font-bold text-fg tracking-tight">
+            Live Preview
           </p>
-          <p className="text-caption text-fg-2 tabular-nums mt-0.5">
-            {floorsDraft.length} {floorsDraft.length === 1 ? "floor" : "floors"},{" "}
-            {totalRoomsCount} {totalRoomsCount === 1 ? "room" : "rooms"},{" "}
-            <span className="font-semibold text-fg">{totalSeatsPlanned} seats</span>
-          </p>
+          <span className="text-caption text-fg-2 tabular-nums">
+            <span className="font-semibold text-fg">{totalSeatsPlanned}</span> seats
+            {typeof maxSeats === "number" && maxSeats > 0 && (
+              <span
+                className={`ml-1 ${
+                  seatQuotaExceeded ? "text-bad font-semibold" : "text-fg-3"
+                }`}
+              >
+                ({projectedWorkspaceSeats}/{maxSeats})
+              </span>
+            )}
+          </span>
         </div>
 
-        <FilterChips
-          ariaLabel="Preview floor"
-          fadeEdge={false}
-          value={previewFloorNum}
-          onChange={(nextFloor) => setPreviewFloorNum(nextFloor)}
-          options={floorsDraft.map((fl) => ({
-            value: fl.floorNumber,
-            label: `Floor ${fl.floorNumber}`,
-          }))}
-        />
+        {floorsDraft.length > 1 && step !== 2 ? (
+          <FilterChips
+            ariaLabel="Preview floor"
+            fadeEdge={false}
+            value={previewFloorNum}
+            onChange={(nextFloor) => setPreviewFloorNum(nextFloor)}
+            options={floorsDraft.map((fl) => ({
+              value: fl.floorNumber,
+              label: `Floor ${fl.floorNumber}`,
+            }))}
+          />
+        ) : (
+          <span className="text-caption font-medium text-fg-3">
+            Floor {previewFloorNum}
+          </span>
+        )}
       </div>
 
       {!compiledPreview.ok ? (
@@ -584,45 +707,60 @@ export function SeatMapBuilder({
           {compiledPreview.error}
         </div>
       ) : previewFloorLayouts.length === 0 ? (
-        <p className="text-caption text-fg-3 py-6 text-center">
+        <p className="text-caption text-fg-3 py-4 text-center">
           No rooms on Floor {previewFloorNum}.
         </p>
       ) : (
-        <div className="space-y-5 max-h-[540px] overflow-y-auto pr-1">
+        <div className="space-y-4 max-h-[420px] lg:max-h-[540px] overflow-y-auto">
           {previewFloorLayouts.map((room) => {
             const cellMap = new Map(
               room.cells.map((c) => [`${c.row}:${c.col}`, c])
             );
+            const aisleColSet = new Set(
+              room.cells.filter((c) => c.cellType === "AISLE").map((c) => c.col)
+            );
+            const colTemplate = Array.from(
+              { length: Math.max(1, room.cols) },
+              (_, c) =>
+                aisleColSet.has(c)
+                  ? step === 3
+                    ? "14px"
+                    : "10px"
+                  : step === 3
+                  ? "minmax(38px, 1fr)"
+                  : "minmax(0, 1fr)"
+            ).join(" ");
             const roomSeats = room.cells
               .filter((c) => c.cellType === "SEAT" && c.seatId)
               .map((c) => previewSeatsById.get(c.seatId!))
               .filter((s): s is Seat => Boolean(s));
             const occCount = occupiedSeatCountsByRoom[room.id] ?? 0;
+            const exactMatchedOcc = roomSeats.filter(
+              (s) =>
+                s.status === "OCCUPIED" ||
+                occupiedCodes.has(s.seatCode.toUpperCase())
+            ).length;
+            let fallbackOccRemaining =
+              exactMatchedOcc === 0 && occCount > 0 ? occCount : 0;
 
             return (
               <div key={room.id} className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-line">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-caption font-semibold text-fg truncate">
-                      {room.name}
-                    </span>
-                    <Badge variant="neutral">
-                      {formatZoneLabel(room.zone)}
-                    </Badge>
-                    {occCount > 0 && (
-                      <Badge variant="expiring">{occCount} in use</Badge>
-                    )}
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-caption font-semibold text-fg truncate">
+                    {room.name}
+                  </span>
                   <span className="text-caption text-fg-3 tabular-nums shrink-0">
                     {roomSeats.length} seats
                   </span>
                 </div>
 
-                <div className="overflow-x-auto pb-1">
+                <div className="overflow-x-auto">
                   <div
-                    className="inline-grid gap-1 p-2 rounded-control bg-page border border-line"
+                    className={`grid w-full ${
+                      step === 3 ? "min-w-max gap-1" : "gap-1.5"
+                    } p-2.5 rounded-control bg-sunken/40 border border-line`}
                     style={{
-                      gridTemplateColumns: `repeat(${Math.max(1, room.cols)}, minmax(14px, 18px))`,
+                      gridTemplateColumns: colTemplate,
                     }}
                   >
                     {Array.from({ length: Math.max(1, room.rows) }, (_, r) =>
@@ -633,7 +771,7 @@ export function SeatMapBuilder({
                             <span
                               key={`${r}-${c}`}
                               aria-hidden="true"
-                              className="w-4 h-4"
+                              className={step === 3 ? "h-7" : "h-5 sm:h-6"}
                             />
                           );
                         }
@@ -642,9 +780,11 @@ export function SeatMapBuilder({
                             <span
                               key={`${r}-${c}`}
                               title="Entry Door"
-                              className="w-4 h-4 rounded-sm bg-sunken text-accent flex items-center justify-center"
+                              className={`${
+                                step === 3 ? "h-7 px-1" : "h-5 sm:h-6"
+                              } w-full rounded-sm bg-sunken text-accent flex items-center justify-center`}
                             >
-                              <DoorOpen className="w-2.5 h-2.5" />
+                              <DoorOpen className={step === 3 ? "w-3.5 h-3.5" : "w-3 h-3"} />
                             </span>
                           );
                         }
@@ -653,9 +793,11 @@ export function SeatMapBuilder({
                             <span
                               key={`${r}-${c}`}
                               title="Front Desk"
-                              className="w-4 h-4 rounded-sm bg-sunken text-accent flex items-center justify-center"
+                              className={`${
+                                step === 3 ? "h-7 px-1" : "h-5 sm:h-6"
+                              } w-full rounded-sm bg-sunken text-accent flex items-center justify-center`}
                             >
-                              <Monitor className="w-2.5 h-2.5" />
+                              <Monitor className={step === 3 ? "w-3.5 h-3.5" : "w-3 h-3"} />
                             </span>
                           );
                         }
@@ -663,14 +805,49 @@ export function SeatMapBuilder({
                           ? previewSeatsById.get(cell.seatId)
                           : undefined;
                         const isFloating = seat?.type === "FLEXIBLE";
+                        const exactOccupied = Boolean(
+                          seat &&
+                            (seat.status === "OCCUPIED" ||
+                              occupiedCodes.has(seat.seatCode.toUpperCase()))
+                        );
+                        let isOccupied = exactOccupied;
+                        if (!isOccupied && fallbackOccRemaining > 0) {
+                          isOccupied = true;
+                          fallbackOccRemaining -= 1;
+                        }
+
+                        if (step === 3) {
+                          return (
+                            <span
+                              key={`${r}-${c}`}
+                              title={seat?.seatCode || "Seat"}
+                              className={`w-full h-7 px-1.5 rounded-seat-sm border font-mono text-overline whitespace-nowrap flex items-center justify-center tabular-nums ${
+                                isOccupied
+                                  ? "bg-warn-bg border-warn/40 text-warn font-semibold"
+                                  : isFloating
+                                    ? "border-dashed border-accent bg-surface text-accent"
+                                    : "border-line-strong bg-surface text-fg"
+                              }`}
+                            >
+                              {seat?.seatCode || ""}
+                            </span>
+                          );
+                        }
+
                         return (
                           <span
                             key={`${r}-${c}`}
-                            title={seat?.seatCode || "Seat"}
-                            className={`w-4 h-4 rounded-sm border bg-surface ${
-                              isFloating
-                                ? "border-dashed border-accent"
-                                : "border-line-strong"
+                            title={
+                              seat?.seatCode
+                                ? `${seat.seatCode}${isOccupied ? " (Occupied)" : ""}`
+                                : "Seat"
+                            }
+                            className={`w-full h-5 sm:h-6 rounded-sm border ${
+                              isOccupied
+                                ? "bg-warn-bg border-warn/50"
+                                : isFloating
+                                  ? "border-dashed border-accent bg-surface"
+                                  : "border-line-strong bg-surface"
                             }`}
                           />
                         );
@@ -683,126 +860,171 @@ export function SeatMapBuilder({
           })}
         </div>
       )}
-
-      <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-caption text-fg-3">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm border border-line-strong bg-surface inline-block" />
-            Dedicated
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm border border-dashed border-accent bg-surface inline-block" />
-            Floating
-          </span>
-        </div>
-        <span className="tabular-nums">
-          Edit doors or pillars later in Customize
-        </span>
-      </div>
     </Section>
-  );
+    );
+  };
 
   return (
-    <div className="space-y-4 pb-12" data-testid="seat-map-builder">
-      {/* Fullscreen Sticky Header */}
-      <SubpageHeader
-        bleed="fullscreen"
-        onBack={onCancel}
-        backAriaLabel="Back to Floor Map"
-        title="Build Library Seat Map"
-        subtitle={branchName}
-        rightActions={
-          <>
-            {canSwitchBranch && branches.length > 1 && onSelectBranch && (
-              <SelectDropdown
-                variant="compact"
-                aria-label="Select branch for map builder"
-                value={branchId}
-                onChange={(e) => onSelectBranch(e.target.value)}
-                className="max-w-[140px] sm:max-w-none"
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.code})
-                  </option>
-                ))}
-              </SelectDropdown>
-            )}
+    <div
+      ref={builderTopRef}
+      className={embedded ? "space-y-4 pb-24 lg:pb-0" : "space-y-4 pb-24 lg:pb-12"}
+      data-testid="seat-map-builder"
+    >
+      {!embedded && (
+        <SubpageHeader
+          bleed="default"
+          onBack={onCancel}
+          backAriaLabel="Back to Floor Map"
+          title="Seat Map Builder"
+          subtitle={
+            canSwitchBranch && branches.length > 1 && onSelectBranch
+              ? undefined
+              : branchName
+          }
+          rightActions={
+            <>
+              {canSwitchBranch && branches.length > 1 && onSelectBranch && (
+                <div className="w-[132px] sm:w-auto max-w-full">
+                  <SelectDropdown
+                    variant="compact"
+                    fullWidth
+                    aria-label="Select branch for map builder"
+                    value={branchId}
+                    onChange={(e) => onSelectBranch(e.target.value)}
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.code})
+                      </option>
+                    ))}
+                  </SelectDropdown>
+                </div>
+              )}
 
-            {!hasExistingSeats && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleLoadSampleTemplate}
-                className="shrink-0"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-accent" />
-                <span className="hidden sm:inline">20-Seat Sample</span>
-                <span className="sm:hidden">Sample</span>
-              </Button>
-            )}
-          </>
+              {!hasExistingSeats && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleLoadSampleTemplate}
+                  className="shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-accent" />
+                  <span className="hidden sm:inline">20-Seat Sample</span>
+                  <span className="sm:hidden">Sample</span>
+                </Button>
+              )}
+            </>
+          }
+        />
+      )}
+
+      {/* Builder Workspace: Live Preview sits above tabs on mobile, right sticky column on desktop */}
+      <div
+        className={
+          hidePreview
+            ? "space-y-3"
+            : "grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
         }
-      />
+      >
+        {/* Live Blueprint Preview Column (Above tabs on mobile, Right sticky on desktop) */}
+        {!hidePreview && (
+          <div
+            id="seat-blueprint-preview"
+            className="order-1 lg:order-2 lg:col-start-8 lg:col-span-5 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-20"
+          >
+            {renderPreviewPanel()}
+          </div>
+        )}
 
-      {/* Bounded Builder Workspace (full-bleed header spans above) */}
-      <div className="max-w-[1280px] mx-auto space-y-4">
-      {/* 3-Step Underline Tabs (canonical SegmentedControl) */}
-      <SegmentedControl
-        variant="underline"
-        ariaLabel="Seat map builder steps"
-        value={step}
-        onChange={(nextStep) => setStep(nextStep)}
-        options={[
-          { value: 1 as const, label: "1. Floors & Rooms" },
-          { value: 2 as const, label: "2. Room Sizing" },
-          { value: 3 as const, label: "3. Numbering & Review" },
-        ]}
-      />
+        <div
+          className={
+            hidePreview
+              ? "flex flex-wrap items-center justify-between gap-2 border-b border-line pb-0.5"
+              : "order-2 lg:order-1 lg:col-start-1 lg:col-span-7 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-0.5"
+          }
+        >
+          <SegmentedControl
+            variant="underline"
+            ariaLabel="Seat map builder steps"
+            value={step}
+            onChange={(nextStep) => goToStep(nextStep)}
+            options={[
+              { value: 1 as const, label: "1. Floors" },
+              { value: 2 as const, label: "2. Sizing" },
+              { value: 3 as const, label: "3. Review" },
+            ]}
+          />
 
+          {embedded && !hasExistingSeats && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleLoadSampleTemplate}
+              className="shrink-0 mb-1"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-accent" />
+              <span>20-Seat Sample</span>
+            </Button>
+          )}
+        </div>
+
+        <div
+          className={
+            hidePreview
+              ? "space-y-3"
+              : "order-3 lg:order-3 lg:col-start-1 lg:col-span-7 space-y-3"
+          }
+        >
       {submitError && (
         <div
           role="alert"
-          className="p-3 rounded-control bg-bad-bg border border-line text-bad text-caption font-medium"
+          className="p-3 rounded-control bg-bad-bg border border-bad/25 text-bad text-caption font-medium"
         >
           {submitError}
         </div>
       )}
 
-      {/* Clean Two-Column Layout on Desktop (Single Column on Mobile/Tablet) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-7 space-y-3">
+      {seatQuotaExceeded && maxSeats && (
+        <div
+          role="alert"
+          className="p-3 rounded-control bg-warn-bg border border-warn/30 text-caption flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-fg font-medium tabular-nums">
+            {planName || "Your plan"} supports up to {maxSeats} active seats (currently planning{" "}
+            {projectedWorkspaceSeats}). Reduce seats or upgrade to add more capacity.
+          </span>
+          <Link
+            href="/subscription"
+            className="font-semibold text-accent hover:underline shrink-0"
+          >
+            Upgrade plan
+          </Link>
+        </div>
+      )}
           {step === 1 && (
-            <Section variant="card" className="divide-y divide-line">
-              {/* Row 1: Number of Floors */}
-              <div className="pb-3 flex flex-wrap items-center justify-between gap-2.5">
-                <div>
-                  <p className="text-sm font-semibold text-fg">
-                    How many floors does this branch have?
+            <Section variant="card" className="sm:shadow-sm space-y-0 overflow-hidden">
+              {/* Header Band */}
+              <div className="bg-sunken/35 -mx-3 -mt-3 sm:-mx-4 sm:-mt-4 px-3 sm:px-4 py-3.5 border-b border-line flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="font-display text-section font-bold text-fg tracking-tight">
+                    Floors &amp; Rooms
                   </p>
                   <p className="text-caption text-fg-3 mt-0.5">
-                    Add each study floor and name the rooms or halls on it.
+                    Name each floor and study room, or add more floors below.
                   </p>
                 </div>
-
-                <NumberStepper
-                  allowInput
-                  min={1}
-                  max={10}
-                  value={floorsDraft.length}
-                  onChange={(next) => setFloorCount(next)}
-                  decreaseAriaLabel="Decrease floor count"
-                  increaseAriaLabel="Increase floor count"
-                  inputAriaLabel="Number of floors"
-                />
+                <span className="text-caption font-semibold text-fg-2 tabular-nums shrink-0">
+                  {floorsDraft.length} {floorsDraft.length === 1 ? "floor" : "floors"}
+                </span>
               </div>
 
               {/* Per-Floor Rooms Configuration */}
+              <div className="divide-y divide-line">
               {floorsDraft.map((fl) => (
-                <div key={fl.floorNumber} className="py-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-accent shrink-0" />
+                <div key={fl.floorNumber} className="py-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-2 min-w-0">
                       <span className="text-sm font-semibold text-fg">
                         Floor {fl.floorNumber}
                       </span>
@@ -811,84 +1033,162 @@ export function SeatMapBuilder({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-3 shrink-0">
                       {fl.floorNumber > 1 && (
                         <Button
-                          variant="ghost"
+                          type="button"
+                          variant="link"
                           size="sm"
                           onClick={() => copyFloor1ToFloor(fl.floorNumber)}
+                          className="!px-0 !min-h-8 text-fg-2 hover:text-accent"
                         >
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy Floor 1</span>
+                          Match Floor 1
                         </Button>
                       )}
-
-                      <NumberStepper
-                        min={1}
-                        max={12}
-                        value={fl.rooms.length}
-                        onChange={(next) => setRoomCountForFloor(fl.floorNumber, next)}
-                        decreaseAriaLabel={`Decrease rooms on Floor ${fl.floorNumber}`}
-                        increaseAriaLabel={`Increase rooms on Floor ${fl.floorNumber}`}
-                        inputAriaLabel={`Rooms on Floor ${fl.floorNumber}`}
-                      />
+                      {floorsDraft.length < 10 && (
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="sm"
+                          onClick={() => duplicateFloorAsNew(fl.floorNumber)}
+                          className="!px-0 !min-h-8 text-accent font-semibold underline underline-offset-4"
+                        >
+                          Copy floor
+                        </Button>
+                      )}
+                      {fl.floorNumber > 1 &&
+                        fl.floorNumber === floorsDraft.length &&
+                        fl.rooms.every((r) => r.occupiedCount === 0) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove Floor ${fl.floorNumber}`}
+                            onClick={() => setFloorCount(floorsDraft.length - 1)}
+                            className="!min-h-8 !min-w-8 text-fg-3 hover:text-bad"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-2.5">
                     {fl.rooms.map((rm, idx) => (
-                      <div key={rm.draftKey} className="space-y-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <label
-                            htmlFor={`room-name-${rm.draftKey}`}
-                            className="text-caption text-fg-3"
-                          >
-                            Room {idx + 1}
-                          </label>
-                          {rm.occupiedCount > 0 && (
-                            <span className="inline-flex items-center gap-1 text-overline font-medium text-warn tabular-nums">
-                              <Lock className="w-3 h-3" />
-                              {rm.occupiedCount} in use
-                            </span>
+                      <div key={rm.draftKey} className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <input
+                            id={`room-name-${rm.draftKey}`}
+                            type="text"
+                            aria-label={`Floor ${fl.floorNumber} Room ${idx + 1} name`}
+                            value={rm.name}
+                            onChange={(e) =>
+                              updateRoom(fl.floorNumber, rm.draftKey, (r) => ({
+                                ...r,
+                                name: e.target.value,
+                              }))
+                            }
+                            placeholder={`Room ${idx + 1}`}
+                            className="w-full min-h-11 lg:min-h-10 px-3.5 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+                          />
+                          {fl.rooms.length > 1 && rm.occupiedCount === 0 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Remove ${rm.name || `Room ${idx + 1}`}`}
+                              onClick={() =>
+                                removeRoomFromFloor(fl.floorNumber, rm.draftKey)
+                              }
+                              className="shrink-0 text-fg-3 hover:text-bad"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
                           )}
                         </div>
-                        <input
-                          id={`room-name-${rm.draftKey}`}
-                          type="text"
-                          value={rm.name}
-                          onChange={(e) =>
-                            updateRoom(fl.floorNumber, rm.draftKey, (r) => ({
-                              ...r,
-                              name: e.target.value,
-                            }))
-                          }
-                          placeholder={`Room ${idx + 1}`}
-                          className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
-                        />
+
+                        {rm.occupiedCount > 0 && (
+                          <div className="flex flex-wrap items-center gap-2 text-caption">
+                            <Badge variant="expiring">
+                              <Lock className="w-3 h-3" />
+                              <span>
+                                {rm.occupiedCount}{" "}
+                                {rm.occupiedCount === 1 ? "student" : "students"} seated
+                              </span>
+                            </Badge>
+                            <span className="text-fg-3 tabular-nums">
+                              {rm.targetSeatCount} seats. You can rename it, not remove it.
+                            </span>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
+
+                  {fl.rooms.length < 12 && (
+                    <div>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        aria-label={`Increase rooms on Floor ${fl.floorNumber}`}
+                        onClick={() =>
+                          setRoomCountForFloor(fl.floorNumber, fl.rooms.length + 1)
+                        }
+                        className="!px-0 !min-h-9 text-accent font-semibold underline underline-offset-4"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add room to Floor {fl.floorNumber}</span>
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
-
-              <div className="pt-3 border-t border-line flex items-center justify-end gap-2.5">
-                <Button
-                  size="md"
-                  onClick={() => {
-                    setActiveFloorNum(floorsDraft[0].floorNumber);
-                    setPreviewFloorNum(floorsDraft[0].floorNumber);
-                    setActiveRoomKey(floorsDraft[0].rooms[0]?.draftKey ?? "");
-                    setStep(2);
-                  }}
-                >
-                  <span>Next: Room Sizing</span>
-                </Button>
               </div>
+
+              {floorsDraft.length < 10 && (
+                <div className="pt-2 pb-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="md"
+                    onClick={() => setFloorCount(floorsDraft.length + 1)}
+                    className="w-full !min-h-11 !rounded-control !border !border-dashed !border-line-strong hover:!border-accent hover:!bg-accent-soft/40 !text-accent font-semibold"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add floor</span>
+                  </Button>
+                </div>
+              )}
+
             </Section>
           )}
 
           {step === 2 && activeFloor && selectedRoom && (
-            <Section variant="card" className="space-y-4">
+            <Section variant="card" className="sm:shadow-sm space-y-4 overflow-hidden">
+              <div className="bg-sunken/35 -mx-3 -mt-3 sm:-mx-4 sm:-mt-4 px-3 sm:px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display text-section font-bold text-fg tracking-tight">
+                    Room Sizing
+                  </p>
+                  <p className="text-caption text-fg-3 truncate">
+                    {selectedRoom.name}
+                  </p>
+                </div>
+                {!hidePreview ? (
+                  <a
+                    href="#seat-blueprint-preview"
+                    className="lg:hidden text-caption font-semibold text-accent hover:underline shrink-0"
+                  >
+                    Preview ({totalSeatsPlanned} seats)
+                  </a>
+                ) : (
+                  <Badge variant="neutral">
+                    <span className="tabular-nums">{totalSeatsPlanned} seats</span>
+                  </Badge>
+                )}
+              </div>
+
               {/* Active Floor Chips */}
               {floorsDraft.length > 1 && (
                 <div className="pb-3 border-b border-line">
@@ -925,53 +1225,25 @@ export function SeatMapBuilder({
 
               {/* Occupied Room Guard Notice */}
               {selectedRoom.occupiedCount > 0 && (
-                <div className="p-3 rounded-control bg-warn-bg border border-line space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-caption text-fg">
-                      <span className="font-semibold">{selectedRoom.name}</span> currently has{" "}
-                      <span className="font-semibold tabular-nums">
-                        {selectedRoom.occupiedCount}
-                      </span>{" "}
-                      occupied desk{selectedRoom.occupiedCount === 1 ? "" : "s"}. Existing
-                      students and seat numbers stay locked; you can preserve as-is or add extra
-                      capacity.
-                    </p>
-                  </div>
-                  <SegmentedControl
-                    ariaLabel="Occupied room update mode"
-                    value={selectedRoom.preserveExisting ? "KEEP" : "EXPAND"}
-                    onChange={(mode) => {
-                      const existingCount = existingSeats.filter(
-                        (s) =>
-                          s.isActive !== false &&
-                          s.roomId === selectedRoom.roomId
-                      ).length;
-                      updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => ({
-                        ...r,
-                        preserveExisting: mode === "KEEP",
-                        targetSeatCount: Math.max(
-                          existingCount,
-                          r.targetSeatCount ?? existingCount
-                        ),
-                      }));
-                    }}
-                    options={[
-                      { value: "KEEP", label: "Keep Existing" },
-                      { value: "EXPAND", label: "Expand Capacity" },
-                    ]}
-                  />
+                <div className="px-3 py-2 rounded-control bg-warn-bg border border-line text-caption text-fg">
+                  <span className="font-semibold tabular-nums">
+                    {selectedRoom.occupiedCount} occupied desk
+                    {selectedRoom.occupiedCount === 1 ? "" : "s"}
+                  </span>{" "}
+                  stay locked; you can only expand capacity.
                 </div>
               )}
 
               {/* Sizing Mode + Inputs */}
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-sm font-semibold text-fg">
+                <div className="space-y-2">
+                  <label className="block text-sm font-semibold text-fg">
                     How would you like to size &ldquo;{selectedRoom.name}&rdquo;?
                   </label>
 
                   <SegmentedControl
                     ariaLabel="Room sizing mode"
+                    fullWidthOnMobile
                     value={selectedRoom.sizingMode}
                     onChange={(nextMode) => {
                       updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => {
@@ -1006,177 +1278,47 @@ export function SeatMapBuilder({
                   />
                 </div>
 
-                {selectedRoom.sizingMode === "COUNT" ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label
-                        htmlFor="builder-seat-count"
-                        className="block text-caption font-semibold text-fg mb-1.5"
-                      >
-                        Seats in {selectedRoom.name}
-                      </label>
-                      <input
-                        id="builder-seat-count"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={500}
-                        disabled={Boolean(
-                          selectedRoom.occupiedCount > 0 && selectedRoom.preserveExisting
-                        )}
-                        value={selectedRoom.targetSeatCount ?? 24}
-                        onChange={(e) => {
-                          const val = Math.max(1, Math.min(500, Number(e.target.value) || 1));
-                          updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => ({
-                            ...r,
-                            targetSeatCount: val,
-                          }));
-                        }}
-                        className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent disabled:opacity-60"
-                      />
-                    </div>
+                {(() => {
+                  const countPlan = calculateGridFromSeatCount(
+                    selectedRoom.targetSeatCount ?? 24,
+                    selectedRoom.aislePreset ?? "CENTER",
+                    selectedRoom.aisleAfterCols
+                  );
 
-                    <div>
-                      <label className="block text-caption font-semibold text-fg mb-1.5">
-                        Walkway / Aisle
-                      </label>
-                      <SegmentedControl
-                        ariaLabel="Walkway aisle preset"
-                        fullWidthOnMobile
-                        disabled={Boolean(
-                          selectedRoom.occupiedCount > 0 && selectedRoom.preserveExisting
-                        )}
-                        value={selectedRoom.aislePreset ?? "CENTER"}
-                        onChange={(nextPreset) =>
-                          updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => ({
-                            ...r,
-                            aislePreset: nextPreset,
-                          }))
-                        }
-                        options={[
-                          { value: "NONE" as AislePreset, label: "None" },
-                          { value: "CENTER" as AislePreset, label: "Center" },
-                          { value: "DOUBLE" as AislePreset, label: "2 Aisles" },
-                        ]}
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2 text-caption text-fg-2 bg-sunken px-3 py-2 rounded-control flex items-center gap-2 tabular-nums">
-                      <LayoutGrid className="w-4 h-4 text-accent shrink-0" />
-                      {(() => {
-                        const plan = calculateGridFromSeatCount(
-                          selectedRoom.targetSeatCount ?? 24,
-                          selectedRoom.aislePreset ?? "CENTER"
-                        );
-                        return (
-                          <span>
-                            Auto-fits cleanly as{" "}
-                            <span className="font-semibold text-fg">
-                              {plan.rows} rows x {plan.seatsPerRow} seats/row
-                            </span>
-                            {plan.aisleAfterCols.length > 0
-                              ? ` (aisle after col ${plan.aisleAfterCols.join(", ")})`
-                              : " (no aisle)"}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="builder-rows"
-                          className="block text-caption font-semibold text-fg mb-1.5"
-                        >
-                          Rows (A–Z)
-                        </label>
-                        <input
-                          id="builder-rows"
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={26}
-                          disabled={Boolean(
-                            selectedRoom.occupiedCount > 0 && selectedRoom.preserveExisting
-                          )}
-                          value={selectedRoom.rows ?? 4}
-                          onChange={(e) => {
-                            const val = Math.max(1, Math.min(26, Number(e.target.value) || 1));
-                            updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => ({
-                              ...r,
-                              rows: val,
-                            }));
-                          }}
-                          className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent disabled:opacity-60"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="builder-cols"
-                          className="block text-caption font-semibold text-fg mb-1.5"
-                        >
-                          Seats per Row
-                        </label>
-                        <input
-                          id="builder-cols"
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={24}
-                          disabled={Boolean(
-                            selectedRoom.occupiedCount > 0 && selectedRoom.preserveExisting
-                          )}
-                          value={selectedRoom.cols ?? 6}
-                          onChange={(e) => {
-                            const val = Math.max(1, Math.min(24, Number(e.target.value) || 1));
-                            updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => ({
-                              ...r,
-                              cols: val,
-                              aisleAfterCols: resolveAisleAfterCols(
-                                val,
-                                r.aislePreset ?? "NONE",
-                                r.aisleAfterCols
-                              ),
-                            }));
-                          }}
-                          className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent disabled:opacity-60"
-                        />
-                      </div>
-                    </div>
-
-                    {(selectedRoom.cols ?? 6) > 1 && (
+                  const renderWalkwayColumnPicker = (
+                    seatsPerRow: number,
+                    activeCols: number[]
+                  ) => {
+                    if (seatsPerRow <= 1) return null;
+                    return (
                       <div>
                         <label className="block text-caption font-semibold text-fg mb-1.5">
                           Insert walkway aisle after seat column
                         </label>
                         <div className="flex flex-wrap gap-1.5">
                           {Array.from(
-                            { length: Math.min(15, (selectedRoom.cols ?? 6) - 1) },
+                            { length: Math.min(15, seatsPerRow - 1) },
                             (_, i) => i + 1
                           ).map((colNum) => {
-                            const active = (selectedRoom.aisleAfterCols ?? []).includes(colNum);
+                            const active = activeCols.includes(colNum);
                             return (
                               <Button
                                 key={colNum}
                                 type="button"
                                 variant={active ? "primary" : "secondary"}
                                 size="sm"
-                                disabled={Boolean(
-                                  selectedRoom.occupiedCount > 0 &&
-                                    selectedRoom.preserveExisting
-                                )}
                                 onClick={() =>
                                   updateRoom(
                                     activeFloor.floorNumber,
                                     selectedRoom.draftKey,
                                     (r) => {
-                                      const cur = r.aisleAfterCols ?? [];
-                                      const next = cur.includes(colNum)
-                                        ? cur.filter((x) => x !== colNum)
-                                        : [...cur, colNum].sort((a, b) => a - b);
+                                      const baseCols =
+                                        r.aisleAfterCols !== undefined
+                                          ? r.aisleAfterCols
+                                          : activeCols;
+                                      const next = baseCols.includes(colNum)
+                                        ? baseCols.filter((x) => x !== colNum)
+                                        : [...baseCols, colNum].sort((a, b) => a - b);
                                       return { ...r, aisleAfterCols: next };
                                     }
                                   )
@@ -1193,19 +1335,166 @@ export function SeatMapBuilder({
                           })}
                         </div>
                       </div>
-                    )}
+                    );
+                  };
 
-                    <div className="text-caption text-fg-2 bg-sunken px-3 py-2 rounded-control tabular-nums">
-                      Total capacity in room:{" "}
-                      <span className="font-semibold text-fg">
-                        {(selectedRoom.rows ?? 4) * (selectedRoom.cols ?? 6)} seats
-                      </span>
+                  return selectedRoom.sizingMode === "COUNT" ? (
+                    <div className="space-y-3">
+                      <div>
+                        <label
+                          htmlFor="builder-seat-count"
+                          className="block text-caption font-semibold text-fg mb-1.5"
+                        >
+                          Seats in {selectedRoom.name}
+                        </label>
+                        <input
+                          id="builder-seat-count"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={500}
+                          value={selectedRoom.targetSeatCount ?? 24}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              1,
+                              Math.min(500, Number(e.target.value) || 1)
+                            );
+                            const nextPlan = calculateGridFromSeatCount(
+                              val,
+                              selectedRoom.aislePreset ?? "CENTER"
+                            );
+                            updateRoom(
+                              activeFloor.floorNumber,
+                              selectedRoom.draftKey,
+                              (r) => ({
+                                ...r,
+                                targetSeatCount: val,
+                                ...(r.aisleAfterCols !== undefined
+                                  ? {
+                                      aisleAfterCols: r.aisleAfterCols.filter(
+                                        (c) => c >= 1 && c < nextPlan.seatsPerRow
+                                      ),
+                                    }
+                                  : {}),
+                              })
+                            );
+                          }}
+                          className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent disabled:opacity-60"
+                        />
+                      </div>
+
+                      {renderWalkwayColumnPicker(
+                        countPlan.seatsPerRow,
+                        countPlan.aisleAfterCols
+                      )}
+
+                      <div className="text-caption text-fg-2 bg-sunken px-3 py-2 rounded-control flex items-center gap-2 tabular-nums">
+                        <LayoutGrid className="w-4 h-4 text-accent shrink-0" />
+                        <span>
+                          Auto-fits cleanly as{" "}
+                          <span className="font-semibold text-fg">
+                            {countPlan.rows} rows x {countPlan.seatsPerRow} seats/row
+                          </span>
+                          {countPlan.aisleAfterCols.length > 0
+                            ? ` (aisle after col ${countPlan.aisleAfterCols.join(", ")})`
+                            : " (no aisle)"}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ) : (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="builder-rows"
+                            className="block text-caption font-semibold text-fg mb-1.5"
+                          >
+                            Rows (A–Z)
+                          </label>
+                          <input
+                            id="builder-rows"
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={26}
+                            value={selectedRoom.rows ?? 4}
+                            onChange={(e) => {
+                              const val = Math.max(
+                                1,
+                                Math.min(26, Number(e.target.value) || 1)
+                              );
+                              updateRoom(
+                                activeFloor.floorNumber,
+                                selectedRoom.draftKey,
+                                (r) => ({
+                                  ...r,
+                                  rows: val,
+                                })
+                              );
+                            }}
+                            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent disabled:opacity-60"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="builder-cols"
+                            className="block text-caption font-semibold text-fg mb-1.5"
+                          >
+                            Seats per Row
+                          </label>
+                          <input
+                            id="builder-cols"
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={24}
+                            value={selectedRoom.cols ?? 6}
+                            onChange={(e) => {
+                              const val = Math.max(
+                                1,
+                                Math.min(24, Number(e.target.value) || 1)
+                              );
+                              updateRoom(
+                                activeFloor.floorNumber,
+                                selectedRoom.draftKey,
+                                (r) => ({
+                                  ...r,
+                                  cols: val,
+                                  aisleAfterCols: resolveAisleAfterCols(
+                                    val,
+                                    r.aislePreset ?? "NONE",
+                                    r.aisleAfterCols
+                                  ),
+                                })
+                              );
+                            }}
+                            className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg tabular-nums focus:outline-none focus:border-accent disabled:opacity-60"
+                          />
+                        </div>
+                      </div>
+
+                      {renderWalkwayColumnPicker(
+                        selectedRoom.cols ?? 6,
+                        selectedRoom.aisleAfterCols ?? []
+                      )}
+
+                      <div className="text-caption text-fg-2 bg-sunken px-3 py-2 rounded-control tabular-nums">
+                        Total capacity in room:{" "}
+                        <span className="font-semibold text-fg">
+                          {(selectedRoom.rows ?? 4) * (selectedRoom.cols ?? 6)} seats
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Zone & Default Seat Type */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
+                <div
+                  className={`grid grid-cols-1 ${
+                    hidePreview ? "" : "sm:grid-cols-2"
+                  } gap-3 pt-2 border-t border-line`}
+                >
                   <div>
                     <label
                       htmlFor="builder-room-zone"
@@ -1238,6 +1527,7 @@ export function SeatMapBuilder({
                     </label>
                     <SegmentedControl
                       ariaLabel="Default seat type"
+                      fullWidthOnMobile
                       value={selectedRoom.seatingType}
                       onChange={(nextType) =>
                         updateRoom(activeFloor.floorNumber, selectedRoom.draftKey, (r) => ({
@@ -1327,28 +1617,35 @@ export function SeatMapBuilder({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-line flex items-center justify-between gap-2.5">
-                <Button variant="secondary" size="md" onClick={() => setStep(1)}>
-                  Back
-                </Button>
-                <Button size="md" onClick={() => setStep(3)}>
-                  Next: Review &amp; Numbering
-                </Button>
-              </div>
             </Section>
           )}
 
           {step === 3 && (
-            <Section variant="card" className="space-y-4">
+            <Section variant="card" className="sm:shadow-sm space-y-4 overflow-hidden">
+              <div className="bg-sunken/35 -mx-3 -mt-3 sm:-mx-4 sm:-mt-4 px-3 sm:px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display text-section font-bold text-fg tracking-tight">
+                    Numbering &amp; Review
+                  </p>
+                  <p className="text-caption text-fg-3 mt-0.5">
+                    Choose how desk labels are generated across {branchName}.
+                    {floorsDraft.length > 1 && numberingMode === "ROW_COL"
+                      ? " Floors 2+ prefix F2-, F3-, ... automatically."
+                      : ""}
+                  </p>
+                </div>
+              </div>
+
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-fg">
+                <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                   Seat Numbering Style
                 </p>
-                <p className="text-caption text-fg-3">
-                  Choose how desk labels are generated across {branchName}.
-                </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div
+                  className={`grid grid-cols-1 ${
+                    hidePreview ? "" : "sm:grid-cols-2"
+                  } gap-2.5 pt-1`}
+                >
                   {[
                     {
                       id: "ROW_COL" as const,
@@ -1376,11 +1673,11 @@ export function SeatMapBuilder({
                             : "!bg-surface !border-line hover:!border-line-strong"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 w-full">
+                        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
                           <span className="text-sm font-semibold text-fg">
                             {opt.title}
                           </span>
-                          <span className="text-overline font-mono text-accent">
+                          <span className="text-overline font-mono text-accent whitespace-nowrap">
                             {opt.sample}
                           </span>
                         </div>
@@ -1414,28 +1711,36 @@ export function SeatMapBuilder({
               </div>
 
               {/* Clean Summary Overview */}
-              <div className="pt-3 border-t border-line grid grid-cols-2 sm:grid-cols-4 gap-3 text-caption">
-                <div>
-                  <p className="text-fg-3">Floors</p>
-                  <p className="text-base font-semibold text-fg tabular-nums">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border border-line rounded-control overflow-hidden text-caption">
+                <div className="bg-surface px-3 py-2.5">
+                  <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                    Floors
+                  </p>
+                  <p className="font-display text-section font-bold text-fg tabular-nums mt-0.5">
                     {floorsDraft.length}
                   </p>
                 </div>
-                <div>
-                  <p className="text-fg-3">Rooms</p>
-                  <p className="text-base font-semibold text-fg tabular-nums">
+                <div className="bg-surface px-3 py-2.5">
+                  <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                    Rooms
+                  </p>
+                  <p className="font-display text-section font-bold text-fg tabular-nums mt-0.5">
                     {totalRoomsCount}
                   </p>
                 </div>
-                <div>
-                  <p className="text-fg-3">Dedicated</p>
-                  <p className="text-base font-semibold text-fg tabular-nums">
+                <div className="bg-surface px-3 py-2.5">
+                  <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                    Dedicated
+                  </p>
+                  <p className="font-display text-section font-bold text-fg tabular-nums mt-0.5">
                     {dedicatedCount}
                   </p>
                 </div>
-                <div>
-                  <p className="text-fg-3">Floating</p>
-                  <p className="text-base font-semibold text-fg tabular-nums">
+                <div className="bg-surface px-3 py-2.5">
+                  <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                    Floating
+                  </p>
+                  <p className="font-display text-section font-bold text-fg tabular-nums mt-0.5">
                     {floatingCount}
                   </p>
                 </div>
@@ -1443,7 +1748,7 @@ export function SeatMapBuilder({
 
               {/* Sample Codes Line */}
               {compiledPreview.ok && compiledPreview.seats.length > 0 && (
-                <div className="p-3 rounded-control bg-sunken text-caption text-fg-2 flex flex-wrap items-center gap-1.5">
+                <div className="p-3 rounded-control bg-sunken/70 border border-line text-caption text-fg-2 flex flex-wrap items-center gap-1.5">
                   <span className="font-medium text-fg">Sample codes:</span>
                   {compiledPreview.seats.slice(0, 6).map((s) => (
                     <span
@@ -1461,13 +1766,82 @@ export function SeatMapBuilder({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2.5">
-                <Button variant="secondary" size="md" onClick={() => setStep(2)}>
-                  Back
-                </Button>
+            </Section>
+          )}
+
+          {/* Unified Step Navigator: Sticky bottom bar on mobile, clean footer on desktop */}
+          <div
+            data-testid="seat-builder-navigator"
+            className="fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-xs border-t border-line px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3 lg:static lg:z-auto lg:bg-surface lg:border lg:border-line lg:rounded-card lg:px-4 lg:py-3"
+          >
+            <div className="min-w-0 lg:hidden">
+              <p className="font-display text-base font-bold text-fg tabular-nums leading-tight">
+                {totalSeatsPlanned} {totalSeatsPlanned === 1 ? "seat" : "seats"}
+              </p>
+              <p className="text-caption text-fg-3 tabular-nums truncate">
+                {hasExistingSeats
+                  ? seatDelta === 0
+                    ? "No change"
+                    : seatDelta > 0
+                    ? `+${seatDelta} seats`
+                    : `${seatDelta} seats`
+                  : `${floorsDraft.length} ${floorsDraft.length === 1 ? "floor" : "floors"}, ${totalRoomsCount} ${totalRoomsCount === 1 ? "room" : "rooms"}`}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto shrink-0">
+              {step > 1 && (
                 <Button
+                  type="button"
+                  variant="secondary"
                   size="md"
-                  disabled={isSubmitting || !compiledPreview.ok || totalSeatsPlanned === 0}
+                  onClick={() => goToStep((step - 1) as 1 | 2)}
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back</span>
+                </Button>
+              )}
+              {step === 1 && (
+                <Button
+                  type="button"
+                  size="md"
+                  aria-label="Next: Room Sizing"
+                  onClick={() => {
+                    setActiveFloorNum(floorsDraft[0].floorNumber);
+                    setPreviewFloorNum(floorsDraft[0].floorNumber);
+                    setActiveRoomKey(floorsDraft[0].rooms[0]?.draftKey ?? "");
+                    goToStep(2);
+                  }}
+                >
+                  <span>
+                    Next: <span className="hidden sm:inline">Room </span>Sizing
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              )}
+              {step === 2 && (
+                <Button
+                  type="button"
+                  size="md"
+                  aria-label="Next: Review & Numbering"
+                  onClick={() => goToStep(3)}
+                >
+                  <span>
+                    Next: Review<span className="hidden sm:inline"> &amp; Numbering</span>
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              )}
+              {step === 3 && (
+                <Button
+                  type="button"
+                  size="md"
+                  disabled={
+                    isSubmitting ||
+                    !compiledPreview.ok ||
+                    totalSeatsPlanned === 0 ||
+                    seatQuotaExceeded
+                  }
                   onClick={() => void handleApplyBlueprint()}
                 >
                   {isSubmitting
@@ -1476,16 +1850,10 @@ export function SeatMapBuilder({
                     ? "Apply Seat Map"
                     : "Create Seat Map"}
                 </Button>
-              </div>
-            </Section>
-          )}
+              )}
+            </div>
+          </div>
         </div>
-
-        {/* Live Blueprint Preview Column */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20">
-          {renderPreviewPanel()}
-        </div>
-      </div>
       </div>
     </div>
   );

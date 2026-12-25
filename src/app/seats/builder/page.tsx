@@ -6,6 +6,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
+import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
 import type { RoomLayout } from "@/types";
 
 function SeatBuilderContent() {
@@ -21,6 +22,7 @@ function SeatBuilderContent() {
     setCurrentBranchId,
     setSelectedFloor,
     currentTenantId,
+    tenantMeta,
     currentRole,
     sessionUser,
     isAuthReady,
@@ -40,9 +42,10 @@ function SeatBuilderContent() {
   const [occupiedSeatCountsByRoom, setOccupiedSeatCountsByRoom] = useState<
     Record<string, number>
   >({});
+  const [occupiedSeatCodes, setOccupiedSeatCodes] = useState<string[]>([]);
   const [loadingLayouts, setLoadingLayouts] = useState(true);
 
-  useRegisterMobileActions({ chromeMode: "fullscreen" }, []);
+  useRegisterMobileActions({ chromeMode: "default" }, []);
 
   useEffect(() => {
     if (
@@ -80,9 +83,11 @@ function SeatBuilderContent() {
         const data = (await res.json()) as {
           layouts?: RoomLayout[];
           occupiedSeatCountsByRoom?: Record<string, number>;
+          occupiedSeatCodes?: string[];
         };
         setLayouts(data.layouts ?? []);
         setOccupiedSeatCountsByRoom(data.occupiedSeatCountsByRoom ?? {});
+        setOccupiedSeatCodes(data.occupiedSeatCodes ?? []);
       }
     } finally {
       setLoadingLayouts(false);
@@ -132,6 +137,16 @@ function SeatBuilderContent() {
       s.isActive !== false &&
       (!effectiveBranchId || !s.branchId || s.branchId === effectiveBranchId)
   );
+  const otherBranchesSeatCount = seats.filter(
+    (s) =>
+      s.isActive !== false &&
+      effectiveBranchId &&
+      s.branchId &&
+      s.branchId !== effectiveBranchId
+  ).length;
+  const optedPlan = tenantMeta?.subscriptionPlan
+    ? getSaasPlanByTier(tenantMeta.subscriptionPlan)
+    : null;
 
   return (
     <SeatMapBuilder
@@ -144,6 +159,10 @@ function SeatBuilderContent() {
       existingLayouts={builderBranchLayouts}
       existingSeats={builderBranchSeats}
       occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
+      occupiedSeatCodes={occupiedSeatCodes}
+      maxSeats={optedPlan?.maxSeats}
+      planName={optedPlan?.name}
+      otherBranchesSeatCount={otherBranchesSeatCount}
       onCancel={() => router.push(fromLaunch ? "/dashboard" : "/seats")}
       onSuccess={async (res) => {
         if (res.floors.length > 0) {

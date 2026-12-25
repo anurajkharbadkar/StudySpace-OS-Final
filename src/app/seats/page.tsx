@@ -35,6 +35,8 @@ import type {
 } from "@/types";
 import { SeatStatusFilterType } from "@/components/seats/SeatFilterBar";
 import { SeatGrid, type SeatEditBrush } from "@/components/seats/SeatGrid";
+import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
+import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
 import { SeatDetailModal } from "@/components/seats/SeatDetailModal";
 import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
 import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
@@ -98,6 +100,7 @@ function SeatMapContent() {
     reassignSeat,
     getSeatForShift,
     currentTenantId,
+    tenantMeta,
     currentRole,
     hasUserPermission,
     retryHydration,
@@ -126,9 +129,14 @@ function SeatMapContent() {
 
   const [layouts, setLayouts] = useState<RoomLayout[]>([]);
   const [floors, setFloors] = useState<number[]>([1]);
+  const [occupiedSeatCountsByRoom, setOccupiedSeatCountsByRoom] = useState<
+    Record<string, number>
+  >({});
+  const [occupiedSeatCodes, setOccupiedSeatCodes] = useState<string[]>([]);
   const [lockersCount, setLockersCount] = useState<number | undefined>(undefined);
   const [waitlistCount, setWaitlistCount] = useState<number | undefined>(undefined);
   const [isEditing, setIsEditing] = useState(false);
+  const [showMobileBuilder, setShowMobileBuilder] = useState(false);
   const [draftLayouts, setDraftLayouts] = useState<RoomLayout[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [draftNewSeats, setDraftNewSeats] = useState<Seat[]>([]);
@@ -186,8 +194,8 @@ function SeatMapContent() {
 
   useEffect(() => {
     if (setupParam) {
-      const qs = branchParam ? `?branchId=${encodeURIComponent(branchParam)}` : "";
-      router.replace(`/seats/builder${qs}`);
+      setIsEditing(true);
+      setShowMobileBuilder(true);
       return;
     }
     if (tabParam === "lockers") {
@@ -197,7 +205,7 @@ function SeatMapContent() {
     if (tabParam === "waitlist") {
       router.replace("/waitlist");
     }
-  }, [setupParam, tabParam, branchParam, router]);
+  }, [setupParam, tabParam, router]);
 
   const branchFilteredSeats = useMemo(() => {
     if (currentBranchId === "ALL" || branches.length === 0) return seats;
@@ -352,8 +360,11 @@ function SeatMapContent() {
           layouts?: RoomLayout[];
           floors?: number[];
           occupiedSeatCountsByRoom?: Record<string, number>;
+          occupiedSeatCodes?: string[];
         };
         setLayouts(data.layouts ?? []);
+        setOccupiedSeatCountsByRoom(data.occupiedSeatCountsByRoom ?? {});
+        setOccupiedSeatCodes(data.occupiedSeatCodes ?? []);
         if (Array.isArray(data.floors) && data.floors.length > 0) {
           setFloors(data.floors);
         }
@@ -1486,7 +1497,7 @@ function SeatMapContent() {
 
   useRegisterMobileActions(
     {
-      chromeMode: isEditing ? "fullscreen" : "default",
+      chromeMode: isEditing ? "focused-mobile" : "default",
     },
     [isEditing]
   );
@@ -1495,41 +1506,56 @@ function SeatMapContent() {
     <div
       className={
         isEditing
-          ? "space-y-3 pb-14"
+          ? "space-y-4 pb-14"
           : "space-y-2.5 -mb-24 lg:-mb-8"
       }
     >
       {isEditing ? (
         <SubpageHeader
-          bleed="fullscreen"
+          bleed="default"
           onBack={handleCancelEdit}
           backAriaLabel="Cancel layout editing"
-          title="Editing layout"
-          subtitle={`Floor ${selectedFloor}`}
+          title="Customize Map"
+          subtitle={
+            activeBranchSeatCount === 0
+              ? activeBranchObj?.name || "Main Branch"
+              : `Floor ${selectedFloor}`
+          }
           rightActions={
-            <>
+            activeBranchSeatCount > 0 ? (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Cancel"
+                  title="Cancel"
+                  onClick={handleCancelEdit}
+                >
+                  <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span className="hidden sm:inline">Cancel</span>
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  aria-label="Save Layout"
+                  title="Save Layout"
+                  disabled={isSavingLayout}
+                  onClick={() => void handleSaveLayout()}
+                >
+                  <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <span>{isSavingLayout ? "Saving..." : "Save"}</span>
+                </Button>
+              </>
+            ) : (
               <Button
                 variant="secondary"
                 size="sm"
-                aria-label="Cancel"
-                title="Cancel"
-                onClick={handleCancelEdit}
+                onClick={() => setIsEditing(false)}
               >
                 <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span className="hidden sm:inline">Cancel</span>
+                <span>Close</span>
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                aria-label="Save Layout"
-                title="Save Layout"
-                disabled={isSavingLayout}
-                onClick={() => void handleSaveLayout()}
-              >
-                <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                <span>{isSavingLayout ? "Saving..." : "Save"}</span>
-              </Button>
-            </>
+            )
           }
         />
       ) : (
@@ -1586,33 +1612,25 @@ function SeatMapContent() {
             </Button>
 
             {canEditMap && (
-              <>
-                <Link
-                  href="/seats/builder"
-                  data-guide="seats-builder-link"
-                  aria-label="Open Map Builder"
-                  title="Open Map Builder"
-                  className={buttonClasses({
-                    variant: "secondary",
-                    size: "sm",
-                    className: "!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3",
-                  })}
-                >
-                  <Building2 className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
-                  <span className="hidden lg:inline">Map Builder</span>
-                </Link>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleStartEdit}
-                  aria-label="Customize layout"
-                  title="Customize layout"
-                  className="!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3"
-                >
-                  <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
-                  <span className="hidden lg:inline">Customize</span>
-                </Button>
-              </>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  if (activeBranchSeatCount === 0) {
+                    setShowMobileBuilder(true);
+                    setIsEditing(true);
+                  } else {
+                    setShowMobileBuilder(false);
+                    handleStartEdit();
+                  }
+                }}
+                aria-label="Customize layout"
+                title="Customize layout"
+                className="!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3"
+              >
+                <SlidersHorizontal className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-accent" />
+                <span className="hidden lg:inline">Customize</span>
+              </Button>
             )}
           </div>
         </div>
@@ -1754,114 +1772,6 @@ function SeatMapContent() {
         />
       </div>
       </StickyScrollRail>
-      )}
-
-      {/* Floor Layout Studio Toolbar (Customize Mode Only — Cancel/Save live in SubpageHeader) */}
-      {isEditing && (
-        <div className="space-y-2 text-caption">
-          {/* Bar 1: Room/Floor Actions (scrollable) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={isSavingLayout}
-                onClick={() => router.push("/seats/builder")}
-                className="shrink-0 whitespace-nowrap"
-              >
-                <Building2 className="w-3.5 h-3.5 text-accent" />
-                <span>Map Builder</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={isSavingLayout}
-                onClick={() => setIsAddZoneOpen(true)}
-                className="shrink-0 whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 text-accent" />
-                <span>Add Room</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={isSavingLayout}
-                onClick={() => void handleAddFloor()}
-                className="shrink-0 whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 text-accent" />
-                <span>Add Floor</span>
-              </Button>
-              {availableFloors.length > 1 && (
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={isSavingLayout}
-                  onClick={() => void handleDeleteFloor()}
-                  className="shrink-0 whitespace-nowrap"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Floor {selectedFloor}</span>
-                </Button>
-              )}
-          </div>
-
-          {/* Bar 2: Pill Tool Selectors (matches FilterChips rhythm) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
-            {editTools.map((tool) => {
-              const Icon = tool.icon;
-              const active = activeBrush === tool.id;
-              const isPaletteDraggable =
-                tool.id === "SEAT" ||
-                tool.id === "DOOR" ||
-                tool.id === "RECEPTION";
-              return (
-                <Button
-                  key={tool.id}
-                  type="button"
-                  variant={active ? "primary" : "secondary"}
-                  size="sm"
-                  draggable={isPaletteDraggable}
-                  onDragStart={(e) => {
-                    if (!isPaletteDraggable) return;
-                    const cellType = tool.id as LayoutCellType;
-                    setDraggingPaletteType(cellType);
-                    e.dataTransfer.setData(
-                      "application/studyspace-palette",
-                      cellType
-                    );
-                  }}
-                  onDragEnd={() => setDraggingPaletteType(null)}
-                  onClick={() => setActiveBrush(tool.id)}
-                  className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
-                    isPaletteDraggable ? "active:cursor-grabbing" : ""
-                  } ${
-                    active
-                      ? "!bg-chip-active !text-chip-active-fg !border-transparent"
-                      : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tool.label}</span>
-                </Button>
-              );
-            })}
-
-            <Button
-              type="button"
-              variant={showQuickGen ? "primary" : "secondary"}
-              size="sm"
-              onClick={() => setShowQuickGen((prev) => !prev)}
-              className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
-                showQuickGen
-                  ? "!bg-accent !text-on-accent !border-accent"
-                  : "!bg-sunken !text-fg !border-line hover:!bg-surface"
-              }`}
-            >
-              <Wand2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Generate Range</span>
-            </Button>
-          </div>
-        </div>
       )}
 
       {/* Redefined Generate Range Drawer (Populates seats into target Zone on draft canvas) */}
@@ -2029,8 +1939,266 @@ function SeatMapContent() {
         </form>
       </Drawer>
 
-      {/* Main Zoomable Heatmap View (or clean Empty State for fresh branches) */}
-      {!isEditing && activeBranchSeatCount === 0 ? (
+      {/* Unified Customize Seat Map (Left 3-Tab Builder Sidebar + Right Live Canvas) or Empty / View Mode */}
+      {isEditing && activeBranchSeatCount === 0 ? (
+        <SeatMapBuilder
+          embedded
+          tenantId={currentTenantId}
+          branchId={effectiveBranchId}
+          branchName={activeBranchObj?.name || "Main Branch"}
+          branches={branches.filter((b) => b.isActive !== false)}
+          canSwitchBranch={currentRole === "OWNER" || currentRole === "LIBRARY_OWNER"}
+          onSelectBranch={(nextId) => setCurrentBranchId(nextId)}
+          existingLayouts={layouts.filter(
+            (l) => !effectiveBranchId || !l.branchId || l.branchId === effectiveBranchId
+          )}
+          existingSeats={branchFilteredSeats.filter((s) => s.isActive !== false)}
+          occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
+          occupiedSeatCodes={occupiedSeatCodes}
+          maxSeats={
+            tenantMeta?.subscriptionPlan
+              ? getSaasPlanByTier(tenantMeta.subscriptionPlan).maxSeats
+              : undefined
+          }
+          planName={
+            tenantMeta?.subscriptionPlan
+              ? getSaasPlanByTier(tenantMeta.subscriptionPlan).name
+              : undefined
+          }
+          otherBranchesSeatCount={
+            seats.filter(
+              (s) =>
+                s.isActive !== false &&
+                effectiveBranchId &&
+                s.branchId &&
+                s.branchId !== effectiveBranchId
+            ).length
+          }
+          onCancel={() => setIsEditing(false)}
+          onSuccess={async (res) => {
+            if (res.floors.length > 0) {
+              setSelectedFloor(res.floors[0]);
+            }
+            await Promise.all([loadLayouts(), retryHydration()]);
+            setIsEditing(false);
+            showToast(
+              `Seat map ready (${res.seatsCount} seats across ${res.floors.length} floor${
+                res.floors.length === 1 ? "" : "s"
+              }).`,
+              "success"
+            );
+          }}
+        />
+      ) : isEditing ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Mobile Collapsible Builder Trigger */}
+          <div className="order-1 lg:hidden flex items-center justify-between gap-2 p-3 rounded-card border border-line bg-surface">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-fg">
+                Floors, Sizing &amp; Review
+              </p>
+              <p className="text-caption text-fg-3 truncate">
+                Reconfigure floors, room sizing, or numbering
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowMobileBuilder((v) => !v)}
+              className="shrink-0"
+            >
+              {showMobileBuilder ? "Hide Builder" : "Open Builder"}
+            </Button>
+          </div>
+
+          {/* Right Inspector Panel on Desktop / Expandable on Mobile */}
+          <div
+            className={`order-2 lg:order-2 ${
+              showMobileBuilder ? "block" : "hidden"
+            } lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20`}
+          >
+            <SeatMapBuilder
+              embedded
+              hidePreview
+              tenantId={currentTenantId}
+              branchId={effectiveBranchId}
+              branchName={activeBranchObj?.name || "Main Branch"}
+              branches={branches.filter((b) => b.isActive !== false)}
+              canSwitchBranch={currentRole === "OWNER" || currentRole === "LIBRARY_OWNER"}
+              onSelectBranch={(nextId) => setCurrentBranchId(nextId)}
+              existingLayouts={layouts.filter(
+                (l) => !effectiveBranchId || !l.branchId || l.branchId === effectiveBranchId
+              )}
+              existingSeats={branchFilteredSeats.filter((s) => s.isActive !== false)}
+              occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
+              occupiedSeatCodes={occupiedSeatCodes}
+              maxSeats={
+                tenantMeta?.subscriptionPlan
+                  ? getSaasPlanByTier(tenantMeta.subscriptionPlan).maxSeats
+                  : undefined
+              }
+              planName={
+                tenantMeta?.subscriptionPlan
+                  ? getSaasPlanByTier(tenantMeta.subscriptionPlan).name
+                  : undefined
+              }
+              otherBranchesSeatCount={
+                seats.filter(
+                  (s) =>
+                    s.isActive !== false &&
+                    effectiveBranchId &&
+                    s.branchId &&
+                    s.branchId !== effectiveBranchId
+                ).length
+              }
+              onCancel={handleCancelEdit}
+              onSuccess={async (res) => {
+                if (res.floors.length > 0) {
+                  setSelectedFloor(res.floors[0]);
+                }
+                await Promise.all([loadLayouts(), retryHydration()]);
+                setShowMobileBuilder(false);
+                setIsEditing(false);
+                showToast(
+                  `Seat map updated (${res.seatsCount} seats across ${res.floors.length} floor${
+                    res.floors.length === 1 ? "" : "s"
+                  }).`,
+                  "success"
+                );
+              }}
+            />
+          </div>
+
+          {/* Left Main Interactive Canvas on Desktop (Brush Toolbar + SeatGrid) */}
+          <div className="order-3 lg:order-1 lg:col-span-7 xl:col-span-8 min-w-0 space-y-3">
+            <div className="space-y-2 text-caption">
+              <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={isSavingLayout}
+                  onClick={() => setIsAddZoneOpen(true)}
+                  className="shrink-0 whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5 text-accent" />
+                  <span>Add Room</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={isSavingLayout}
+                  onClick={() => void handleAddFloor()}
+                  className="shrink-0 whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5 text-accent" />
+                  <span>Add Floor</span>
+                </Button>
+                {availableFloors.length > 1 && (
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={isSavingLayout}
+                    onClick={() => void handleDeleteFloor()}
+                    className="shrink-0 whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Floor {selectedFloor}</span>
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
+                {editTools.map((tool) => {
+                  const Icon = tool.icon;
+                  const active = activeBrush === tool.id;
+                  const isPaletteDraggable =
+                    tool.id === "SEAT" ||
+                    tool.id === "DOOR" ||
+                    tool.id === "RECEPTION";
+                  return (
+                    <Button
+                      key={tool.id}
+                      type="button"
+                      variant={active ? "primary" : "secondary"}
+                      size="sm"
+                      draggable={isPaletteDraggable}
+                      onDragStart={(e) => {
+                        if (!isPaletteDraggable) return;
+                        const cellType = tool.id as LayoutCellType;
+                        setDraggingPaletteType(cellType);
+                        e.dataTransfer.setData(
+                          "application/studyspace-palette",
+                          cellType
+                        );
+                      }}
+                      onDragEnd={() => setDraggingPaletteType(null)}
+                      onClick={() => setActiveBrush(tool.id)}
+                      className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
+                        isPaletteDraggable ? "active:cursor-grabbing" : ""
+                      } ${
+                        active
+                          ? "!bg-chip-active !text-chip-active-fg !border-transparent"
+                          : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{tool.label}</span>
+                    </Button>
+                  );
+                })}
+
+                <Button
+                  type="button"
+                  variant={showQuickGen ? "primary" : "secondary"}
+                  size="sm"
+                  onClick={() => setShowQuickGen((prev) => !prev)}
+                  className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
+                    showQuickGen
+                      ? "!bg-accent !text-on-accent !border-accent"
+                      : "!bg-sunken !text-fg !border-line hover:!bg-surface"
+                  }`}
+                >
+                  <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Generate Range</span>
+                </Button>
+              </div>
+            </div>
+
+            <SeatGrid
+              floor={selectedFloor}
+              seats={floorSeats}
+              layouts={draftLayouts}
+              statusFilter={statusFilter}
+              roomFilter={roomFilter}
+              typeFilter={typeFilter}
+              zoneFilter={zoneFilter}
+              selectedSeatId={inspectedSeatId || undefined}
+              onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
+              isEditing
+              activeRoomId={activeRoomId || undefined}
+              onSelectRoom={(id) => setActiveRoomId(id)}
+              onRenameRoom={handleRenameRoom}
+              onChangeRoomZone={handleChangeRoomZone}
+              onDeleteRoom={(id) => void handleDeleteRoom(id)}
+              onAddRow={handleAddRow}
+              onRemoveRow={handleRemoveRow}
+              onInsertRow={handleInsertRow}
+              onAddCol={handleAddCol}
+              onRemoveCol={handleRemoveCol}
+              onInsertCol={handleInsertCol}
+              activeBrush={activeBrush}
+              draggingPaletteType={draggingPaletteType}
+              onDropPaletteCell={handleDropPaletteCell}
+              onMoveOrSwapCell={handleMoveOrSwapCell}
+              onCellClickEdit={handleCellClickEdit}
+              onEditSeatMeta={handleOpenEditSeatMeta}
+              onQuickSetSeatType={handleQuickSetSeatType}
+              onRotateDoorCell={handleRotateDoorCell}
+            />
+          </div>
+        </div>
+      ) : activeBranchSeatCount === 0 ? (
         <Section variant="card" className="p-8 text-center space-y-4 max-w-lg mx-auto my-6">
           <Grid3X3 className="w-10 h-10 text-accent mx-auto" />
           <div className="space-y-1.5">
@@ -2043,10 +2211,16 @@ function SeatMapContent() {
           </div>
           {canEditMap && (
             <div className="pt-1 flex justify-center">
-              <Link href="/seats/builder" className={buttonClasses({ size: "lg" })}>
+              <Button
+                size="lg"
+                onClick={() => {
+                  setShowMobileBuilder(true);
+                  setIsEditing(true);
+                }}
+              >
                 <Building2 className="w-4 h-4" />
                 <span>Create Seat Map</span>
-              </Link>
+              </Button>
             </div>
           )}
         </Section>
@@ -2054,14 +2228,14 @@ function SeatMapContent() {
         <SeatGrid
           floor={selectedFloor}
           seats={floorSeats}
-          layouts={isEditing ? draftLayouts : activeFloorLayouts}
+          layouts={activeFloorLayouts}
           statusFilter={statusFilter}
           roomFilter={roomFilter}
           typeFilter={typeFilter}
           zoneFilter={zoneFilter}
           selectedSeatId={inspectedSeatId || undefined}
           onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
-          isEditing={isEditing}
+          isEditing={false}
           activeRoomId={activeRoomId || undefined}
           onSelectRoom={(id) => setActiveRoomId(id)}
           onRenameRoom={handleRenameRoom}
@@ -2284,14 +2458,11 @@ function SeatMapContent() {
         </form>
       </Drawer>
 
-      {/* Fixed Bottom Legend Bar (Outside Map Component: Bottom on Desktop/Fullscreen, Above BottomNav on Mobile) */}
-      <div
-        data-testid="seat-legend-bar"
-          className={`fixed inset-x-0 z-20 bg-surface border-t border-line px-3 sm:px-6 flex items-center justify-between gap-3 ${
-            isEditing
-              ? "bottom-0 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
-              : "lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 py-2.5"
-          }`}
+      {/* Fixed Bottom Legend Bar (Hidden only when configuring initial 0-seat blueprint) */}
+      {!(isEditing && activeBranchSeatCount === 0) && (
+        <div
+          data-testid="seat-legend-bar"
+          className="fixed inset-x-0 lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-surface border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-caption text-fg-2 min-w-0 pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] sm:pr-0 sm:[mask-image:none]">
             {isEditing ? (
@@ -2347,6 +2518,7 @@ function SeatMapContent() {
               : `${scopedCounts.vacant} / ${scopedCounts.total} Vacant`}
           </div>
         </div>
+      )}
     </div>
   );
 }

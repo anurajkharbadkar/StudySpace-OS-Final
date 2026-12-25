@@ -6,10 +6,16 @@ import {
   getOnboardingState,
   getStudentAppSettings,
   getTenantModules,
+  getTenantSubscriptionState,
   setOnboardingState,
   setTenantModules,
   upsertStudentAppSettings,
 } from "@/lib/domain/tenant-meta";
+import {
+  getSaasPlanByTier,
+  isModuleIncludedInSubscription,
+  validateModuleUpdatesForSubscription,
+} from "@/lib/domain/subscription-plans";
 import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 import type { Branch } from "@/types";
 
@@ -46,11 +52,30 @@ export async function GET(request: Request) {
   const teamCount = (db.users ?? []).filter(
     (u) => u.tenantId === sec.tenantId && u.id !== sec.userId
   ).length;
+  const activeBranchesCount = (db.branches ?? []).filter(
+    (b) => b.tenantId === sec.tenantId && b.isActive !== false
+  ).length;
+  const totalActiveSeatsCount = (db.seats ?? []).filter(
+    (s) => s.tenantId === sec.tenantId && s.isActive !== false
+  ).length;
+  const planDef = getSaasPlanByTier(tenant?.subscriptionPlan);
+  const subBilling = getTenantSubscriptionState(db, sec.tenantId);
 
   return NextResponse.json({
     success: true,
     shiftsEnabled,
     modules,
+    subscription: {
+      tier: planDef.tier,
+      code: planDef.code,
+      planName: planDef.name,
+      billingCycle: subBilling?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
+      maxSeats: planDef.maxSeats,
+      maxBranches: planDef.maxBranches,
+      activeBranchesCount,
+      activeSeatsCount: totalActiveSeatsCount,
+      addons: Array.isArray(subBilling?.addons) ? subBilling.addons : [],
+    },
     onboarding: state,
     tenantName: tenant?.name || "Study Library",
     branchDefaults: branch
@@ -129,6 +154,44 @@ export async function PATCH(request: Request) {
 
     const db = await getDatabase();
     const nowIso = new Date().toISOString();
+    const tenantRecord = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const subBilling = getTenantSubscriptionState(db, sec.tenantId);
+    const tenantAddons = Array.isArray(subBilling?.addons) ? subBilling.addons : [];
+
+    if (sec.role !== "PLATFORM_ADMIN") {
+      const modCheck = validateModuleUpdatesForSubscription({
+        updates: body.modules,
+        tier: tenantRecord?.subscriptionPlan,
+        addons: tenantAddons,
+      });
+      if (!modCheck.allowed) {
+        return NextResponse.json(
+          {
+            error: modCheck.error,
+            code: "PLAN_UPGRADE_REQUIRED",
+            requiredTier: modCheck.requiredTier,
+          },
+          { status: 402 }
+        );
+      }
+      if (body.publicStatus === "PUBLISHED") {
+        const pubCheck = isModuleIncludedInSubscription({
+          key: "publicPage",
+          tier: tenantRecord?.subscriptionPlan,
+          addons: tenantAddons,
+        });
+        if (!pubCheck.included) {
+          return NextResponse.json(
+            {
+              error: pubCheck.reason,
+              code: "PLAN_UPGRADE_REQUIRED",
+              requiredTier: pubCheck.minTier,
+            },
+            { status: 402 }
+          );
+        }
+      }
+    }
 
     // Update branch details or public visibility if supplied
     if (body.branchDetails || body.publicStatus) {

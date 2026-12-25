@@ -175,12 +175,17 @@ let hasLoadedBaseline = false;
 let confirmedEmptyDb = false;
 let hasPostgresLeadTables = false;
 let lastLoadedPgWatermark: string | null = null;
+let supportsUnifiedWatermarkQuery = true;
 let prismaOverrideForTest: ReturnType<typeof getPrismaClient> | null = null;
 
 const HOT_AUDIT_LOG_WINDOW = 60;
 
 export function getLastLoadedPostgresWatermark(): string | null {
   return lastLoadedPgWatermark;
+}
+
+export function setLastLoadedPostgresWatermark(wm: string | null): void {
+  lastLoadedPgWatermark = wm;
 }
 
 export async function fetchPostgresDbWatermark(): Promise<string | null> {
@@ -190,6 +195,46 @@ export async function fetchPostgresDbWatermark(): Promise<string | null> {
     return null;
   }
   try {
+    // Execute base + lead watermark tables in a single SQL round-trip when lead tables exist
+    if (hasPostgresLeadTables && supportsUnifiedWatermarkQuery) {
+      try {
+        const unified = await prisma.$queryRaw<Array<{ wm: string }>>`
+          SELECT concat_ws('|',
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Tenant"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Branch"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "User"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Student"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Membership"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Seat"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Plan"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Shift"),
+            (SELECT COALESCE(MAX("recordedAt")::text, '') FROM "Payment"),
+            (SELECT COALESCE(MAX("timestamp")::text, '') FROM "Attendance"),
+            (SELECT COALESCE(MAX("timestamp")::text, '') FROM "AuditLog"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "RoomLayout"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Locker"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "WaitlistEntry"),
+            (SELECT COALESCE(MAX("createdAt")::text, '') FROM "Expense"),
+            (SELECT COALESCE(MAX("createdAt")::text, '') FROM "DailyClosing"),
+            (SELECT COALESCE(MAX("createdAt")::text, '') FROM "IdempotencyRecord"),
+            (SELECT COUNT(*)::text FROM "ActiveSession"),
+            (SELECT COUNT(*)::text FROM "PauseRecord"),
+            (SELECT COUNT(*)::text FROM "LeadRequest"),
+            (SELECT COUNT(*)::text FROM "ConsentRecord"),
+            (SELECT COALESCE(SUM("value")::text, '0') FROM "TenantCounter"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "StudentLead"),
+            (SELECT COUNT(*)::text FROM "LeadActivity"),
+            (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "LeadTask")
+          ) AS wm
+        `;
+        if (unified?.[0]?.wm) {
+          return unified[0].wm;
+        }
+      } catch {
+        supportsUnifiedWatermarkQuery = false;
+      }
+    }
+
     const res = await prisma.$queryRaw<Array<{ wm: string }>>`
       SELECT concat_ws('|',
         (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "Tenant"),
@@ -216,21 +261,7 @@ export async function fetchPostgresDbWatermark(): Promise<string | null> {
         (SELECT COALESCE(SUM("value")::text, '0') FROM "TenantCounter")
       ) AS wm
     `;
-    const base = res?.[0]?.wm ?? null;
-    if (!base) return null;
-    if (hasPostgresLeadTables) {
-      const leadRes = await prisma.$queryRaw<Array<{ wm: string }>>`
-        SELECT concat_ws('|',
-          (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "StudentLead"),
-          (SELECT COUNT(*)::text FROM "LeadActivity"),
-          (SELECT COALESCE(MAX("updatedAt")::text, '') FROM "LeadTask")
-        ) AS wm
-      `.catch(() => null);
-      if (leadRes?.[0]?.wm) {
-        return `${base}|${leadRes[0].wm}`;
-      }
-    }
-    return base;
+    return res?.[0]?.wm ?? null;
   } catch {
     return null;
   }
@@ -386,6 +417,7 @@ function buildUserPayload(u: User) {
     dashboardPrefsJson: JSON.stringify({
       ...(u.dashboardPrefs ?? {}),
       ...(u.avatarUrl ? { _avatarUrl: u.avatarUrl } : {}),
+      ...(u.mustChangePassword ? { _mustChangePassword: true } : {}),
     }),
   };
 }
@@ -1368,7 +1400,9 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         : undefined;
     const cleanDashboardPrefs = rawUserPrefs
       ? (Object.fromEntries(
-          Object.entries(rawUserPrefs).filter(([k]) => k !== "_avatarUrl")
+          Object.entries(rawUserPrefs).filter(
+            ([k]) => k !== "_avatarUrl" && k !== "_mustChangePassword"
+          )
         ) as UserDashboardPrefs)
       : undefined;
     const u: User = {
@@ -1386,6 +1420,9 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         : {}),
       ...(row.passwordHash ? { passwordHash: row.passwordHash } : {}),
       tokenVersion: row.tokenVersion ?? 0,
+      ...(rawUserPrefs?._mustChangePassword === true
+        ? { mustChangePassword: true }
+        : {}),
       ...(cleanDashboardPrefs && Object.keys(cleanDashboardPrefs).length > 0
         ? { dashboardPrefs: cleanDashboardPrefs }
         : {}),
@@ -3100,6 +3137,5 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
 
   baselineSnapshot = nextSnapshot;
   hasLoadedBaseline = true;
-  confirmedEmptyDb = false;
   confirmedEmptyDb = false;
 }

@@ -216,7 +216,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requestedBranchId = url.searchParams.get("branchId");
 
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const branchScope = resolveBranchScope({
     db,
     sec,
@@ -287,6 +287,9 @@ export async function GET(request: Request) {
     seatsCount: tenantSeats.length,
     occupiedRoomIds: Object.keys(occupiedSeatCountsByRoom),
     occupiedSeatCountsByRoom,
+    occupiedSeatCodes: tenantSeats
+      .filter((s) => occupiedSeatIds.has(s.id))
+      .map((s) => s.seatCode),
   });
 }
 
@@ -676,6 +679,7 @@ export async function POST(request: Request) {
           success: true,
           branchId: targetBranchId || null,
           layouts: blueprintResult.layouts,
+          seats: blueprintResult.seats,
           floors: finalFloors,
           seatsCount: totalSeatsCreated,
           preservedRoomIds: blueprintResult.preservedRoomIds,

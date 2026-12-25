@@ -22,6 +22,7 @@ export async function GET(request: Request) {
 
   let ownerPinConfigured = false;
   let avatarUrl: string | null = null;
+  let mustChangePassword = Boolean(sec.mustChangePassword);
   const { isPostgresConfigured } = await import("@/lib/db/adapter");
   if (isPostgresConfigured()) {
     const { getPrismaClient, withPrismaRetry } = await import(
@@ -47,6 +48,7 @@ export async function GET(request: Request) {
         if (typeof parsed?._avatarUrl === "string" && parsed._avatarUrl.trim()) {
           avatarUrl = parsed._avatarUrl.trim();
         }
+        mustChangePassword = parsed?._mustChangePassword === true;
       } catch {
         // Ignore malformed dashboardPrefsJson
       }
@@ -59,6 +61,9 @@ export async function GET(request: Request) {
       (u) => u.id === sec.userId && u.tenantId === sec.tenantId
     );
     avatarUrl = dbUser?.avatarUrl ?? null;
+    if (dbUser) {
+      mustChangePassword = Boolean(dbUser.mustChangePassword);
+    }
   }
 
   const permissions = resolveEffectivePermissions(
@@ -81,6 +86,7 @@ export async function GET(request: Request) {
       permissionOverrides: sec.permissionOverrides ?? {},
       effectivePermissions: permissions,
       authenticatedByCookie: Boolean(sec.authenticatedByCookie),
+      mustChangePassword,
     },
   });
 }

@@ -72,6 +72,7 @@ interface SeatGridProps {
   onEditSeatMeta?: (seat: Seat) => void;
   onQuickSetSeatType?: (seat: Seat, type: SeatingType) => void;
   onRotateDoorCell?: (roomId: string, row: number, col: number) => void;
+  canvasClassName?: string;
 }
 
 export function SeatGrid({
@@ -105,6 +106,7 @@ export function SeatGrid({
   onEditSeatMeta,
   onQuickSetSeatType,
   onRotateDoorCell,
+  canvasClassName,
 }: SeatGridProps) {
   const [dragSource, setDragSource] = useState<{
     roomId: string;
@@ -245,6 +247,7 @@ export function SeatGrid({
   return (
     <ElasticSeatCanvas
       disabledPan={isEditing}
+      viewportClassName={canvasClassName}
       fitTriggerKey={`${floor}-${floorRooms
         .map((r) => `${r.id}:${r.rows}x${r.cols}`)
         .join("|")}-${roomFilter}-${isEditing ? "edit" : "view"}`}

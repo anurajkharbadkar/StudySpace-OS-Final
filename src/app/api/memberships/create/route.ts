@@ -14,7 +14,7 @@ import {
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { evaluateFloatingCapacity } from "@/lib/domain/floating-pool";
-import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
+import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import {
   ensureFullDayShiftForTenant,
@@ -310,9 +310,7 @@ export async function POST(request: Request) {
       if (paidAmountPaise > 0) {
         const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
         const prefix = tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-        const receiptNo = await generateReceiptNumber(prefix);
-        const latestDb = await getDatabase();
-        db.counters = latestDb.counters;
+        const receiptNo = allocateReceiptNumberInDb(db, prefix);
 
         const method =
           typeof body.method === "string" &&

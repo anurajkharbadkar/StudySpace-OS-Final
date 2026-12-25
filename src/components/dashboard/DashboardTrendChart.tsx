@@ -53,7 +53,7 @@ export function DashboardTrendChart({
       <div className="flex items-center justify-between gap-2">
         <h2
           id="dashboard-trend-heading"
-          className="font-sans text-row font-medium text-fg tracking-tight"
+          className="font-display text-section font-bold text-fg tracking-tight"
         >
           {barCount}-day trend
         </h2>
@@ -69,11 +69,11 @@ export function DashboardTrendChart({
         )}
       </div>
 
-      <Section variant="bleed" className="p-4 sm:p-5 space-y-4">
+      <Section variant="bleed" className="sm:shadow-sm p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-baseline gap-2">
-              <span className="text-price font-bold tabular-nums tracking-tight text-fg">
+              <span className="font-display text-figure-lg font-extrabold tabular-nums tracking-tight text-fg">
                 {isCollection ? formatPaise(totalVal) : Math.round(avgVal)}
               </span>
               <span className="text-caption text-fg-3">
@@ -109,9 +109,13 @@ export function DashboardTrendChart({
         >
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-1/2 border-t border-dashed border-line pointer-events-none"
+            className="absolute inset-x-0 top-1/3 border-t border-dashed border-line pointer-events-none"
           />
-          <div className="relative h-28 flex items-end gap-1.5 sm:gap-2 border-b border-line pb-1.5">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-2/3 border-t border-dashed border-line pointer-events-none"
+          />
+          <div className="relative h-36 flex items-end gap-1.5 sm:gap-2 border-b border-line pb-1.5">
             {trend.points.map((pt, idx) => {
               const val = isCollection ? (pt.collectionPaise ?? 0) : pt.attendanceCount;
               const heightPct = val > 0 ? Math.max(12, Math.round((val / maxVal) * 100)) : 5;

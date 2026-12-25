@@ -138,7 +138,7 @@ export function RecentActivitySection({
         <div className="flex items-center gap-2.5 min-w-0">
           <h2
             id="activity-heading"
-            className="font-sans text-row font-medium text-fg tracking-tight"
+            className="font-display text-section font-bold text-fg tracking-tight"
           >
             Recent activity
           </h2>
@@ -155,7 +155,7 @@ export function RecentActivitySection({
         </Link>
       </div>
 
-      <div className="-mx-3.5 sm:mx-0 bg-surface border-y sm:border border-line sm:rounded-card divide-y divide-line overflow-hidden">
+      <div className="-mx-3.5 sm:mx-0 bg-surface border-y sm:border border-line sm:rounded-card sm:shadow-sm divide-y divide-line overflow-hidden">
         {visibleItems.map((act) => {
           const { Icon, iconBoxClass } = getActivityVisual(act);
           const label = formatActivityLabel(act);

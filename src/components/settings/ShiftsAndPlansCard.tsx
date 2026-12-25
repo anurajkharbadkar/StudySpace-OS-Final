@@ -17,6 +17,7 @@ import { Drawer } from "@/components/ui/Drawer";
 import { Dropdown, SelectDropdown } from "@/components/ui/Dropdown";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Switch } from "@/components/ui/Switch";
 import { computePlanAdmissionCharge, type RoundingRule } from "@/lib/domain/billing-rules";
 import {
   parseWallClockToMinutes,
@@ -35,6 +36,7 @@ interface ShiftsAndPlansCardProps {
   canManagePlans: boolean;
   currentTenantId: string;
   currentRole: string;
+  embedded?: boolean;
   onRefresh: () => Promise<void>;
   showToast: (m: string, type?: "success" | "error" | "warning" | "info") => void;
 }
@@ -78,6 +80,7 @@ export function ShiftsAndPlansCard({
   canManagePlans,
   currentTenantId,
   currentRole,
+  embedded = false,
   onRefresh,
   showToast,
 }: ShiftsAndPlansCardProps) {
@@ -484,36 +487,32 @@ export function ShiftsAndPlansCard({
   return (
     <div className="space-y-6">
       {/* Shift Feature Toggle */}
-      <Section variant="card" className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-fg">Shift-based seating</p>
-          <p className="text-caption text-fg-3">
-            Turn off if your library sells all-day seats without morning, afternoon, or evening shifts.
-          </p>
+      {embedded ? (
+        <div
+          data-testid="setup-shifts-toggle-card"
+          className="rounded-control border border-line bg-surface px-3.5 sm:px-4 py-2.5"
+        >
+          <Switch
+            checked={shiftsEnabled}
+            loading={togglingShiftsEnabled}
+            disabled={!canModifySettings || togglingShiftsEnabled}
+            label="Shift-based seating"
+            description="Divide seats across morning, afternoon, evening, or night shifts. Turn off for all-day seating."
+            onChange={(next) => void handleToggleShiftsEnabled(next)}
+          />
         </div>
-        {canModifySettings && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              type="button"
-              size="sm"
-              disabled={togglingShiftsEnabled}
-              variant={shiftsEnabled ? "primary" : "secondary"}
-              onClick={() => void handleToggleShiftsEnabled(true)}
-            >
-              On
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={togglingShiftsEnabled}
-              variant={!shiftsEnabled ? "primary" : "secondary"}
-              onClick={() => void handleToggleShiftsEnabled(false)}
-            >
-              Off
-            </Button>
-          </div>
-        )}
-      </Section>
+      ) : (
+        <Section variant="card">
+          <Switch
+            checked={shiftsEnabled}
+            loading={togglingShiftsEnabled}
+            disabled={!canModifySettings || togglingShiftsEnabled}
+            label="Shift-based seating"
+            description="Turn off if your library sells all-day seats without morning, afternoon, or evening shifts."
+            onChange={(next) => void handleToggleShiftsEnabled(next)}
+          />
+        </Section>
+      )}
 
       {/* 1. Shift Schedules */}
       {shiftsEnabled && (

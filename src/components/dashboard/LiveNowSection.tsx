@@ -94,24 +94,24 @@ export function LiveNowSection({
       aria-live="polite"
       className="space-y-3.5 sm:space-y-4"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
           <span
             aria-hidden="true"
             className="w-2 h-2 rounded-full bg-ok-dot shrink-0"
           />
           <h2
             id="live-now-heading"
-            className="font-sans text-row font-medium text-fg tracking-tight"
+            className="font-display text-section font-bold text-fg tracking-tight whitespace-nowrap"
           >
             {attendanceEnabled ? "Live now" : "Seat occupancy"}
           </h2>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-pill bg-sunken border border-line text-caption font-medium text-fg-2 tabular-nums">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-pill bg-sunken border border-line text-caption font-medium text-fg-2 tabular-nums whitespace-nowrap shrink-0">
             {live.occupancyPercent}% full
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-caption shrink-0">
+        <div className="flex items-center gap-3 text-caption shrink-0 whitespace-nowrap">
           {attendanceEnabled && (
             <Link
               href="/attendance"
@@ -131,7 +131,7 @@ export function LiveNowSection({
         </div>
       </div>
 
-      <div className="-mx-3.5 sm:mx-0 bg-surface border-y sm:border border-line sm:rounded-card overflow-hidden">
+      <div className="-mx-3.5 sm:mx-0 bg-surface border-y sm:border border-line sm:rounded-card sm:shadow-sm overflow-hidden">
         {/* Top Floor Presence Gauge (Radial Donut Ring + Live Breakdown) */}
         <div className="px-4 sm:px-5 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">

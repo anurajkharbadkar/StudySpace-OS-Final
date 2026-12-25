@@ -477,6 +477,11 @@ export default function SubscriptionPlansPage() {
   const cashfreeConfigured = Boolean(gateway?.configured);
   const activeTierIdx = plans.findIndex((p) => p.tier === currentPlan.tier);
   const invoices = subscription.invoices ?? [];
+  const needsCyclePayment =
+    Boolean(subscription.requiresInitialPayment) ||
+    trial.isTrial ||
+    (!subscription.cancelAtPeriodEnd &&
+      Boolean(subscription.renewalDateIso && subscription.renewalDateIso <= todayIso));
 
   const subscriptionStatusBadge = subscription.requiresInitialPayment
     ? { variant: "expiring" as const, label: "Payment pending" }
@@ -630,10 +635,10 @@ export default function SubscriptionPlansPage() {
 
       {/* Current Subscription Overview & Controls */}
       <Section variant="card" className="p-4 sm:p-5 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-section font-semibold text-fg">
+              <h2 className="text-section font-semibold text-fg tracking-tight">
                 {currentPlan.name} Plan
               </h2>
               <Badge variant={subscriptionStatusBadge.variant} dot>
@@ -642,33 +647,30 @@ export default function SubscriptionPlansPage() {
               <Badge variant="neutral">
                 {subscription.billingCycle === "ANNUAL" ? "Annual billing" : "Monthly billing"}
               </Badge>
-              <Badge variant={cashfreeConfigured ? "active" : "neutral"} size="sm">
-                {cashfreeConfigured
-                  ? gateway?.mode === "production"
-                    ? "Cashfree Live"
-                    : "Cashfree Sandbox"
-                  : "Cashfree keys pending"}
-              </Badge>
             </div>
             <p className="text-caption text-fg-3 tabular-nums">
-              {subscription.cancelAtPeriodEnd
+              {subscription.requiresInitialPayment
+                ? `Complete payment of ${formatPaise(
+                    pricing.cycleTotalWithGstPaise
+                  )} (incl. 18% GST) to activate your ${currentPlan.name} workspace.`
+                : subscription.cancelAtPeriodEnd
                 ? `Access remains active until ${formatShortDate(
                     subscription.renewalDateIso,
                     todayIso
                   )}.`
-                : `Next renewal on ${formatShortDate(
+                : `Paid for current cycle. Next renewal on ${formatShortDate(
                     subscription.renewalDateIso,
                     todayIso
-                  )} (Total ${formatPaise(pricing.cycleTotalWithGstPaise)} incl. 18% GST).`}
+                  )} (${formatPaise(pricing.cycleTotalWithGstPaise)} incl. 18% GST).`}
             </p>
           </div>
 
           {canManage && (
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {cashfreeConfigured && !subscription.cancelAtPeriodEnd && (
+              {cashfreeConfigured && needsCyclePayment && !subscription.cancelAtPeriodEnd && (
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="primary"
                   size="sm"
                   loading={busyAction === "RENEW_PLAN"}
                   disabled={Boolean(busyAction)}
@@ -680,8 +682,10 @@ export default function SubscriptionPlansPage() {
                     })
                   }
                 >
-                  <CreditCard className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
-                  <span>Pay Cycle Now</span>
+                  <CreditCard className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>
+                    {subscription.requiresInitialPayment ? "Complete Payment" : "Pay Cycle Now"}
+                  </span>
                 </Button>
               )}
               {subscription.cancelAtPeriodEnd ? (
@@ -714,37 +718,39 @@ export default function SubscriptionPlansPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-line">
-          <UsageQuotaBar
-            label="Active Branches"
-            used={usage.activeBranchesCount}
-            max={usage.maxBranches}
-          />
-          <UsageQuotaBar
-            label="Active Seats"
-            used={usage.activeSeatsCount}
-            max={usage.maxSeats}
-          />
-        </div>
-
-        <div className="pt-3 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <Switch
-              checked={subscription.autoRenew}
-              disabled={!canManage || Boolean(busyAction) || Boolean(subscription.cancelAtPeriodEnd)}
-              label="Automatic Cycle Renewal"
-              description="Keep your workspace active seamlessly without gate QR or dashboard interruptions."
-              onChange={(next) =>
-                void runMutation("SET_AUTO_RENEW", {
-                  action: "SET_AUTO_RENEW",
-                  autoRenew: next,
-                })
-              }
+        <div className="pt-4 border-t border-line space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <UsageQuotaBar
+              label="Active Branches"
+              used={usage.activeBranchesCount}
+              max={usage.maxBranches}
+            />
+            <UsageQuotaBar
+              label="Active Seats"
+              used={usage.activeSeatsCount}
+              max={usage.maxSeats}
             />
           </div>
-          <div className="text-caption text-fg-3 tabular-nums shrink-0">
-            {usage.activeStudentsCount} active members across {usage.staffCount} staff accounts
-          </div>
+          <p className="text-caption text-fg-3 tabular-nums">
+            Workspace footprint: {usage.activeStudentsCount} active members across{" "}
+            {usage.staffCount} staff accounts
+          </p>
+        </div>
+
+        <div className="pt-3 border-t border-line">
+          <Switch
+            checked={subscription.autoRenew}
+            loading={busyAction === "SET_AUTO_RENEW"}
+            disabled={!canManage || Boolean(busyAction) || Boolean(subscription.cancelAtPeriodEnd)}
+            label="Automatic Cycle Renewal"
+            description="Keep your workspace active seamlessly without gate QR or dashboard interruptions."
+            onChange={(next) =>
+              void runMutation("SET_AUTO_RENEW", {
+                action: "SET_AUTO_RENEW",
+                autoRenew: next,
+              })
+            }
+          />
         </div>
       </Section>
 

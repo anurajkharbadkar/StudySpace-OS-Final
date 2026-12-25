@@ -1,5 +1,11 @@
 import type { Tenant } from "@/types";
 import { diffCalendarDays, extractIsoDatePart } from "./formatters";
+import {
+  NEW_WORKSPACE_STARTER_MODULES,
+  WORKSPACE_MODULE_CATALOG,
+  type TenantModulesConfig,
+  type ToggleableModuleKey,
+} from "./workspace-modules";
 
 export type TenantSubscriptionTier = Tenant["subscriptionPlan"];
 export type BillingCycle = "MONTHLY" | "ANNUAL";
@@ -266,6 +272,153 @@ export function checkSeatQuotaLimit(params: {
     };
   }
   return { allowed: true, maxSeats: plan.maxSeats };
+}
+
+export interface ModulePlanRequirement {
+  minTier: TenantSubscriptionTier;
+  addonId?: SaasAddonId;
+  badgeLabel: string | null;
+}
+
+const MODULE_PLAN_REQUIREMENTS: Record<ToggleableModuleKey, ModulePlanRequirement> = {
+  shifts: { minTier: "BASIC", badgeLabel: null },
+  leads: { minTier: "BASIC", badgeLabel: null },
+  expenses: { minTier: "BASIC", badgeLabel: null },
+  helpdesk: { minTier: "BASIC", badgeLabel: null },
+  notices: { minTier: "BASIC", badgeLabel: null },
+  lockers: { minTier: "PRO", badgeLabel: "Growth plan" },
+  waitlist: { minTier: "PRO", badgeLabel: "Growth plan" },
+  attendance: { minTier: "PRO", badgeLabel: "Growth plan" },
+  publicPage: { minTier: "PRO", badgeLabel: "Growth plan" },
+  studentApp: {
+    minTier: "ENTERPRISE",
+    addonId: "STUDENT_PORTAL",
+    badgeLabel: "Scale / Add-on",
+  },
+};
+
+/**
+ * Returns the minimum SaaS tier (and optional add-on unlock) required for a workspace module.
+ */
+export function getModulePlanRequirement(key: ToggleableModuleKey): ModulePlanRequirement {
+  return MODULE_PLAN_REQUIREMENTS[key];
+}
+
+/**
+ * Checks whether a toggleable module is unlocked under the tenant's opted SaaS tier and add-ons.
+ */
+export function isModuleIncludedInSubscription(params: {
+  key: ToggleableModuleKey;
+  tier?: string | null;
+  addons?: readonly SaasAddonId[] | null;
+}): {
+  included: boolean;
+  minTier: TenantSubscriptionTier;
+  addonId?: SaasAddonId;
+  badgeLabel: string | null;
+  reason?: string;
+} {
+  const req = getModulePlanRequirement(params.key);
+  const addonList = params.addons ?? [];
+  if (req.addonId && addonList.includes(req.addonId)) {
+    return {
+      included: true,
+      minTier: req.minTier,
+      addonId: req.addonId,
+      badgeLabel: req.badgeLabel,
+    };
+  }
+  const currentRank = getSubscriptionTierRank(params.tier);
+  const requiredRank = getSubscriptionTierRank(req.minTier);
+  if (currentRank >= requiredRank) {
+    return {
+      included: true,
+      minTier: req.minTier,
+      addonId: req.addonId,
+      badgeLabel: req.badgeLabel,
+    };
+  }
+  const modLabel =
+    WORKSPACE_MODULE_CATALOG.find((m) => m.key === params.key)?.label || params.key;
+  const requiredPlanName = getSaasPlanByTier(req.minTier).name;
+  const addonMeta = req.addonId
+    ? SAAS_ADDONS.find((a) => a.id === req.addonId)
+    : undefined;
+  const reason = addonMeta
+    ? `${modLabel} requires the ${requiredPlanName} plan or the ${addonMeta.name} add-on.`
+    : `${modLabel} is included on the ${requiredPlanName} plan and above.`;
+
+  return {
+    included: false,
+    minTier: req.minTier,
+    addonId: req.addonId,
+    badgeLabel: req.badgeLabel,
+    reason,
+  };
+}
+
+/**
+ * Resolves initial starter module toggles tailored to the opted SaaS tier and shift pattern.
+ */
+export function getStarterModulesForTier(
+  tier?: string | null,
+  shiftPattern?: string | null
+): TenantModulesConfig {
+  const isIncluded = (key: ToggleableModuleKey) =>
+    isModuleIncludedInSubscription({ key, tier, addons: [] }).included;
+
+  return {
+    ...NEW_WORKSPACE_STARTER_MODULES,
+    shifts: shiftPattern !== "NO_SHIFTS",
+    publicPage: isIncluded("publicPage") ? NEW_WORKSPACE_STARTER_MODULES.publicPage : false,
+    studentApp: isIncluded("studentApp") ? NEW_WORKSPACE_STARTER_MODULES.studentApp : false,
+  };
+}
+
+/**
+ * Parses a signup seat-count preset string (e.g. "51-150", "300+") into its upper/target bound.
+ */
+export function getSignupSeatPresetUpperBound(preset?: string | null): number | null {
+  if (!preset) return null;
+  if (preset === "1-50") return 50;
+  if (preset === "51-150") return 150;
+  if (preset === "151-300") return 300;
+  if (preset === "300+") return 500;
+  return null;
+}
+
+/**
+ * Validates requested module toggle updates against a tenant's SaaS tier and active add-ons.
+ * Disabling a module is always allowed; enabling an out-of-plan module is rejected.
+ */
+export function validateModuleUpdatesForSubscription(params: {
+  updates?: Partial<Record<string, boolean>> | null;
+  tier?: string | null;
+  addons?: readonly SaasAddonId[] | null;
+}): {
+  allowed: boolean;
+  error?: string;
+  requiredTier?: TenantSubscriptionTier;
+} {
+  if (!params.updates || typeof params.updates !== "object") {
+    return { allowed: true };
+  }
+  for (const def of WORKSPACE_MODULE_CATALOG) {
+    if (params.updates[def.key] !== true) continue;
+    const ent = isModuleIncludedInSubscription({
+      key: def.key,
+      tier: params.tier,
+      addons: params.addons,
+    });
+    if (!ent.included) {
+      return {
+        allowed: false,
+        error: ent.reason || `${def.label} requires a higher plan.`,
+        requiredTier: ent.minTier,
+      };
+    }
+  }
+  return { allowed: true };
 }
 
 /**

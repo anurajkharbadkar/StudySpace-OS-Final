@@ -382,21 +382,37 @@ export function resolveAisleAfterCols(
 }
 
 /**
+ * Generates walkway aisles after every 2 seat columns (`[2, 4, 6, ...]`),
+ * arranging desks into pairs of two side-by-side.
+ */
+export function buildPairedAisleAfterCols(seatsPerRow: number): number[] {
+  const aisles: number[] = [];
+  for (let col = 2; col < seatsPerRow; col += 2) {
+    aisles.push(col);
+  }
+  return aisles;
+}
+
+/**
  * Computes clean rectangular grid dimensions (`rows x seatsPerRow` + walkway aisles)
  * for a requested total seat count without generating phantom extra seats.
  */
 export function calculateGridFromSeatCount(
   rawSeatCount: number,
-  aislePreset: AislePreset = "CENTER"
+  aislePreset: AislePreset = "CENTER",
+  customAisleAfterCols?: number[]
 ): GridSizingPlan {
   const seatCount = Math.min(500, Math.max(1, Math.floor(rawSeatCount || 1)));
 
   if (seatCount <= 4) {
+    const aisleAfterCols = Array.isArray(customAisleAfterCols)
+      ? resolveAisleAfterCols(seatCount, aislePreset, customAisleAfterCols)
+      : [];
     return {
       rows: 1,
       seatsPerRow: seatCount,
-      aisleAfterCols: [],
-      totalCols: seatCount,
+      aisleAfterCols,
+      totalCols: seatCount + aisleAfterCols.length,
       emptySlots: 0,
       seatCount,
     };
@@ -404,11 +420,14 @@ export function calculateGridFromSeatCount(
   if (seatCount <= 6) {
     const seatsPerRow = 3;
     const rows = Math.ceil(seatCount / seatsPerRow);
+    const aisleAfterCols = Array.isArray(customAisleAfterCols)
+      ? resolveAisleAfterCols(seatsPerRow, aislePreset, customAisleAfterCols)
+      : [];
     return {
       rows,
       seatsPerRow,
-      aisleAfterCols: [],
-      totalCols: seatsPerRow,
+      aisleAfterCols,
+      totalCols: seatsPerRow + aisleAfterCols.length,
       emptySlots: rows * seatsPerRow - seatCount,
       seatCount,
     };
@@ -441,7 +460,11 @@ export function calculateGridFromSeatCount(
   }
 
   const rows = Math.min(26, Math.max(1, Math.ceil(seatCount / bestCols)));
-  const aisleAfterCols = resolveAisleAfterCols(bestCols, aislePreset);
+  const aisleAfterCols = resolveAisleAfterCols(
+    bestCols,
+    aislePreset,
+    customAisleAfterCols
+  );
   const totalCols = bestCols + aisleAfterCols.length;
   return {
     rows,
@@ -583,7 +606,8 @@ export function buildBranchBlueprint(params: {
             })()
           : calculateGridFromSeatCount(
               roomInput.targetSeatCount ?? 24,
-              roomInput.aislePreset ?? "CENTER"
+              roomInput.aislePreset ?? "CENTER",
+              roomInput.aisleAfterCols
             );
 
       // Safe preservation or non-destructive capacity expansion for occupied rooms

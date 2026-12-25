@@ -61,7 +61,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const db = await getTenantDatabase(context.tenantId);
+    const db = await getTenantDatabase(context.tenantId, { readonly: true });
     const dailyClosings = db.dailyClosings || [];
     const closingForDate = dailyClosings.find((c) => c.date === targetDate) || null;
     const alreadyClosed = closingForDate !== null;

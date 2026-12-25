@@ -4,9 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Check,
+  ChevronRight,
   CreditCard,
   LogOut,
-  RefreshCw,
+  PhoneCall,
   Send,
   UserPlus,
   CheckCircle2,
@@ -602,15 +603,26 @@ export function QuickActionsSheet({
   actions: DashboardQuickAction[];
   onSendSelfJoinLink?: () => void;
 }) {
-  const iconFor = (id: DashboardQuickAction["id"]) => {
-    if (id === "add_student") return UserPlus;
-    if (id === "add_lead") return UserPlus;
-    if (id === "record_payment") return CreditCard;
-    return CheckCircle2;
+  const metaFor = (id: DashboardQuickAction["id"]) => {
+    if (id === "add_student") {
+      return { Icon: UserPlus, subtitle: "Full guided intake & KYC" };
+    }
+    if (id === "add_lead") {
+      return { Icon: PhoneCall, subtitle: "Log walk-in or phone enquiry" };
+    }
+    if (id === "record_payment") {
+      return { Icon: CreditCard, subtitle: "Collect fees, dues, or issue receipt" };
+    }
+    return { Icon: CheckCircle2, subtitle: "Mark student entry or exit on floor" };
   };
 
   const hasAddStudent = actions.some((a) => a.id === "add_student");
   const otherActions = actions.filter((a) => a.id !== "add_student");
+
+  const rowClassName =
+    "group min-h-[60px] px-4 py-3.5 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/60 transition-colors";
+  const iconBoxClassName =
+    "w-9 h-9 rounded-tag bg-sunken border border-line text-fg-2 flex items-center justify-center shrink-0";
 
   return (
     <Drawer
@@ -620,47 +632,51 @@ export function QuickActionsSheet({
       subtitle="Start a common desk flow in one tap."
       mobileMode="sheet"
     >
-      <div className="divide-y divide-line border border-line rounded-control overflow-hidden bg-surface">
+      <div className="divide-y divide-line border border-line rounded-card overflow-hidden bg-surface">
         {hasAddStudent && (
           <>
-            <Link
-              href="/admissions/new"
-              onClick={onClose}
-              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-control bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                  <UserPlus className="w-4 h-4" />
+            <Link href="/admissions/new" onClick={onClose} className={rowClassName}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className={iconBoxClassName}>
+                  <UserPlus className="w-4 h-4" strokeWidth={1.75} />
                 </span>
-                <div>
-                  <span className="text-sm font-semibold text-fg block">
+                <div className="min-w-0">
+                  <span className="text-row font-semibold text-fg block truncate">
                     New Admission
                   </span>
-                  <span className="text-overline text-fg-3 block">
+                  <span className="text-caption text-fg-3 block truncate">
                     Full guided intake &amp; KYC
                   </span>
                 </div>
               </div>
+              <ChevronRight
+                className="w-4 h-4 text-fg-3 group-hover:text-fg transition-colors shrink-0"
+                strokeWidth={1.75}
+              />
             </Link>
 
             <Link
               href="/admissions/new?mode=quick"
               onClick={onClose}
-              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
+              className={rowClassName}
             >
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-control bg-warn-bg text-warn flex items-center justify-center shrink-0">
-                  <Zap className="w-4 h-4" />
+              <div className="flex items-center gap-3 min-w-0">
+                <span className={iconBoxClassName}>
+                  <Zap className="w-4 h-4" strokeWidth={1.75} />
                 </span>
-                <div>
-                  <span className="text-sm font-semibold text-fg block">
+                <div className="min-w-0">
+                  <span className="text-row font-semibold text-fg block truncate">
                     Quick Walk-In
                   </span>
-                  <span className="text-overline text-fg-3 block">
+                  <span className="text-caption text-fg-3 block truncate">
                     Name &amp; mobile only; complete details later
                   </span>
                 </div>
               </div>
+              <ChevronRight
+                className="w-4 h-4 text-fg-3 group-hover:text-fg transition-colors shrink-0"
+                strokeWidth={1.75}
+              />
             </Link>
 
             {onSendSelfJoinLink && (
@@ -672,42 +688,56 @@ export function QuickActionsSheet({
                   onClose();
                   onSendSelfJoinLink();
                 }}
-                className="w-full !min-h-[56px] !px-4 !py-3 !justify-start !rounded-none !border-0 text-left hover:!bg-sunken"
+                className="group w-full !min-h-[60px] !px-4 !py-3.5 !justify-between !rounded-none !border-0 text-left hover:!bg-sunken/60"
               >
-                <span className="w-9 h-9 rounded-control bg-ok-bg text-ok flex items-center justify-center shrink-0">
-                  <Send className="w-4 h-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="text-sm font-semibold text-fg block">
-                    Send Self-Join Link
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className={iconBoxClassName}>
+                    <Send className="w-4 h-4" strokeWidth={1.75} />
                   </span>
-                  <span className="text-overline text-fg-3 font-normal block">
-                    Share registration link with student
+                  <span className="min-w-0 text-left">
+                    <span className="text-row font-semibold text-fg block truncate">
+                      Send Self-Join Link
+                    </span>
+                    <span className="text-caption text-fg-3 font-normal block truncate">
+                      Share registration link with student
+                    </span>
                   </span>
                 </span>
+                <ChevronRight
+                  className="w-4 h-4 text-fg-3 group-hover:text-fg transition-colors shrink-0"
+                  strokeWidth={1.75}
+                />
               </Button>
             )}
           </>
         )}
 
         {otherActions.map((act) => {
-          const Icon = iconFor(act.id);
+          const { Icon, subtitle } = metaFor(act.id);
           return (
             <Link
               key={act.id}
               href={act.href}
               onClick={onClose}
-              className="min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken transition-colors"
+              className={rowClassName}
             >
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-control bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4" />
+              <div className="flex items-center gap-3 min-w-0">
+                <span className={iconBoxClassName}>
+                  <Icon className="w-4 h-4" strokeWidth={1.75} />
                 </span>
-                <span className="text-sm font-semibold text-fg">
-                  {act.label}
-                </span>
+                <div className="min-w-0">
+                  <span className="text-row font-semibold text-fg block truncate">
+                    {act.label}
+                  </span>
+                  <span className="text-caption text-fg-3 block truncate">
+                    {subtitle}
+                  </span>
+                </div>
               </div>
-              <RefreshCw className="w-3.5 h-3.5 text-transparent" />
+              <ChevronRight
+                className="w-4 h-4 text-fg-3 group-hover:text-fg transition-colors shrink-0"
+                strokeWidth={1.75}
+              />
             </Link>
           );
         })}

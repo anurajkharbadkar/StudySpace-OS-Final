@@ -45,6 +45,7 @@ function sanitizeUserProfile(user: User) {
     defaultBranchId: user.defaultBranchId ?? null,
     branchAccessMode,
     avatarUrl: user.avatarUrl ?? null,
+    mustChangePassword: Boolean(user.mustChangePassword),
     status: user.status,
   };
 }
@@ -224,6 +225,12 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
+      if (existing.mustChangePassword && body.newPassword === currentPassword) {
+        return NextResponse.json(
+          { error: "New password must differ from your initial password." },
+          { status: 400 }
+        );
+      }
       nextPasswordHash = hashPassword(body.newPassword);
       passwordChanged = true;
     }
@@ -233,6 +240,7 @@ export async function PATCH(request: Request) {
       fullName: nextFullName,
       avatarUrl: nextAvatarUrl,
       passwordHash: nextPasswordHash,
+      mustChangePassword: passwordChanged ? false : existing.mustChangePassword,
     };
     users[idx] = updatedUser;
     db.users = users;
@@ -270,6 +278,7 @@ export async function PATCH(request: Request) {
         role: canonicalRole,
         userName: updatedUser.fullName,
         tokenVersion: updatedUser.tokenVersion ?? 0,
+        mustChangePassword: Boolean(updatedUser.mustChangePassword),
         defaultBranchId: updatedUser.defaultBranchId ?? null,
         branchAccessMode: updatedUser.branchAccessMode,
         permissionOverrides: updatedUser.permissionOverrides,

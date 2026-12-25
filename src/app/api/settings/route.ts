@@ -10,8 +10,10 @@ import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { parseWallClockToMinutes, sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import {
   getTenantModules,
+  getTenantSubscriptionState,
   setTenantModules,
 } from "@/lib/domain/tenant-meta";
+import { validateModuleUpdatesForSubscription } from "@/lib/domain/subscription-plans";
 import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 import type { AuditLog, FocusRulesConfig } from "@/types";
 
@@ -224,6 +226,24 @@ export async function POST(request: Request) {
     }
 
     if (body.modules && typeof body.modules === "object") {
+      if (sec.role !== "PLATFORM_ADMIN") {
+        const subBilling = getTenantSubscriptionState(db, sec.tenantId);
+        const modCheck = validateModuleUpdatesForSubscription({
+          updates: body.modules,
+          tier: before.subscriptionPlan,
+          addons: Array.isArray(subBilling?.addons) ? subBilling.addons : [],
+        });
+        if (!modCheck.allowed) {
+          return NextResponse.json(
+            {
+              error: modCheck.error,
+              code: "PLAN_UPGRADE_REQUIRED",
+              requiredTier: modCheck.requiredTier,
+            },
+            { status: 402 }
+          );
+        }
+      }
       setTenantModules(db, sec.tenantId, body.modules);
     }
     if (typeof body.shiftsEnabled === "boolean") {

@@ -23,10 +23,10 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   computeCheckoutOrderBreakdown,
+  getStarterModulesForTier,
   mapPlanInterestToTier,
   type BillingCycle,
 } from "@/lib/domain/subscription-plans";
-import { NEW_WORKSPACE_STARTER_MODULES } from "@/lib/domain/workspace-modules";
 import { formatPaise } from "@/lib/money";
 
 interface TrialOnboardingWizardProps {
@@ -238,10 +238,10 @@ export function TrialOnboardingWizard({
           planInterest,
           billingCycle,
           startWithSample,
-          modules: {
-            ...NEW_WORKSPACE_STARTER_MODULES,
-            shifts: shiftPattern !== "NO_SHIFTS",
-          },
+          modules: getStarterModulesForTier(
+            mapPlanInterestToTier(planInterest),
+            shiftPattern
+          ),
         }),
       });
       if (!result.ok || !result.data?.success) {

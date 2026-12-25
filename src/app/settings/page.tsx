@@ -1195,6 +1195,8 @@ export default function SettingsPage() {
             (canModifySettings ? (
               <ModulesSettingsCard
                 modules={modules}
+                subscriptionTier={tenantMeta?.subscriptionPlan ?? null}
+                addons={tenantMeta?.subscriptionAddons}
                 canModifySettings={canModifySettings}
                 onRefresh={retryHydration}
                 showToast={showToast}

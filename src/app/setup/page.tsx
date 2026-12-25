@@ -11,7 +11,10 @@ import {
   Copy,
   Database,
   ExternalLink,
+  Eye,
+  EyeOff,
   MessageSquare,
+  Printer,
   QrCode,
   Sparkles,
   Upload,
@@ -23,20 +26,53 @@ import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { Drawer } from "@/components/ui/Drawer";
 import { Section } from "@/components/ui/Section";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SegmentedMeter } from "@/components/ui/SegmentedMeter";
-import { SubpageHeader } from "@/components/ui/SubpageHeader";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Switch } from "@/components/ui/Switch";
 import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
+import { formatStaffLoginIdentifier } from "@/lib/domain/staff-display";
+import { GuidedSeatSetup } from "@/components/setup/GuidedSeatSetup";
+import { ShiftsAndPlansCard } from "@/components/settings/ShiftsAndPlansCard";
+import { renderQrSvg } from "@/lib/domain/qr-svg";
+import {
+  getSaasPlanByTier,
+  getSignupSeatPresetUpperBound,
+  isModuleIncludedInSubscription,
+  type BillingCycle,
+  type SaasAddonId,
+  type TenantSubscriptionTier,
+} from "@/lib/domain/subscription-plans";
 import {
   DEFAULT_TENANT_MODULES,
   type TenantModulesConfig,
   type ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
+import type { PaymentMethod, RoomLayout } from "@/types";
 
 interface OnboardingSnapshot {
   shiftsEnabled?: boolean;
   modules?: TenantModulesConfig;
+  subscription?: {
+    tier: TenantSubscriptionTier;
+    code: string;
+    planName: string;
+    billingCycle: BillingCycle;
+    maxSeats: number;
+    maxBranches: number;
+    activeBranchesCount: number;
+    activeSeatsCount: number;
+    addons: SaasAddonId[];
+  };
+  onboarding?: {
+    seatCountPreset?: string;
+    branchCountPreset?: string;
+    shiftPattern?: string;
+    currentSystem?: string;
+    launchCompletedAt?: string;
+  } | null;
   tenantName?: string;
   branchDefaults?: {
     id: string;
@@ -76,20 +112,17 @@ const SETUP_STEPS = [
   { id: "golive", title: "Go live", minutes: 1, required: false },
 ] as const;
 
-function deriveRates(monthly: number) {
-  return {
-    day: Math.max(40, Math.round(monthly / 15 / 10) * 10),
-    week: Math.max(150, Math.round((monthly * 0.375) / 10) * 10),
-    month: monthly,
-    quarter: Math.max(monthly * 2, Math.round((monthly * 2.75) / 50) * 50),
-  };
-}
-
 function SetupWizardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const {
+    seats,
+    shifts: ctxShifts,
+    plans: ctxPlans,
+    students: ctxStudents,
+    branches,
     currentTenantId,
+    tenantMeta,
     currentRole,
     sessionUser,
     isAuthReady,
@@ -139,13 +172,56 @@ function SetupWizardContent() {
   const [upiId, setUpiId] = useState("");
   const [publicPublished, setPublicPublished] = useState(false);
 
-  // Preview interactive state for Rooms & Seats quick estimate
-  const [previewRows, setPreviewRows] = useState(3);
-  const [previewPerRow, setPreviewPerRow] = useState(16);
-  const [showZonesPreview, setShowZonesPreview] = useState(true);
+  // Guided Seat Setup state for Step 2 (Rooms & seats)
+  const [seatLayouts, setSeatLayouts] = useState<RoomLayout[]>([]);
+  const [loadingLayouts, setLoadingLayouts] = useState(false);
+  const [occupiedSeatCountsByRoom, setOccupiedSeatCountsByRoom] = useState<
+    Record<string, number>
+  >({});
+  const [seatSubFlowActive, setSeatSubFlowActive] = useState(false);
+
+  // Inline Quick Team Invite state for Step 5 (Your team)
+  const [showInlineInvite, setShowInlineInvite] = useState(false);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteContact, setInviteContact] = useState("");
+  const [invitePassword, setInvitePassword] = useState("");
+  const [showInvitePassword, setShowInvitePassword] = useState(false);
+  const [inviteRole, setInviteRole] = useState<
+    "FRONT_DESK_OPERATOR" | "LIBRARY_MANAGER"
+  >("FRONT_DESK_OPERATOR");
+  const [inviteBranchScope, setInviteBranchScope] = useState<string>("DEFAULT");
+  const [invitingStaff, setInvitingStaff] = useState(false);
+  const [issuedStaffCred, setIssuedStaffCred] = useState<{
+    name: string;
+    identifierLabel: "Mobile" | "Email";
+    identifierValue: string;
+    password: string;
+    isCustom: boolean;
+  } | null>(null);
+
+  // Inline Quick Student Admission state for Step 6 (Your students)
+  const [showQuickAddStudent, setShowQuickAddStudent] = useState(false);
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickEmail, setQuickEmail] = useState("");
+  const [quickPlanId, setQuickPlanId] = useState("");
+  const [quickShiftId, setQuickShiftId] = useState("");
+  const [quickSeatId, setQuickSeatId] = useState("");
+  const [quickPayMethod, setQuickPayMethod] = useState<PaymentMethod>("CASH");
+  const [admittingStudent, setAdmittingStudent] = useState(false);
+
+  // Inline Reminders settings state for Step 7 (Reminders)
+  const [morningSummaryEnabled, setMorningSummaryEnabled] = useState(true);
+  const [reminderLeadDays, setReminderLeadDays] = useState<3 | 5 | 7>(3);
+  const [savingReminders, setSavingReminders] = useState(false);
+
+  // Inline Gate QR Poster Drawer state for Step 9 (Go live)
+  const [showGateQrDrawer, setShowGateQrDrawer] = useState(false);
+  const [gateQrTarget, setGateQrTarget] = useState<"SHOWCASE" | "ENQUIRE" | "STUDENT_APP">("SHOWCASE");
+  const [gateQrSvg, setGateQrSvg] = useState("");
 
   const authReady = isAuthReady !== false;
-  useRegisterMobileActions({ chromeMode: "focused-mobile" }, []);
+  useRegisterMobileActions({ chromeMode: "fullscreen" }, []);
   const isOwnerOrAdmin =
     authReady &&
     (sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
@@ -189,6 +265,90 @@ function SetupWizardContent() {
     void loadSnapshot();
   }, [loadSnapshot]);
 
+  const loadSeatLayouts = useCallback(async () => {
+    if (!authReady || !isOwnerOrAdmin) return;
+    const branchId = snapshot?.branchDefaults?.id;
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+    setLoadingLayouts(true);
+    try {
+      const res = await fetch(`/api/seats/layout${qs}`, {
+        headers: { "x-tenant-id": currentTenantId, "x-user-role": currentRole },
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        layouts?: RoomLayout[];
+        occupiedSeatCountsByRoom?: Record<string, number>;
+      };
+      setSeatLayouts(data.layouts ?? []);
+      setOccupiedSeatCountsByRoom(data.occupiedSeatCountsByRoom ?? {});
+    } catch {
+      // Non-blocking fallback to empty blueprint
+    } finally {
+      setLoadingLayouts(false);
+    }
+  }, [authReady, isOwnerOrAdmin, snapshot?.branchDefaults?.id, currentTenantId, currentRole]);
+
+  useEffect(() => {
+    if (SETUP_STEPS[step]?.id === "seats") {
+      void loadSeatLayouts();
+    }
+  }, [step, loadSeatLayouts]);
+
+  useEffect(() => {
+    if (!authReady || !isOwnerOrAdmin || SETUP_STEPS[step]?.id !== "reminders") return;
+    fetch("/api/settings", {
+      headers: { "x-tenant-id": currentTenantId, "x-user-role": currentRole },
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            tenant?: { focusRulesConfig?: { whatsappMorningSummaryEnabled?: boolean; expiringWindowDays?: number } };
+            branch?: { expiringWindowDays?: number };
+          } | null
+        ) => {
+          if (!data) return;
+          const cfg = data.tenant?.focusRulesConfig;
+          if (typeof cfg?.whatsappMorningSummaryEnabled === "boolean") {
+            setMorningSummaryEnabled(cfg.whatsappMorningSummaryEnabled);
+          }
+          const days = cfg?.expiringWindowDays ?? data.branch?.expiringWindowDays;
+          if (days === 3 || days === 5 || days === 7) {
+            setReminderLeadDays(days);
+          }
+        }
+      )
+      .catch(() => {});
+  }, [authReady, isOwnerOrAdmin, step, currentTenantId, currentRole]);
+
+  const activeBranchSlug = snapshot?.branchDefaults?.publicSlug || "main";
+  useEffect(() => {
+    if (!showGateQrDrawer) {
+      setGateQrSvg("");
+      return;
+    }
+    const baseOrigin = typeof window !== "undefined" ? window.location.origin : "";
+    const qrPath =
+      gateQrTarget === "STUDENT_APP"
+        ? `${baseOrigin}/student?source=qr_poster`
+        : gateQrTarget === "ENQUIRE"
+          ? `${baseOrigin}/b/${encodeURIComponent(activeBranchSlug)}/enquire?source=qr_gate`
+          : `${baseOrigin}/b/${encodeURIComponent(activeBranchSlug)}?source=qr_poster`;
+    let active = true;
+    renderQrSvg(qrPath, { width: 220 })
+      .then((svg) => {
+        if (active) setGateQrSvg(svg);
+      })
+      .catch(() => {
+        if (active) setGateQrSvg("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [showGateQrDrawer, gateQrTarget, activeBranchSlug]);
+
   if (!authReady) {
     return (
       <div className="max-w-2xl mx-auto py-8 space-y-4 animate-pulse">
@@ -213,8 +373,44 @@ function SetupWizardContent() {
   const branchName =
     snapshot?.tenantName || snapshot?.branchDefaults?.name || "Your library";
   const publicSlug = snapshot?.branchDefaults?.publicSlug || "main";
-  const shifts = snapshot?.summary?.shifts ?? [];
-  const plans = snapshot?.summary?.plans ?? [];
+  const summaryShifts = snapshot?.summary?.shifts ?? [];
+  const summaryPlans = snapshot?.summary?.plans ?? [];
+  const effectiveBranchId =
+    snapshot?.branchDefaults?.id ||
+    branches.find((b) => b.isDefault)?.id ||
+    branches[0]?.id ||
+    "";
+  const branchShifts = useMemo(
+    () =>
+      ctxShifts.filter(
+        (s) =>
+          s.isActive !== false &&
+          (!effectiveBranchId || !s.branchId || s.branchId === effectiveBranchId)
+      ),
+    [ctxShifts, effectiveBranchId]
+  );
+  const branchPlans = useMemo(
+    () =>
+      ctxPlans.filter(
+        (p) =>
+          p.isActive !== false &&
+          (!effectiveBranchId || !p.branchId || p.branchId === effectiveBranchId)
+      ),
+    [ctxPlans, effectiveBranchId]
+  );
+  const branchSeats = useMemo(
+    () =>
+      seats.filter(
+        (s) =>
+          s.isActive !== false &&
+          (!effectiveBranchId || !s.branchId || s.branchId === effectiveBranchId)
+      ),
+    [seats, effectiveBranchId]
+  );
+  const vacantBranchSeats = useMemo(
+    () => branchSeats.filter((s) => s.status === "AVAILABLE"),
+    [branchSeats]
+  );
 
   const patchOnboarding = async (payload: Record<string, unknown>) => {
     setSaving(true);
@@ -275,9 +471,11 @@ function SetupWizardContent() {
     } else if (stepId === "reminders") {
       await patchOnboarding({ markRemindersConfigured: true });
     } else if (stepId === "golive") {
-      await patchOnboarding({
-        publicStatus: publicPublished ? "PUBLISHED" : "DRAFT",
-      });
+      if (publicPageIncluded) {
+        await patchOnboarding({
+          publicStatus: publicPublished ? "PUBLISHED" : "DRAFT",
+        });
+      }
       showToast("Library setup updated. Ready for daily operations.", "success");
       router.push("/dashboard");
       return;
@@ -367,6 +565,221 @@ function SetupWizardContent() {
     }
   };
 
+  const handleSaveReminderSettings = async (updates: {
+    whatsappMorningSummaryEnabled?: boolean;
+    expiringWindowDays?: 3 | 5 | 7;
+  }) => {
+    setSavingReminders(true);
+    setErrorMsg(null);
+    try {
+      const nextMorning =
+        updates.whatsappMorningSummaryEnabled ?? morningSummaryEnabled;
+      const nextDays = updates.expiringWindowDays ?? reminderLeadDays;
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          expiringWindowDays: nextDays,
+          focusRulesConfig: {
+            whatsappMorningSummaryEnabled: nextMorning,
+            expiringWindowDays: nextDays,
+          },
+        }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        setErrorMsg(j.error || "Could not save reminder settings.");
+        return;
+      }
+      setMorningSummaryEnabled(nextMorning);
+      setReminderLeadDays(nextDays);
+      await patchOnboarding({ markRemindersConfigured: true });
+      showToast("Reminder preferences saved.", "success");
+    } catch {
+      setErrorMsg("Network error while updating reminder preferences.");
+    } finally {
+      setSavingReminders(false);
+    }
+  };
+
+  const handleInlineInviteStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = inviteName.trim();
+    const cleanContact = inviteContact.trim();
+    if (cleanName.length < 2) {
+      setErrorMsg("Enter the staff member's full name.");
+      return;
+    }
+    const isEmail = cleanContact.includes("@");
+    const digits = cleanContact.replace(/\D/g, "");
+    if (!isEmail && digits.length < 10) {
+      setErrorMsg("Enter a valid email address or 10-digit mobile number.");
+      return;
+    }
+
+    const cleanPassword = invitePassword.trim();
+    if (cleanPassword.length > 0 && cleanPassword.length < 8) {
+      setErrorMsg("Initial password must be at least 8 characters.");
+      return;
+    }
+
+    const useAllBranches =
+      planInfo.maxBranches > 1 && inviteBranchScope === "ALL";
+    const resolvedBranchId = useAllBranches
+      ? null
+      : inviteBranchScope !== "DEFAULT" && inviteBranchScope !== "ALL"
+      ? inviteBranchScope
+      : effectiveBranchId || null;
+
+    setInvitingStaff(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/staff", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          fullName: cleanName,
+          email: isEmail ? cleanContact : undefined,
+          phone: !isEmail ? digits : undefined,
+          password: cleanPassword || undefined,
+          role: inviteRole,
+          defaultBranchId: resolvedBranchId,
+          branchAccessMode: useAllBranches ? "MULTI_BRANCH" : "LOCKED",
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        temporaryPassword?: string;
+        user?: { fullName?: string; email?: string; phone?: string | null };
+      };
+      if (!res.ok || !json.success) {
+        setErrorMsg(json.error || "Could not invite staff member.");
+        return;
+      }
+      const contact = formatStaffLoginIdentifier(
+        json.user?.email || cleanContact,
+        json.user?.phone || (!isEmail ? digits : null)
+      );
+      setIssuedStaffCred({
+        name: json.user?.fullName || cleanName,
+        identifierLabel: contact.label,
+        identifierValue: contact.value,
+        password: json.temporaryPassword || cleanPassword,
+        isCustom: Boolean(cleanPassword),
+      });
+      setInviteName("");
+      setInviteContact("");
+      setInvitePassword("");
+      setShowInlineInvite(false);
+      await loadSnapshot();
+      showToast(`${cleanName} added to your team.`, "success");
+    } catch {
+      setErrorMsg("Network error while inviting staff.");
+    } finally {
+      setInvitingStaff(false);
+    }
+  };
+
+  const handleQuickAdmitStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const resolvedPlanId = quickPlanId || branchPlans[0]?.id || "";
+    const resolvedShiftId = quickShiftId || branchShifts[0]?.id || "";
+    const resolvedSeatId = quickSeatId || vacantBranchSeats[0]?.id || "";
+    if (quickName.trim().length < 2) {
+      setErrorMsg("Enter the student's full name.");
+      return;
+    }
+    if (quickPhone.replace(/\D/g, "").length < 10) {
+      setErrorMsg("Enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (!quickEmail.trim().includes("@")) {
+      setErrorMsg("Enter a valid email address for receipt delivery.");
+      return;
+    }
+    if (!resolvedPlanId || !resolvedSeatId || (shiftsEnabled && !resolvedShiftId)) {
+      setErrorMsg("Configure seats and fee plans first before admitting a student.");
+      return;
+    }
+
+    setAdmittingStudent(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admissions", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          fullName: quickName.trim(),
+          phone: quickPhone.replace(/\D/g, ""),
+          email: quickEmail.trim(),
+          planId: resolvedPlanId,
+          ...(shiftsEnabled ? { shiftId: resolvedShiftId } : {}),
+          seatId: resolvedSeatId,
+          paymentMethod: quickPayMethod,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setErrorMsg(json.error || "Could not admit student.");
+        return;
+      }
+      setQuickName("");
+      setQuickPhone("");
+      setQuickEmail("");
+      setShowQuickAddStudent(false);
+      await Promise.all([loadSnapshot(), retryHydration()]);
+      showToast("First student admitted and seat assigned.", "success");
+    } catch {
+      setErrorMsg("Network error while admitting student.");
+    } finally {
+      setAdmittingStudent(false);
+    }
+  };
+
+  const resolvedPlanDef = getSaasPlanByTier(
+    snapshot?.subscription?.tier ?? tenantMeta?.subscriptionPlan
+  );
+  const planInfo = snapshot?.subscription ?? {
+    tier: resolvedPlanDef.tier,
+    code: resolvedPlanDef.code,
+    planName: resolvedPlanDef.name,
+    billingCycle: "MONTHLY" as BillingCycle,
+    maxSeats: resolvedPlanDef.maxSeats,
+    maxBranches: resolvedPlanDef.maxBranches,
+    activeBranchesCount: Math.max(
+      1,
+      branches.filter((b) => b.isActive !== false).length
+    ),
+    activeSeatsCount: seats.filter((s) => s.isActive !== false).length,
+    addons: tenantMeta?.subscriptionAddons ?? [],
+  };
+  const attendanceIncluded = isModuleIncludedInSubscription({
+    key: "attendance",
+    tier: planInfo.tier,
+    addons: planInfo.addons,
+  }).included;
+  const publicPageIncluded = isModuleIncludedInSubscription({
+    key: "publicPage",
+    tier: planInfo.tier,
+    addons: planInfo.addons,
+  }).included;
+  const studentAppIncluded = isModuleIncludedInSubscription({
+    key: "studentApp",
+    tier: planInfo.tier,
+    addons: planInfo.addons,
+  }).included;
+  const whatsappPackActive = planInfo.addons.includes("WHATSAPP_PACK");
+  const registerMigrationActive = planInfo.addons.includes("REGISTER_MIGRATION");
+  const signupSeatPresetUpper = getSignupSeatPresetUpperBound(
+    snapshot?.onboarding?.seatCountPreset
+  );
+  const signupSeatsExceedPlan =
+    signupSeatPresetUpper !== null && signupSeatPresetUpper > planInfo.maxSeats;
+  const signupWantsMultiBranch =
+    snapshot?.onboarding?.branchCountPreset === "2-3 Branches" ||
+    snapshot?.onboarding?.branchCountPreset === "4+ Branches";
+
   const stepCompletedById = useMemo<
     Record<(typeof SETUP_STEPS)[number]["id"], boolean>
   >(() => {
@@ -380,13 +793,19 @@ function SetupWizardContent() {
         address.trim().length >= 4 && phone.replace(/\D/g, "").length >= 10
       ),
       seats: seatCount > 0,
-      plans: (!shiftsEnabled || shifts.length > 0) && plans.length > 0,
+      plans:
+        (!shiftsEnabled || summaryShifts.length > 0) && summaryPlans.length > 0,
       payments: Boolean(upiId.trim()),
       team: teamCount > 1,
       students: studentsCount > 0,
       reminders: step > remindersIndex,
       features: step > featuresIndex,
-      golive: publicPublished,
+      golive: publicPageIncluded
+        ? publicPublished
+        : Boolean(
+            snapshot?.onboarding?.launchCompletedAt &&
+              (snapshot?.summary?.seatCount ?? 0) > 0
+          ),
     };
   }, [
     address,
@@ -394,31 +813,57 @@ function SetupWizardContent() {
     snapshot?.summary?.seatCount,
     snapshot?.summary?.teamCount,
     snapshot?.summary?.studentsCount,
+    snapshot?.onboarding?.launchCompletedAt,
     shiftsEnabled,
-    shifts.length,
-    plans.length,
+    summaryShifts.length,
+    summaryPlans.length,
     upiId,
     step,
+    publicPageIncluded,
     publicPublished,
   ]);
 
+  const isWideWizardStep =
+    currentMeta.id === "plans" || currentMeta.id === "seats";
+
   return (
-    <div className="max-w-2xl mx-auto pb-28 space-y-3.5 sm:space-y-4">
-      <SubpageHeader
-        bleed="default"
-        onBack={() => router.push("/dashboard")}
-        backAriaLabel="Back to Dashboard"
-        title="Guided Library Setup"
-        subtitle={`Step ${step + 1} of ${SETUP_STEPS.length}`}
-        rightActions={
-          <Link
-            href="/dashboard"
-            className={buttonClasses({ variant: "ghost", size: "sm" })}
-          >
-            Save &amp; exit
-          </Link>
-        }
-      />
+    <div className="min-w-0">
+      {/* Minimal Fullscreen Header: brand on left, Go to dashboard link on right */}
+      <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-30 -mx-3.5 -mt-3 sm:-mx-6 sm:-mt-5 lg:-mx-6 lg:-mt-6 mb-4 sm:mb-5 px-3.5 sm:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
+            <Building2 className="w-4 h-4" strokeWidth={1.75} />
+          </div>
+          <span className="font-display font-bold text-sm tracking-tight text-ink truncate">
+            StudySpace OS
+          </span>
+        </div>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-1.5 text-caption font-semibold text-accent hover:underline shrink-0"
+        >
+          <span>Go to dashboard</span>
+          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+        </Link>
+      </header>
+
+      <div
+        className={`${
+          isWideWizardStep ? "max-w-4xl" : "max-w-2xl"
+        } mx-auto ${
+          currentMeta.id === "seats"
+            ? "pb-6 sm:pb-8 space-y-2.5 sm:space-y-3"
+            : "pb-8 sm:pb-10 space-y-3.5 sm:space-y-4"
+        }`}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="font-display text-page-title font-bold tracking-tight text-ink">
+            Guided Library Setup
+          </h1>
+          <span className="text-caption text-fg-3 tabular-nums">
+            Step {step + 1} of {SETUP_STEPS.length} — {planInfo.planName} plan
+          </span>
+        </div>
 
       <SegmentedMeter
         value={step + 1}
@@ -428,12 +873,12 @@ function SetupWizardContent() {
         heightClass="h-1"
       />
 
-      {/* Horizontal Stepper Rail: single swipeable row instead of vertical wrapping */}
+      {/* Horizontal Stepper Rail: shown on tablet/desktop; mobile uses the top meter and bottom Back/Next controls */}
       <div
         ref={stepRailRef}
         role="tablist"
         aria-label="Setup steps"
-        className="-mx-3.5 px-3.5 sm:mx-0 sm:px-0 py-0.5 flex items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className="hidden md:flex py-0.5 items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {SETUP_STEPS.map((item, idx) => {
           const active = idx === step;
@@ -476,14 +921,21 @@ function SetupWizardContent() {
         </div>
       )}
 
-      <Section variant="card" className="space-y-4">
-        <div className="space-y-1">
+      <Section
+        variant="card"
+        className={
+          currentMeta.id === "seats"
+            ? "!py-3 sm:!py-4 !px-4 sm:!px-6 lg:!px-8 space-y-2.5 sm:space-y-3"
+            : "space-y-4"
+        }
+      >
+        <div className={currentMeta.id === "seats" ? "space-y-0.5" : "space-y-1"}>
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-wizard font-extrabold tracking-tight text-ink min-w-0">
+            <h2 className="font-display text-wizard font-extrabold tracking-tight text-ink min-w-0">
               {currentMeta.id === "plans" && !shiftsEnabled
                 ? "Fee plans"
                 : currentMeta.title}
-            </h1>
+            </h2>
             <div className="shrink-0">
               {currentMeta.required ? (
                 <Badge variant="occupied">Essential</Badge>
@@ -590,243 +1042,133 @@ function SetupWizardContent() {
                     </p>
                   </div>
                 </div>
+
+                {planInfo.maxBranches > 1 ? (
+                  <div className="p-3 rounded-control bg-sunken border border-line flex flex-wrap items-center justify-between gap-2 text-caption">
+                    <span className="text-fg-2 tabular-nums">
+                      <span className="font-semibold text-fg">{planInfo.planName} plan:</span>{" "}
+                      {planInfo.activeBranchesCount} of {planInfo.maxBranches} branches active.
+                    </span>
+                    <Link
+                      href="/settings?section=branches"
+                      className="font-semibold text-accent hover:underline shrink-0"
+                    >
+                      Manage branches
+                    </Link>
+                  </div>
+                ) : (
+                  signupWantsMultiBranch && (
+                    <div className="p-3 rounded-control bg-warn-bg border border-warn/30 flex flex-wrap items-center justify-between gap-2 text-caption">
+                      <span className="text-fg">
+                        Your {planInfo.planName} plan includes 1 branch. Upgrade to Scale to manage up to 5 branches.
+                      </span>
+                      <Link
+                        href="/subscription"
+                        className="font-semibold text-accent hover:underline shrink-0"
+                      >
+                        Upgrade plan
+                      </Link>
+                    </div>
+                  )
+                )}
               </div>
             )}
 
             {/* STEP 2: Rooms & Seats */}
             {currentMeta.id === "seats" && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-figure-xl font-semibold tabular-nums text-fg">
-                      {snapshot?.summary?.seatCount ?? 0}
-                      <span className="text-sm font-normal text-fg-3 ml-1.5">
-                        seats live in this branch
-                      </span>
-                    </p>
-                    <p className="text-caption text-fg-3">
-                      Build real rooms, floors, and silent cabins using the Map Builder.
-                    </p>
-                  </div>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-caption text-fg-2">
+                  <span className="tabular-nums truncate font-semibold text-fg">
+                    {planInfo.activeSeatsCount} / {planInfo.maxSeats} workspace seats used
+                  </span>
                   <Link
-                    href="/seats/builder"
-                    className={buttonClasses({ variant: "primary", size: "md" })}
+                    href="/subscription"
+                    className="font-semibold text-accent hover:underline shrink-0"
                   >
-                    <Building2 className="w-4 h-4" />
-                    <span>Open Map Builder</span>
+                    Manage capacity
                   </Link>
                 </div>
 
-                {/* Interactive Layout Estimator Preview (shown when starting with 0 seats) */}
-                {(snapshot?.summary?.seatCount ?? 0) === 0 && (
-                  <div className="p-4 rounded-card border border-line space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-secondary font-semibold text-ink">
-                        Quick room preview ({previewRows * previewPerRow} seats)
-                      </span>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        onClick={() => setShowZonesPreview((v) => !v)}
-                      >
-                        {showZonesPreview ? "Hide zones" : "Show zones"}
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-caption">
-                      <div className="flex items-center justify-between p-2.5 rounded-tile bg-sunken">
-                        <span className="text-ink-2 font-medium">Rows</span>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="icon"
-                            aria-label="Decrease rows"
-                            onClick={() => setPreviewRows((r) => Math.max(1, r - 1))}
-                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
-                          >
-                            -
-                          </Button>
-                          <span className="font-semibold tabular-nums w-4 text-center">
-                            {previewRows}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="icon"
-                            aria-label="Increase rows"
-                            onClick={() => setPreviewRows((r) => Math.min(6, r + 1))}
-                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
-                          >
-                            +
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between p-2.5 rounded-tile bg-sunken">
-                        <span className="text-ink-2 font-medium">Per row</span>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="icon"
-                            aria-label="Decrease seats per row"
-                            onClick={() =>
-                              setPreviewPerRow((p) => Math.max(6, p - 2))
-                            }
-                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
-                          >
-                            -
-                          </Button>
-                          <span className="font-semibold tabular-nums w-5 text-center">
-                            {previewPerRow}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="icon"
-                            aria-label="Increase seats per row"
-                            onClick={() =>
-                              setPreviewPerRow((p) => Math.min(20, p + 2))
-                            }
-                            className="!w-8 !h-8 !bg-surface !border !border-line-strong !rounded-tag"
-                          >
-                            +
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      aria-hidden="true"
-                      className="grid gap-1"
-                      style={{
-                        gridTemplateColumns: `repeat(${previewPerRow}, minmax(0, 1fr))`,
-                      }}
+                {(signupSeatsExceedPlan || planInfo.activeSeatsCount >= planInfo.maxSeats) && (
+                  <div className="p-3 rounded-control bg-warn-bg border border-warn/30 flex flex-wrap items-center justify-between gap-2 text-caption">
+                    <span className="text-fg tabular-nums">
+                      {planInfo.planName} plan supports up to {planInfo.maxSeats} seats
+                      {signupSeatsExceedPlan && snapshot?.onboarding?.seatCountPreset
+                        ? ` (you selected ${snapshot.onboarding.seatCountPreset} seats during signup)`
+                        : ""}.
+                    </span>
+                    <Link
+                      href="/subscription"
+                      className="font-semibold text-accent hover:underline shrink-0"
                     >
-                      {Array.from(
-                        { length: previewRows * previewPerRow },
-                        (_, idx) => {
-                          const rowIdx = Math.floor(idx / previewPerRow);
-                          const colorClass = !showZonesPreview
-                            ? "bg-accent/80"
-                            : rowIdx === 0
-                              ? "bg-accent"
-                              : rowIdx === previewRows - 1 && previewRows > 1
-                                ? "bg-warn-dot"
-                                : "bg-info-dot";
-                          return (
-                            <span
-                              key={idx}
-                              className={`aspect-square rounded-tag ${colorClass}`}
-                            />
-                          );
-                        }
-                      )}
-                    </div>
+                      Upgrade capacity
+                    </Link>
                   </div>
                 )}
+
+                <GuidedSeatSetup
+                  tenantId={currentTenantId}
+                  branchId={
+                    snapshot?.branchDefaults?.id ||
+                    branches.find((b) => b.isDefault)?.id ||
+                    branches[0]?.id ||
+                    ""
+                  }
+                  branchName={snapshot?.branchDefaults?.name || branchName}
+                  existingLayouts={seatLayouts}
+                  existingSeats={seats.filter(
+                    (s) =>
+                      s.isActive !== false &&
+                      (!snapshot?.branchDefaults?.id ||
+                        !s.branchId ||
+                        s.branchId === snapshot.branchDefaults.id)
+                  )}
+                  occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
+                  isLoadingMap={loadingLayouts}
+                  maxSeats={planInfo.maxSeats}
+                  planName={planInfo.planName}
+                  otherBranchesSeatCount={Math.max(
+                    0,
+                    planInfo.activeSeatsCount - (snapshot?.summary?.seatCount ?? 0)
+                  )}
+                  onBackStep={() => goToStep(step - 1)}
+                  onSkipStep={() => goToStep(step + 1)}
+                  onSubFlowActiveChange={setSeatSubFlowActive}
+                  onBuilt={async (res) => {
+                    await Promise.all([
+                      loadSnapshot(),
+                      loadSeatLayouts(),
+                      retryHydration(),
+                    ]);
+                    showToast(
+                      `Seat map ready (${res.seatsCount} seats across ${res.floors.length} floor${
+                        res.floors.length === 1 ? "" : "s"
+                      }).`,
+                      "success"
+                    );
+                  }}
+                />
               </div>
             )}
 
-            {/* STEP 3: Shifts & Plans */}
+            {/* STEP 3: Shifts & Plans (Full inline manager) */}
             {currentMeta.id === "plans" && (
-              <div className="space-y-4">
-                <div
-                  data-testid="setup-shifts-toggle-card"
-                  className="rounded-control border border-line bg-surface px-3.5 sm:px-4 py-2.5"
-                >
-                  <Switch
-                    checked={shiftsEnabled}
-                    loading={busyModuleKey === "shifts"}
-                    disabled={Boolean(busyModuleKey)}
-                    label="Shift-based seating"
-                    description="Divide seats across morning, afternoon, evening, or night shifts. Turn off for all-day seating."
-                    onChange={(next) =>
-                      void handleToggleModule("shifts", next, "Shift-based seating")
-                    }
-                  />
-                </div>
-
-                {shiftsEnabled ? (
-                  <>
-                    <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
-                      {shifts.length === 0 ? (
-                        <div className="p-4 text-caption text-fg-3">
-                          Configure shifts and monthly fees in Settings.
-                        </div>
-                      ) : (
-                        shifts.map((sh) => {
-                          const matchedPlan =
-                            plans.find(
-                              (p) => p.shiftId === sh.id && p.durationDays >= 28
-                            ) || plans[0];
-                          const monthly = matchedPlan?.price || 1200;
-                          const rates = deriveRates(monthly);
-                          return (
-                            <div key={sh.id} className="p-3.5 space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-semibold text-fg">
-                                  {sh.name}
-                                </span>
-                                <span className="text-sm font-semibold text-fg tabular-nums">
-                                  ₹{monthly.toLocaleString("en-IN")}/mo
-                                </span>
-                              </div>
-                              <p className="text-caption text-fg-3 tabular-nums">
-                                {sh.startTime} - {sh.endTime} | Day ₹{rates.day} | Week ₹
-                                {rates.week.toLocaleString("en-IN")} | Quarter ₹
-                                {rates.quarter.toLocaleString("en-IN")}
-                              </p>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    <Link
-                      href="/settings?section=plans"
-                      className={buttonClasses({ variant: "secondary", size: "sm" })}
-                    >
-                      <span>Edit shift windows &amp; fee plans in Settings</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <div className="rounded-container border border-line divide-y divide-line overflow-hidden">
-                      {plans.length === 0 ? (
-                        <div className="p-4 text-caption text-fg-3">
-                          Configure your all-day duration plans in Settings.
-                        </div>
-                      ) : (
-                        plans.map((p) => (
-                          <div key={p.id} className="p-3.5 flex items-center justify-between gap-2">
-                            <div>
-                              <p className="text-sm font-semibold text-fg">{p.name}</p>
-                              <p className="text-caption text-fg-3 tabular-nums">
-                                {p.durationDays} days validity
-                              </p>
-                            </div>
-                            <span className="text-sm font-semibold text-fg tabular-nums">
-                              ₹{p.price.toLocaleString("en-IN")}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    <Link
-                      href="/settings?section=plans"
-                      className={buttonClasses({ variant: "secondary", size: "sm" })}
-                    >
-                      <span>Edit fee plans in Settings</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
-                  </>
-                )}
-              </div>
+              <ShiftsAndPlansCard
+                embedded
+                shifts={branchShifts.length > 0 ? branchShifts : ctxShifts}
+                shiftsEnabled={shiftsEnabled}
+                plans={branchPlans.length > 0 ? branchPlans : ctxPlans}
+                branches={branches}
+                students={ctxStudents}
+                canModifySettings={isOwnerOrAdmin}
+                canManagePlans={isOwnerOrAdmin}
+                currentTenantId={currentTenantId}
+                currentRole={currentRole}
+                onRefresh={async () => {
+                  await Promise.all([loadSnapshot(), retryHydration()]);
+                }}
+                showToast={showToast}
+              />
             )}
 
             {/* STEP 5: Getting Paid */}
@@ -872,7 +1214,7 @@ function SetupWizardContent() {
               </div>
             )}
 
-            {/* STEP 6: Your Team */}
+            {/* STEP 5: Your Team */}
             {currentMeta.id === "team" && (
               <div className="space-y-4">
                 <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
@@ -892,33 +1234,173 @@ function SetupWizardContent() {
                       </p>
                     </div>
                   </div>
+                  <Button
+                    type="button"
+                    variant={showInlineInvite ? "secondary" : "primary"}
+                    size="md"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setShowInlineInvite((v) => !v);
+                    }}
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>{showInlineInvite ? "Hide invite form" : "Invite staff"}</span>
+                  </Button>
+                </div>
+
+                {showInlineInvite && (
+                  <form
+                    onSubmit={handleInlineInviteStaff}
+                    className="p-4 rounded-control border border-line bg-surface space-y-3"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        required
+                        aria-label="Staff full name"
+                        value={inviteName}
+                        onChange={(e) => setInviteName(e.target.value)}
+                        placeholder="Staff full name"
+                        className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                      />
+                      <input
+                        type="text"
+                        required
+                        aria-label="Staff email or 10-digit mobile"
+                        value={inviteContact}
+                        onChange={(e) => setInviteContact(e.target.value)}
+                        placeholder="Email or 10-digit mobile"
+                        className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                      />
+                      <div className="relative">
+                        <input
+                          type={showInvitePassword ? "text" : "password"}
+                          minLength={8}
+                          aria-label="Initial password (optional)"
+                          value={invitePassword}
+                          onChange={(e) => setInvitePassword(e.target.value)}
+                          placeholder="Initial password (optional)"
+                          className="w-full min-h-11 lg:min-h-10 pr-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={showInvitePassword ? "Hide initial password" : "Show initial password"}
+                          onClick={() => setShowInvitePassword((v) => !v)}
+                          className="!absolute !right-1 !top-1/2 !-translate-y-1/2 !w-9 !h-9 !min-h-9"
+                        >
+                          {showInvitePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SegmentedControl<"FRONT_DESK_OPERATOR" | "LIBRARY_MANAGER">
+                          ariaLabel="Staff role"
+                          value={inviteRole}
+                          onChange={setInviteRole}
+                          options={[
+                            { value: "FRONT_DESK_OPERATOR", label: "Front-Desk" },
+                            { value: "LIBRARY_MANAGER", label: "Manager" },
+                          ]}
+                        />
+                        {planInfo.maxBranches > 1 && branches.length > 1 && (
+                          <SelectDropdown
+                            aria-label="Branch scope"
+                            value={inviteBranchScope}
+                            onChange={(e) => setInviteBranchScope(e.target.value)}
+                          >
+                            <option value="DEFAULT">
+                              {snapshot?.branchDefaults?.name || "Main Branch"} (Locked)
+                            </option>
+                            {branches
+                              .filter(
+                                (b) =>
+                                  b.isActive !== false &&
+                                  b.id !== snapshot?.branchDefaults?.id
+                              )
+                              .map((b) => (
+                                <option key={b.id} value={b.id}>
+                                  {b.name} (Locked)
+                                </option>
+                              ))}
+                            <option value="ALL">All branches</option>
+                          </SelectDropdown>
+                        )}
+                      </div>
+
+                      <Button type="submit" size="sm" loading={invitingStaff}>
+                        <span>Send invite</span>
+                      </Button>
+                    </div>
+                  </form>
+                )}
+
+                {issuedStaffCred && (
+                  <div className="p-3.5 rounded-control bg-ok-tint border border-line flex flex-wrap items-center justify-between gap-2 text-caption">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-semibold text-fg">
+                        Login ready for {issuedStaffCred.name}
+                      </p>
+                      <p className="text-fg-2 font-mono break-all">
+                        {issuedStaffCred.identifierLabel}: {issuedStaffCred.identifierValue}
+                        {issuedStaffCred.password
+                          ? ` | ${issuedStaffCred.isCustom ? "Initial" : "Temp"} Password: ${issuedStaffCred.password}`
+                          : ""}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const text = issuedStaffCred.password
+                          ? `${issuedStaffCred.identifierLabel}: ${issuedStaffCred.identifierValue}\n${issuedStaffCred.isCustom ? "Initial" : "Temporary"} password: ${issuedStaffCred.password}`
+                          : issuedStaffCred.identifierValue;
+                        void navigator.clipboard?.writeText(text);
+                        showToast("Staff login details copied.", "success");
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy login</span>
+                    </Button>
+                  </div>
+                )}
+
+                <div className="flex justify-end">
                   <Link
                     href="/settings?section=team"
-                    className={buttonClasses({ variant: "primary", size: "md" })}
+                    className="text-caption font-medium text-fg-3 hover:text-accent"
                   >
-                    <span>Invite staff</span>
-                    <ArrowRight className="w-4 h-4" />
+                    Manage roles &amp; permissions in Settings
                   </Link>
                 </div>
               </div>
             )}
 
-            {/* STEP 7: Your Students */}
+            {/* STEP 6: Your Students (Inline Quick Admit + Excel Import + Sample) */}
             {currentMeta.id === "students" && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Link
-                    href="/admissions/new"
-                    className="p-4 rounded-container border border-line hover:border-accent bg-surface space-y-1.5 transition-colors"
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setShowQuickAddStudent((v) => !v)}
+                    className="!h-auto !p-4 !rounded-container !border !border-line hover:!border-accent !bg-surface !flex-col !items-start !justify-start !gap-1.5 !text-left"
                   >
-                    <div className="flex items-center gap-2 text-sm font-semibold text-fg">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-fg">
                       <UserPlus className="w-4 h-4 text-accent" />
-                      <span>Add first student</span>
-                    </div>
-                    <p className="text-caption text-fg-3">
-                      Assign a shift, seat, and receipt in under a minute.
-                    </p>
-                  </Link>
+                      <span>
+                        {showQuickAddStudent ? "Hide quick admission" : "Add first student here"}
+                      </span>
+                    </span>
+                    <span className="text-caption text-fg-3 font-normal whitespace-normal">
+                      Assign a seat, plan, and issue a receipt right inside setup.
+                    </span>
+                  </Button>
 
                   <Link
                     href="/students?import=1"
@@ -934,10 +1416,136 @@ function SetupWizardContent() {
                   </Link>
                 </div>
 
+                {showQuickAddStudent && (
+                  <form
+                    onSubmit={handleQuickAdmitStudent}
+                    className="p-4 rounded-control border border-line bg-surface space-y-3"
+                  >
+                    {branchPlans.length === 0 || vacantBranchSeats.length === 0 ? (
+                      <div className="space-y-2.5 text-caption text-fg-2">
+                        <p>
+                          Set up at least one seat and one fee plan before admitting a student.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {branchSeats.length === 0 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => goToStep(1)}
+                            >
+                              Go to Rooms &amp; seats
+                            </Button>
+                          )}
+                          {branchPlans.length === 0 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => goToStep(2)}
+                            >
+                              Go to Fee plans
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <input
+                            type="text"
+                            required
+                            value={quickName}
+                            onChange={(e) => setQuickName(e.target.value)}
+                            placeholder="Student full name"
+                            className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                          />
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            required
+                            value={quickPhone}
+                            onChange={(e) => setQuickPhone(e.target.value)}
+                            placeholder="10-digit mobile"
+                            className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
+                          />
+                          <input
+                            type="email"
+                            required
+                            value={quickEmail}
+                            onChange={(e) => setQuickEmail(e.target.value)}
+                            placeholder="Email for receipt"
+                            className="min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <SelectDropdown
+                            fullWidth
+                            aria-label="Membership plan"
+                            value={quickPlanId || branchPlans[0]?.id || ""}
+                            onChange={(e) => setQuickPlanId(e.target.value)}
+                          >
+                            {branchPlans.map((pl) => (
+                              <option key={pl.id} value={pl.id}>
+                                {pl.name} (₹{pl.basePrice})
+                              </option>
+                            ))}
+                          </SelectDropdown>
+                          {shiftsEnabled && (
+                            <SelectDropdown
+                              fullWidth
+                              aria-label="Shift"
+                              value={quickShiftId || branchShifts[0]?.id || ""}
+                              onChange={(e) => setQuickShiftId(e.target.value)}
+                            >
+                              {branchShifts.map((sh) => (
+                                <option key={sh.id} value={sh.id}>
+                                  {sh.name}
+                                </option>
+                              ))}
+                            </SelectDropdown>
+                          )}
+                          <SelectDropdown
+                            fullWidth
+                            aria-label="Seat"
+                            value={quickSeatId || vacantBranchSeats[0]?.id || ""}
+                            onChange={(e) => setQuickSeatId(e.target.value)}
+                          >
+                            {vacantBranchSeats.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {st.seatCode} (Floor {st.floor})
+                              </option>
+                            ))}
+                          </SelectDropdown>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <SegmentedControl<PaymentMethod>
+                            ariaLabel="Payment mode"
+                            value={quickPayMethod}
+                            onChange={setQuickPayMethod}
+                            options={[
+                              { value: "CASH", label: "Cash" },
+                              { value: "UPI", label: "UPI" },
+                              { value: "CARD", label: "Card" },
+                            ]}
+                          />
+                          <Button type="submit" size="sm" loading={admittingStudent}>
+                            <span>Admit Student</span>
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </form>
+                )}
+
                 <div className="p-3.5 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-caption text-fg-2">
                     <Database className="w-4 h-4 text-accent shrink-0" />
-                    <span>Want to test workflows safely first?</span>
+                    <span>
+                      {(snapshot?.summary?.studentsCount ?? 0) > 0
+                        ? `${snapshot?.summary?.studentsCount} students active in this library`
+                        : "Want to test workflows safely first?"}
+                    </span>
                   </div>
                   <Button
                     size="sm"
@@ -949,33 +1557,84 @@ function SetupWizardContent() {
                     <span>Load 12 sample students</span>
                   </Button>
                 </div>
+
+                {registerMigrationActive && (
+                  <div className="p-3 rounded-control bg-ok-tint border border-line flex items-center justify-between gap-2 text-caption">
+                    <span className="text-fg font-medium">
+                      Assisted Register Migration add-on is active for your workspace.
+                    </span>
+                    <Badge variant="active">Included</Badge>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* STEP 8: Reminders */}
+            {/* STEP 7: Reminders (In-place config + dynamic preview) */}
             {currentMeta.id === "reminders" && (
               <div className="space-y-4">
-                <div className="p-4 rounded-container bg-sunken border border-line space-y-2.5">
-                  <div className="flex items-center gap-2 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
-                    <MessageSquare className="w-3.5 h-3.5 text-accent" />
-                    <span>Sample WhatsApp renewal nudge</span>
-                  </div>
-                  <div className="p-3.5 rounded-control bg-ok-tint border border-line text-caption text-fg leading-relaxed">
-                    Hi Riya, your Morning pass at {branchName} ends in 3 days. Renew
-                    via UPI {upiId.trim() || "your UPI ID"} or pay at the desk.
-                  </div>
-                  <p className="text-caption text-fg-3">
-                    Quiet hours enforced automatically between 9:00 pm and 8:00 am.
-                  </p>
+                <div className="rounded-control border border-line bg-surface px-3.5 sm:px-4 py-2.5">
+                  <Switch
+                    checked={morningSummaryEnabled}
+                    loading={savingReminders}
+                    disabled={savingReminders}
+                    label="Automated renewal & due reminders"
+                    description="Send morning fee and expiry reminders with 9 pm to 8 am quiet hours built in."
+                    onChange={(next) =>
+                      void handleSaveReminderSettings({
+                        whatsappMorningSummaryEnabled: next,
+                      })
+                    }
+                  />
                 </div>
 
-                <Link
-                  href="/notices"
-                  className={buttonClasses({ variant: "secondary", size: "sm" })}
-                >
-                  <span>Open Notices &amp; Reminders</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-fg">
+                      Remind before pass expiry
+                    </p>
+                    <p className="text-caption text-fg-3">
+                      Controls when expiring passes highlight and queue reminders.
+                    </p>
+                  </div>
+                  <SegmentedControl<3 | 5 | 7>
+                    ariaLabel="Reminder lead days"
+                    value={reminderLeadDays}
+                    disabled={savingReminders}
+                    onChange={(nextDays) =>
+                      void handleSaveReminderSettings({
+                        expiringWindowDays: nextDays,
+                      })
+                    }
+                    options={[
+                      { value: 3, label: "3 days" },
+                      { value: 5, label: "5 days" },
+                      { value: 7, label: "7 days" },
+                    ]}
+                  />
+                </div>
+
+                <div className="p-4 rounded-container bg-sunken border border-line space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                      <MessageSquare className="w-3.5 h-3.5 text-accent" />
+                      <span>Sample WhatsApp renewal nudge</span>
+                    </div>
+                    {whatsappPackActive ? (
+                      <Badge variant="active">WhatsApp Pack active</Badge>
+                    ) : (
+                      <Link
+                        href="/subscription"
+                        className="text-caption font-semibold text-accent hover:underline"
+                      >
+                        Automated delivery add-on
+                      </Link>
+                    )}
+                  </div>
+                  <div className="p-3.5 rounded-control bg-ok-tint border border-line text-caption text-fg leading-relaxed">
+                    Hi Riya, your Morning pass at {branchName} ends in {reminderLeadDays} days. Renew
+                    via UPI {upiId.trim() || "your UPI ID"} or pay at the desk.
+                  </div>
+                </div>
               </div>
             )}
 
@@ -983,6 +1642,8 @@ function SetupWizardContent() {
             {currentMeta.id === "features" && (
               <WorkspaceModulesPanel
                 modules={setupModules}
+                subscriptionTier={planInfo.tier}
+                addons={planInfo.addons}
                 busyKey={busyModuleKey}
                 excludeKeys={["shifts"]}
                 embedded
@@ -990,10 +1651,10 @@ function SetupWizardContent() {
               />
             )}
 
-            {/* STEP 9: Go Live */}
+            {/* STEP 9: Go Live (Plan-aware Gate QR, Portals & Multi-Branch) */}
             {currentMeta.id === "golive" && (
               <div className="space-y-4">
-                {attendanceEnabled && (
+                {attendanceIncluded && attendanceEnabled ? (
                   <div className="p-4 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-control bg-surface border border-line flex items-center justify-center text-accent shrink-0">
@@ -1004,7 +1665,7 @@ function SetupWizardContent() {
                           Gate QR Check-In &amp; Enquiry Poster
                         </p>
                         <p className="text-caption text-fg-3">
-                          Open printable A4 poster in Branch Settings.
+                          Preview and print your printable QR standee right here.
                         </p>
                       </div>
                     </div>
@@ -1013,57 +1674,139 @@ function SetupWizardContent() {
                       variant="secondary"
                       onClick={() => {
                         void patchOnboarding({ markGateQrOpened: true });
-                        router.push("/settings?section=branches");
+                        setShowGateQrDrawer(true);
                       }}
                     >
+                      <QrCode className="w-3.5 h-3.5 text-accent" />
                       <span>Open poster</span>
                     </Button>
                   </div>
-                )}
+                ) : !attendanceIncluded ? (
+                  <div className="p-3.5 rounded-container bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-fg">
+                          Gate QR Check-In Poster
+                        </p>
+                        <Badge variant="neutral">Growth plan</Badge>
+                      </div>
+                      <p className="text-caption text-fg-3">
+                        90-second anti-proxy QR gate check-in unlocks on Growth and Scale plans.
+                      </p>
+                    </div>
+                    <Link
+                      href="/subscription"
+                      className={buttonClasses({ variant: "secondary", size: "sm" })}
+                    >
+                      <span>Upgrade</span>
+                    </Link>
+                  </div>
+                ) : null}
 
                 <div className="rounded-container border border-line divide-y divide-line">
-                  <div className="p-3.5 flex items-center justify-between gap-3">
+                  <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-fg">
-                        Student Portal Link
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-fg">
+                          Student Portal Link
+                        </p>
+                        {!studentAppIncluded && (
+                          <Badge variant="neutral">Scale / Add-on</Badge>
+                        )}
+                      </div>
                       <p className="text-caption text-fg-3 truncate">
-                        {studentPortalUrl}
+                        {studentAppIncluded
+                          ? studentPortalUrl
+                          : "Available on Scale plan or with the Public Student Portal add-on."}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(studentPortalUrl);
-                        showToast("Student portal link copied.", "success");
-                      }}
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy</span>
-                    </Button>
-                  </div>
-
-                  <div className="p-3.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-fg">
-                        Public Branch Showcase
-                      </p>
-                      <p className="text-caption text-fg-3 truncate">
-                        {publicUrl}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    {studentAppIncluded ? (
                       <Button
                         size="sm"
-                        variant={publicPublished ? "primary" : "secondary"}
-                        onClick={() => setPublicPublished((v) => !v)}
+                        variant="secondary"
+                        disabled={!setupModules.studentApp}
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(studentPortalUrl);
+                          showToast("Student portal link copied.", "success");
+                        }}
                       >
-                        {publicPublished && <Check className="w-3.5 h-3.5" />}
-                        <span>{publicPublished ? "Published" : "Publish"}</span>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
                       </Button>
-                    </div>
+                    ) : (
+                      <Link
+                        href="/subscription"
+                        className={buttonClasses({ variant: "secondary", size: "sm" })}
+                      >
+                        <span>Upgrade</span>
+                      </Link>
+                    )}
                   </div>
+
+                  <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-fg">
+                          Public Branch Showcase
+                        </p>
+                        {!publicPageIncluded && (
+                          <Badge variant="neutral">Growth plan</Badge>
+                        )}
+                      </div>
+                      <p className="text-caption text-fg-3 truncate">
+                        {publicPageIncluded
+                          ? publicUrl
+                          : "Live public showcase and self-admission link are included on Growth and Scale plans."}
+                      </p>
+                    </div>
+                    {publicPageIncluded ? (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          loading={saving}
+                          disabled={!setupModules.publicPage}
+                          variant={publicPublished ? "primary" : "secondary"}
+                          onClick={() => {
+                            const next = !publicPublished;
+                            setPublicPublished(next);
+                            void patchOnboarding({
+                              publicStatus: next ? "PUBLISHED" : "DRAFT",
+                            });
+                          }}
+                        >
+                          {publicPublished && <Check className="w-3.5 h-3.5" />}
+                          <span>{publicPublished ? "Published" : "Publish"}</span>
+                        </Button>
+                      </div>
+                    ) : (
+                      <Link
+                        href="/subscription"
+                        className={buttonClasses({ variant: "secondary", size: "sm" })}
+                      >
+                        <span>Upgrade</span>
+                      </Link>
+                    )}
+                  </div>
+
+                  {planInfo.maxBranches > 1 && (
+                    <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-fg">
+                          Multi-branch Workspace
+                        </p>
+                        <p className="text-caption text-fg-3 tabular-nums">
+                          {planInfo.activeBranchesCount} of {planInfo.maxBranches} branches active on {planInfo.planName} plan.
+                        </p>
+                      </div>
+                      <Link
+                        href="/settings?section=branches"
+                        className={buttonClasses({ variant: "secondary", size: "sm" })}
+                      >
+                        <span>Branches</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1071,8 +1814,12 @@ function SetupWizardContent() {
         )}
       </Section>
 
-      {/* Bottom Step Controls */}
-      <div className="flex items-center justify-between gap-3 pt-1">
+      {/* In-flow Bottom Step Controls (non-floating; hidden on mobile when GuidedSeatSetup sub-flow handles navigation) */}
+      <div
+        className={`${
+          currentMeta.id === "seats" && seatSubFlowActive ? "hidden lg:flex " : "flex "
+        }items-center justify-between gap-3 pt-1`}
+      >
         <div>
           {step > 0 && (
             <Button
@@ -1106,6 +1853,101 @@ function SetupWizardContent() {
             <ArrowRight className="w-4 h-4" />
           </Button>
         </div>
+      </div>
+
+      {/* Inline Gate QR Poster Drawer (Step 9) */}
+      <Drawer
+        isOpen={showGateQrDrawer}
+        onClose={() => setShowGateQrDrawer(false)}
+        title="Gate QR & Poster"
+        subtitle={branchName}
+        width="max-w-[460px]"
+      >
+        <div className="space-y-4 text-caption">
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant={gateQrTarget === "SHOWCASE" ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setGateQrTarget("SHOWCASE")}
+            >
+              Public Page
+            </Button>
+            {studentAppIncluded ? (
+              <Button
+                variant={gateQrTarget === "STUDENT_APP" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setGateQrTarget("STUDENT_APP")}
+              >
+                Student App
+              </Button>
+            ) : (
+              <Button
+                variant={gateQrTarget === "ENQUIRE" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setGateQrTarget("ENQUIRE")}
+              >
+                Enquiry Form
+              </Button>
+            )}
+          </div>
+
+          <div className="p-5 rounded-container bg-sunken border border-line text-center space-y-3">
+            {gateQrSvg && (
+              <div
+                className="inline-block p-3 bg-surface rounded-control border border-line"
+                dangerouslySetInnerHTML={{ __html: gateQrSvg }}
+              />
+            )}
+            <div>
+              <p className="text-sm font-semibold text-fg">{branchName}</p>
+              <p className="text-fg-2">
+                {gateQrTarget === "STUDENT_APP"
+                  ? "Scan to open the student app"
+                  : gateQrTarget === "ENQUIRE"
+                    ? "Scan to send a seat enquiry"
+                    : "Scan to view seats, plans, and join online"}
+              </p>
+            </div>
+            <p className="font-mono text-fg-3 break-all">
+              {gateQrTarget === "STUDENT_APP"
+                ? "/student"
+                : gateQrTarget === "ENQUIRE"
+                  ? `/b/${publicSlug}/enquire`
+                  : `/b/${publicSlug}`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const targetUrl =
+                  gateQrTarget === "STUDENT_APP"
+                    ? `${origin}/student?source=qr_poster`
+                    : gateQrTarget === "ENQUIRE"
+                      ? `${origin}/b/${encodeURIComponent(publicSlug)}/enquire?source=qr_gate`
+                      : `${origin}/b/${encodeURIComponent(publicSlug)}?source=qr_poster`;
+                void navigator.clipboard?.writeText(targetUrl);
+                showToast("QR link copied.", "success");
+              }}
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy Link</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                if (typeof window !== "undefined") window.print?.();
+              }}
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Poster</span>
+            </Button>
+          </div>
+        </div>
+      </Drawer>
       </div>
     </div>
   );

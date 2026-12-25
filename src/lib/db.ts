@@ -43,6 +43,7 @@ import {
   hasPrismaBaseline,
   loadDatabaseFromPrisma,
   saveDatabaseToPrisma,
+  setLastLoadedPostgresWatermark,
 } from "./db/prisma-repo";
 
 const DB_DIR = process.env.VERCEL
@@ -544,7 +545,7 @@ import { isInsideRouteMutation } from "@/lib/domain/route-mutex";
 // Short-lived Postgres read cache + watermark validation + in-flight coalescing
 // Stored on globalThis so separate Next.js route/RSC bundles share the same pool cache.
 const POSTGRES_READ_CACHE_TTL_MS = 3_000;
-const POSTGRES_WATERMARK_TTL_MS = 60_000;
+const POSTGRES_WATERMARK_TTL_MS = 600_000;
 
 interface GlobalDbState {
   memoryCache: StudySpaceDatabase | null;
@@ -841,6 +842,12 @@ export async function saveDatabase(
         await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
         state.postgresWriteEpoch += 1;
         state.postgresCacheLoadedAtPerfMs = performance.now();
+        // Keep Postgres watermark warm after commit so the next mutation/read validates in 1 SQL query
+        const freshWm = await withPrismaReconnectRetry(() =>
+          fetchPostgresDbWatermark()
+        ).catch(() => null);
+        state.lastPgWatermark = freshWm;
+        setLastLoadedPostgresWatermark(freshWm);
       } else {
         await atomicWriteFile(normalized);
       }
@@ -868,6 +875,11 @@ export async function resetDatabase(): Promise<StudySpaceDatabase> {
         await saveDatabaseToPrisma(pristine);
         state.postgresWriteEpoch += 1;
         state.postgresCacheLoadedAtPerfMs = performance.now();
+        const freshWm = await withPrismaReconnectRetry(() =>
+          fetchPostgresDbWatermark()
+        ).catch(() => null);
+        state.lastPgWatermark = freshWm;
+        setLastLoadedPostgresWatermark(freshWm);
       } else {
         await atomicWriteFile(pristine);
       }
@@ -912,6 +924,12 @@ export async function updateEntity<K extends keyof StudySpaceDatabase>(
         await withPrismaReconnectRetry(() => saveDatabaseToPrisma(normalized));
         state.postgresWriteEpoch += 1;
         state.postgresCacheLoadedAtPerfMs = performance.now();
+        // Keep Postgres watermark warm after commit so the next mutation/read validates in 1 SQL query
+        const freshWm = await withPrismaReconnectRetry(() =>
+          fetchPostgresDbWatermark()
+        ).catch(() => null);
+        state.lastPgWatermark = freshWm;
+        setLastLoadedPostgresWatermark(freshWm);
       } else {
         await atomicWriteFile(normalized);
       }

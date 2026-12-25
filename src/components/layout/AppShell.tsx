@@ -1,15 +1,30 @@
 "use client";
 
 import React, { Suspense, useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import { MobileBottomNav } from "./MobileBottomNav";
-import { ReceiptModal } from "@/components/ui/ReceiptModal";
-import { CommandPalette } from "@/components/ui/CommandPalette";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { WorkspaceGuideKit } from "@/components/onboarding/WorkspaceGuideKit";
+
+const CommandPalette = dynamic(
+  () => import("@/components/ui/CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false }
+);
+const ReceiptModal = dynamic(
+  () => import("@/components/ui/ReceiptModal").then((m) => m.ReceiptModal),
+  { ssr: false }
+);
+const ForcePasswordChangeModal = dynamic(
+  () =>
+    import("@/components/auth/ForcePasswordChangeModal").then(
+      (m) => m.ForcePasswordChangeModal
+    ),
+  { ssr: false }
+);
 import { Button } from "@/components/ui/Button";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { resolveDisabledModuleForPath } from "@/lib/domain/workspace-modules";
@@ -99,7 +114,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   );
   const chromeMode =
     topbarActions?.config.chromeMode ??
-    (isDetailSubpage ? "focused-mobile" : "default");
+    (pathname?.startsWith("/setup")
+      ? "fullscreen"
+      : isDetailSubpage
+        ? "focused-mobile"
+        : "default");
   const isFullscreen = chromeMode === "fullscreen";
   const isFocusedMobile = chromeMode === "focused-mobile";
   const hideBottomChrome = isFullscreen || isFocusedMobile || isDetailSubpage;
@@ -116,6 +135,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     sessionUser,
     tenantMeta,
     modules,
+    refreshSessionUser,
+    logout,
+    showToast,
   } = useStudySpace();
   const authReady = isAuthReady !== false;
   const isPlatformAdmin =
@@ -243,10 +265,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {!hideBottomChrome && <MobileBottomNav />}
 
       {/* Spotlight Command Palette */}
-      <CommandPalette
-        isOpen={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-      />
+      {commandPaletteOpen && (
+        <CommandPalette
+          isOpen={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
+      )}
 
       {/* Toast Notification (layer z-70) */}
       {toast && (
@@ -305,8 +329,22 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
+      {/* Mandatory first-login password change overlay */}
+      {authReady &&
+        sessionUser?.authenticatedByCookie &&
+        sessionUser?.mustChangePassword && (
+          <ForcePasswordChangeModal
+            fullName={sessionUser.fullName}
+            onUpdated={refreshSessionUser}
+            onLogout={logout}
+            onNotify={showToast}
+          />
+        )}
+
       {/* Global Receipt Modal when active */}
-      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
+      {activeReceipt && (
+        <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
+      )}
     </div>
   );
 }

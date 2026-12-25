@@ -247,6 +247,7 @@ export interface User {
   avatarUrl?: string;
   passwordHash?: string;
   tokenVersion?: number;
+  mustChangePassword?: boolean;
   status: 'ACTIVE' | 'INACTIVE';
 }
 

@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (!auth.authorized) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
-  const db = await getTenantDatabase(auth.context.tenantId);
+  const db = await getTenantDatabase(auth.context.tenantId, { readonly: true });
 
   // RPT-04: Hourly Attendance Heatmap (06:00..23:00)
   const hourlyMap = new Map<number, number>();

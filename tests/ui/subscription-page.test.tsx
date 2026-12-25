@@ -52,6 +52,7 @@ describe("Subscription & Plans Page (/subscription)", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Growth Plan/i })).toBeDefined();
     });
+    expect(screen.queryByRole("button", { name: /Pay Cycle Now/i })).toBeNull();
 
     // Switch plan to Scale
     const upgradeBtn = screen.getByRole("button", { name: /Upgrade to Scale/i });

@@ -202,6 +202,7 @@ export interface StudySpaceContextType {
     logoUrl?: string;
     trialEndsAt?: string;
     subscriptionPlan?: "BASIC" | "PRO" | "ENTERPRISE";
+    subscriptionAddons?: import("@/lib/domain/subscription-plans").SaasAddonId[];
     requiresInitialPayment?: boolean;
     shiftsEnabled?: boolean;
     modules?: import("@/lib/domain/workspace-modules").TenantModulesConfig;
@@ -227,6 +228,7 @@ export interface StudySpaceContextType {
     permissionOverrides: Record<string, boolean>;
     effectivePermissions: PermissionAction[];
     authenticatedByCookie: boolean;
+    mustChangePassword?: boolean;
   } | null;
   ownerPinConfigured: boolean;
   hasUserPermission: (action: PermissionAction) => boolean;
@@ -267,6 +269,7 @@ export interface StudySpaceContextType {
   duesOutstandingCount: number;
   duesOutstandingTotal: number;
   currentlyInsideCount: number;
+  leadsDueCount?: number;
 }
 
 const StudySpaceContext = createContext<StudySpaceContextType | undefined>(undefined);
@@ -336,6 +339,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [isAuthReady, setIsAuthReady] = useState<boolean>(IS_TEST_ENV);
   const [sessionUser, setSessionUser] = useState<StudySpaceContextType["sessionUser"]>(null);
   const [ownerPinConfigured, setOwnerPinConfigured] = useState<boolean>(false);
+  const [leadsDueCount, setLeadsDueCount] = useState<number>(0);
 
   const securityStateRef = useRef({
     currentTenantId,
@@ -576,7 +580,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     [buildSecurityHeaders]
   );
 
-  const hydrateFromApi = useCallback(async (showSpinner = false, skipSession = false) => {
+  const hydrateFromApi = useCallback(async (showSpinner = false) => {
     const startEpoch = mutationEpochRef.current;
     if (showSpinner && !hasHydratedRef.current) {
       setIsHydrating(true);
@@ -584,34 +588,16 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     }
     try {
       let resolvedTenantId = securityStateRef.current.currentTenantId;
-      let res: Response;
+      // /api/data includes verified session metadata, eliminating a duplicate /api/auth/session round-trip on mount
+      const res = await fetch("/api/data", {
+        headers: buildSecurityHeaders(),
+      });
 
-      if (!IS_TEST_ENV && !skipSession) {
-        const [sessionInfo, dataRes] = await Promise.all([
-          fetchSessionInfo(),
-          fetch("/api/data", { headers: buildSecurityHeaders() }),
-        ]);
-        if (!sessionInfo || !sessionInfo.authenticated) {
-          setHydrationError(null);
-          return;
-        }
-        if (sessionInfo.user?.canonicalRole === "PLATFORM_ADMIN") {
-          setHydrationError(null);
-          return;
-        }
-        if (sessionInfo.user?.tenantId) {
-          resolvedTenantId = sessionInfo.user.tenantId;
-          securityStateRef.current.currentTenantId = resolvedTenantId;
-        }
-        res = dataRes;
-      } else {
-        if (!IS_TEST_ENV && securityStateRef.current.sessionUser?.canonicalRole === "PLATFORM_ADMIN") {
-          setHydrationError(null);
-          return;
-        }
-        res = await fetch("/api/data", {
-          headers: buildSecurityHeaders(),
-        });
+      if (!IS_TEST_ENV && (res.status === 401 || res.status === 403)) {
+        setSessionUser(null);
+        setIsAuthReady(true);
+        setHydrationError(null);
+        return;
       }
 
       const data = await res.json().catch(() => ({}));
@@ -625,7 +611,32 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       if (payload.session?.authenticated && payload.session.user) {
         setOwnerPinConfigured(Boolean(payload.session.ownerPinConfigured));
         setSessionUser(payload.session.user);
+        if (payload.session.user.authenticatedByCookie) {
+          setCurrentRole(payload.session.user.canonicalRole);
+          setCurrentTenantId(payload.session.user.tenantId);
+          resolvedTenantId = payload.session.user.tenantId;
+          securityStateRef.current.currentTenantId = resolvedTenantId;
+          const isOwnerOrAdmin =
+            payload.session.user.canonicalRole === "LIBRARY_OWNER" ||
+            payload.session.user.canonicalRole === "PLATFORM_ADMIN";
+          if (
+            !isOwnerOrAdmin &&
+            payload.session.user.branchAccessMode === "LOCKED" &&
+            payload.session.user.defaultBranchId
+          ) {
+            setCurrentBranchId(payload.session.user.defaultBranchId);
+          }
+        }
         setIsAuthReady(true);
+        if (payload.adminOnly || payload.session.user.canonicalRole === "PLATFORM_ADMIN") {
+          setHydrationError(null);
+          return;
+        }
+      } else if (!IS_TEST_ENV) {
+        setIsAuthReady(true);
+      }
+      if (typeof payload.leadsDueCount === "number") {
+        setLeadsDueCount(payload.leadsDueCount);
       }
       if (payload.tenantMeta) {
         setTenantMeta(payload.tenantMeta);
@@ -705,9 +716,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   }, [buildSecurityHeaders, refreshAttendance, fetchSessionInfo]);
 
   const retryHydration = useCallback(async () => {
-    const canSkipSession =
-      !IS_TEST_ENV && Boolean(securityStateRef.current.sessionUser?.authenticatedByCookie);
-    await hydrateFromApi(!hasHydratedRef.current, canSkipSession);
+    await hydrateFromApi(!hasHydratedRef.current);
   }, [hydrateFromApi]);
 
   // Initial Data Hydration & Session Sync
@@ -2460,6 +2469,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         duesOutstandingCount,
         duesOutstandingTotal,
         currentlyInsideCount,
+        leadsDueCount,
       }}
     >
       {children}

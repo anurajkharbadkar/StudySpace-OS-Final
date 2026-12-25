@@ -14,16 +14,17 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Section } from "@/components/ui/Section";
-import { Button } from "@/components/ui/Button";
-import { Badge, type BadgeVariant } from "@/components/ui/Badge";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 import { SummaryBar, type SummaryBarTone } from "@/components/ui/SummaryBar";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import type { DashboardPayload, FocusItem } from "@/lib/domain/dashboard-engine";
 import { DashboardTrendChart } from "@/components/dashboard/DashboardTrendChart";
 import { SetupChecklistPanel } from "@/components/dashboard/SetupChecklistPanel";
-import { TodaysFocusSection } from "@/components/dashboard/TodaysFocusSection";
+import { ActionInboxSection } from "@/components/dashboard/ActionInboxSection";
 import { LiveNowSection } from "@/components/dashboard/LiveNowSection";
+import { TodayRegisterCard } from "@/components/dashboard/TodayRegisterCard";
 import { RecentActivitySection } from "@/components/dashboard/RecentActivitySection";
 import {
   CollectDueSheet,
@@ -77,13 +78,6 @@ function DotDivider() {
       className="inline-block w-1 h-1 rounded-full bg-line-strong shrink-0"
     />
   );
-}
-
-function mapToneToBadge(tone: "ok" | "warn" | "bad" | "neutral"): BadgeVariant {
-  if (tone === "ok") return "active";
-  if (tone === "warn") return "expiring";
-  if (tone === "bad") return "overdue";
-  return "neutral";
 }
 
 function mapSummaryTone(
@@ -158,7 +152,7 @@ export default function DashboardPage() {
   const [clockMs, setClockMs] = useState<number>(() => Date.now());
 
   const [selectedRange, setSelectedRange] = useState<DashboardRange | undefined>(undefined);
-  const [trendMetric, setTrendMetric] = useState<"attendance" | "collection">("attendance");
+  const [trendMetric, setTrendMetric] = useState<"attendance" | "collection" | undefined>(undefined);
   const [showShareLinkDrawer, setShowShareLinkDrawer] = useState(false);
   const [appSummary, setAppSummary] = useState<{
     enabled: boolean;
@@ -182,6 +176,8 @@ export default function DashboardPage() {
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
   const fetchedAtMsRef = useRef<number | null>(null);
+  const hasDashboardRef = useRef(false);
+  hasDashboardRef.current = Boolean(dashboard);
   const prevScopeRef = useRef({ tenantId: currentTenantId, role: currentRole });
   useEffect(() => {
     mountedRef.current = true;
@@ -198,7 +194,7 @@ export default function DashboardPage() {
     }) => {
       const reqSeq = ++requestSeqRef.current;
       if (!opts?.silent) {
-        setIsLoading((prev) => (dashboard ? prev : true));
+        setIsLoading((prev) => (hasDashboardRef.current ? prev : true));
       }
       const query = new URLSearchParams();
       if (currentBranchId && currentBranchId !== "ALL") {
@@ -259,7 +255,6 @@ export default function DashboardPage() {
       currentBranchId,
       selectedRange,
       trendMetric,
-      dashboard,
       currentTenantId,
       currentRole,
       sessionUser?.authenticatedByCookie,
@@ -523,9 +518,9 @@ export default function DashboardPage() {
   const headerDate = formatIstHeaderDate(clockMs);
   const updatedText = formatRelativeAge(fetchedAtMs, clockMs);
 
-  const hasUpcoming = Boolean(
-    (dashboard.upcoming && dashboard.upcoming.length > 0) ||
-      dashboard.monthEndSummary
+  const canCreateAdmission = quickActions.some((a) => a.id === "add_student");
+  const hasMonthEndAgeing = Boolean(
+    dashboard.permissions.canViewFinancials && dashboard.monthEndSummary
   );
   const hasActivity = Boolean(dashboard.activity && dashboard.activity.length > 0);
   const hasAppSummary = Boolean(
@@ -535,9 +530,9 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6 sm:space-y-8 lg:space-y-9">
       {/* Tier 1: Calm Editorial Header */}
-      <header className="flex items-start sm:items-center justify-between gap-2.5 pt-0.5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5 pb-4 border-b border-line">
         <div className="min-w-0">
-          <h1 className="font-sans text-row sm:text-section font-normal tracking-tight text-ink truncate">
+          <h1 className="font-display text-page-title sm:text-wizard font-extrabold tracking-tight text-ink truncate">
             {greeting}
           </h1>
           <div className="text-caption sm:text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 sm:mt-1">
@@ -548,14 +543,14 @@ export default function DashboardPage() {
                 {dashboard.branchName}
               </span>
             </span>
-            <span className="hidden sm:inline-flex items-center gap-2 whitespace-nowrap">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <DotDivider />
               <span>{updatedText}</span>
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {dashboard.setupChecklist?.isDismissed &&
             dashboard.setupChecklist.roleMode === "OWNER" && (
               <Button
@@ -590,6 +585,16 @@ export default function DashboardPage() {
             </Button>
           )}
 
+          {canCreateAdmission && (
+            <Link
+              href="/admissions/new"
+              className={`${buttonClasses({ variant: "primary", size: "sm" })} whitespace-nowrap shrink-0`}
+            >
+              <Plus className="w-4 h-4 shrink-0" strokeWidth={2} />
+              <span>New Admission</span>
+            </Link>
+          )}
+
           {quickActions.length > 0 && (
             <Button
               variant="secondary"
@@ -597,9 +602,10 @@ export default function DashboardPage() {
               onClick={() => setShowQuickActions(true)}
               className="whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4 text-accent" strokeWidth={1.75} />
-              <span className="sm:hidden">Action</span>
-              <span className="hidden sm:inline">Quick action</span>
+              {!canCreateAdmission && (
+                <Plus className="w-4 h-4 text-accent" strokeWidth={1.75} />
+              )}
+              <span>Quick actions</span>
             </Button>
           )}
         </div>
@@ -621,7 +627,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="key-numbers-heading"
-              className="font-sans text-row font-medium text-fg tracking-tight"
+              className="font-display text-section font-bold text-fg tracking-tight"
             >
               Key numbers
             </h2>
@@ -671,12 +677,14 @@ export default function DashboardPage() {
 
       {/* Tier 3: Primary Operational Workspace (7 / 5 Grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-7 lg:gap-8 items-start">
-        {/* Left Main Stream: Today's focus + Live floor by shift */}
+        {/* Left Main Stream: Unified Action Inbox + Live floor capacity */}
         <div className="lg:col-span-7 space-y-6 sm:space-y-7 lg:space-y-8">
-          {/* Today's focus */}
-          <TodaysFocusSection
-            items={dashboard.focus}
-            totalFocusCount={dashboard.totalFocusCount}
+          <ActionInboxSection
+            focusItems={dashboard.focus}
+            allFocusItems={dashboard.allFocus}
+            upcomingItems={dashboard.upcoming}
+            pendingAdmissionsCount={dashboard.pendingAdmissionsCount}
+            pendingRequestsCount={appSummary?.pendingRequestsCount}
             hasHiddenRules={(dashboard.snoozedOrDismissedRules ?? []).length > 0}
             openMenuRule={openMenuRule}
             onToggleMenu={(rule) =>
@@ -700,12 +708,23 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* Right Supporting Rail: Trend Chart + Student Portal */}
+        {/* Right Supporting Rail: Trend Chart + Today's Register (Owner) + Student Portal */}
         <div className="lg:col-span-5 space-y-6 sm:space-y-7 lg:space-y-8">
           {dashboard.trend && (
             <DashboardTrendChart
               trend={dashboard.trend}
               onChangeMetric={(metric) => setTrendMetric(metric)}
+            />
+          )}
+
+          {dashboard.permissions.canViewFinancials && dashboard.todaySummary && (
+            <TodayRegisterCard
+              totalCollectionPaise={dashboard.todaySummary.totalCollectionPaise}
+              cashPaise={dashboard.todaySummary.cashPaise}
+              upiPaise={dashboard.todaySummary.upiPaise}
+              cardPaise={dashboard.todaySummary.cardPaise}
+              bankPaise={dashboard.todaySummary.bankPaise}
+              isRegisterClosed={dashboard.todaySummary.isRegisterClosed}
             />
           )}
 
@@ -717,7 +736,7 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="student-app-overview-heading"
-                  className="font-sans text-row font-medium text-fg tracking-tight flex items-center gap-2"
+                  className="font-display text-section font-bold text-fg tracking-tight flex items-center gap-2"
                 >
                   <Smartphone className="w-4 h-4 text-accent" strokeWidth={1.75} />
                   <span>Student portal</span>
@@ -730,7 +749,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
 
-              <Section variant="bleed">
+              <Section variant="bleed" className="sm:shadow-sm">
                 <div className="grid grid-cols-2 gap-px bg-line border-b border-line">
                   <div className="bg-surface px-4 py-3">
                     <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
@@ -780,101 +799,65 @@ export default function DashboardPage() {
       </div>
 
       {/* Tier 4: Balanced Bottom Operational Pair */}
-      {(hasUpcoming || hasActivity) && (
+      {(hasMonthEndAgeing || hasActivity) && (
         <div
           className={`grid grid-cols-1 ${
-            hasUpcoming && hasActivity ? "lg:grid-cols-2" : ""
+            hasMonthEndAgeing && hasActivity ? "lg:grid-cols-2" : ""
           } gap-6 sm:gap-7 lg:gap-8 items-start`}
         >
-          {hasUpcoming && (
-            <section aria-labelledby="upcoming-heading" className="space-y-3.5 sm:space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2
-                  id="upcoming-heading"
-                  className="font-sans text-row font-medium text-fg tracking-tight"
-                >
-                  Upcoming
-                </h2>
-                <Link
-                  href="/memberships?filter=expiring"
-                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
-                >
-                  <span>Passes</span>
-                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </Link>
-              </div>
-
-              {dashboard.monthEndSummary && (
-                <Section variant="bleed">
-                  <div className="p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
-                      <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
-                        Month-end ageing ({dashboard.monthEndSummary.monthLabel})
-                      </span>
-                      <span className="tabular-nums font-semibold text-ok">
-                        Collected{" "}
-                        {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border border-line rounded-control overflow-hidden">
-                      {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
-                        <div key={b} className="bg-surface px-3 py-2">
-                          <p className="text-overline uppercase font-semibold text-fg-3">
-                            {b}
-                          </p>
-                          <p className="text-sm font-semibold tabular-nums text-fg mt-0.5">
-                            {formatPaise(
-                              dashboard.monthEndSummary!.standardBuckets[b].totalPaise
-                            )}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </Section>
-              )}
-
-              {dashboard.upcoming && dashboard.upcoming.length > 0 && (
-                <Section variant="bleed">
-                  <div className="divide-y divide-line">
-                    {dashboard.upcoming.slice(0, 5).map((item) => (
-                      <Link
-                        key={item.id}
-                        href={item.link}
-                        className="min-h-[60px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-surface hover:bg-sunken/70 transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-row font-semibold text-fg truncate">
-                            {item.title}
-                          </p>
-                          <div className="text-caption text-fg-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                            <span className="truncate">{item.subtitle}</span>
-                            {typeof item.duePaise === "number" && item.duePaise > 0 && (
-                              <>
-                                <DotDivider />
-                                <span className="font-semibold text-bad tabular-nums">
-                                  Due {formatPaise(item.duePaise)}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                        <Badge variant={mapToneToBadge(item.tone)}>
-                          {item.badgeLabel}
-                        </Badge>
-                      </Link>
-                    ))}
-                  </div>
-                </Section>
-              )}
-            </section>
-          )}
-
           {hasActivity && dashboard.activity && (
             <RecentActivitySection
               items={dashboard.activity}
               referenceNowMs={clockMs}
             />
+          )}
+
+          {hasMonthEndAgeing && dashboard.monthEndSummary && (
+            <section aria-labelledby="ageing-heading" className="space-y-3.5 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="ageing-heading"
+                  className="font-display text-section font-bold text-fg tracking-tight"
+                >
+                  Dues ageing ({dashboard.monthEndSummary.monthLabel})
+                </h2>
+                <Link
+                  href="/memberships?filter=needs_action"
+                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+                >
+                  <span>Collect dues</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </Link>
+              </div>
+
+              <Section variant="bleed" className="sm:shadow-sm">
+                <div className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+                    <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
+                      Monthly collection vs ageing buckets
+                    </span>
+                    <span className="tabular-nums font-semibold text-ok">
+                      Collected{" "}
+                      {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border border-line rounded-control overflow-hidden">
+                    {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
+                      <div key={b} className="bg-surface px-3 py-2">
+                        <p className="text-overline uppercase font-semibold text-fg-3">
+                          {b}
+                        </p>
+                        <p className="text-sm font-semibold tabular-nums text-fg mt-0.5">
+                          {formatPaise(
+                            dashboard.monthEndSummary!.standardBuckets[b].totalPaise
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Section>
+            </section>
           )}
         </div>
       )}

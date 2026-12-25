@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     }
     const context = auth.context;
 
-    const db = await getTenantDatabase(context.tenantId);
+    const db = await getTenantDatabase(context.tenantId, { readonly: true });
 
     const url = new URL(request.url);
     const fromParam = url.searchParams.get("from")?.trim() || "";

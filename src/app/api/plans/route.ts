@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (!auth.authorized) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
-  const db = await getTenantDatabase(auth.context.tenantId);
+  const db = await getTenantDatabase(auth.context.tenantId, { readonly: true });
   return NextResponse.json({ success: true, plans: db.plans || [] });
 }
 

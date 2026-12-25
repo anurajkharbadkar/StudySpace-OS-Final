@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
-import { generateReceiptNumber } from "@/lib/domain/receipt-sequence";
+import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type { PastMembership, PaymentMethod, PaymentTransaction } from "@/types";
@@ -134,9 +134,7 @@ export async function POST(request: Request) {
       if (refundAmountPaise > 0) {
         const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
         const prefix = tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-        const receiptNo = await generateReceiptNumber(prefix);
-        const latestDb = await getDatabase();
-        db.counters = latestDb.counters;
+        const receiptNo = allocateReceiptNumberInDb(db, prefix);
 
         const method =
           typeof body.method === "string" &&

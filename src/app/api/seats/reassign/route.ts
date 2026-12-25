@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDatabase, saveDatabase, logAuditEvent } from "@/lib/db";
+import { getDatabase, saveDatabase, appendAuditLog } from "@/lib/db";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
@@ -287,14 +287,12 @@ export async function POST(request: Request) {
         },
       ];
 
-      await saveDatabase(db);
-
       const reasonText =
         typeof body.reason === "string" && body.reason.trim()
           ? body.reason.trim()
           : "Seat reassignment";
 
-      await logAuditEvent({
+      appendAuditLog(db, {
         tenantId: effectiveTenantId,
         actorId: context.userId,
         actorName: context.userName,
@@ -317,6 +315,8 @@ export async function POST(request: Request) {
         },
         reason: reasonText,
       });
+
+      await saveDatabase(db);
 
       return NextResponse.json(
         {

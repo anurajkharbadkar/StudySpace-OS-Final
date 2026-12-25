@@ -28,6 +28,7 @@ function formatStaffResponse(user: User) {
   return {
     id: user.id,
     email: user.email,
+    phone: user.phone ?? null,
     fullName: user.fullName,
     role: user.role,
     canonicalRole,
@@ -36,6 +37,7 @@ function formatStaffResponse(user: User) {
     branchAccessMode,
     permissionOverrides: overrides ?? {},
     effectivePermissions: resolveEffectivePermissions(canonicalRole, overrides),
+    mustChangePassword: Boolean(user.mustChangePassword),
     status: user.status,
   };
 }
@@ -120,13 +122,25 @@ export async function POST(request: Request) {
     };
 
     const fullName = body.fullName?.trim();
+    const rawEmail = body.email?.trim().toLowerCase() || "";
+    const phoneDigits = body.phone?.trim().replace(/\D/g, "") || "";
     const contactEmail =
-      body.email?.trim().toLowerCase() ||
-      (body.phone ? `${body.phone.replace(/\D/g, "")}@staff.studyspace.local` : "");
+      rawEmail || (phoneDigits ? `${phoneDigits}@staff.studyspace.local` : "");
 
     if (!fullName || !contactEmail) {
       return NextResponse.json(
         { error: "Staff full name and email or mobile are required." },
+        { status: 400 }
+      );
+    }
+
+    const customPassword =
+      typeof body.password === "string" && body.password.trim().length > 0
+        ? body.password.trim()
+        : "";
+    if (customPassword && customPassword.length < 8) {
+      return NextResponse.json(
+        { error: "Initial password must be at least 8 characters." },
         { status: 400 }
       );
     }
@@ -156,7 +170,10 @@ export async function POST(request: Request) {
       users.some(
         (u) =>
           u.tenantId === sec.tenantId &&
-          u.email.toLowerCase() === contactEmail
+          (u.email.toLowerCase() === contactEmail ||
+            (phoneDigits.length >= 10 &&
+              (u.phone?.replace(/\D/g, "") === phoneDigits ||
+                u.email.replace(/\D/g, "") === phoneDigits)))
       )
     ) {
       return NextResponse.json(
@@ -197,11 +214,12 @@ export async function POST(request: Request) {
         );
       }
     }
-    const plainPassword = body.password?.trim() || generateTemporaryPassword();
+    const plainPassword = customPassword || generateTemporaryPassword();
 
     const newUser: User = {
       id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       email: contactEmail,
+      ...(phoneDigits ? { phone: phoneDigits } : {}),
       fullName,
       role: requestedRole,
       tenantId: sec.tenantId,
@@ -210,6 +228,7 @@ export async function POST(request: Request) {
       permissionOverrides: cleanOverrides,
       passwordHash: hashPassword(plainPassword),
       tokenVersion: 0,
+      mustChangePassword: true,
       status: "ACTIVE",
     };
 
@@ -241,7 +260,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: true,
-        temporaryPassword: body.password ? undefined : plainPassword,
+        temporaryPassword: customPassword ? undefined : plainPassword,
+        mustChangePassword: true,
         user: formatStaffResponse(newUser),
       },
       { status: 201 }
@@ -383,9 +403,11 @@ export async function PATCH(request: Request) {
 
     let newTemporaryPassword: string | undefined;
     let nextPasswordHash = before.passwordHash;
+    let nextMustChangePassword = before.mustChangePassword;
     if (body.resetPassword) {
       newTemporaryPassword = generateTemporaryPassword();
       nextPasswordHash = hashPassword(newTemporaryPassword);
+      nextMustChangePassword = true;
     }
 
     const shouldBumpTokenVersion =
@@ -410,6 +432,7 @@ export async function PATCH(request: Request) {
           : before.branchAccessMode,
       permissionOverrides: nextOverrides,
       passwordHash: nextPasswordHash,
+      mustChangePassword: nextMustChangePassword,
       tokenVersion: shouldBumpTokenVersion
         ? (before.tokenVersion ?? 0) + 1
         : before.tokenVersion ?? 0,

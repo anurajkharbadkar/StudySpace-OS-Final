@@ -14,13 +14,17 @@ import {
   X,
   Lock,
   GitBranch,
+  MoreHorizontal,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import { formatStaffLoginIdentifier } from "@/lib/domain/staff-display";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { Section } from "@/components/ui/Section";
-import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Dropdown, SelectDropdown } from "@/components/ui/Dropdown";
 import { SortControl } from "@/components/ui/SortControl";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortStaff, type StaffSortKey } from "@/lib/domain/sorting";
@@ -37,6 +41,7 @@ import type { BranchAccessMode, CanonicalUserRole, UserRole } from "@/types";
 interface StaffItem {
   id: string;
   email: string;
+  phone?: string | null;
   fullName: string;
   role: UserRole;
   canonicalRole: CanonicalUserRole;
@@ -44,6 +49,7 @@ interface StaffItem {
   branchAccessMode: BranchAccessMode;
   permissionOverrides: Record<string, boolean>;
   effectivePermissions: PermissionAction[];
+  mustChangePassword?: boolean;
   status: "ACTIVE" | "INACTIVE";
 }
 
@@ -58,10 +64,14 @@ export function StaffManagementCard({
   tenantId,
   userRole,
   onNotify,
+  embedded = false,
+  onStaffChanged,
 }: {
   tenantId: string;
   userRole: string;
   onNotify: (msg: string, type: "success" | "error" | "info" | "warning") => void;
+  embedded?: boolean;
+  onStaffChanged?: () => void;
 }) {
   const [staff, setStaff] = useState<StaffItem[]>([]);
   const [branches, setBranches] = useState<BranchOption[]>([]);
@@ -83,6 +93,8 @@ export function StaffManagementCard({
   // Invite form state
   const [fullName, setFullName] = useState("");
   const [emailOrPhone, setEmailOrPhone] = useState("");
+  const [initialPassword, setInitialPassword] = useState("");
+  const [showInitialPassword, setShowInitialPassword] = useState(false);
   const [role, setRole] = useState<UserRole>("FRONT_DESK_OPERATOR");
   const [inviteBranchId, setInviteBranchId] = useState<string>("");
   const [inviteBranchMode, setInviteBranchMode] = useState<BranchAccessMode>("LOCKED");
@@ -91,8 +103,10 @@ export function StaffManagementCard({
   // Generated one-time credential banner
   const [issuedCred, setIssuedCred] = useState<{
     name: string;
-    email: string;
+    identifierLabel: "Mobile" | "Email";
+    identifierValue: string;
     password: string;
+    isCustom: boolean;
   } | null>(null);
   const [copiedCred, setCopiedCred] = useState(false);
 
@@ -163,6 +177,11 @@ export function StaffManagementCard({
       onNotify("Enter staff name and email or mobile number.", "warning");
       return;
     }
+    const cleanPassword = initialPassword.trim();
+    if (cleanPassword.length > 0 && cleanPassword.length < 8) {
+      onNotify("Initial password must be at least 8 characters.", "warning");
+      return;
+    }
 
     setIsInviting(true);
     try {
@@ -178,6 +197,7 @@ export function StaffManagementCard({
           fullName: fullName.trim(),
           email: isEmail ? emailOrPhone.trim() : undefined,
           phone: !isEmail ? emailOrPhone.trim() : undefined,
+          password: cleanPassword || undefined,
           role,
           defaultBranchId: inviteBranchId || null,
           branchAccessMode:
@@ -194,18 +214,24 @@ export function StaffManagementCard({
         onNotify(data.error || "Failed to invite staff.", "error");
         return;
       }
-      if (data.temporaryPassword && data.user) {
+      const issuedPassword = data.temporaryPassword || cleanPassword;
+      if (issuedPassword && data.user) {
+        const contact = formatStaffLoginIdentifier(data.user.email, data.user.phone);
         setIssuedCred({
           name: data.user.fullName,
-          email: data.user.email,
-          password: data.temporaryPassword,
+          identifierLabel: contact.label,
+          identifierValue: contact.value,
+          password: issuedPassword,
+          isCustom: Boolean(cleanPassword),
         });
         setCopiedCred(false);
       }
       onNotify(`Invited ${fullName.trim()} successfully.`, "success");
       setFullName("");
       setEmailOrPhone("");
+      setInitialPassword("");
       await loadStaff();
+      onStaffChanged?.();
     } catch {
       onNotify("Network error while inviting staff.", "error");
     } finally {
@@ -246,10 +272,13 @@ export function StaffManagementCard({
       return false;
     }
     if (data.temporaryPassword && data.user) {
+      const contact = formatStaffLoginIdentifier(data.user.email, data.user.phone);
       setIssuedCred({
         name: data.user.fullName,
-        email: data.user.email,
+        identifierLabel: contact.label,
+        identifierValue: contact.value,
         password: data.temporaryPassword,
+        isCustom: false,
       });
       setCopiedCred(false);
     }
@@ -318,10 +347,12 @@ export function StaffManagementCard({
         const canonical = u.canonicalRole ?? toCanonicalRoleSafe(u.role);
         const matchesRole = roleFilter === "ALL" || canonical === roleFilter;
         const q = searchQuery.trim().toLowerCase();
+        const contact = formatStaffLoginIdentifier(u.email, u.phone);
         const matchesQuery =
           !q ||
           u.fullName.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q);
+          u.email.toLowerCase().includes(q) ||
+          contact.value.toLowerCase().includes(q);
         return matchesRole && matchesQuery;
       })
       .map((u) => ({
@@ -340,7 +371,8 @@ export function StaffManagementCard({
 
   const copyCredentials = async () => {
     if (!issuedCred) return;
-    const text = `StudySpace OS Login\nName: ${issuedCred.name}\nEmail: ${issuedCred.email}\nTemporary Password: ${issuedCred.password}`;
+    const passLabel = issuedCred.isCustom ? "Initial Password" : "Temporary Password";
+    const text = `StudySpace OS Login\nName: ${issuedCred.name}\n${issuedCred.identifierLabel}: ${issuedCred.identifierValue}\n${passLabel}: ${issuedCred.password}\nNote: You will be asked to set a new password at first login.`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCred(true);
@@ -353,21 +385,23 @@ export function StaffManagementCard({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-fg">
-          <Users className="w-4 h-4 text-accent" />
-          <div>
-            <h2 className="font-semibold text-sm">Staff Directory &amp; Access Control</h2>
-            <p className="text-caption text-fg-3">
-              Invite team members, assign branch locks, and toggle custom permissions.
-            </p>
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-fg">
+            <Users className="w-4 h-4 text-accent" />
+            <div>
+              <h2 className="font-semibold text-sm">Staff Directory &amp; Access Control</h2>
+              <p className="text-caption text-fg-3">
+                Invite team members, assign branch locks, and toggle custom permissions.
+              </p>
+            </div>
           </div>
+          <Button variant="secondary" size="sm" onClick={() => void loadStaff()}>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
+          </Button>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => void loadStaff()}>
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Refresh</span>
-        </Button>
-      </div>
+      )}
 
       {/* One-time credential banner */}
       {issuedCred && (
@@ -380,8 +414,13 @@ export function StaffManagementCard({
               One-Time Credentials Ready for {issuedCred.name}
             </p>
             <p className="text-fg break-all">
-              Email: {issuedCred.email} | Temp Password:{" "}
+              {issuedCred.identifierLabel}:{" "}
+              <strong className="font-mono">{issuedCred.identifierValue}</strong> |{" "}
+              {issuedCred.isCustom ? "Initial Password" : "Temp Password"}:{" "}
               <strong className="font-mono">{issuedCred.password}</strong>
+            </p>
+            <p className="text-overline text-fg-2">
+              {issuedCred.name} can sign in with this {issuedCred.identifierLabel.toLowerCase()} and will be prompted to change the password on first login.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -403,94 +442,131 @@ export function StaffManagementCard({
         </div>
       )}
 
-      {/* Invite Form */}
+      {/* Invite Form: clean 2-row responsive grid so labels and inputs never truncate */}
       <form
         onSubmit={handleInvite}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-caption bg-surface p-4 rounded-card border border-line"
+        className="space-y-2.5 text-caption bg-surface p-4 rounded-card border border-line"
       >
-        <input
-          type="text"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="Staff full name"
-          className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
-        />
-        <input
-          type="text"
-          value={emailOrPhone}
-          onChange={(e) => setEmailOrPhone(e.target.value)}
-          placeholder="Email or 10-digit mobile"
-          className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
-        />
-        <SelectDropdown
-          fullWidth
-          aria-label="Staff role"
-          value={role}
-          onChange={(e) => {
-            const nextRole = e.target.value as UserRole;
-            setRole(nextRole);
-            setInviteBranchMode(
-              nextRole === "LIBRARY_OWNER" ? "MULTI_BRANCH" : "LOCKED"
-            );
-          }}
-        >
-          <option value="FRONT_DESK_OPERATOR">Front-Desk Operator</option>
-          <option value="LIBRARY_MANAGER">Library Manager</option>
-          <option value="LIBRARY_OWNER">Library Owner</option>
-        </SelectDropdown>
-        <SelectDropdown
-          fullWidth
-          aria-label="Assigned branch"
-          value={inviteBranchId}
-          onChange={(e) => setInviteBranchId(e.target.value)}
-        >
-          <option value="">Default Branch</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} ({b.code})
-            </option>
-          ))}
-        </SelectDropdown>
-        <SelectDropdown
-          fullWidth
-          aria-label="Branch switching access"
-          value={role === "LIBRARY_OWNER" ? "MULTI_BRANCH" : inviteBranchMode}
-          disabled={role === "LIBRARY_OWNER"}
-          onChange={(e) => setInviteBranchMode(e.target.value as BranchAccessMode)}
-        >
-          <option value="LOCKED">Locked to Branch</option>
-          <option value="MULTI_BRANCH">Can Switch Branches</option>
-        </SelectDropdown>
-        <Button type="submit" disabled={isInviting}>
-          <UserPlus className="w-3.5 h-3.5" />
-          <span>{isInviting ? "Inviting..." : "Invite Staff"}</span>
-        </Button>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input
+            type="text"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Staff full name"
+            className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+          />
+          <input
+            type="text"
+            value={emailOrPhone}
+            onChange={(e) => setEmailOrPhone(e.target.value)}
+            placeholder="Email or 10-digit mobile"
+            className="min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+          />
+          <div className="relative">
+            <input
+              type={showInitialPassword ? "text" : "password"}
+              value={initialPassword}
+              minLength={8}
+              onChange={(e) => setInitialPassword(e.target.value)}
+              placeholder="Initial password (optional)"
+              aria-label="Initial password (optional)"
+              className="w-full min-h-11 lg:min-h-10 pr-10 px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={showInitialPassword ? "Hide initial password" : "Show initial password"}
+              onClick={() => setShowInitialPassword((v) => !v)}
+              className="!absolute !right-1 !top-1/2 !-translate-y-1/2 !w-9 !h-9 !min-h-9"
+            >
+              {showInitialPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+          <div className="lg:col-span-3">
+            <SelectDropdown
+              fullWidth
+              aria-label="Staff role"
+              value={role}
+              onChange={(e) => {
+                const nextRole = e.target.value as UserRole;
+                setRole(nextRole);
+                setInviteBranchMode(
+                  nextRole === "LIBRARY_OWNER" ? "MULTI_BRANCH" : "LOCKED"
+                );
+              }}
+            >
+              <option value="FRONT_DESK_OPERATOR">Front-Desk Operator</option>
+              <option value="LIBRARY_MANAGER">Library Manager</option>
+              <option value="LIBRARY_OWNER">Library Owner</option>
+            </SelectDropdown>
+          </div>
+          <div className="lg:col-span-4">
+            <SelectDropdown
+              fullWidth
+              aria-label="Assigned branch"
+              value={inviteBranchId}
+              onChange={(e) => setInviteBranchId(e.target.value)}
+            >
+              <option value="">Default Branch</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </SelectDropdown>
+          </div>
+          <div className="lg:col-span-3">
+            <SelectDropdown
+              fullWidth
+              aria-label="Branch switching access"
+              value={role === "LIBRARY_OWNER" ? "MULTI_BRANCH" : inviteBranchMode}
+              disabled={role === "LIBRARY_OWNER"}
+              onChange={(e) => setInviteBranchMode(e.target.value as BranchAccessMode)}
+            >
+              <option value="LOCKED">Locked to Branch</option>
+              <option value="MULTI_BRANCH">Can Switch Branches</option>
+            </SelectDropdown>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-2">
+            <Button
+              type="submit"
+              disabled={isInviting}
+              className="w-full whitespace-nowrap"
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span>{isInviting ? "Inviting..." : "Invite Staff"}</span>
+            </Button>
+          </div>
+        </div>
       </form>
 
-      {/* Filter Strip */}
+      {/* Filter, Search & Sort Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <SelectDropdown
-          variant="compact"
-          aria-label="Filter staff by role"
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-        >
-          <option value="ALL">All Roles</option>
-          <option value="LIBRARY_OWNER">Library Owners</option>
-          <option value="LIBRARY_MANAGER">Library Managers</option>
-          <option value="FRONT_DESK_OPERATOR">Front-Desk Operators</option>
-        </SelectDropdown>
-        <SearchBar
-          variant="minimal"
-          size="sm"
-          minimalLabel="Search staff"
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search staff by name or email..."
-        />
-      </div>
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <SearchBar
+            variant="minimal"
+            size="sm"
+            minimalLabel="Search staff"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search staff by name or email..."
+          />
+          <SelectDropdown
+            variant="compact"
+            aria-label="Filter staff by role"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+          >
+            <option value="ALL">All Roles</option>
+            <option value="LIBRARY_OWNER">Library Owners</option>
+            <option value="LIBRARY_MANAGER">Library Managers</option>
+            <option value="FRONT_DESK_OPERATOR">Front-Desk Operators</option>
+          </SelectDropdown>
+        </div>
 
-      <div className="flex justify-end">
         <SortControl
           value={staffSortKey}
           defaultValue={staffDefaultKey}
@@ -534,7 +610,7 @@ export function StaffManagementCard({
                         {member.fullName}
                       </p>
                       <p className="text-caption text-fg-3 truncate mt-0.5">
-                        {member.email}
+                        {formatStaffLoginIdentifier(member.email, member.phone).value}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -581,10 +657,10 @@ export function StaffManagementCard({
               <thead className="sticky top-0 z-10 bg-page">
                 <tr className="h-10 border-b border-line text-fg-3 text-overline uppercase tracking-wider">
                   <th className="py-2 px-4">Staff Member</th>
-                  <th className="py-2 px-4">Role &amp; Overrides</th>
+                  <th className="py-2 px-4">Role</th>
                   <th className="py-2 px-4">Branch Scope</th>
                   <th className="py-2 px-4">Status</th>
-                  <th className="py-2 px-4 text-right">Access Controls</th>
+                  <th className="py-2 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -592,22 +668,28 @@ export function StaffManagementCard({
                   const overrideCount = Object.keys(
                     member.permissionOverrides ?? {}
                   ).length;
+                  const branchLabel = getBranchLabel(
+                    member.defaultBranchId,
+                    member.branchAccessMode
+                  );
                   return (
                     <tr
                       key={member.id}
                       className="h-[52px] hover:bg-sunken transition-colors"
                     >
-                      <td className="py-2 px-4">
-                        <p className="font-semibold text-fg">
+                      <td className="py-2 px-4 max-w-[240px]">
+                        <p className="font-semibold text-fg truncate">
                           {member.fullName}
                         </p>
-                        <p className="text-overline text-fg-3">
-                          {member.email}
+                        <p className="text-overline text-fg-3 truncate">
+                          {formatStaffLoginIdentifier(member.email, member.phone).value}
                         </p>
                       </td>
-                      <td className="py-2 px-4">
+                      <td className="py-2 px-4 whitespace-nowrap">
                         <span className="font-medium text-fg">
-                          {CANONICAL_ROLE_META[member.canonicalRole]?.label || member.role}
+                          {CANONICAL_ROLE_META[member.canonicalRole]?.shortLabel ||
+                            CANONICAL_ROLE_META[member.canonicalRole]?.label ||
+                            member.role}
                         </span>
                         {overrideCount > 0 && (
                           <span className="ml-2 px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent text-overline font-semibold">
@@ -615,57 +697,70 @@ export function StaffManagementCard({
                           </span>
                         )}
                       </td>
-                      <td className="py-2 px-4 text-fg-2">
-                        <span className="inline-flex items-center gap-1.5">
+                      <td className="py-2 px-4 text-fg-2 max-w-[220px]" title={branchLabel}>
+                        <span className="inline-flex items-center gap-1.5 max-w-full">
                           {member.branchAccessMode === "MULTI_BRANCH" ? (
-                            <GitBranch className="w-3.5 h-3.5 text-accent" />
+                            <GitBranch className="w-3.5 h-3.5 text-accent shrink-0" />
                           ) : (
-                            <Lock className="w-3.5 h-3.5 text-fg-3" />
+                            <Lock className="w-3.5 h-3.5 text-fg-3 shrink-0" />
                           )}
-                          <span>
-                            {getBranchLabel(member.defaultBranchId, member.branchAccessMode)}
-                          </span>
+                          <span className="truncate">{branchLabel}</span>
                         </span>
                       </td>
-                      <td className="py-2 px-4">
+                      <td className="py-2 px-4 whitespace-nowrap">
                         <Badge variant={member.status === "ACTIVE" ? "active" : "neutral"}>
                           {member.status}
                         </Badge>
                       </td>
-                      <td className="py-2 px-4 text-right">
+                      <td className="py-2 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          <Button variant="secondary" size="sm" onClick={() => openManageModal(member)}>
-                            <SlidersHorizontal className="w-3 h-3 text-accent" />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openManageModal(member)}
+                            className="whitespace-nowrap"
+                          >
+                            <SlidersHorizontal className="w-3.5 h-3.5 text-accent shrink-0" />
                             <span>Manage Access</span>
                           </Button>
-                          <Button
-                            variant="secondary"
+                          <Dropdown<"revoke" | "toggle_status">
+                            triggerVariant="ghost"
                             size="sm"
-                            onClick={() =>
-                              void handlePatchStaff(
-                                member.id,
-                                { revokeSessions: true },
-                                "Active sessions revoked."
-                              )
-                            }
-                            className="text-warn"
-                          >
-                            Revoke
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() =>
-                              void handlePatchStaff(member.id, {
-                                status: member.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
-                              })
-                            }
-                          >
-                            <ShieldOff className="w-3 h-3" />
-                            <span>
-                              {member.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
-                            </span>
-                          </Button>
+                            triggerIcon={MoreHorizontal}
+                            triggerLabel=""
+                            ariaLabel={`More actions for ${member.fullName}`}
+                            menuAlign="right"
+                            menuWidthClassName="w-48"
+                            options={[
+                              {
+                                value: "revoke",
+                                label: "Revoke sessions",
+                              },
+                              {
+                                value: "toggle_status",
+                                label:
+                                  member.status === "ACTIVE"
+                                    ? "Deactivate"
+                                    : "Reactivate",
+                              },
+                            ]}
+                            onChange={(action) => {
+                              if (action === "revoke") {
+                                void handlePatchStaff(
+                                  member.id,
+                                  { revokeSessions: true },
+                                  "Active sessions revoked."
+                                );
+                              } else {
+                                void handlePatchStaff(member.id, {
+                                  status:
+                                    member.status === "ACTIVE"
+                                      ? "INACTIVE"
+                                      : "ACTIVE",
+                                });
+                              }
+                            }}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -682,7 +777,11 @@ export function StaffManagementCard({
         isOpen={Boolean(editingStaff)}
         onClose={() => setEditingStaff(null)}
         title={editingStaff ? `Manage Access: ${editingStaff.fullName}` : "Manage Access"}
-        subtitle={editingStaff?.email}
+        subtitle={
+          editingStaff
+            ? formatStaffLoginIdentifier(editingStaff.email, editingStaff.phone).value
+            : undefined
+        }
         width="max-w-[560px]"
       >
         {editingStaff && (

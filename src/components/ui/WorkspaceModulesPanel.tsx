@@ -1,8 +1,15 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
 import { Section } from "@/components/ui/Section";
 import { Switch } from "@/components/ui/Switch";
+import {
+  isModuleIncludedInSubscription,
+  type SaasAddonId,
+  type TenantSubscriptionTier,
+} from "@/lib/domain/subscription-plans";
 import {
   WORKSPACE_MODULE_CATALOG,
   type TenantModulesConfig,
@@ -27,6 +34,9 @@ export interface WorkspaceModulesPanelProps {
   busyKey?: ToggleableModuleKey | null;
   disabled?: boolean;
   excludeKeys?: ToggleableModuleKey[];
+  /** Optional opted SaaS plan tier & add-ons to reflect plan-included vs upgrade-gated modules. */
+  subscriptionTier?: TenantSubscriptionTier | null;
+  addons?: readonly SaasAddonId[];
   /** Render flat without outer Section cards when already inside a wizard/setup card (Two-Surface Rule). */
   embedded?: boolean;
 }
@@ -41,6 +51,8 @@ export function WorkspaceModulesPanel({
   busyKey = null,
   disabled = false,
   excludeKeys,
+  subscriptionTier = null,
+  addons,
   embedded = false,
 }: WorkspaceModulesPanelProps) {
   const excluded = new Set(excludeKeys ?? []);
@@ -55,7 +67,19 @@ export function WorkspaceModulesPanel({
       {items.map((mod) => {
         const enabled = modules[mod.key] !== false;
         const isBusy = busyKey === mod.key;
-        const rowDisabled = disabled || Boolean(busyKey);
+        const entitlement = subscriptionTier
+          ? isModuleIncludedInSubscription({
+              key: mod.key,
+              tier: subscriptionTier,
+              addons,
+            })
+          : {
+              included: true,
+              badgeLabel: null as string | null,
+              reason: undefined as string | undefined,
+            };
+        const lockedByPlan = !entitlement.included && !enabled;
+        const rowDisabled = disabled || Boolean(busyKey) || lockedByPlan;
 
         return (
           <div
@@ -70,11 +94,29 @@ export function WorkspaceModulesPanel({
               label={mod.label}
               description={mod.description}
               onChange={(next) => {
-                if (!rowDisabled) {
+                if (!rowDisabled && (!next || entitlement.included)) {
                   void onToggle(mod.key, next, mod.label);
                 }
               }}
             />
+            {!entitlement.included && (
+              <div className="mt-1 pb-1 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  {entitlement.badgeLabel && (
+                    <Badge variant="neutral">{entitlement.badgeLabel}</Badge>
+                  )}
+                  <span className="text-caption text-fg-3">
+                    {entitlement.reason}
+                  </span>
+                </div>
+                <Link
+                  href="/subscription"
+                  className="text-caption font-semibold text-accent hover:underline shrink-0"
+                >
+                  Upgrade plan
+                </Link>
+              </div>
+            )}
           </div>
         );
       })}

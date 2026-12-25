@@ -7,9 +7,15 @@ import type {
   TenantModulesConfig,
   ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
+import type {
+  SaasAddonId,
+  TenantSubscriptionTier,
+} from "@/lib/domain/subscription-plans";
 
 interface ModulesSettingsCardProps {
   modules: TenantModulesConfig;
+  subscriptionTier?: TenantSubscriptionTier | null;
+  addons?: readonly SaasAddonId[];
   canModifySettings: boolean;
   onRefresh: () => Promise<void>;
   showToast: (m: string, type?: "success" | "error" | "warning" | "info") => void;
@@ -17,6 +23,8 @@ interface ModulesSettingsCardProps {
 
 export function ModulesSettingsCard({
   modules,
+  subscriptionTier = null,
+  addons,
   canModifySettings,
   onRefresh,
   showToast,
@@ -70,6 +78,8 @@ export function ModulesSettingsCard({
 
       <WorkspaceModulesPanel
         modules={modules}
+        subscriptionTier={subscriptionTier}
+        addons={addons}
         onToggle={handleToggle}
         busyKey={busyKey}
         disabled={!canModifySettings}

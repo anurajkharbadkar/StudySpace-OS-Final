@@ -19,6 +19,7 @@ export interface RequestSecurityContext {
   isAuthorized: boolean;
   authError?: string;
   tokenVersion?: number;
+  mustChangePassword?: boolean;
   authenticatedByCookie?: boolean;
   defaultBranchId?: string | null;
   branchAccessMode?: BranchAccessMode;
@@ -111,6 +112,7 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
         session.role === "LIBRARY_OWNER" || session.role === "PLATFORM_ADMIN",
       isAuthorized: true,
       tokenVersion: session.tokenVersion ?? 0,
+      mustChangePassword: Boolean(session.mustChangePassword),
       authenticatedByCookie: true,
       defaultBranchId: session.defaultBranchId ?? null,
       branchAccessMode:

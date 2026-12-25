@@ -37,6 +37,7 @@ describe("StudySpace OS — Dashboard (Home) Engine, API, RBAC & Personalisation
     expect(fdData.focus.some((f) => f.rule === "collect_dues")).toBe(false);
     expect(fdData.focus.every((f) => f.amountPaise === undefined)).toBe(true);
     expect(fdData.monthEndSummary).toBeUndefined();
+    expect(fdData.todaySummary).toBeUndefined();
 
     // 2. Owner sees financial tiles and staff names in activity
     const ownerRes = await dashboardGetHandler(
@@ -53,6 +54,7 @@ describe("StudySpace OS — Dashboard (Home) Engine, API, RBAC & Personalisation
     expect(ownerData.permissions.canViewFinancials).toBe(true);
     expect(ownerData.tiles?.some((t) => t.id === "collection_today")).toBe(true);
     expect(ownerData.tiles?.some((t) => t.id === "dues_outstanding")).toBe(true);
+    expect(ownerData.todaySummary).toBeDefined();
     expect(ownerData.trend?.allowedMetrics).toEqual(["attendance", "collection"]);
 
     // 3. Custom per-user override granting financial view to a Front Desk user unlocks money tiles

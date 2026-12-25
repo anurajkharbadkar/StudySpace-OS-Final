@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const moduleId = searchParams.get("module")?.trim() || "";
 
-  const db = await getDatabase();
+  const db = await getDatabase({ readonly: true });
   const progressMap = getUserGuideProgress(db, sec.tenantId, sec.userId);
   const sampleBatch = getSampleBatchMeta(db, sec.tenantId) ?? null;
 

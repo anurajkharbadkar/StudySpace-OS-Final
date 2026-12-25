@@ -19,6 +19,7 @@ export interface SessionPayload {
   role: CanonicalUserRole;
   userName: string;
   tokenVersion?: number;
+  mustChangePassword?: boolean;
   defaultBranchId?: string | null;
   branchAccessMode?: BranchAccessMode;
   permissionOverrides?: Record<string, boolean>;

@@ -15,7 +15,6 @@ import {
   setTenantModules,
   setTenantSubscriptionState,
 } from "@/lib/domain/tenant-meta";
-import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
 import {
   createCashfreeOrder,
   getCashfreeConfig,
@@ -23,11 +22,17 @@ import {
 } from "@/lib/domain/cashfree";
 import {
   computeCheckoutOrderBreakdown,
+  isModuleIncludedInSubscription,
   mapPlanInterestToTier,
   normalizeRenewalDateIso,
   type BillingCycle,
   type TenantSubscriptionPaymentOrder,
 } from "@/lib/domain/subscription-plans";
+import {
+  DEFAULT_TENANT_MODULES,
+  type TenantModulesConfig,
+  type ToggleableModuleKey,
+} from "@/lib/domain/workspace-modules";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
 import type {
   AuditLog,
@@ -390,13 +395,23 @@ export async function POST(request: Request) {
       startedAt: now.toISOString(),
       updatedAt: now.toISOString(),
     }));
-    setTenantModules(db, tenantId, {
+    const mergedSignupModules: TenantModulesConfig = {
+      ...DEFAULT_TENANT_MODULES,
       ...(body.modules && typeof body.modules === "object" ? body.modules : {}),
       shifts:
         typeof body.modules?.shifts === "boolean"
           ? body.modules.shifts
           : shiftPattern !== "NO_SHIFTS",
-    });
+    };
+    for (const key of Object.keys(mergedSignupModules) as ToggleableModuleKey[]) {
+      if (
+        mergedSignupModules[key] &&
+        !isModuleIncludedInSubscription({ key, tier: selectedTier, addons: [] }).included
+      ) {
+        mergedSignupModules[key] = false;
+      }
+    }
+    setTenantModules(db, tenantId, mergedSignupModules);
     if (cfOrderPayload) {
       setTenantSubscriptionState(db, tenantId, () => ({
         billingCycle,

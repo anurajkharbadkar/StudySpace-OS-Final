@@ -122,4 +122,69 @@ describe("Phase 1 Onboarding — Trial Answers, OnboardingState API & Weighted C
     const addStuStep = payload.setupChecklist?.steps.find((s) => s.id === "add_student");
     expect(addStuStep?.href).toBe("/students?import=1");
   });
+
+  it("exposes opted plan details in GET /api/onboarding/state and gates out-of-plan modules in PATCH", async () => {
+    const starterRes = await signupTrialPost(
+      new Request("http://localhost:3000/api/auth/signup-trial", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: "Neha Gupta",
+          libraryName: "Starter Reading Hall",
+          city: "Lucknow",
+          email: `neha.${Date.now()}@starterhall.in`,
+          phone: "9891122334",
+          password: "Password@123",
+          seatCount: "1-50",
+          shiftPattern: "2_SHIFTS",
+          planInterest: "STARTER_499",
+        }),
+      })
+    );
+    expect(starterRes.status).toBe(201);
+    const starter = (await starterRes.json()) as { tenantId: string };
+    const starterHeaders = {
+      "Content-Type": "application/json",
+      "x-tenant-id": starter.tenantId,
+      "x-user-role": "OWNER",
+    };
+
+    const obGetRes = await onboardingGet(
+      new Request("http://localhost:3000/api/onboarding/state", { headers: starterHeaders })
+    );
+    expect(obGetRes.status).toBe(200);
+    const obGetJson = (await obGetRes.json()) as {
+      subscription: {
+        tier: string;
+        planName: string;
+        maxSeats: number;
+        maxBranches: number;
+      };
+      modules: Record<string, boolean>;
+    };
+    expect(obGetJson.subscription.tier).toBe("BASIC");
+    expect(obGetJson.subscription.planName).toBe("Starter");
+    expect(obGetJson.subscription.maxSeats).toBe(100);
+    expect(obGetJson.subscription.maxBranches).toBe(1);
+    expect(obGetJson.modules.publicPage).toBe(false);
+
+    // Starter cannot turn on Growth+ lockers module or publish Showcase
+    const blockedLocker = await onboardingPatch(
+      new Request("http://localhost:3000/api/onboarding/state", {
+        method: "PATCH",
+        headers: starterHeaders,
+        body: JSON.stringify({ modules: { lockers: true } }),
+      })
+    );
+    expect(blockedLocker.status).toBe(402);
+
+    const blockedPublish = await onboardingPatch(
+      new Request("http://localhost:3000/api/onboarding/state", {
+        method: "PATCH",
+        headers: starterHeaders,
+        body: JSON.stringify({ publicStatus: "PUBLISHED" }),
+      })
+    );
+    expect(blockedPublish.status).toBe(402);
+  });
 });
