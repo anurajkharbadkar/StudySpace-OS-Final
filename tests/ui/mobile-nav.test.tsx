@@ -17,28 +17,36 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
-  it("renders all 5 tabs (Home, Members, Seats, Money, More -> /more) with >= 44px touch targets", () => {
+  it("renders Home, Students, center Quick actions, Seats, and More -> /more with >= 44px touch targets", () => {
     mockUseStudySpace.mockReturnValue({ sessionUser: null });
     const onMoreClick = vi.fn();
     render(<MobileBottomNav onMoreClick={onMoreClick} />);
 
     const homeLink = screen.getByRole("link", { name: /Home/i });
-    const membersLink = screen.getByRole("link", { name: /Members/i });
+    const membersLink = screen.getByRole("link", { name: /Students/i });
+    const quickActionsBtn = screen.getByRole("button", { name: /Quick actions/i });
     const seatsLink = screen.getByRole("link", { name: /Seats/i });
-    const moneyLink = screen.getByRole("link", { name: /Money/i });
     const moreLink = screen.getByRole("link", { name: /More/i });
 
     expect(homeLink.getAttribute("href")).toBe("/dashboard");
     expect(membersLink.getAttribute("href")).toBe("/students");
     expect(seatsLink.getAttribute("href")).toBe("/seats");
     expect(seatsLink.getAttribute("aria-current")).toBe("page");
-    expect(moneyLink.getAttribute("href")).toBe("/payments");
     expect(moreLink.getAttribute("href")).toBe("/more");
+    expect(screen.queryByRole("link", { name: /Money/i })).toBeNull();
 
-    for (const el of [homeLink, membersLink, seatsLink, moneyLink, moreLink]) {
+    for (const el of [homeLink, membersLink, seatsLink, moreLink]) {
       expect(el.className).toContain("min-h-[44px]");
       expect(el.className).toContain("min-w-[44px]");
     }
+    expect(quickActionsBtn.className).toContain("!min-h-[44px]");
+    expect(quickActionsBtn.className).toContain("!min-w-[44px]");
+
+    fireEvent.click(quickActionsBtn);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /New Admission/i }).getAttribute("href")).toBe(
+      "/admissions/new"
+    );
 
     fireEvent.click(moreLink);
     expect(onMoreClick).toHaveBeenCalledTimes(1);

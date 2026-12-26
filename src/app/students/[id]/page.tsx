@@ -718,7 +718,7 @@ export default function StudentDetailPage() {
           className={buttonClasses({ variant: "primary", size: "lg" })}
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Student Registry
+          Back to Students
         </Link>
       </div>
     );
@@ -864,7 +864,7 @@ export default function StudentDetailPage() {
       <SubpageHeader
         bleed="default"
         backHref="/students"
-        backAriaLabel="Back to Student Registry"
+        backAriaLabel="Back to Students"
         title="Student"
         compactTitle={student.fullName}
         compactBadge={

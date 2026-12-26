@@ -286,7 +286,7 @@ export default function NoticesAndBroadcastsPage() {
       <div data-guide="notices-header">
         <PageHeader
           title="Notices & Broadcasts"
-          subtitle="Publish student portal announcements and consent-checked WhatsApp broadcasts."
+          subtitle="Send student portal notices and WhatsApp announcements."
           hideOnMobile
           overflowItems={desktopOverflowItems}
         />

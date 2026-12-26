@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { Button } from "./Button";
 
@@ -22,6 +23,8 @@ interface PageHeaderProps {
   hideOnMobile?: boolean;
 }
 
+const OVERFLOW_MENU_WIDTH = 224;
+
 export function PageHeader({
   title,
   subtitle,
@@ -31,14 +34,43 @@ export function PageHeader({
   hideOnMobile = false,
 }: PageHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
+
+  const updateMenuPosition = useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect || typeof window === "undefined") return;
+    const width = Math.min(OVERFLOW_MENU_WIDTH, window.innerWidth - 16);
+    const left = Math.max(
+      8,
+      Math.min(rect.right - width, window.innerWidth - width - 8)
+    );
+    const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 200));
+    setCoords({ top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    updateMenuPosition();
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [menuOpen, updateMenuPosition]);
 
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -56,19 +88,21 @@ export function PageHeader({
     };
   }, [menuOpen]);
 
+  const hasOnlyOverflow = !actions && overflowItems.length > 0;
+
   return (
     <div
       className={
-        hideOnMobile
-          ? "hidden lg:flex lg:items-center lg:justify-between gap-2.5"
+        hasOnlyOverflow
+          ? "flex items-start sm:items-center justify-between gap-2.5"
           : inlineOnMobile
-          ? "flex items-center justify-end lg:justify-between gap-2"
-          : "flex flex-col sm:flex-row sm:items-center sm:justify-end lg:justify-between gap-2.5"
+          ? "flex items-center justify-between gap-2"
+          : "flex flex-wrap items-center justify-between gap-x-2 sm:gap-x-3 gap-y-2"
       }
     >
-      {/* Title shown on Desktop (lg+); on Mobile (< lg) TopNavbar carries the module title */}
-      <div className="hidden lg:block min-w-0">
-        <h1 className="font-display text-page-title font-bold tracking-tight text-ink truncate">
+      {/* Title shown on all viewports; global TopNavbar stays persistent with workspace & dynamic controls */}
+      <div className={hasOnlyOverflow ? "min-w-0 flex-1" : "min-w-0"}>
+        <h1 className="font-display text-price sm:text-page-title font-bold tracking-tight text-ink truncate">
           {title}
         </h1>
         {subtitle && (
@@ -77,16 +111,10 @@ export function PageHeader({
       </div>
 
       {(actions || overflowItems.length > 0) && (
-        <div
-          className={
-            inlineOnMobile
-              ? "flex flex-wrap items-center gap-2 shrink-0"
-              : "w-full lg:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2"
-          }
-        >
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           {actions}
           {overflowItems.length > 0 && (
-            <div ref={menuRef} className="relative">
+            <div ref={triggerRef} className={hideOnMobile ? "hidden lg:block relative" : "relative"}>
               <Button
                 type="button"
                 variant="secondary"
@@ -98,38 +126,50 @@ export function PageHeader({
               >
                 <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
               </Button>
-              {menuOpen && (
-                <div
-                  role="menu"
-                  aria-label="More actions"
-                  className="absolute right-0 mt-1.5 w-56 rounded-control border border-line bg-surface shadow-lift p-2 z-40 space-y-0.5"
-                >
-                  {overflowItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <Button
-                        key={item.id}
-                        type="button"
-                        role="menuitem"
-                        variant={item.danger ? "danger" : "ghost"}
-                        size="sm"
-                        icon={Icon}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          item.onClick();
-                        }}
-                        className={`w-full !justify-start !border-0 ${
-                          item.danger
-                            ? "mt-1 !bg-transparent hover:!bg-bad-bg !text-bad"
-                            : "!text-ink hover:!bg-sunken"
-                        }`}
-                      >
-                        <span className="truncate">{item.label}</span>
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
+              {menuOpen &&
+                typeof document !== "undefined" &&
+                createPortal(
+                  <div
+                    ref={menuRef}
+                    role="menu"
+                    aria-label="More actions"
+                    style={{
+                      position: "fixed",
+                      top: coords.top,
+                      left: coords.left,
+                      width: OVERFLOW_MENU_WIDTH,
+                    }}
+                    className="rounded-control border border-line bg-surface shadow-lift p-2 z-[65] space-y-0.5"
+                  >
+                    {overflowItems.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <Button
+                          key={item.id}
+                          type="button"
+                          role="menuitem"
+                          variant={item.danger ? "danger" : "ghost"}
+                          size="sm"
+                          icon={Icon}
+                          onClick={() => {
+                            setMenuOpen(false);
+                            item.onClick();
+                          }}
+                          className={`!flex w-full !justify-start !text-left !border-0 ${
+                            item.danger
+                              ? "mt-1 !bg-transparent hover:!bg-bad-bg !text-bad"
+                              : "!text-ink hover:!bg-sunken"
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1 text-left truncate">
+                            {item.label}
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </div>,
+                  document.body
+                )}
             </div>
           )}
         </div>

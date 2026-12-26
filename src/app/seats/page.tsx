@@ -1559,12 +1559,16 @@ function SeatMapContent() {
           }
         />
       ) : (
-        /* Unified Seat Matrix Header */
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-4 min-w-0 flex-1">
-            <h1 className="hidden lg:block text-xl leading-7 font-semibold tracking-tight text-fg shrink-0">
-              Seat Matrix
-            </h1>
+        /* Unified Seat Map Header */
+        <div className="space-y-2.5 lg:space-y-0">
+          <h1 className="lg:hidden font-display text-price font-bold tracking-tight text-ink truncate">
+            Seat Map
+          </h1>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-4 min-w-0 flex-1">
+              <h1 className="hidden lg:block text-xl leading-7 font-semibold tracking-tight text-fg shrink-0">
+                Seat Map
+              </h1>
             <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] lg:pr-0 lg:[mask-image:none]">
               {modules?.lockers !== false && (
                 <Link
@@ -1634,6 +1638,7 @@ function SeatMapContent() {
               </Button>
             )}
           </div>
+        </div>
         </div>
       )}
 

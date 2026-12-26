@@ -137,7 +137,7 @@ export function getAppNavItems(params: {
     },
     {
       name: locale === "en" ? "Students" : labels.members,
-      description: "Member registry, seat details, and dues overview",
+      description: "Student directory, seat details, and dues overview",
       href: "/students",
       icon: Users,
       group: "operations",
@@ -157,8 +157,8 @@ export function getAppNavItems(params: {
       visible: hasPermission("ADMISSION_CREATE"),
     },
     {
-      name: "Memberships",
-      description: "Active passes, renewals, pauses, and plan changes",
+      name: "Active Members",
+      description: "Active members, renewals, pauses, and plan changes",
       href: "/memberships",
       icon: Receipt,
       group: "operations",
@@ -192,7 +192,7 @@ export function getAppNavItems(params: {
       visible: modOn("lockers"),
     },
     {
-      name: locale === "en" ? "Payments & Ledger" : labels.money,
+      name: locale === "en" ? "Payments" : labels.money,
       description: "Fee collections, receipts, and refunds",
       href: "/payments",
       icon: CreditCard,
@@ -205,8 +205,8 @@ export function getAppNavItems(params: {
           : undefined,
     },
     {
-      name: "Daily Cash Closings",
-      description: "End-of-day drawer cash counts, variances, and closing history",
+      name: "Daily Closing",
+      description: "End-of-day drawer cash counts, differences, and closing history",
       href: "/payments/closings",
       icon: Banknote,
       group: "finance",
@@ -236,7 +236,7 @@ export function getAppNavItems(params: {
           hasPermission("REPORTS_FINANCIAL_VIEW")),
     },
     {
-      name: locale === "en" ? "Reports & Exports" : labels.reports,
+      name: locale === "en" ? "Reports" : labels.reports,
       description: "P&L margins, occupancy analytics, and CSV exports",
       href: "/reports",
       icon: BarChart3,
@@ -246,7 +246,7 @@ export function getAppNavItems(params: {
     },
     {
       name: "Student Requests",
-      description: "Pause, seat change, shift requests, and DPDP erasure queue",
+      description: "Pause, seat change, shift, and account deletion requests",
       href: "/requests",
       icon: Inbox,
       group: "workspace",
@@ -258,7 +258,7 @@ export function getAppNavItems(params: {
     },
     {
       name: "Notices & Broadcasts",
-      description: "Student portal announcements and WhatsApp cohort broadcasts",
+      description: "Student portal notices and WhatsApp announcements",
       href: "/notices",
       icon: Megaphone,
       group: "workspace",
@@ -296,7 +296,7 @@ export function getAppNavItems(params: {
           hasPermission("SETTINGS_MODIFY")),
     },
     {
-      name: "Subscription & Plans",
+      name: "Subscription",
       description: "Plan tier, seat & branch quotas, add-ons, and GST invoices",
       href: "/subscription",
       icon: Sparkles,

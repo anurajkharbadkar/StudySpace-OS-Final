@@ -51,7 +51,7 @@ export default function FinanceControlsPage() {
         },
         {
           id: "daily-closings",
-          label: "Daily Cash Closings",
+          label: "Daily Closing",
           icon: Banknote,
           onClick: () => router.push("/payments/closings"),
         },
@@ -95,7 +95,7 @@ export default function FinanceControlsPage() {
     },
     {
       id: "daily-closings",
-      label: "Daily Cash Closings",
+      label: "Daily Closing",
       icon: Banknote,
       onClick: () => router.push("/payments/closings"),
     },
@@ -110,8 +110,8 @@ export default function FinanceControlsPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
-        title="Reconciliation & Finance Controls"
-        subtitle="Verify student UPI UTR submissions, log bank settlements and cash handovers, manage promo codes, and lock accounting periods."
+        title="Finance Controls"
+        subtitle="Verify UPI payments, log bank deposits, manage promo codes, and lock periods."
         hideOnMobile
         overflowItems={desktopOverflowItems}
       />

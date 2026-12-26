@@ -156,7 +156,7 @@ export default function PaymentsPage() {
           ? [
               {
                 id: "daily-closings",
-                label: "Daily Cash Closings",
+                label: "Daily Closing",
                 icon: Banknote,
                 onClick: () => router.push("/payments/closings"),
               },
@@ -210,7 +210,7 @@ export default function PaymentsPage() {
   const desktopOverflowItems: PageHeaderOverflowItem[] = [
     {
       id: "daily-closings",
-      label: "Daily Cash Closings",
+      label: "Daily Closing",
       icon: Banknote,
       onClick: () => router.push("/payments/closings"),
     },
@@ -237,13 +237,13 @@ export default function PaymentsPage() {
       {/* Desktop Header (Mobile uses TopNavbar ⋯ + calm closing status line below) */}
       <div data-guide="payments-header">
         <PageHeader
-          title="Payments & Ledger"
+          title="Payments"
           hideOnMobile
           overflowItems={desktopOverflowItems}
           actions={
             <Button onClick={handleOpenClosingModal}>
               <Lock className="w-3.5 h-3.5" />
-              <span>Perform Daily Cash Closing</span>
+              <span>Close Day</span>
             </Button>
           }
         />

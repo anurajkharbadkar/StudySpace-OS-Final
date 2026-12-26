@@ -127,7 +127,7 @@ vi.mock("@/context/LanguageContext", () => ({
     t: {
       nav: {
         home: "Home",
-        members: "Members",
+        members: "Students",
         seats: "Seats",
         money: "Money",
         more: "More",
@@ -261,7 +261,7 @@ describe("AppShell chromeMode behavior", () => {
     expect(screen.getByRole("link", { name: /^Back$/i })).toBeDefined();
   });
 
-  it("shows top-right ProfileMenu on mobile Home (/dashboard) and hides it below lg on opened subpages (/students)", () => {
+  it("keeps persistent library identity in TopNavbar, shows ProfileMenu on mobile Home, and swaps to 3-dot More actions on subpages", () => {
     mockPathname.mockReturnValue("/dashboard");
     const { rerender } = render(
       <AppShell>
@@ -269,6 +269,7 @@ describe("AppShell chromeMode behavior", () => {
       </AppShell>
     );
 
+    expect(screen.getByText("Apex Study Library (APX)")).toBeDefined();
     const homeProfileBtn = screen.getByRole("button", { name: /Open profile menu/i });
     expect(homeProfileBtn.parentElement?.parentElement?.className).not.toContain("hidden lg:block");
 
@@ -279,6 +280,8 @@ describe("AppShell chromeMode behavior", () => {
       </AppShell>
     );
 
+    expect(screen.getByText("Apex Study Library (APX)")).toBeDefined();
+    expect(screen.queryByRole("heading", { name: /Student Registry/i })).toBeNull();
     const subpageProfileBtn = screen.getByRole("button", { name: /Open profile menu/i });
     expect(subpageProfileBtn.parentElement?.parentElement?.className).toContain("hidden lg:block");
   });

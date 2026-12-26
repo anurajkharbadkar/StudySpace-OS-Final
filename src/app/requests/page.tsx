@@ -185,7 +185,7 @@ export default function StudentRequestsPage() {
       <div data-guide="requests-header">
       <PageHeader
         title="Student Requests"
-        subtitle="Review pause, seat change, shift change, and privacy erasure requests from the student portal."
+        subtitle="Review pause, seat change, shift, and account deletion requests from the student portal."
         hideOnMobile
         overflowItems={desktopOverflowItems}
       />

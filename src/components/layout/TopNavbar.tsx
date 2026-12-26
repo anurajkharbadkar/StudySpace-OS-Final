@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -21,6 +22,8 @@ import { SelectDropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { ProfileMenu } from "./ProfileMenu";
+
+const TOPBAR_MENU_WIDTH = 208;
 
 export default function TopNavbar({
   onMenuClick,
@@ -48,14 +51,43 @@ export default function TopNavbar({
   const topbarActions = useOptionalTopbarActions();
   const mobileMenuItems = topbarActions?.config.menuItems ?? [];
   const [menuOpen, setMenuOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuCoords, setMenuCoords] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
+
+  const updateMenuPosition = useCallback(() => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect || typeof window === "undefined") return;
+    const width = Math.min(TOPBAR_MENU_WIDTH, window.innerWidth - 16);
+    const left = Math.max(
+      8,
+      Math.min(rect.right - width, window.innerWidth - width - 8)
+    );
+    const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 200));
+    setMenuCoords({ top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    updateMenuPosition();
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [menuOpen, updateMenuPosition]);
 
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setMenuOpen(false);
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenuOpen(false);
@@ -95,42 +127,6 @@ export default function TopNavbar({
     ? "Zenith Reading Hall (ZNT)"
     : "Study Library";
 
-  const getMobileModuleTitle = (): string => {
-    if (!pathname || pathname === "/" || pathname.startsWith("/dashboard")) {
-      return libraryTitle;
-    }
-    if (pathname.startsWith("/seats/builder")) return "Seat Map Builder";
-    if (pathname.startsWith("/seats")) return "Seat Matrix";
-    if (pathname.startsWith("/lockers")) return "Lockers";
-    if (pathname.startsWith("/waitlist")) return "Seat Waitlist";
-    if (pathname.startsWith("/students/")) return "Student Profile";
-    if (pathname.startsWith("/students")) return "Student Registry";
-    if (pathname.startsWith("/admissions/new")) return "New Admission";
-    if (pathname.startsWith("/admissions")) return "Admissions & Approvals";
-    if (pathname.startsWith("/requests")) return "Student Requests";
-    if (pathname.startsWith("/notices")) return "Notices & Broadcasts";
-    if (pathname.startsWith("/leads/")) return "Lead Profile";
-    if (pathname.startsWith("/leads")) return "Leads Pipeline";
-    if (pathname.startsWith("/helpdesk")) return "Helpdesk";
-    if (pathname.startsWith("/attendance")) return "Attendance Terminal";
-    if (pathname.startsWith("/payments/closings")) return "Daily Cash Closings";
-    if (pathname.startsWith("/payments/controls")) return "Finance Controls";
-    if (pathname.startsWith("/payments")) return "Payments & Ledger";
-    if (pathname.startsWith("/memberships")) return "Membership Lifecycle";
-    if (pathname.startsWith("/expenses")) return "Operating Expenses";
-    if (pathname.startsWith("/reports")) return "Reports & Data Exports";
-    if (pathname.startsWith("/setup")) return "Guided Setup";
-    if (pathname.startsWith("/public-page")) return "Public Page";
-    if (pathname.startsWith("/student-app")) return "Student App";
-    if (pathname.startsWith("/subscription")) return "Subscription & Plans";
-    if (pathname.startsWith("/settings")) return "Settings";
-    if (pathname.startsWith("/more")) return "More";
-    if (pathname.startsWith("/admin")) return "Platform Admin Console";
-    return libraryTitle;
-  };
-
-  const mobileTitle = getMobileModuleTitle();
-
   const handleBranchChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const nextBranch = e.target.value;
     setCurrentBranchId(nextBranch);
@@ -163,7 +159,7 @@ export default function TopNavbar({
 
   return (
     <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
-      {/* Left section: mobile hamburger + module/library title + branch selector */}
+      {/* Left section: mobile hamburger + persistent workspace identity + branch selector */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <Button
           type="button"
@@ -176,24 +172,14 @@ export default function TopNavbar({
           <Menu className="w-5 h-5" strokeWidth={1.75} />
         </Button>
 
-        {/* Mobile (< lg): Module Title in Topbar | Desktop (lg+): Library Name */}
-        <h1 className="lg:hidden min-w-0 flex-1 truncate text-row font-medium text-ink">
-          {isLibraryLoading && isHomeRoute ? (
-            <span
-              className="inline-block h-4 w-36 rounded-tag bg-sunken animate-pulse align-middle"
-              aria-label="Loading library"
-            />
-          ) : (
-            mobileTitle
-          )}
-        </h1>
-        <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+        {/* Persistent Workspace Identity across Mobile, Tablet, and Desktop */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 lg:flex-initial">
           <div className="w-7 h-7 rounded-tag bg-accent-soft border border-line flex items-center justify-center text-accent shrink-0">
             <Building2 className="w-4 h-4" strokeWidth={1.75} />
           </div>
           {isLibraryLoading ? (
             <span
-              className="inline-block h-4 w-40 rounded-tag bg-sunken animate-pulse"
+              className="inline-block h-4 w-32 sm:w-40 rounded-tag bg-sunken animate-pulse"
               aria-label="Loading library"
             />
           ) : (
@@ -237,7 +223,7 @@ export default function TopNavbar({
         )}
       </div>
 
-      {/* Right: Sync Status + Desktop Quick Utilities + Profile Menu + Mobile Page Overflow */}
+      {/* Right: Sync Status + Desktop Utilities + Profile Menu (Home on mobile, all routes desktop) + Subpage 3-dot Menu (Mobile) */}
       <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
         {authReady && <OfflineSyncChip />}
 
@@ -312,47 +298,61 @@ export default function TopNavbar({
           />
         </div>
 
-        {mobileMenuItems.length > 0 && (
-          <div ref={menuRef} className="relative lg:hidden">
+        {!isHomeRoute && mobileMenuItems.length > 0 && (
+          <div ref={triggerRef} className="relative lg:hidden">
             <Button
               type="button"
               variant="ghost"
               size="icon"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="More actions"
+              aria-haspopup="menu"
               aria-expanded={menuOpen}
               className="relative !w-9 !h-9 !p-0 -mr-1 !border-0 !bg-transparent !text-ink-2 hover:!text-ink hover:!bg-sunken after:content-[''] after:absolute after:-inset-1"
             >
               <MoreVertical className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </Button>
 
-            {menuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-1.5 w-52 rounded-control border border-line bg-surface shadow-lift p-2 z-40 space-y-0.5"
-              >
-                {mobileMenuItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Button
-                      key={item.id}
-                      type="button"
-                      role="menuitem"
-                      variant="ghost"
-                      size="sm"
-                      icon={Icon}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        item.onClick();
-                      }}
-                      className="w-full !justify-start !border-0 !text-ink hover:!bg-sunken"
-                    >
-                      <span className="truncate">{item.label}</span>
-                    </Button>
-                  );
-                })}
-              </div>
-            )}
+            {menuOpen &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <div
+                  ref={menuRef}
+                  role="menu"
+                  aria-label="More actions"
+                  style={{
+                    position: "fixed",
+                    top: menuCoords.top,
+                    left: menuCoords.left,
+                    width: TOPBAR_MENU_WIDTH,
+                  }}
+                  className="rounded-control border border-line bg-surface shadow-lift p-2 z-[65] space-y-0.5"
+                >
+                  {mobileMenuItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        variant="ghost"
+                        size="sm"
+                        icon={Icon}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          item.onClick();
+                        }}
+                        className="!flex w-full !justify-start !text-left !border-0 !text-ink hover:!bg-sunken"
+                      >
+                        <span className="min-w-0 flex-1 text-left truncate">
+                          {item.label}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>,
+                document.body
+              )}
           </div>
         )}
       </div>

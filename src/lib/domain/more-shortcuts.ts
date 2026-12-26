@@ -127,7 +127,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   {
     id: "students",
     label: "Students",
-    description: "Member directory, pass status, and seat details",
+    description: "Student directory, plan status, and seat details",
     href: "/students",
     icon: Users,
     tone: "neutral",
@@ -135,8 +135,8 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "memberships",
-    label: "Study Passes",
-    description: "Active passes, renewals, pauses, and plan shifts",
+    label: "Active Members",
+    description: "Active members, renewals, pauses, and plan shifts",
     href: "/memberships",
     icon: Receipt,
     tone: "neutral",
@@ -176,8 +176,8 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "finance_controls",
-    label: "Finance Rules",
-    description: "UPI UTR checks, handovers, coupons, and locks",
+    label: "Finance Controls",
+    description: "UPI verification, bank deposits, promo codes, and locks",
     href: "/payments/controls",
     icon: SlidersHorizontal,
     tone: "neutral",

@@ -44,8 +44,8 @@ const TILE_LABELS: Record<DashboardTileId, { title: string; subtitle: string }> 
     subtitle: "Unpaid fee balance across passes",
   },
   active_students: {
-    title: "Active students",
-    subtitle: "Passes active or expiring today",
+    title: "Active members",
+    subtitle: "Plans active or expiring today",
   },
   occupancy: {
     title: "Occupancy",
@@ -585,7 +585,7 @@ export function OverstayCheckOutSheet({
           href="/attendance"
           className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full" })}
         >
-          Open Attendance Terminal
+          Open Attendance
         </Link>
       </div>
     </Drawer>

@@ -2,7 +2,6 @@
 
 import React, { Suspense, useState, useEffect } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
@@ -32,68 +31,7 @@ import {
   TopbarActionsProvider,
   useOptionalTopbarActions,
 } from "@/context/TopbarActionsContext";
-import { CheckCircle2, AlertTriangle, Info, X, Plus } from "lucide-react";
-
-function MobileFabSlot() {
-  const topbarActions = useOptionalTopbarActions();
-  const fab = topbarActions?.config.fab;
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
-
-  useEffect(() => {
-    const onFocusIn = (e: FocusEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-        setKeyboardOpen(true);
-      }
-    };
-    const onFocusOut = () => {
-      setTimeout(() => {
-        const tag = document.activeElement?.tagName;
-        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
-          setKeyboardOpen(false);
-        }
-      }, 80);
-    };
-    window.addEventListener("focusin", onFocusIn);
-    window.addEventListener("focusout", onFocusOut);
-    return () => {
-      window.removeEventListener("focusin", onFocusIn);
-      window.removeEventListener("focusout", onFocusOut);
-    };
-  }, []);
-
-  if (!fab || fab.hidden || keyboardOpen) return null;
-
-  const fabClasses =
-    "lg:hidden fixed right-4 bottom-[calc(74px+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-accent hover:bg-accent-hover active:scale-[0.98] text-on-accent elevation-1 flex items-center justify-center transition-transform duration-[120ms] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page";
-
-  if (fab.href) {
-    return (
-      <Link
-        href={fab.href}
-        aria-label={fab.label}
-        title={fab.label}
-        className={fabClasses}
-      >
-        <Plus className="w-5 h-5" />
-      </Link>
-    );
-  }
-
-  return (
-    <Button
-      type="button"
-      variant="primary"
-      size="icon"
-      onClick={fab.onClick}
-      aria-label={fab.label}
-      title={fab.label}
-      className="lg:hidden fixed right-3.5 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 !w-11 !h-11 !rounded-full shadow-lift"
-    >
-      <Plus className="w-5 h-5" />
-    </Button>
-  );
-}
+import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -258,10 +196,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile Floating Primary Action (+) */}
-      {!hideBottomChrome && <MobileFabSlot />}
-
-      {/* Mobile 5-Tab Bottom Navigation */}
+      {/* Mobile 5-Tab Bottom Navigation (with center Quick actions button) */}
       {!hideBottomChrome && <MobileBottomNav />}
 
       {/* Spotlight Command Palette */}

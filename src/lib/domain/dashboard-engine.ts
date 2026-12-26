@@ -1459,7 +1459,7 @@ export function computeDashboardPayload(params: {
       : null,
     active_students: {
       id: "active_students",
-      label: "Active students",
+      label: "Active members",
       subLabel: "Active or expiring today",
       kind: "count",
       value: activeStudentsCount,

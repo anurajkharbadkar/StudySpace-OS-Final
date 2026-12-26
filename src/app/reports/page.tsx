@@ -321,7 +321,7 @@ export default function ReportsPage() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="reports-header">
         <PageHeader
-          title="Reports & Data Exports"
+          title="Reports"
           subtitle="Reconcile collections, track facility margins, and export audit-ready CSV and Excel reports."
           hideOnMobile
           overflowItems={desktopOverflowItems}

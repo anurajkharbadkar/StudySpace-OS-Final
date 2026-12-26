@@ -482,8 +482,8 @@ export default function WaitlistPage() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="waitlist-header">
       <PageHeader
-        title="Seat Waitlist"
-        subtitle="Track FIFO demand by shift, match newly freed seats, and convert into admissions."
+        title="Waitlist"
+        subtitle="Track students waiting for a seat and assign free spots quickly."
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={

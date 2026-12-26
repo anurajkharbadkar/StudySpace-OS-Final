@@ -192,7 +192,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     fireEvent.click(moreActionsBtn);
     expect(screen.getByRole("menuitem", { name: /Export Payments CSV/i })).toBeTruthy();
     fireEvent.click(moreActionsBtn);
-    fireEvent.click(screen.getByRole("button", { name: /Perform Daily Cash Closing/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Close Day/i }));
 
     const d500 = (await waitFor(() => screen.getByLabelText(/500/i))) as HTMLInputElement;
     fireEvent.change(d500, { target: { value: "-3" } });

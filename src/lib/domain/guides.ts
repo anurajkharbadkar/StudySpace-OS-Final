@@ -191,24 +191,24 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     version: 1,
     access: "ALL",
     title: {
-      en: "Study passes",
-      hi: "स्टडी पास",
-      mr: "अभ्यास पास",
+      en: "Active members",
+      hi: "सक्रिय सदस्य",
+      mr: "सक्रिय सदस्य",
     },
     intro: {
-      en: "Every active, expiring, and ended study pass, sorted so urgent renewals appear first.",
-      hi: "सभी सक्रिय, खत्म हो रहे और समाप्त पास, ताकि रिन्यूअल वाले नाम सबसे ऊपर रहें।",
-      mr: "सर्व सक्रिय, संपणारे आणि संपलेले पास, जेणेकरून नूतनीकरण आधी दिसेल.",
+      en: "Every active, expiring, and ended member plan, sorted so urgent renewals appear first.",
+      hi: "सभी सक्रिय, खत्म हो रहे और समाप्त सदस्य प्लान, ताकि रिन्यूअल वाले नाम सबसे ऊपर रहें।",
+      mr: "सर्व सक्रिय, संपणारे आणि संपलेले सदस्य प्लॅन, जेणेकरून नूतनीकरण आधी दिसेल.",
     },
     tips: [
       {
         id: "tabs",
         targetKey: "passes-controls",
-        title: { en: "Filter by urgency", hi: "पास स्थिति के अनुसार देखें", mr: "पास स्थितीनुसार पहा" },
+        title: { en: "Filter by urgency", hi: "सदस्य स्थिति के अनुसार देखें", mr: "सदस्य स्थितीनुसार पहा" },
         body: {
-          en: "Switch between Expiring, Dues, and Active passes, or search by student name or seat code.",
-          hi: "रिन्यूअल या बकाया पास देखने के लिए फिल्टर बदलें या नाम और सीट से खोजें।",
-          mr: "संपणारे किंवा बाकी पास पाहण्यासाठी फिल्टर बदला किंवा नाव व सीट कोडने शोधा.",
+          en: "Switch between Needs action, Active, and Ended members, or search by member name or seat code.",
+          hi: "रिन्यूअल या बकाया सदस्य देखने के लिए फिल्टर बदलें या नाम और सीट से खोजें।",
+          mr: "संपणारे किंवा बाकी सदस्य पाहण्यासाठी फिल्टर बदला किंवा नाव व सीट कोडने शोधा.",
         },
       },
       {
@@ -216,9 +216,9 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "passes-list",
         title: { en: "Renew, pause, or switch seat", hi: "रिन्यू, पॉज़ या सीट बदलें", mr: "नूतनीकरण, पॉझ किंवा सीट बदला" },
         body: {
-          en: "Tap any pass row to renew for the next cycle, collect pending balance, or change seat cleanly.",
-          hi: "किसी भी पास पर टैप करके अगला चक्र रिन्यू करें, बाकी फीस लें या सीट बदलें।",
-          mr: "कोणत्याही पासवर टॅप करून नूतनीकरण करा, बाकी फी घ्या किंवा सीट बदला.",
+          en: "Tap any member row to renew for the next cycle, collect pending balance, or change seat cleanly.",
+          hi: "किसी भी सदस्य पर टैप करके अगला चक्र रिन्यू करें, बाकी फीस लें या सीट बदलें।",
+          mr: "कोणत्याही सदस्यावर टॅप करून नूतनीकरण करा, बाकी फी घ्या किंवा सीट बदला.",
         },
       },
     ],
@@ -366,7 +366,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "payments-header",
         title: { en: "Record fees & itemized receipts", hi: "फीस दर्ज करें व रसीद दें", mr: "फी नोंदवा व पावती द्या" },
         body: {
-          en: "Collect cash, UPI, or card payments, print GST-ready receipts, or open Daily Cash Closings.",
+          en: "Collect cash, UPI, or card payments, print GST-ready receipts, or open Daily Closing.",
           hi: "नकद, UPI या कार्ड से फीस लें, रसीद निकालें या दैनिक कैश क्लोजिंग खोलें।",
           mr: "रोख, UPI किंवा कार्डद्वारे शुल्क घ्या, पावती काढा किंवा दैनिक कॅश क्लोजिंग पहा.",
         },

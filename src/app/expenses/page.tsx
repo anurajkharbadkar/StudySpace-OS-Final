@@ -228,7 +228,7 @@ export default function ExpensesPage() {
       {/* Header (Desktop lg+; Mobile uses TopNavbar + FAB) */}
       <div data-guide="expenses-header">
       <PageHeader
-        title="Operating Expenses"
+        title="Expenses"
         hideOnMobile
         actions={
           canRecordExpense ? (

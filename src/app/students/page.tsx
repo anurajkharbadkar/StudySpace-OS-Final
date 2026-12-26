@@ -399,7 +399,7 @@ export default function StudentsDirectoryPage() {
     <div className="space-y-4 lg:space-y-5">
       {/* Page Title & Minimal Actions (Desktop lg+; Mobile uses TopNavbar ⋯ + FAB) */}
       <PageHeader
-        title="Student Registry"
+        title="Students"
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
@@ -508,7 +508,7 @@ export default function StudentsDirectoryPage() {
         return (
           <>
             <SummaryStrip
-              mainLabel="Active students"
+              mainLabel="Active members"
               mainValue={activeRunningCount}
               secondary={[
                 { label: "expiring", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },

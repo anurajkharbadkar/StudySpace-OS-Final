@@ -130,14 +130,14 @@ export function CreatePassSheet({
         receipt?: PaymentTransaction | null;
       };
       if (!res.ok || !data.success) {
-        onNotify(data.error || "Failed to create membership pass.", "error");
+        onNotify(data.error || "Failed to assign member plan.", "error");
         return;
       }
-      onNotify(data.message || "Membership pass created.", "success");
+      onNotify(data.message || "Member plan assigned.", "success");
       await onSuccess(data.receipt);
       onClose();
     } catch {
-      onNotify("Network error while creating pass.", "error");
+      onNotify("Network error while assigning plan.", "error");
     } finally {
       setBusy(false);
     }
@@ -147,7 +147,7 @@ export function CreatePassSheet({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Create Membership Pass"
+      title="Assign Member Plan"
       subtitle={
         shiftsEnabled
           ? "Assign plan, shift, seat, and optional initial payment"
@@ -156,7 +156,7 @@ export function CreatePassSheet({
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
         <div className="flex items-center justify-between gap-2 bg-sunken px-3 py-2.5 rounded-control border border-line">
-          <span className="text-fg-3">New walk-in student?</span>
+          <span className="text-fg-3">New walk-in member?</span>
           <Link
             href="/admissions/new"
             className="font-semibold text-accent hover:underline"
@@ -167,13 +167,13 @@ export function CreatePassSheet({
 
         <div>
           <label className="block font-medium text-fg mb-1.5">
-            Student
+            Member
           </label>
           <SelectDropdown value={studentId} onChange={(e) => setStudentId(e.target.value)}>
             {students.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.fullName} ({s.studentCode})
-                {s.activeMembership ? ` - ${s.activeMembership.seatCode}` : " - No pass"}
+                {s.activeMembership ? ` - ${s.activeMembership.seatCode}` : " - No active plan"}
               </option>
             ))}
           </SelectDropdown>
@@ -331,7 +331,7 @@ export function CreatePassSheet({
             size="md"
             disabled={busy || !studentId || !planId || (shiftsEnabled && !shiftId) || !seatId}
           >
-            {busy ? "Creating..." : "Create Pass"}
+            {busy ? "Saving..." : "Assign Plan"}
           </Button>
         </div>
       </form>
@@ -585,14 +585,14 @@ export function CancelPassSheet({
         message?: string;
       };
       if (!res.ok || !data.success) {
-        onNotify(data.error || "Failed to cancel membership.", "error");
+        onNotify(data.error || "Failed to cancel member plan.", "error");
         return;
       }
-      onNotify(data.message || "Membership cancelled and seat released.", "success");
+      onNotify(data.message || "Member plan cancelled and seat released.", "success");
       await onSuccess();
       onClose();
     } catch {
-      onNotify("Network error while cancelling membership.", "error");
+      onNotify("Network error while cancelling plan.", "error");
     } finally {
       setBusy(false);
     }
@@ -602,12 +602,12 @@ export function CancelPassSheet({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Cancel Pass & Optional Refund"
+      title="Cancel Plan & Optional Refund"
       subtitle={`${student.fullName} (${m?.seatCode || "FLEX"})`}
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
         <div className="p-3.5 rounded-control bg-bad-tint border border-bad/25 text-bad">
-          Cancelling ends the membership immediately, releases seat{" "}
+          Cancelling ends the member plan immediately, releases seat{" "}
           <strong className="font-mono">{m?.seatCode || "FLEX"}</strong>, and logs an immutable cancellation event.
         </div>
 
@@ -656,7 +656,7 @@ export function CancelPassSheet({
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" size="md" onClick={onClose}>
-            Keep Pass
+            Keep Plan
           </Button>
           <Button
             type="submit"
@@ -664,7 +664,7 @@ export function CancelPassSheet({
             size="md"
             disabled={busy || reason.trim().length < 3}
           >
-            {busy ? "Cancelling..." : "Confirm Cancel Pass"}
+            {busy ? "Cancelling..." : "Confirm Cancel Plan"}
           </Button>
         </div>
       </form>

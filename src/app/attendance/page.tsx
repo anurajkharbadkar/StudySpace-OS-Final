@@ -325,7 +325,7 @@ export default function AttendanceTerminalPage() {
       {/* Terminal Title (Desktop lg+; Mobile uses TopNavbar ⋯) */}
       <div data-guide="attendance-checkin">
         <PageHeader
-          title="Attendance Terminal"
+          title="Attendance"
           hideOnMobile
           overflowItems={desktopOverflowItems}
           actions={

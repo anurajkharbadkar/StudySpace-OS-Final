@@ -181,7 +181,7 @@ export default function DailyCashClosingsPage() {
       fab:
         authReady && !isPlatformAdmin
           ? {
-              label: "Perform Daily Cash Closing",
+              label: "Close Day",
               onClick: handleOpenDrawer,
               hidden: showClosingDrawer || Boolean(selectedClosing),
             }
@@ -249,14 +249,14 @@ export default function DailyCashClosingsPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
-        title="Daily Cash Closings"
-        subtitle="Count end-of-day physical drawer cash, track variances, and inspect immutable closing records."
+        title="Daily Closing"
+        subtitle="Count drawer cash at day-end, spot differences, and view past closings."
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
           <Button onClick={handleOpenDrawer}>
             <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
-            <span>Perform Daily Cash Closing</span>
+            <span>Close Day</span>
           </Button>
         }
       />

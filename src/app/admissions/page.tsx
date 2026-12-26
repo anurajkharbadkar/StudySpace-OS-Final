@@ -327,7 +327,7 @@ export default function AdmissionsQueuePage() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="admissions-header">
       <PageHeader
-        title="Admissions & Approvals"
+        title="Admissions"
         subtitle="Review submitted self-join applications, accept fees, and confirm admissions."
         hideOnMobile
         overflowItems={desktopOverflowItems}

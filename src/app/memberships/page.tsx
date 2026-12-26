@@ -292,7 +292,7 @@ export default function MembershipsPage() {
 
   const handleBulkRemind = async () => {
     if (needsActionItems.length === 0) {
-      showToast("No passes need reminders right now.", "info");
+      showToast("No members need reminders right now.", "info");
       return;
     }
     const res = await fetch("/api/reminders", {
@@ -313,7 +313,7 @@ export default function MembershipsPage() {
     });
     if (res.ok) {
       showToast(
-        `Logged WhatsApp reminders for ${needsActionItems.length} pass(es).`,
+        `Logged WhatsApp reminders for ${needsActionItems.length} member(s).`,
         "success"
       );
       void sendWhatsAppReminder(needsActionItems[0].student);
@@ -335,7 +335,7 @@ export default function MembershipsPage() {
   const handleResume = async (studentId: string, studentName: string) => {
     const res = await resumeMembership(studentId);
     if (res.success) {
-      showToast(`Resumed membership for ${studentName}.`, "success", {
+      showToast(`Resumed plan for ${studentName}.`, "success", {
         label: "Undo",
         onClick: () => {
           void pauseMembership(studentId, "Undo resume").then(() =>
@@ -344,7 +344,7 @@ export default function MembershipsPage() {
         },
       });
     } else {
-      showToast(res.message || "Could not resume pass.", "error");
+      showToast(res.message || "Could not resume member plan.", "error");
     }
   };
 
@@ -373,7 +373,7 @@ export default function MembershipsPage() {
       requestSubmitted?: boolean;
     };
     if (!res.ok || !data.success) {
-      showToast(data.error || "Failed to pause membership.", "error");
+      showToast(data.error || "Failed to pause member plan.", "error");
       return;
     }
     const targetId = pauseModalStudent.studentId;
@@ -383,7 +383,7 @@ export default function MembershipsPage() {
     if (data.requestSubmitted) {
       showToast(data.message || "Pause request submitted.", "info");
     } else {
-      showToast(data.message || `Paused membership for ${targetName}.`, "success", {
+      showToast(data.message || `Paused plan for ${targetName}.`, "success", {
         label: "Undo",
         onClick: () => {
           void handleResume(targetId, targetName);
@@ -408,7 +408,7 @@ export default function MembershipsPage() {
   if (canExportCsv) {
     mobileMenuItems.push({
       id: "export-passes-csv",
-      label: "Export Passes CSV",
+      label: "Export Members CSV",
       icon: Download,
       onClick: handleExportCsv,
     });
@@ -430,7 +430,7 @@ export default function MembershipsPage() {
       menuItems: mobileMenuItems,
       fab: canManageMembership
         ? {
-            label: "New Pass",
+            label: "Add Member",
             onClick: () => setShowCreateSheet(true),
             hidden: anySheetOpen,
           }
@@ -465,7 +465,7 @@ export default function MembershipsPage() {
           }
         : isPaused && canManageMembership
         ? {
-            label: "Resume membership",
+            label: "Resume member plan",
             onClick: () => {
               const target = selectedMembershipItem;
               setSelectedMembershipItem(null);
@@ -474,7 +474,7 @@ export default function MembershipsPage() {
           }
         : isExpiredOrExpiring && canManageMembership
         ? {
-            label: "Renew pass",
+            label: "Renew member plan",
             onClick: () => {
               const target = selectedMembershipItem.student;
               setSelectedMembershipItem(null);
@@ -499,7 +499,7 @@ export default function MembershipsPage() {
     if (canManageMembership && !isPaused && !relEnd.isExpired) {
       secondaryActions.push({
         id: "pause-pass",
-        label: isFrontDesk && !isOwner ? "Request pause / freeze" : "Pause / freeze pass",
+        label: isFrontDesk && !isOwner ? "Request pause / freeze" : "Pause / freeze plan",
         icon: PauseCircle,
         onClick: () => {
           const target = selectedMembershipItem;
@@ -511,7 +511,7 @@ export default function MembershipsPage() {
     if (isPaused && canManageMembership) {
       secondaryActions.push({
         id: "resume-pass",
-        label: "Resume pass",
+        label: "Resume plan",
         icon: PlayCircle,
         onClick: () => {
           const target = selectedMembershipItem;
@@ -532,7 +532,7 @@ export default function MembershipsPage() {
     });
     secondaryActions.push({
       id: "view-profile",
-      label: "View student profile",
+      label: "View member profile",
       icon: User,
       onClick: () => {
         const id = selectedMembershipItem.studentId;
@@ -543,10 +543,10 @@ export default function MembershipsPage() {
     if (canCancelRefund) {
       secondaryActions.push({
         id: "cancel-pass",
-        label: "Cancel pass & refund",
+        label: "Cancel plan & refund",
         icon: Trash2,
         danger: true,
-        confirmTitle: `Cancel pass for ${selectedMembershipItem.studentName}?`,
+        confirmTitle: `Cancel plan for ${selectedMembershipItem.studentName}?`,
         confirmDescription:
           "This opens the cancellation form to choose a reason and optional refund.",
         confirmLabel: "Continue to Cancel",
@@ -573,7 +573,7 @@ export default function MembershipsPage() {
   if (canExportCsv) {
     desktopOverflowItems.push({
       id: "export-passes-csv",
-      label: "Export Passes CSV",
+      label: "Export Members CSV",
       icon: Download,
       onClick: handleExportCsv,
     });
@@ -582,14 +582,14 @@ export default function MembershipsPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <PageHeader
-        title="Memberships & Passes"
+        title="Active Members"
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
           canManageMembership ? (
             <Button onClick={() => setShowCreateSheet(true)}>
               <Plus className="w-3.5 h-3.5" />
-              <span>New Pass</span>
+              <span>Add Member</span>
             </Button>
           ) : null
         }
@@ -622,7 +622,7 @@ export default function MembershipsPage() {
           { label: "Active", value: activeGroupItems.length },
           { label: "Ended", value: endedGroupItems.length },
         ]}
-        breakdownTitle="Passes Summary"
+        breakdownTitle="Active Members Summary"
         breakdownRows={[
           { label: "Needs Action", value: needsActionItems.length, tone: needsActionItems.length > 0 ? "warn" : "default" },
           { label: "Active", value: activeGroupItems.length, tone: "ok" },
@@ -638,7 +638,7 @@ export default function MembershipsPage() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search name, code, phone, seat..."
-        filterAriaLabel="Filter passes"
+        filterAriaLabel="Filter active members"
         filterValue={statusFilter}
         onFilterChange={(next) =>
           setStatusFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
@@ -661,7 +661,7 @@ export default function MembershipsPage() {
             : []),
         ]}
         resultCount={filteredItems.length}
-        resultNoun={filteredItems.length === 1 ? "pass" : "passes"}
+        resultNoun={filteredItems.length === 1 ? "member" : "members"}
         sortValue={sortKey}
         defaultSortValue={defaultKey}
         onSortChange={setSortKey}
@@ -686,10 +686,10 @@ export default function MembershipsPage() {
           {groupedItems.length === 0 ? (
             <EmptyState
               icon={CreditCard}
-              title={withPass.length === 0 ? "No passes yet" : "No passes match the current filter"}
+              title={withPass.length === 0 ? "No active members yet" : "No members match the current filter"}
               description={
                 withPass.length === 0
-                  ? "Assign a monthly or quarterly study pass to track expiry dates and renewals."
+                  ? "Assign a monthly or quarterly plan to track member validity dates and renewals."
                   : "Try clearing your search or status filter."
               }
               primaryAction={
@@ -704,7 +704,7 @@ export default function MembershipsPage() {
                     }
                   : canManageMembership
                   ? {
-                      label: "New pass",
+                      label: "Add member",
                       icon: Plus,
                       onClick: () => setShowCreateSheet(true),
                     }
@@ -775,12 +775,12 @@ export default function MembershipsPage() {
           )}
         </div>
 
-        {/* Memberships Table (Desktop — directly on page background) */}
+        {/* Active Members Table (Desktop — directly on page background) */}
         <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="h-10 bg-page sticky top-0 z-20 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
-                <th className="py-2 px-4">Student</th>
+                <th className="py-2 px-4">Member</th>
                 <th className="py-2 px-4">Plan &amp; Shift</th>
                 <th className="py-2 px-4">Seat</th>
                 <th className="py-2 px-4">Validity Window</th>
@@ -796,11 +796,11 @@ export default function MembershipsPage() {
                     <EmptyState
                       icon={CreditCard}
                       title={
-                        withPass.length === 0 ? "No passes yet" : "No passes match the current filter"
+                        withPass.length === 0 ? "No active members yet" : "No members match the current filter"
                       }
                       description={
                         withPass.length === 0
-                          ? "Assign a monthly or quarterly study pass to track expiry dates and renewals."
+                          ? "Assign a monthly or quarterly plan to track member validity dates and renewals."
                           : "Try clearing your search or status filter."
                       }
                       primaryAction={
@@ -815,7 +815,7 @@ export default function MembershipsPage() {
                             }
                           : canManageMembership
                           ? {
-                              label: "New pass",
+                              label: "Add member",
                               icon: Plus,
                               onClick: () => setShowCreateSheet(true),
                             }
@@ -958,8 +958,8 @@ export default function MembershipsPage() {
           pauseModalStudent
             ? isFrontDesk && !isOwner
               ? `Request Pause for ${pauseModalStudent.studentName}`
-              : `Pause Membership for ${pauseModalStudent.studentName}`
-            : "Pause Membership"
+              : `Pause Plan for ${pauseModalStudent.studentName}`
+            : "Pause Plan"
         }
         width="max-w-[480px]"
       >
@@ -1036,7 +1036,7 @@ export default function MembershipsPage() {
       <MobileDetailSheet
         isOpen={Boolean(selectedMembershipItem)}
         onClose={() => setSelectedMembershipItem(null)}
-        title={selectedMembershipItem?.studentName || "Membership Pass"}
+        title={selectedMembershipItem?.studentName || "Active Member"}
         subtitle={
           selectedMetrics?.m
             ? shiftsEnabled && selectedMetrics.m.shiftName
@@ -1110,7 +1110,7 @@ export default function MembershipsPage() {
               amt,
               method,
               refId,
-              "Dues collected from Passes"
+              "Dues collected from Active Members"
             );
             showToast(
               res.message || "Payment recorded.",
@@ -1122,7 +1122,7 @@ export default function MembershipsPage() {
         />
       )}
 
-      {/* Renew Pass Modal */}
+      {/* Renew Plan Modal */}
       {renewTarget && (
         <RenewPlanModal
           isOpen={Boolean(renewTarget)}
@@ -1144,7 +1144,7 @@ export default function MembershipsPage() {
               refId
             );
             showToast(
-              res.message || "Membership renewed.",
+              res.message || "Member plan renewed.",
               res.success ? "success" : "error"
             );
             if (res.receipt) setActiveReceipt(res.receipt);
