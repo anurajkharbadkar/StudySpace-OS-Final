@@ -284,6 +284,7 @@ const MODULE_PLAN_REQUIREMENTS: Record<ToggleableModuleKey, ModulePlanRequiremen
   shifts: { minTier: "BASIC", badgeLabel: null },
   leads: { minTier: "BASIC", badgeLabel: null },
   expenses: { minTier: "BASIC", badgeLabel: null },
+  financeControls: { minTier: "BASIC", badgeLabel: null },
   helpdesk: { minTier: "BASIC", badgeLabel: null },
   notices: { minTier: "BASIC", badgeLabel: null },
   lockers: { minTier: "PRO", badgeLabel: "Growth plan" },
@@ -369,7 +370,9 @@ export function getStarterModulesForTier(
 
   return {
     ...NEW_WORKSPACE_STARTER_MODULES,
-    shifts: shiftPattern !== "NO_SHIFTS",
+    shifts: shiftPattern
+      ? shiftPattern !== "NO_SHIFTS"
+      : NEW_WORKSPACE_STARTER_MODULES.shifts,
     publicPage: isIncluded("publicPage") ? NEW_WORKSPACE_STARTER_MODULES.publicPage : false,
     studentApp: isIncluded("studentApp") ? NEW_WORKSPACE_STARTER_MODULES.studentApp : false,
   };

@@ -82,7 +82,7 @@ function formatActivityLabel(act: DashboardActivityItem): string {
     if (lowerTitle.includes("locker")) return "Lockers";
     if (lowerTitle.includes("onboarding")) return "Onboarding";
     if (lowerTitle.includes("waitlist")) return "Waitlist";
-    if (lowerTitle.includes("profile")) return "Profile";
+    if (lowerTitle.includes("profile") || lowerTitle.includes("password")) return "Profile";
     if (lowerTitle.includes("seat")) return "Seats";
     return "Settings";
   }

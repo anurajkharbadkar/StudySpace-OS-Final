@@ -182,13 +182,16 @@ export default function StudentRequestsPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      <div data-guide="requests-header">
       <PageHeader
         title="Student Requests"
         subtitle="Review pause, seat change, shift change, and privacy erasure requests from the student portal."
         hideOnMobile
         overflowItems={desktopOverflowItems}
       />
+      </div>
 
+      <div data-guide="requests-summary">
       <SummaryStrip
         mainValue={pendingRequestsCount}
         mainLabel="Pending portal requests"
@@ -215,6 +218,7 @@ export default function StudentRequestsPage() {
           },
         ]}
       />
+      </div>
 
       {canManagePrivacy && (
         <SegmentedControl

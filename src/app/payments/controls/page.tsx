@@ -35,7 +35,8 @@ export default function FinanceControlsPage() {
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const canAccess =
-    hasUserPermission("PAYMENT_COLLECT") ||
+    hasUserPermission("DAILY_CASH_TOTAL_VIEW") ||
+    hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
     hasUserPermission("SETTINGS_MODIFY");
 
   useRegisterMobileActions(

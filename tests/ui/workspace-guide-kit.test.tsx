@@ -178,4 +178,90 @@ describe("WorkspaceGuideKit — Auto-Popup First-Visit Page Tours", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("does NOT auto-popup or record 'seen' when no matching [data-guide] anchors exist (e.g. payment gate)", async () => {
+    const settingsGuide = GUIDE_MODULES.find((g) => g.id === "settings")!;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === "/api/guides") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            guides: [
+              {
+                ...settingsGuide,
+                progress: null,
+                showIntro: true,
+                hasNewUpdate: false,
+              },
+            ],
+            sampleBatch: null,
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 200 });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    render(
+      <div>
+        <div>Complete Subscription Payment</div>
+        <WorkspaceGuideKit
+          helpOpen={false}
+          onCloseHelp={vi.fn()}
+          onOpenHelp={vi.fn()}
+        />
+      </div>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const progressCalls = fetchMock.mock.calls.filter(([u]) =>
+      String(u).includes("/progress")
+    );
+    expect(progressCalls.length).toBe(0);
+  });
+
+  it("covers all workspace module paths and enforces <= 4 tips per guide with EN/HI/MR copy", () => {
+    const expectedPaths = [
+      "/dashboard",
+      "/students",
+      "/admissions",
+      "/memberships",
+      "/seats",
+      "/attendance",
+      "/lockers",
+      "/payments",
+      "/leads",
+      "/waitlist",
+      "/expenses",
+      "/notices",
+      "/helpdesk",
+      "/requests",
+      "/reports",
+      "/public-page",
+      "/student-app",
+      "/settings",
+      "/subscription",
+    ];
+    for (const p of expectedPaths) {
+      const resolved = GUIDE_MODULES.find((g) => g.id === p.slice(1));
+      expect(resolved, `Missing guide module for ${p}`).toBeDefined();
+    }
+    for (const guide of GUIDE_MODULES) {
+      expect(guide.tips.length).toBeGreaterThanOrEqual(1);
+      expect(guide.tips.length).toBeLessThanOrEqual(4);
+      for (const tip of guide.tips) {
+        expect(tip.title.en.length).toBeGreaterThan(2);
+        expect(tip.title.hi.length).toBeGreaterThan(2);
+        expect(tip.title.mr.length).toBeGreaterThan(2);
+        expect(tip.body.en.length).toBeGreaterThan(10);
+      }
+    }
+  });
 });

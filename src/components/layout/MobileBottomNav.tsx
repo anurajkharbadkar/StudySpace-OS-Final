@@ -67,10 +67,20 @@ export function MobileBottomNav({
             const showOverdueBadge =
               tab.href === "/payments" && overdueMoneyCount > 0;
 
+            const guideAttr =
+              tab.href === "/seats"
+                ? "nav-seats"
+                : tab.href === "/students"
+                  ? "nav-students"
+                  : tab.href === "/payments"
+                    ? "nav-payments"
+                    : undefined;
+
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
+                data-guide={guideAttr}
                 aria-current={isActive ? "page" : undefined}
                 className={`relative min-h-[44px] h-[50px] min-w-[44px] flex-1 max-w-[84px] flex flex-col items-center justify-center gap-0.5 px-1 py-0.5 rounded-control text-tab font-semibold transition-colors duration-[120ms] ${
                   isActive

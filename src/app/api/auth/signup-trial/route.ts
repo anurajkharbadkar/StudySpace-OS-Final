@@ -8,6 +8,10 @@ import {
   hashPassword,
   signSessionToken,
 } from "@/lib/auth/session";
+import {
+  GOOGLE_SIGNUP_CONTEXT_COOKIE,
+  readGoogleSignupContextFromRequest,
+} from "@/lib/auth/google-oauth";
 import { buildStarterShiftsForPattern, STARTER_PLANS } from "@/lib/domain/starter-catalog";
 import { createSampleBatchInDb } from "@/lib/domain/sample-data";
 import {
@@ -30,6 +34,7 @@ import {
 } from "@/lib/domain/subscription-plans";
 import {
   DEFAULT_TENANT_MODULES,
+  NEW_WORKSPACE_STARTER_MODULES,
   type TenantModulesConfig,
   type ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
@@ -95,7 +100,7 @@ export async function POST(request: Request) {
   const password = typeof body.password === "string" ? body.password : "";
   const seatCount = typeof body.seatCount === "string" ? body.seatCount.trim() : "1-50";
   const shiftPattern =
-    typeof body.shiftPattern === "string" ? body.shiftPattern.trim().slice(0, 32) : "3_SHIFTS";
+    typeof body.shiftPattern === "string" ? body.shiftPattern.trim().slice(0, 32) : "NO_SHIFTS";
   const customShiftText =
     typeof body.customShiftText === "string" ? body.customShiftText.trim().slice(0, 120) : "";
   const branchCount =
@@ -156,7 +161,18 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (password.length < 8) {
+  const googleSignup = readGoogleSignupContextFromRequest(request);
+  const isGoogleVerifiedSignup = Boolean(
+    googleSignup && hasValidEmail && googleSignup.email === rawEmail
+  );
+
+  if (password.length > 0 && password.length < 8) {
+    return NextResponse.json(
+      { error: "Password must be at least 8 characters." },
+      { status: 400 }
+    );
+  }
+  if (!isGoogleVerifiedSignup && password.length < 8) {
     return NextResponse.json(
       { error: "Password must be at least 8 characters." },
       { status: 400 }
@@ -280,7 +296,9 @@ export async function POST(request: Request) {
       tenantId,
       defaultBranchId: mainBranch.id,
       branchAccessMode: "MULTI_BRANCH",
-      passwordHash: hashPassword(password),
+      passwordHash: hashPassword(
+        password.length >= 8 ? password : crypto.randomBytes(32).toString("hex")
+      ),
       tokenVersion: 0,
       status: "ACTIVE",
     };
@@ -397,6 +415,9 @@ export async function POST(request: Request) {
     }));
     const mergedSignupModules: TenantModulesConfig = {
       ...DEFAULT_TENANT_MODULES,
+      leads: NEW_WORKSPACE_STARTER_MODULES.leads,
+      financeControls: NEW_WORKSPACE_STARTER_MODULES.financeControls,
+      expenses: NEW_WORKSPACE_STARTER_MODULES.expenses,
       ...(body.modules && typeof body.modules === "object" ? body.modules : {}),
       shifts:
         typeof body.modules?.shifts === "boolean"
@@ -481,6 +502,15 @@ export async function POST(request: Request) {
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });
+    if (isGoogleVerifiedSignup) {
+      response.cookies.set(GOOGLE_SIGNUP_CONTEXT_COOKIE, "", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 0,
+      });
+    }
 
       return response;
     });

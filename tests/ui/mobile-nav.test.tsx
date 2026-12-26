@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
-import { getAppNavItems } from "@/lib/domain/app-nav";
+import { getAppNavItems, getDisabledModuleNavItems } from "@/lib/domain/app-nav";
 
 const mockUseStudySpace = vi.fn(() => ({
   sessionUser: null as { canonicalRole?: string } | null,
@@ -105,5 +105,80 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
       "/subscription",
       "/settings",
     ]);
+
+    const frontDeskItems = getAppNavItems({
+      isPlatformAdmin: false,
+      locale: "en",
+      labels: {
+        home: "Home",
+        members: "Students",
+        seats: "Seats",
+        attendance: "Attendance",
+        money: "Payments",
+        reports: "Reports",
+        settings: "Settings",
+      },
+      hasPermission: (action) =>
+        ["SEAT_ALLOCATE", "ADMISSION_CREATE", "PAYMENT_COLLECT", "DAILY_CLOSING_BLIND"].includes(
+          action
+        ),
+      expiringMembershipsCount: 0,
+      leadsDueCount: 0,
+      currentlyInsideCount: 0,
+      duesOutstandingCount: 0,
+    });
+    const frontDeskHrefs = frontDeskItems.map((i) => i.href);
+    expect(frontDeskHrefs).not.toContain("/subscription");
+    expect(frontDeskHrefs).not.toContain("/payments/controls");
+    expect(frontDeskHrefs).not.toContain("/public-page");
+    expect(frontDeskHrefs).not.toContain("/student-app");
+    expect(frontDeskHrefs).toContain("/settings");
+  });
+
+  it("collects turned-off modules for SETTINGS_MODIFY users linking to /settings?section=modules", () => {
+    const offItems = getDisabledModuleNavItems({
+      isPlatformAdmin: false,
+      hasPermission: (perm) => perm === "SETTINGS_MODIFY",
+      modules: {
+        shifts: false,
+        attendance: false,
+        leads: false,
+        waitlist: true,
+        lockers: false,
+        financeControls: false,
+        expenses: true,
+        notices: true,
+        helpdesk: false,
+        publicPage: true,
+        studentApp: true,
+      },
+    });
+    expect(offItems.map((i) => i.key)).toEqual([
+      "shifts",
+      "attendance",
+      "leads",
+      "lockers",
+      "financeControls",
+      "helpdesk",
+    ]);
+    expect(offItems.every((i) => i.href === "/settings?section=modules")).toBe(
+      true
+    );
+
+    expect(
+      getDisabledModuleNavItems({
+        isPlatformAdmin: false,
+        hasPermission: () => false,
+        modules: { leads: false },
+      })
+    ).toEqual([]);
+
+    expect(
+      getDisabledModuleNavItems({
+        isPlatformAdmin: true,
+        hasPermission: () => true,
+        modules: { leads: false },
+      })
+    ).toEqual([]);
   });
 });

@@ -183,6 +183,12 @@ describe("StudySpace OS — Dashboard (Home) Engine, API, RBAC & Personalisation
       },
     });
     expect(deskPayload.setupChecklist).toBeUndefined();
+    expect(deskPayload.focus.some((f) => f.rule === "setup_incomplete")).toBe(
+      false
+    );
+    expect(
+      deskPayload.allFocus.some((f) => f.rule === "setup_incomplete")
+    ).toBe(false);
   });
 
   it("applies IST time-of-day re-ranking and month-end dues ageing summary", async () => {

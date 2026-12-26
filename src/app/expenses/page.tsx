@@ -226,6 +226,7 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       {/* Header (Desktop lg+; Mobile uses TopNavbar + FAB) */}
+      <div data-guide="expenses-header">
       <PageHeader
         title="Operating Expenses"
         hideOnMobile
@@ -238,6 +239,7 @@ export default function ExpensesPage() {
           ) : null
         }
       />
+      </div>
 
       {/* Layer 1: Unified Summary Strip (Top 2 categories on phone; breakdown sheet has all categories) */}
       <SummaryStrip
@@ -267,6 +269,7 @@ export default function ExpensesPage() {
 
       {/* Layer 3: Controls Row */}
       <ControlsRow
+        dataGuide="expenses-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search description, bill ref, staff..."

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   ChevronRight,
   Clock,
   ListChecks,
@@ -18,9 +19,12 @@ import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
+import { MoreShortcutsSection } from "@/components/more/MoreShortcutsSection";
 import {
   APP_NAV_GROUP_LABELS,
+  OFF_MODULES_GROUP_ICON,
   getAppNavItems,
+  getDisabledModuleNavItems,
   type AppNavGroup,
 } from "@/lib/domain/app-nav";
 import { sortShiftsChronologically } from "@/lib/domain/overstay";
@@ -58,6 +62,7 @@ export default function MoreNavigationPage() {
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
   const [leadsDueCount, setLeadsDueCount] = useState(0);
+  const [isOffModulesOpen, setIsOffModulesOpen] = useState(false);
 
   useEffect(() => {
     if (!canViewLeads || modules?.leads === false) return;
@@ -111,6 +116,15 @@ export default function MoreNavigationPage() {
         duesOutstandingCount,
       })
     : [];
+
+  const offModuleItems = authReady
+    ? getDisabledModuleNavItems({
+        isPlatformAdmin,
+        hasPermission: hasUserPermission,
+        modules,
+      })
+    : [];
+  const OffModulesIcon = OFF_MODULES_GROUP_ICON;
 
   const groups: AppNavGroup[] = isPlatformAdmin
     ? ["platform"]
@@ -268,6 +282,21 @@ export default function MoreNavigationPage() {
         )}
       </Section>
 
+      {/* Editable App-Like Shortcuts Menu */}
+      <MoreShortcutsSection
+        authReady={authReady}
+        isPlatformAdmin={isPlatformAdmin}
+        isOwner={
+          sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
+          currentRole === "OWNER"
+        }
+        tenantId={currentTenantId}
+        userId={sessionUser?.id}
+        hasPermission={hasUserPermission}
+        modules={modules}
+        showToast={showToast}
+      />
+
       {/* Grouped Navigation Sections */}
       {!authReady ? (
         <div className="space-y-3 animate-pulse" aria-busy="true">
@@ -281,11 +310,81 @@ export default function MoreNavigationPage() {
           if (groupItems.length === 0) return null;
 
           return (
-            <div key={groupKey} className="space-y-2">
-              <p className="text-overline uppercase font-semibold tracking-wider text-fg-3 px-1">
-                {APP_NAV_GROUP_LABELS[groupKey]}
-              </p>
-              <Section variant="list" className="divide-y divide-line overflow-hidden">
+            <React.Fragment key={groupKey}>
+              {groupKey === "account" && offModuleItems.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-overline uppercase font-semibold tracking-wider text-fg-3 px-1">
+                    More Features
+                  </p>
+                  <Section variant="list" className="overflow-hidden">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsOffModulesOpen((prev) => !prev)}
+                      aria-expanded={isOffModulesOpen}
+                      className="!w-full !min-h-[60px] !px-4 !py-3 !justify-between !gap-3 !rounded-none !border-0 !text-left !font-normal hover:!bg-sunken"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-control bg-sunken border border-line flex items-center justify-center text-fg-3 shrink-0">
+                          <OffModulesIcon className="w-4 h-4" strokeWidth={1.75} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-row font-semibold text-fg truncate">
+                            More ({offModuleItems.length})
+                          </p>
+                          <p className="text-caption text-fg-3 truncate">
+                            Tap any item to enable in Settings
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronDown
+                        className={`w-4 h-4 text-fg-3 shrink-0 transition-transform duration-[150ms] ${
+                          isOffModulesOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </Button>
+
+                    {isOffModulesOpen && (
+                      <div className="divide-y divide-line border-t border-line">
+                        {offModuleItems.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <Link
+                              key={item.key}
+                              href={item.href}
+                              className="min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-sunken active:bg-sunken transition-colors duration-[120ms]"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-control bg-sunken border border-line flex items-center justify-center text-fg-3 shrink-0">
+                                  <Icon className="w-4 h-4" strokeWidth={1.75} />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-row font-semibold text-fg truncate">
+                                    {item.name}
+                                  </p>
+                                  <p className="text-caption text-fg-3 truncate">
+                                    {item.description}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <Badge variant="neutral">Off</Badge>
+                                <ChevronRight className="w-4 h-4 text-fg-3 shrink-0" />
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </Section>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <p className="text-overline uppercase font-semibold tracking-wider text-fg-3 px-1">
+                  {APP_NAV_GROUP_LABELS[groupKey]}
+                </p>
+                <Section variant="list" className="divide-y divide-line overflow-hidden">
                 {groupItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -328,8 +427,9 @@ export default function MoreNavigationPage() {
                     </Link>
                   );
                 })}
-              </Section>
-            </div>
+                </Section>
+              </div>
+            </React.Fragment>
           );
         })
       )}

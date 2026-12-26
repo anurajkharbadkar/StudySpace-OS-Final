@@ -480,6 +480,7 @@ export default function WaitlistPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      <div data-guide="waitlist-header">
       <PageHeader
         title="Seat Waitlist"
         subtitle="Track FIFO demand by shift, match newly freed seats, and convert into admissions."
@@ -494,6 +495,7 @@ export default function WaitlistPage() {
           ) : undefined
         }
       />
+      </div>
 
       <SummaryStrip
         mainLabel="Waiting in queue"
@@ -519,6 +521,7 @@ export default function WaitlistPage() {
       />
 
       <ControlsRow
+        dataGuide="waitlist-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search name, phone, notes..."

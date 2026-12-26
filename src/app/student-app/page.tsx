@@ -63,6 +63,7 @@ export default function StudentAppModulePage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      <div data-guide="student-app-header">
       <PageHeader
         title="Student App"
         subtitle="Configure the student portal, QR check-in rules, in-app features, and payment options."
@@ -95,6 +96,7 @@ export default function StudentAppModulePage() {
           </div>
         }
       />
+      </div>
 
       <StudentAppSettingsCard
         canConfigure={canConfigure}

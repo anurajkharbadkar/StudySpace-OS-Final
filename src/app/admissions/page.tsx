@@ -325,6 +325,7 @@ export default function AdmissionsQueuePage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      <div data-guide="admissions-header">
       <PageHeader
         title="Admissions & Approvals"
         subtitle="Review submitted self-join applications, accept fees, and confirm admissions."
@@ -336,7 +337,9 @@ export default function AdmissionsQueuePage() {
           />
         }
       />
+      </div>
 
+      <div data-guide="admissions-summary">
       <SummaryStrip
         mainValue={pending.length}
         mainLabel="Pending admissions"
@@ -366,6 +369,7 @@ export default function AdmissionsQueuePage() {
           },
         ]}
       />
+      </div>
 
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">

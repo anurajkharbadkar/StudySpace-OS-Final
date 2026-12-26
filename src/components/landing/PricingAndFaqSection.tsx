@@ -517,6 +517,11 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                     Privacy &amp; DPDP Notice
                   </Link>
                 </li>
+                <li>
+                  <Link href="/terms" className="hover:text-fg transition-colors">
+                    Terms of Service
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

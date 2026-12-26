@@ -10,7 +10,13 @@ import {
   getAllowedTileIds,
   getIstClockParts,
 } from "@/lib/domain/dashboard-engine";
-import type { DashboardRange, DashboardTileId, FocusRuleId } from "@/types";
+import {
+  MAX_PINNED_MORE_SHORTCUTS,
+  MIN_PINNED_MORE_SHORTCUTS,
+  PLATFORM_ADMIN_ONLY_SHORTCUT_IDS,
+  VALID_MORE_SHORTCUT_IDS,
+} from "@/lib/domain/more-shortcuts";
+import type { DashboardRange, DashboardTileId, FocusRuleId, UserDashboardPrefs } from "@/types";
 
 const VALID_RULE_IDS = new Set<string>([
   "collect_dues",
@@ -23,6 +29,69 @@ const VALID_RULE_IDS = new Set<string>([
   "quiet_students",
   "low_occupancy_shift",
 ]);
+
+export async function GET(request: Request) {
+  const auth = await authorizeRequest(request);
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { success: false, error: auth.error },
+      { status: auth.status }
+    );
+  }
+  const sec = auth.context;
+
+  const { isPostgresConfigured } = await import("@/lib/db/adapter");
+  if (isPostgresConfigured()) {
+    const { getPrismaClient, withPrismaRetry } = await import(
+      "@/lib/db/prisma-tenant"
+    );
+    const pgUser = await withPrismaRetry(() =>
+      getPrismaClient().user.findFirst({
+        where: { id: sec.userId, tenantId: sec.tenantId },
+        select: { dashboardPrefsJson: true },
+      })
+    );
+    if (!pgUser) {
+      return NextResponse.json(
+        { success: false, error: "User record not found." },
+        { status: 404 }
+      );
+    }
+    let prefs: UserDashboardPrefs = {};
+    if (pgUser.dashboardPrefsJson) {
+      try {
+        const parsed = JSON.parse(pgUser.dashboardPrefsJson) as Record<string, unknown>;
+        const { _avatarUrl: _a, _mustChangePassword: _m, ...rest } = parsed;
+        prefs = rest as UserDashboardPrefs;
+      } catch {
+        prefs = {};
+      }
+    }
+    return NextResponse.json({
+      success: true,
+      moreShortcuts: Array.isArray(prefs.moreShortcuts) ? prefs.moreShortcuts : null,
+      preferences: prefs,
+    });
+  }
+
+  const db = await getDatabase();
+  const users = db.users ?? [];
+  const user =
+    users.find((u) => u.id === sec.userId && u.tenantId === sec.tenantId) ??
+    users.find((u) => u.tenantId === sec.tenantId);
+  if (!user) {
+    return NextResponse.json(
+      { success: false, error: "User record not found." },
+      { status: 404 }
+    );
+  }
+  const prefs = user.dashboardPrefs ?? {};
+  return NextResponse.json({
+    success: true,
+    moreShortcuts: Array.isArray(prefs.moreShortcuts) ? prefs.moreShortcuts : null,
+    preferences: prefs,
+  });
+}
 
 export async function POST(request: Request) {
   const auth = await authorizeRequest(request);
@@ -38,6 +107,7 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       action?: string;
       tileIds?: string[];
+      shortcutIds?: string[];
       range?: string;
       ruleId?: string;
       days?: number;
@@ -188,6 +258,46 @@ export async function POST(request: Request) {
           (id) => id !== ruleId
         );
       }
+    } else if (action === "set_more_shortcuts") {
+      if (!Array.isArray(body.shortcutIds)) {
+        return NextResponse.json(
+          { success: false, error: "shortcutIds array is required." },
+          { status: 400 }
+        );
+      }
+      const deduped = Array.from(
+        new Set(body.shortcutIds.filter((id): id is string => typeof id === "string"))
+      );
+      if (
+        deduped.length < MIN_PINNED_MORE_SHORTCUTS ||
+        deduped.length > MAX_PINNED_MORE_SHORTCUTS
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Select between ${MIN_PINNED_MORE_SHORTCUTS} and ${MAX_PINNED_MORE_SHORTCUTS} shortcuts.`,
+          },
+          { status: 400 }
+        );
+      }
+      const isPlatformAdmin = sec.canonicalRole === "PLATFORM_ADMIN";
+      for (const id of deduped) {
+        if (!VALID_MORE_SHORTCUT_IDS.has(id)) {
+          return NextResponse.json(
+            { success: false, error: `Unknown shortcut ID: ${id}` },
+            { status: 400 }
+          );
+        }
+        if (PLATFORM_ADMIN_ONLY_SHORTCUT_IDS.has(id) && !isPlatformAdmin) {
+          return NextResponse.json(
+            { success: false, error: `Forbidden shortcut selection: ${id}` },
+            { status: 403 }
+          );
+        }
+      }
+      currentPrefs.moreShortcuts = deduped;
+    } else if (action === "reset_more_shortcuts") {
+      delete currentPrefs.moreShortcuts;
     } else {
       return NextResponse.json(
         { success: false, error: `Unsupported preferences action: ${action}` },

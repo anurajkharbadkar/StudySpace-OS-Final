@@ -169,6 +169,7 @@ function SetupWizardContent() {
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [openingHours, setOpeningHours] = useState("06:00 AM - 11:00 PM");
+  const [customOpeningHours, setCustomOpeningHours] = useState(false);
   const [upiId, setUpiId] = useState("");
   const [publicPublished, setPublicPublished] = useState(false);
 
@@ -250,8 +251,13 @@ function SetupWizardContent() {
       if (json.branchDefaults) {
         setAddress(json.branchDefaults.address || "");
         setPhone(json.branchDefaults.phone || "");
-        setOpeningHours(
-          json.branchDefaults.openingHours || "06:00 AM - 11:00 PM"
+        const loadedHours =
+          json.branchDefaults.openingHours || "06:00 AM - 11:00 PM";
+        setOpeningHours(loadedHours);
+        setCustomOpeningHours(
+          loadedHours !== "06:00 AM - 11:00 PM" &&
+            loadedHours !== "05:00 AM - 12:00 AM" &&
+            loadedHours !== "24x7 Open"
         );
         setPublicPublished(json.branchDefaults.publicStatus === "PUBLISHED");
       }
@@ -1008,23 +1014,57 @@ function SetupWizardContent() {
                       "06:00 AM - 11:00 PM",
                       "05:00 AM - 12:00 AM",
                       "24x7 Open",
-                    ].map((opt) => (
-                      <Button
-                        key={opt}
-                        type="button"
-                        variant={openingHours === opt ? "ghost" : "secondary"}
-                        size="sm"
-                        onClick={() => setOpeningHours(opt)}
-                        className={`!min-h-10 !px-3.5 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
-                          openingHours === opt
-                            ? "!border-accent !bg-accent-soft !text-accent"
-                            : "!border-line-strong !bg-sunken !text-ink-2 hover:!text-ink"
-                        }`}
-                      >
-                        {opt}
-                      </Button>
-                    ))}
+                    ].map((opt) => {
+                      const active = !customOpeningHours && openingHours === opt;
+                      return (
+                        <Button
+                          key={opt}
+                          type="button"
+                          variant={active ? "ghost" : "secondary"}
+                          size="sm"
+                          onClick={() => {
+                            setCustomOpeningHours(false);
+                            setOpeningHours(opt);
+                          }}
+                          className={`!min-h-10 !px-3.5 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
+                            active
+                              ? "!border-accent !bg-accent-soft !text-accent"
+                              : "!border-line-strong !bg-sunken !text-ink-2 hover:!text-ink"
+                          }`}
+                        >
+                          {opt}
+                        </Button>
+                      );
+                    })}
+                    <Button
+                      type="button"
+                      variant={customOpeningHours ? "ghost" : "secondary"}
+                      size="sm"
+                      onClick={() => setCustomOpeningHours(true)}
+                      className={`!min-h-10 !px-3.5 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
+                        customOpeningHours
+                          ? "!border-accent !bg-accent-soft !text-accent"
+                          : "!border-line-strong !bg-sunken !text-ink-2 hover:!text-ink"
+                      }`}
+                    >
+                      Custom
+                    </Button>
                   </div>
+                  {customOpeningHours && (
+                    <div className="mt-2.5">
+                      <label htmlFor="setup-custom-hours" className="sr-only">
+                        Custom opening hours
+                      </label>
+                      <input
+                        id="setup-custom-hours"
+                        type="text"
+                        value={openingHours}
+                        onChange={(e) => setOpeningHours(e.target.value)}
+                        placeholder="e.g. 07:00 AM - 10:00 PM"
+                        className="w-full min-h-12 px-3.5 rounded-control border-[1.5px] border-line-strong bg-surface text-input font-medium text-ink focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Live Receipt Preview */}
@@ -1814,11 +1854,11 @@ function SetupWizardContent() {
         )}
       </Section>
 
-      {/* In-flow Bottom Step Controls (non-floating; hidden on mobile when GuidedSeatSetup sub-flow handles navigation) */}
+      {/* Sticky Bottom Step Controls (hidden on mobile when GuidedSeatSetup sub-flow handles navigation) */}
       <div
         className={`${
           currentMeta.id === "seats" && seatSubFlowActive ? "hidden lg:flex " : "flex "
-        }items-center justify-between gap-3 pt-1`}
+        }sticky bottom-0 z-30 -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line items-center justify-between gap-3`}
       >
         <div>
           {step > 0 && (

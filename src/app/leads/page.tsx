@@ -406,6 +406,7 @@ function LeadsContent() {
       />
 
       <ControlsRow
+        dataGuide="leads-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search name, phone tail, code, exam..."

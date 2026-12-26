@@ -5,6 +5,8 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { requireModuleEnabled } from "@/lib/domain/module-guard";
+import { getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import { isModuleIncludedInSubscription } from "@/lib/domain/subscription-plans";
 import type { Notice } from "@/types";
 
 export async function GET(request: Request) {
@@ -66,6 +68,24 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     const modBlocked = requireModuleEnabled(db, sec.tenantId, "notices");
     if (modBlocked) return modBlocked;
+    const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const addons = getTenantSubscriptionState(db, sec.tenantId)?.addons ?? [];
+    const hasStudentAppAccess = isModuleIncludedInSubscription({
+      key: "studentApp",
+      tier: tenant?.subscriptionPlan,
+      addons,
+    }).included;
+    if (!hasStudentAppAccess) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "PLAN_UPGRADE_REQUIRED",
+          error:
+            "In-App Student Noticeboard requires the Scale plan or Public Student Portal add-on.",
+        },
+        { status: 403 }
+      );
+    }
     const nowIso = new Date().toISOString();
     const notice: Notice = {
       id: `not-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,

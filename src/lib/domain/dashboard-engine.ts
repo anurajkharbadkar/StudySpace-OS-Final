@@ -1111,8 +1111,13 @@ export function computeDashboardPayload(params: {
     });
   }
 
-  // Rule 5: setup_incomplete (High, new accounts only — owner/manager)
-  if (isRuleEnabled(focusConfig, "setup_incomplete") && isNewCoreIncomplete && nextAction) {
+  // Rule 5: setup_incomplete (High, new accounts only — owner/manager, never front-desk)
+  if (
+    checklistRoleMode !== "HIDDEN" &&
+    isRuleEnabled(focusConfig, "setup_incomplete") &&
+    isNewCoreIncomplete &&
+    nextAction
+  ) {
     rawFocus.push({
       rule: "setup_incomplete",
       priority: "high",
@@ -1652,7 +1657,18 @@ export function computeDashboardPayload(params: {
     if (!canViewFinancials && (log.action === "PAYMENT" || log.action === "REFUND" || log.action === "DAILY_CLOSING_COMMITTED" || log.action === "EXPENSE_RECORD")) {
       continue;
     }
-    if (sec.canonicalRole === "FRONT_DESK_OPERATOR" && log.actorId !== sec.userId) {
+    if (
+      sec.canonicalRole === "FRONT_DESK_OPERATOR" &&
+      log.actorId !== sec.userId
+    ) {
+      continue;
+    }
+    if (
+      !canModifySettings &&
+      log.action === "SETTINGS_UPDATE" &&
+      !log.details.toLowerCase().includes("password") &&
+      !log.details.toLowerCase().includes("profile")
+    ) {
       continue;
     }
     const statusLabel =
@@ -1696,11 +1712,14 @@ export function computeDashboardPayload(params: {
       link:
         log.entityType === "STUDENT"
           ? `/students/${log.entityId}`
-          : log.entityType === "PAYMENT"
-            ? "/payments"
-            : log.entityType === "ATTENDANCE"
-              ? "/attendance"
-              : "/memberships",
+          : log.details.toLowerCase().includes("password") ||
+              log.details.toLowerCase().includes("profile")
+            ? "/settings?section=profile"
+            : log.entityType === "PAYMENT"
+              ? "/payments"
+              : log.entityType === "ATTENDANCE"
+                ? "/attendance"
+                : "/memberships",
     });
   }
 

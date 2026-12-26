@@ -2404,6 +2404,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
           waitlist: tenantMeta?.modules?.waitlist !== false,
           lockers: tenantMeta?.modules?.lockers !== false,
           expenses: tenantMeta?.modules?.expenses !== false,
+          financeControls: tenantMeta?.modules?.financeControls !== false,
           helpdesk: tenantMeta?.modules?.helpdesk !== false,
           notices: tenantMeta?.modules?.notices !== false,
           publicPage: tenantMeta?.modules?.publicPage !== false,

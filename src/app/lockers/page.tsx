@@ -463,6 +463,7 @@ export default function LockersPage() {
       />
 
       <ControlsRow
+        dataGuide="lockers-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search locker code or member..."

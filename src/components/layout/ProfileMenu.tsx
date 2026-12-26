@@ -20,7 +20,11 @@ import type { StudySpaceContextType } from "@/context/StudySpaceContext";
 import { useTheme, type ThemePreference } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import type { SupportedLocale } from "@/lib/i18n/translations";
-import { CANONICAL_ROLE_META } from "@/lib/auth/permissions";
+import {
+  CANONICAL_ROLE_META,
+  hasPermission,
+  toCanonicalRoleSafe,
+} from "@/lib/auth/permissions";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -96,6 +100,16 @@ export function ProfileMenu({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuId = useId();
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
+
+  const effectiveCanonicalRole =
+    sessionUser?.canonicalRole ?? toCanonicalRoleSafe(currentRole);
+  const canModifySettings =
+    !isPlatformAdmin &&
+    hasPermission(
+      effectiveCanonicalRole,
+      "SETTINGS_MODIFY",
+      sessionUser?.permissionOverrides
+    );
 
   const updateMenuPosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -310,11 +324,13 @@ export function ProfileMenu({
                   className={menuLinkClass}
                 >
                   <Settings className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
-                  <span>Library Settings</span>
+                  <span>
+                    {canModifySettings ? "Library Settings" : "Settings"}
+                  </span>
                 </Link>
               )}
 
-              {!isPlatformAdmin && (
+              {canModifySettings && (
                 <Link
                   href="/subscription"
                   role="menuitem"

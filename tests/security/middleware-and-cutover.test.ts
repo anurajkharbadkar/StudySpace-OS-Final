@@ -32,8 +32,8 @@ describe("Sprint 8: Middleware Auth & PostgreSQL Runtime Cutover", () => {
     expect(resetRes.status).toBe(403);
   });
 
-  it("allows public endpoints (/, /login, /api/auth/login, /api/health, /api/leads) without session cookie", async () => {
-    for (const path of ["/", "/login", "/api/auth/login", "/api/health", "/api/leads"]) {
+  it("allows public endpoints (/, /login, /privacy, /terms, /api/auth/login, /api/health, /api/leads) without session cookie", async () => {
+    for (const path of ["/", "/login", "/privacy", "/terms", "/api/auth/login", "/api/health", "/api/leads"]) {
       const res = await evaluateMiddlewareAuth(
         new Request(`http://localhost${path}`),
         { nodeEnv: "production", enforceAuth: true }

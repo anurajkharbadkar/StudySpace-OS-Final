@@ -679,6 +679,7 @@ export default function MembershipsPage() {
         ]}
       />
 
+      <div data-guide="passes-list">
       <Section variant="list">
         {/* Mobile & Tablet Text-Led 2-Line Rows (no avatars on Passes) */}
         <div className="lg:hidden">
@@ -947,6 +948,7 @@ export default function MembershipsPage() {
           </table>
         </div>
       </Section>
+      </div>
 
       {/* Pause / Freeze Drawer */}
       <Drawer

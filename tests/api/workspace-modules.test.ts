@@ -14,7 +14,8 @@ import { GET as expensesGet, POST as expensesPost } from "@/app/api/expenses/rou
 import { GET as helpdeskGet, POST as helpdeskPost } from "@/app/api/helpdesk/route";
 import { GET as waitlistGet, POST as waitlistPost } from "@/app/api/waitlist/route";
 import { GET as leadsGet, POST as leadsPost } from "@/app/api/student-leads/route";
-import { GET as noticesGet } from "@/app/api/notices/route";
+import { GET as noticesGet, POST as noticesPost } from "@/app/api/notices/route";
+import { POST as broadcastPost } from "@/app/api/students/broadcast/route";
 import { GET as publicBranchGet } from "@/app/api/public/branches/[slug]/route";
 import { getAppNavItems } from "@/lib/domain/app-nav";
 import { resolveDisabledModuleForPath, type TenantModulesConfig } from "@/lib/domain/workspace-modules";
@@ -45,6 +46,7 @@ describe("Workspace Module Toggles (Attendance & Optional Modules)", () => {
             lockers: false,
             waitlist: false,
             expenses: false,
+            financeControls: false,
             helpdesk: false,
             leads: false,
             notices: false,
@@ -351,5 +353,99 @@ describe("Workspace Module Toggles (Attendance & Optional Modules)", () => {
         )
       ).status
     ).toBe(200);
+  });
+
+  it("enforces plan and add-on entitlements for In-App notices and WhatsApp broadcasts", async () => {
+    const ownerHeaders = {
+      "Content-Type": "application/json",
+      "x-tenant-id": "tenant-apex",
+      "x-user-role": "OWNER",
+    };
+
+    const db = await getDatabase();
+    const tenant = (db.tenants ?? []).find((t) => t.id === "tenant-apex")!;
+    tenant.subscriptionPlan = "PRO";
+    const { setTenantSubscriptionState } = await import("@/lib/domain/tenant-meta");
+    setTenantSubscriptionState(db, "tenant-apex", (prev) => ({
+      billingCycle: prev?.billingCycle ?? "MONTHLY",
+      addons: [],
+      autoRenew: true,
+    }));
+    await saveDatabase(db);
+
+    // Growth (PRO) without add-ons blocks both IN_APP noticeboard and WHATSAPP broadcast
+    const blockedNotice = await noticesPost(
+      new Request("http://localhost:3000/api/notices", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({ title: "Holiday", body: "Closed tomorrow" }),
+      })
+    );
+    expect(blockedNotice.status).toBe(403);
+
+    const blockedWa = await broadcastPost(
+      new Request("http://localhost:3000/api/students/broadcast", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          filter: "ALL",
+          channel: "WHATSAPP",
+          title: "Fee Reminder",
+          message: "Please pay fees",
+        }),
+      })
+    );
+    expect(blockedWa.status).toBe(403);
+
+    // Scale (ENTERPRISE) without WHATSAPP_PACK allows IN_APP but blocks WHATSAPP
+    const db2 = await getDatabase();
+    (db2.tenants ?? []).find((t) => t.id === "tenant-apex")!.subscriptionPlan = "ENTERPRISE";
+    await saveDatabase(db2);
+
+    const allowedNotice = await noticesPost(
+      new Request("http://localhost:3000/api/notices", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({ title: "Holiday", body: "Closed tomorrow" }),
+      })
+    );
+    expect(allowedNotice.status).toBe(201);
+
+    const stillBlockedWa = await broadcastPost(
+      new Request("http://localhost:3000/api/students/broadcast", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          filter: "ALL",
+          channel: "WHATSAPP",
+          title: "Fee Reminder",
+          message: "Please pay fees",
+        }),
+      })
+    );
+    expect(stillBlockedWa.status).toBe(403);
+
+    // Adding WHATSAPP_PACK unlocks WHATSAPP broadcast
+    const db3 = await getDatabase();
+    setTenantSubscriptionState(db3, "tenant-apex", (prev) => ({
+      billingCycle: prev?.billingCycle ?? "MONTHLY",
+      addons: ["WHATSAPP_PACK"],
+      autoRenew: true,
+    }));
+    await saveDatabase(db3);
+
+    const unlockedWa = await broadcastPost(
+      new Request("http://localhost:3000/api/students/broadcast", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          filter: "ALL",
+          channel: "WHATSAPP",
+          title: "Fee Reminder",
+          message: "Please pay fees",
+        }),
+      })
+    );
+    expect(unlockedWa.status).toBe(200);
   });
 });

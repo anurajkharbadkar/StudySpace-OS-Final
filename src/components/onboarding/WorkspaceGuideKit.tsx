@@ -87,7 +87,9 @@ export function WorkspaceGuideKit({
     currentTenantId,
     currentRole,
     sessionUser,
+    tenantMeta,
     isAuthReady,
+    modules,
     retryHydration,
     showToast,
   } = useStudySpace();
@@ -116,6 +118,7 @@ export function WorkspaceGuideKit({
     height: number;
   } | null>(null);
   const autoTriggeredRef = useRef<Set<string>>(new Set());
+  const spotElRef = useRef<HTMLDivElement | null>(null);
 
   const loadGuides = useCallback(async () => {
     if (!authReady || !currentTenantId) return;
@@ -152,21 +155,28 @@ export function WorkspaceGuideKit({
   }, [helpOpen]);
 
   const resolvedGuides = useMemo<GuideModuleApiEntry[]>(() => {
-    if (guides.length > 0) return guides;
     const role =
       sessionUser?.canonicalRole ??
       (currentRole === "RECEPTIONIST"
         ? "FRONT_DESK_OPERATOR"
         : "LIBRARY_OWNER");
-    return GUIDE_MODULES.filter((g) => canRoleViewGuide(role, g.access)).map(
-      (g) => ({
-        ...g,
-        progress: null,
-        showIntro: false,
-        hasNewUpdate: false,
-      })
-    );
-  }, [guides, sessionUser?.canonicalRole, currentRole]);
+    const list =
+      guides.length > 0
+        ? guides
+        : GUIDE_MODULES.map((g) => ({
+            ...g,
+            progress: null,
+            showIntro: false,
+            hasNewUpdate: false,
+          }));
+    return list.filter((g) => {
+      if (!canRoleViewGuide(role, g.access)) return false;
+      if (g.moduleKey && modules && modules[g.moduleKey] === false) {
+        return false;
+      }
+      return true;
+    });
+  }, [guides, sessionUser?.canonicalRole, currentRole, modules]);
 
   const resolvedDeskJobs = useMemo(() => {
     if (deskJobs.length > 0) return deskJobs;
@@ -179,6 +189,31 @@ export function WorkspaceGuideKit({
     () => resolveGuideForPathname(pathname),
     [pathname]
   );
+
+  const findVisibleGuideTarget = useCallback((targetKey: string): HTMLElement | null => {
+    if (typeof document === "undefined") return null;
+    const candidates = document.querySelectorAll(`[data-guide="${targetKey}"]`);
+    if (candidates.length === 0) return null;
+    const hasRealLayout = Array.from(document.querySelectorAll("[data-guide]")).some(
+      (node) => {
+        const r = node.getBoundingClientRect();
+        return r.width > 0 || r.height > 0;
+      }
+    );
+    if (!hasRealLayout) {
+      const first = candidates[0];
+      return first instanceof HTMLElement ? first : null;
+    }
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1440;
+    for (const el of candidates) {
+      if (!(el instanceof HTMLElement)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < vw) {
+        return el;
+      }
+    }
+    return null;
+  }, []);
 
   const currentGuide = useMemo(
     () =>
@@ -233,22 +268,30 @@ export function WorkspaceGuideKit({
       if (opts?.fromHelpDrawer || helpOpen) {
         onCloseHelp();
       }
-      // ON-G11: Drop tips cleanly if their target selector isn't rendered on screen
-      const visibleTips = guide.tips.filter((tip) => {
-        if (typeof document === "undefined") return true;
-        const hasDomTargets = document.querySelectorAll("[data-guide]").length > 0;
-        if (!hasDomTargets) return true;
-        return Boolean(document.querySelector(`[data-guide="${tip.targetKey}"]`));
-      });
-      const finalTips = (visibleTips.length > 0 ? visibleTips : guide.tips).slice(0, 4);
-      if (finalTips.length === 0) return false;
+      // ON-G11: Only show tips whose target element is actually visible on screen
+      const finalTips = guide.tips
+        .filter((tip) =>
+          typeof document === "undefined"
+            ? true
+            : Boolean(findVisibleGuideTarget(tip.targetKey))
+        )
+        .slice(0, 4);
+      if (finalTips.length === 0) {
+        if (opts?.fromHelpDrawer) {
+          showToast(
+            "Open the active section to preview its on-screen tips.",
+            "info"
+          );
+        }
+        return false;
+      }
 
       setActiveTips(finalTips);
       setTourGuide(guide);
       setTourStepIdx(0);
       return true;
     },
-    [helpOpen, onCloseHelp]
+    [helpOpen, onCloseHelp, findVisibleGuideTarget, showToast]
   );
 
   // Close an open page tour cleanly when navigating to a different module
@@ -261,8 +304,12 @@ export function WorkspaceGuideKit({
 
   // Automatically pop up the non-blocking page tour on a user's first visit to a module
   useEffect(() => {
+    const subscriptionLocked =
+      Boolean(tenantMeta?.requiresInitialPayment) &&
+      currentGuide?.id !== "subscription";
     if (
       !authReady ||
+      subscriptionLocked ||
       loadedScopeKey !== currentUserKey ||
       !currentGuide ||
       !currentGuide.showIntro ||
@@ -332,38 +379,65 @@ export function WorkspaceGuideKit({
       setSpotRect(null);
       return;
     }
-    const targetEl = document.querySelector(`[data-guide="${activeTip.targetKey}"]`);
-    if (!(targetEl instanceof HTMLElement)) {
+    const targetEl = findVisibleGuideTarget(activeTip.targetKey);
+    if (!targetEl) {
       setSpotRect(null);
       return;
     }
 
+    let frameId = 0;
     const syncRect = () => {
       const r = targetEl.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        setSpotRect({
-          top: Math.max(4, r.top - 4),
-          left: Math.max(4, r.left - 4),
-          width: r.width + 8,
-          height: r.height + 8,
-        });
+      if (r.width <= 0 || r.height <= 0) return;
+      const top = Math.max(4, r.top - 4);
+      const left = Math.max(4, r.left - 4);
+      const width = r.width + 8;
+      const height = r.height + 8;
+      if (spotElRef.current) {
+        spotElRef.current.style.top = `${top}px`;
+        spotElRef.current.style.left = `${left}px`;
+        spotElRef.current.style.width = `${width}px`;
+        spotElRef.current.style.height = `${height}px`;
       }
+      setSpotRect({ top, left, width, height });
     };
 
-    targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    targetEl.classList.add("ring-2", "ring-accent", "ring-offset-2");
+    const scheduleSync = () => {
+      if (frameId) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0;
+        const r = targetEl.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        const top = Math.max(4, r.top - 4);
+        const left = Math.max(4, r.left - 4);
+        const width = r.width + 8;
+        const height = r.height + 8;
+        if (spotElRef.current) {
+          spotElRef.current.style.top = `${top}px`;
+          spotElRef.current.style.left = `${left}px`;
+          spotElRef.current.style.width = `${width}px`;
+          spotElRef.current.style.height = `${height}px`;
+        } else {
+          setSpotRect({ top, left, width, height });
+        }
+      });
+    };
+
+    targetEl.scrollIntoView({ behavior: "auto", block: "nearest" });
+    targetEl.classList.add("ring-2", "ring-accent");
     syncRect();
-    const rafId = window.setTimeout(syncRect, 140);
-    window.addEventListener("resize", syncRect);
-    window.addEventListener("scroll", syncRect, true);
+    const timerSync = window.setTimeout(syncRect, 60);
+    window.addEventListener("resize", scheduleSync, { passive: true });
+    window.addEventListener("scroll", scheduleSync, { capture: true, passive: true });
 
     return () => {
-      window.clearTimeout(rafId);
-      window.removeEventListener("resize", syncRect);
-      window.removeEventListener("scroll", syncRect, true);
-      targetEl.classList.remove("ring-2", "ring-accent", "ring-offset-2");
+      if (frameId) window.cancelAnimationFrame(frameId);
+      window.clearTimeout(timerSync);
+      window.removeEventListener("resize", scheduleSync);
+      window.removeEventListener("scroll", scheduleSync, true);
+      targetEl.classList.remove("ring-2", "ring-accent");
     };
-  }, [tourGuide, activeTips, tourStepIdx]);
+  }, [tourGuide, activeTips, tourStepIdx, findVisibleGuideTarget]);
 
   // ON-G04 + ON-G05: Close tour on Escape or typing in an input; Enter advances per Directive 9.3
   useEffect(() => {
@@ -576,8 +650,8 @@ export function WorkspaceGuideKit({
         </div>
       )}
 
-      {/* Night 55% Scrim + Spotlight Cutout Ring (z-60 per Directive 3.7 & 6.5) */}
-      {tourGuide && activeTip && (
+      {/* Tour Backdrop & Cutout Spotlight (keeps highlighted element bright and legible) */}
+      {tourGuide && activeTip && !spotRect && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-[55] bg-night/55 transition-opacity duration-200"
@@ -585,23 +659,31 @@ export function WorkspaceGuideKit({
       )}
       {tourGuide && activeTip && spotRect && (
         <div
+          ref={spotElRef}
           aria-hidden="true"
           style={{
             top: `${spotRect.top}px`,
             left: `${spotRect.left}px`,
             width: `${spotRect.width}px`,
             height: `${spotRect.height}px`,
+            boxShadow: "0 0 0 9999px rgba(15, 23, 42, 0.56)",
           }}
-          className="pointer-events-none fixed z-[60] rounded-tile border-2 border-lamp transition-all duration-[250ms] motion-reduce:transition-none"
+          className="pointer-events-none fixed z-[58] rounded-tag border-2 border-lamp will-change-[top,left,width,height]"
         />
       )}
 
-      {/* Tour Tip Sheet Card (z-60) */}
+      {/* Tour Tip Sheet Card (z-60; shifts to top if target sits in bottom half) */}
       {tourGuide && activeTip && (
         <div
           role="dialog"
           aria-label={pickLocalized(activeTip.title, locale)}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 inset-x-4 lg:left-auto lg:right-6 lg:w-[380px] z-[60] rounded-t-sheet sm:rounded-card bg-surface border border-line shadow-lift p-4 space-y-3"
+          className={`fixed inset-x-4 lg:left-auto lg:right-6 lg:w-[380px] z-[60] rounded-t-sheet sm:rounded-card bg-surface border border-line shadow-lift p-4 space-y-3 ${
+            spotRect &&
+            typeof window !== "undefined" &&
+            spotRect.top > window.innerHeight * 0.52
+              ? "top-16 lg:top-20"
+              : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6"
+          }`}
         >
           <div className="flex items-start justify-between gap-2">
             <div>

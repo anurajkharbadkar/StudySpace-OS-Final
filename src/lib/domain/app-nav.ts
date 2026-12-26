@@ -23,9 +23,13 @@ import {
   Sparkles,
   Globe,
   Smartphone,
+  Blocks,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
-import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
+import type {
+  TenantModulesConfig,
+  ToggleableModuleKey,
+} from "@/lib/domain/workspace-modules";
 
 export type AppNavGroup = "operations" | "finance" | "workspace" | "account" | "platform";
 
@@ -215,7 +219,10 @@ export function getAppNavItems(params: {
       icon: SlidersHorizontal,
       group: "finance",
       visible:
-        hasPermission("PAYMENT_COLLECT") || hasPermission("SETTINGS_MODIFY"),
+        modOn("financeControls") &&
+        (hasPermission("DAILY_CASH_TOTAL_VIEW") ||
+          hasPermission("REPORTS_FINANCIAL_VIEW") ||
+          hasPermission("SETTINGS_MODIFY")),
     },
     {
       name: "Expenses",
@@ -294,7 +301,7 @@ export function getAppNavItems(params: {
       href: "/subscription",
       icon: Sparkles,
       group: "account",
-      visible: true,
+      visible: hasPermission("SETTINGS_MODIFY"),
     },
     {
       name: locale === "en" ? "Settings" : labels.settings,
@@ -308,3 +315,107 @@ export function getAppNavItems(params: {
 
   return all.filter((item) => item.visible !== false);
 }
+
+export interface DisabledModuleNavItem {
+  key: ToggleableModuleKey;
+  name: string;
+  description: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}
+
+const DISABLED_MODULE_NAV_CATALOG: readonly DisabledModuleNavItem[] = [
+  {
+    key: "shifts",
+    name: "Shift-based seating",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Clock,
+  },
+  {
+    key: "attendance",
+    name: "Attendance",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: CheckSquare,
+  },
+  {
+    key: "leads",
+    name: "Leads",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: UserPlus,
+  },
+  {
+    key: "waitlist",
+    name: "Waitlist",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Clock,
+  },
+  {
+    key: "lockers",
+    name: "Lockers",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Lock,
+  },
+  {
+    key: "financeControls",
+    name: "Finance Controls",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: SlidersHorizontal,
+  },
+  {
+    key: "expenses",
+    name: "Expenses",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Wallet,
+  },
+  {
+    key: "notices",
+    name: "Notices & Broadcasts",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Megaphone,
+  },
+  {
+    key: "helpdesk",
+    name: "Helpdesk",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: LifeBuoy,
+  },
+  {
+    key: "publicPage",
+    name: "Public Page",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Globe,
+  },
+  {
+    key: "studentApp",
+    name: "Student App",
+    description: "Currently off — enable in Modules & Features",
+    href: "/settings?section=modules",
+    icon: Smartphone,
+  },
+];
+
+export function getDisabledModuleNavItems(params: {
+  isPlatformAdmin: boolean;
+  hasPermission: (perm: PermissionAction) => boolean;
+  modules?: Partial<TenantModulesConfig>;
+}): DisabledModuleNavItem[] {
+  const { isPlatformAdmin, hasPermission, modules } = params;
+  if (isPlatformAdmin || !hasPermission("SETTINGS_MODIFY") || !modules) {
+    return [];
+  }
+  return DISABLED_MODULE_NAV_CATALOG.filter(
+    (item) => modules[item.key] === false
+  );
+}
+
+export const OFF_MODULES_GROUP_ICON = Blocks;

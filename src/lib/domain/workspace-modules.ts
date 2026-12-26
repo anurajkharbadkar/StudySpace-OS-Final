@@ -12,6 +12,7 @@ export type ToggleableModuleKey =
   | "waitlist"
   | "lockers"
   | "expenses"
+  | "financeControls"
   | "helpdesk"
   | "notices"
   | "publicPage"
@@ -36,6 +37,7 @@ export const DEFAULT_TENANT_MODULES: TenantModulesConfig = {
   waitlist: true,
   lockers: true,
   expenses: true,
+  financeControls: true,
   helpdesk: true,
   notices: true,
   publicPage: true,
@@ -44,15 +46,16 @@ export const DEFAULT_TENANT_MODULES: TenantModulesConfig = {
 
 /**
  * Starter module defaults suggested for newly created libraries in onboarding:
- * Attendance and secondary optional modules start Off unless enabled during setup.
+ * Expenses is On by default; Shifts, Attendance, Leads, Finance Controls, and secondary modules start Off.
  */
 export const NEW_WORKSPACE_STARTER_MODULES: TenantModulesConfig = {
-  shifts: true,
+  shifts: false,
   attendance: false,
-  leads: true,
+  leads: false,
   waitlist: false,
   lockers: false,
-  expenses: false,
+  expenses: true,
+  financeControls: false,
   helpdesk: false,
   notices: true,
   publicPage: true,
@@ -107,6 +110,14 @@ export const WORKSPACE_MODULE_CATALOG: WorkspaceModuleDefinition[] = [
       "Log electricity, rent, internet, and maintenance bills for branch P&L reporting.",
     category: "operations",
     routes: ["/expenses"],
+  },
+  {
+    key: "financeControls",
+    label: "Finance Controls",
+    description:
+      "Manage bank settlements, cash handovers, promo coupons, and ledger period locks.",
+    category: "operations",
+    routes: ["/payments/controls"],
   },
   {
     key: "helpdesk",

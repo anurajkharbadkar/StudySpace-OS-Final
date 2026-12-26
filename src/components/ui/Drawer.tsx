@@ -10,6 +10,7 @@ interface DrawerProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   width?: string;
   mobileMode?: "sheet" | "fullscreen";
 }
@@ -20,6 +21,7 @@ export function Drawer({
   title,
   subtitle,
   children,
+  footer,
   width = "max-w-[560px]",
   mobileMode = "sheet",
 }: DrawerProps) {
@@ -239,6 +241,11 @@ export function Drawer({
           <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-5">
             {children}
           </div>
+          {footer && (
+            <div className="shrink-0 border-t border-line bg-surface px-4 sm:px-6 py-3.5">
+              {footer}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -416,6 +416,7 @@ function PublicPageManagerInner() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      <div data-guide="public-page-header">
       <PageHeader
         title="Public Page"
         subtitle="Manage your branch showcase, self-join form, photos, safety signals, and QR posters."
@@ -444,6 +445,7 @@ function PublicPageManagerInner() {
           </div>
         }
       />
+      </div>
 
       {branch && (
         <>

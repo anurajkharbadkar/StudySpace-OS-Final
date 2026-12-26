@@ -340,6 +340,7 @@ export default function ReportsPage() {
         />
       </div>
 
+      <div data-guide="reports-tabs">
       <SegmentedControl
         variant="underline"
         ariaLabel="Report categories"
@@ -351,6 +352,7 @@ export default function ReportsPage() {
           { value: "analytics", label: "Attendance & Funnel" },
         ]}
       />
+      </div>
 
       {/* Report Filters (RPT-02) */}
       <div className="bg-surface rounded-container border border-line p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-caption items-end">

@@ -611,6 +611,7 @@ export default function StudentsDirectoryPage() {
           <div className="h-14 w-full bg-sunken rounded-control" />
         </div>
       ) : (
+      <div data-guide="students-list">
       <Section variant="list">
         {/* Mobile & Tablet 2-Line RecordRows */}
         <div className="lg:hidden">
@@ -936,6 +937,7 @@ export default function StudentsDirectoryPage() {
           )}
         </div>
       </Section>
+      </div>
       )}
 
       {/* Mobile Row Action Sheet (menu + focused action + View Student Details CTA) */}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Inbox, Megaphone, RefreshCw, Send } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -12,6 +13,7 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
+import { isModuleIncludedInSubscription } from "@/lib/domain/subscription-plans";
 import type { Notice } from "@/types";
 
 interface BroadcastPreview {
@@ -27,6 +29,7 @@ export default function NoticesAndBroadcastsPage() {
     sessionUser,
     isAuthReady,
     hasUserPermission,
+    tenantMeta,
     branches,
     currentBranchId,
     shifts,
@@ -43,6 +46,17 @@ export default function NoticesAndBroadcastsPage() {
   const canPublish =
     hasUserPermission("STUDENT_BROADCAST") ||
     hasUserPermission("STUDENT_APP_SETTINGS");
+  const canManageSubscription = hasUserPermission("SETTINGS_MODIFY");
+
+  const hasInAppAccess = isModuleIncludedInSubscription({
+    key: "studentApp",
+    tier: tenantMeta?.subscriptionPlan,
+    addons: tenantMeta?.subscriptionAddons,
+  }).included;
+  const hasWhatsAppPack = Boolean(
+    tenantMeta?.subscriptionAddons?.includes("WHATSAPP_PACK")
+  );
+  const hasAnyDeliveryChannel = hasInAppAccess || hasWhatsAppPack;
 
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,6 +121,14 @@ export default function NoticesAndBroadcastsPage() {
   }, [broadcastAudience, broadcastChannel, canPublish]);
 
   useEffect(() => {
+    if (!hasInAppAccess && hasWhatsAppPack && broadcastChannel === "IN_APP") {
+      setBroadcastChannel("WHATSAPP");
+    } else if (hasInAppAccess && !hasWhatsAppPack && broadcastChannel === "WHATSAPP") {
+      setBroadcastChannel("IN_APP");
+    }
+  }, [hasInAppAccess, hasWhatsAppPack, broadcastChannel]);
+
+  useEffect(() => {
     void fetchNotices();
   }, [fetchNotices]);
 
@@ -136,32 +158,52 @@ export default function NoticesAndBroadcastsPage() {
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!noticeTitle.trim() || !noticeBody.trim() || !canPublish) return;
+    if (!noticeTitle.trim() || !noticeBody.trim() || !canPublish || !hasAnyDeliveryChannel) {
+      return;
+    }
+    if (broadcastChannel === "IN_APP" && !hasInAppAccess) {
+      showToast(
+        "In-App Noticeboard requires Scale or Public Student Portal add-on.",
+        "error"
+      );
+      return;
+    }
+    if (broadcastChannel === "WHATSAPP" && !hasWhatsAppPack) {
+      showToast(
+        "WhatsApp broadcasts require the WhatsApp Automation Pack add-on.",
+        "error"
+      );
+      return;
+    }
+
     setPublishing(true);
     try {
-      const noticeRes = await fetch("/api/notices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: noticeTitle.trim(),
-          body: noticeBody.trim(),
-          category: noticeCategory,
-          audienceBranchId: audienceBranchId !== "ALL" ? audienceBranchId : undefined,
-          audienceShiftId: audienceShiftId !== "ALL" ? audienceShiftId : undefined,
-          notifyStudents: broadcastAudience === "ALL" && broadcastChannel === "IN_APP",
-        }),
-      });
-      const noticeJson = (await noticeRes.json().catch(() => null)) as {
-        success?: boolean;
-        error?: string;
-      } | null;
-      if (!noticeRes.ok || !noticeJson?.success) {
-        showToast(noticeJson?.error || "Could not publish notice.", "error");
-        return;
+      if (hasInAppAccess) {
+        const noticeRes = await fetch("/api/notices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: noticeTitle.trim(),
+            body: noticeBody.trim(),
+            category: noticeCategory,
+            audienceBranchId: audienceBranchId !== "ALL" ? audienceBranchId : undefined,
+            audienceShiftId: audienceShiftId !== "ALL" ? audienceShiftId : undefined,
+            notifyStudents:
+              broadcastAudience === "ALL" && broadcastChannel === "IN_APP",
+          }),
+        });
+        const noticeJson = (await noticeRes.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+        } | null;
+        if (!noticeRes.ok || !noticeJson?.success) {
+          showToast(noticeJson?.error || "Could not publish notice.", "error");
+          return;
+        }
       }
 
-      if (broadcastChannel === "WHATSAPP" || broadcastAudience !== "ALL") {
-        await fetch("/api/students/broadcast", {
+      if (broadcastChannel === "WHATSAPP" || (hasInAppAccess && broadcastAudience !== "ALL")) {
+        const broadcastRes = await fetch("/api/students/broadcast", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -171,11 +213,29 @@ export default function NoticesAndBroadcastsPage() {
             message: noticeBody.trim(),
           }),
         });
+        const broadcastJson = (await broadcastRes.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+        } | null;
+        if (!broadcastRes.ok || !broadcastJson?.success) {
+          showToast(
+            broadcastJson?.error || "Broadcast delivery could not be completed.",
+            "error"
+          );
+          return;
+        }
       }
 
       setNoticeTitle("");
       setNoticeBody("");
-      showToast("Notice published to Student App.", "success");
+      showToast(
+        broadcastChannel === "WHATSAPP"
+          ? hasInAppAccess
+            ? "Notice published to Student App and WhatsApp."
+            : "Notice broadcast sent via WhatsApp."
+          : "Notice published to Student App.",
+        "success"
+      );
       await fetchNotices();
       await fetchPreview();
     } finally {
@@ -232,6 +292,7 @@ export default function NoticesAndBroadcastsPage() {
         />
       </div>
 
+      <div data-guide="notices-summary">
       <SummaryStrip
         mainValue={notices.length}
         mainLabel="Published notices"
@@ -261,6 +322,7 @@ export default function NoticesAndBroadcastsPage() {
           },
         ]}
       />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {canPublish && (
@@ -392,10 +454,41 @@ export default function NoticesAndBroadcastsPage() {
                       setBroadcastChannel(v as typeof broadcastChannel)
                     }
                     options={[
-                      { value: "IN_APP", label: "In-App Noticeboard" },
-                      { value: "WHATSAPP", label: "In-App + WhatsApp" },
+                      {
+                        value: "IN_APP",
+                        label: hasInAppAccess
+                          ? "In-App Noticeboard"
+                          : "In-App Noticeboard (Scale / Portal add-on)",
+                        disabled: !hasInAppAccess,
+                      },
+                      {
+                        value: "WHATSAPP",
+                        label: hasWhatsAppPack
+                          ? hasInAppAccess
+                            ? "In-App + WhatsApp"
+                            : "WhatsApp Broadcast"
+                          : "In-App + WhatsApp (WhatsApp Pack add-on)",
+                        disabled: !hasWhatsAppPack,
+                      },
                     ]}
                   />
+                  {(!hasInAppAccess || !hasWhatsAppPack) && (
+                    <p className="mt-1.5 text-caption text-fg-3">
+                      {!hasInAppAccess && !hasWhatsAppPack
+                        ? "Unlock In-App Noticeboard (Scale / Student Portal add-on) or WhatsApp broadcasts (WhatsApp Pack add-on)."
+                        : !hasWhatsAppPack
+                          ? "WhatsApp broadcasts require the WhatsApp Automation Pack add-on."
+                          : "In-App Noticeboard requires Scale or the Public Student Portal add-on."}{" "}
+                      {canManageSubscription && (
+                        <Link
+                          href="/subscription"
+                          className="font-semibold text-accent hover:underline"
+                        >
+                          Manage plan
+                        </Link>
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -427,10 +520,21 @@ export default function NoticesAndBroadcastsPage() {
                 <Button
                   type="submit"
                   variant="primary"
-                  disabled={publishing || !noticeTitle.trim() || !noticeBody.trim()}
+                  disabled={
+                    publishing ||
+                    !hasAnyDeliveryChannel ||
+                    !noticeTitle.trim() ||
+                    !noticeBody.trim()
+                  }
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{publishing ? "Publishing..." : "Publish to Portal"}</span>
+                  <span>
+                    {publishing
+                      ? "Publishing..."
+                      : broadcastChannel === "WHATSAPP" && !hasInAppAccess
+                        ? "Send WhatsApp"
+                        : "Publish to Portal"}
+                  </span>
                 </Button>
               </div>
             </form>

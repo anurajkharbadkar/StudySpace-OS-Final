@@ -14,7 +14,7 @@ import {
   summarizeOverstayStatuses,
 } from "@/lib/domain/overstay";
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   try {
     const auth = await authorizeRequest(request);
     if (!auth.authorized) {

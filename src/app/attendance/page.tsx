@@ -436,6 +436,7 @@ export default function AttendanceTerminalPage() {
 
       {/* Layer 3: Controls Row (Search with Scan QR inside + Overstaying first chip + Floors + ResultLine) */}
       <ControlsRow
+        dataGuide="attendance-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search name, phone, seat..."

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
-  ChevronRight,
+  ChevronDown,
   X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -14,7 +14,9 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/Button";
 import {
   APP_NAV_GROUP_LABELS,
+  OFF_MODULES_GROUP_ICON,
   getAppNavItems,
+  getDisabledModuleNavItems,
   type AppNavGroup,
 } from "@/lib/domain/app-nav";
 
@@ -62,6 +64,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
   const [leadsDueOverride, setLeadsDueOverride] = useState<number | null>(null);
   const [logoLoadErrorUrl, setLogoLoadErrorUrl] = useState<string | null>(null);
+  const [isOffModulesOpen, setIsOffModulesOpen] = useState(false);
   const leadsDueCount = leadsDueOverride ?? contextLeadsDueCount;
 
   useEffect(() => {
@@ -118,6 +121,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     currentlyInsideCount,
     duesOutstandingCount,
   });
+
+  const offModuleItems = getDisabledModuleNavItems({
+    isPlatformAdmin,
+    hasPermission: hasUserPermission,
+    modules,
+  });
+  const OffModulesIcon = OFF_MODULES_GROUP_ICON;
 
   const navGroups: AppNavGroup[] = isPlatformAdmin
     ? ["platform"]
@@ -276,12 +286,68 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             </div>
           ) : (
             visibleGroups.map((section, sectionIdx) => (
-              <div
-                key={section.group}
-                role="group"
-                aria-label={section.label}
-                className="space-y-0.5"
-              >
+              <React.Fragment key={section.group}>
+                {section.group === "account" && offModuleItems.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="More features"
+                    className="pt-2 border-t border-white/10 space-y-0.5"
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsOffModulesOpen((prev) => !prev)}
+                      aria-expanded={isOffModulesOpen}
+                      title={`More (${offModuleItems.length})`}
+                      className="!w-full !justify-between lg:!justify-center xl:!justify-between !px-3.5 lg:!px-0 xl:!px-3.5 !min-h-11 !text-white/65 hover:!text-white hover:!bg-white/10 !font-medium !border-transparent"
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <OffModulesIcon className="w-5 h-5 shrink-0 text-white/60" />
+                        <span className="lg:hidden xl:inline truncate">
+                          More ({offModuleItems.length})
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 text-white/50 lg:hidden xl:block transition-transform duration-[150ms] ${
+                          isOffModulesOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </Button>
+
+                    {isOffModulesOpen && (
+                      <div className="space-y-0.5 pt-0.5">
+                        {offModuleItems.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <Link
+                              key={item.key}
+                              href={item.href}
+                              onClick={onClose}
+                              title={`${item.name} — Enable in Settings`}
+                              className="flex items-center justify-between lg:justify-center xl:justify-between px-3.5 lg:px-0 xl:px-3.5 min-h-10 rounded-control text-caption text-white/60 hover:text-white hover:bg-white/10 transition-colors duration-[120ms]"
+                            >
+                              <span className="flex items-center gap-3 min-w-0">
+                                <Icon className="w-4 h-4 shrink-0 text-white/50" />
+                                <span className="lg:hidden xl:inline truncate">
+                                  {item.name}
+                                </span>
+                              </span>
+                              <span className="lg:hidden xl:inline text-overline uppercase tracking-wider text-white/40 shrink-0">
+                                Off
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  role="group"
+                  aria-label={section.label}
+                  className="space-y-0.5"
+                >
                 {sectionIdx > 0 && (
                   <div
                     aria-hidden="true"
@@ -309,10 +375,20 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                         pathname.startsWith(`${item.href}/`)));
                   const Icon = item.icon;
 
+                  const guideAttr =
+                    item.href === "/seats"
+                      ? "nav-seats"
+                      : item.href === "/students"
+                        ? "nav-students"
+                        : item.href === "/payments"
+                          ? "nav-payments"
+                          : undefined;
+
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
+                      data-guide={guideAttr}
                       onClick={onClose}
                       title={item.name}
                       aria-label={item.name}
@@ -344,7 +420,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                     </Link>
                   );
                 })}
-              </div>
+                </div>
+              </React.Fragment>
             ))
           )}
         </nav>

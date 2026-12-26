@@ -257,7 +257,7 @@ describe('Milestone 1 Empirical Adversarial Stress Test Suite', () => {
     }
 
     // GET handler must return valid database snapshot
-    const getRes = await dataGetHandler();
+    const getRes = await dataGetHandler(new Request("http://localhost:3000/api/data"));
     const getJson = await getRes.json();
     expect(getRes.status).toBe(200);
     expect(getJson.success).toBe(true);

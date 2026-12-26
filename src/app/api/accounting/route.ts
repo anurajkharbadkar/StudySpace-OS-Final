@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
+import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
 import { rupeesToPaise } from "@/lib/money";
 
@@ -12,6 +13,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
   }
   const db = await getDatabase();
+  const modBlocked = requireModuleEnabled(db, auth.context.tenantId, "financeControls");
+  if (modBlocked) return modBlocked;
   const meta = getTenantExtensionMeta(db, auth.context.tenantId);
   return NextResponse.json({
     success: true,
@@ -43,6 +46,8 @@ export async function POST(request: Request) {
     } | null;
 
     const db = await getDatabase();
+    const modBlocked = requireModuleEnabled(db, sec.tenantId, "financeControls");
+    if (modBlocked) return modBlocked;
 
     if (body?.action === "LOCK_PERIOD") {
       const lockDate = (body.lockDate || "").trim();

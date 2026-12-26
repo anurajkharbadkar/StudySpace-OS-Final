@@ -129,6 +129,7 @@ export default function HelpdeskPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      <div data-guide="helpdesk-header">
       <PageHeader
         title="Helpdesk"
         subtitle="Manage member issues, Wi-Fi and power maintenance tickets, and billing support."
@@ -145,7 +146,9 @@ export default function HelpdeskPage() {
           </Button>
         }
       />
+      </div>
 
+      <div data-guide="helpdesk-summary">
       <SummaryStrip
         mainLabel="open tickets"
         mainValue={counts.open}
@@ -159,6 +162,7 @@ export default function HelpdeskPage() {
           { label: "Total Tickets", value: counts.all },
         ]}
       />
+      </div>
 
       <Section variant="card">
         <form

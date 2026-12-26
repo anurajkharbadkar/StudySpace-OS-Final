@@ -87,6 +87,7 @@ export interface UserDashboardPrefs {
   dateRange?: DashboardRange;
   snoozedRules?: Record<string, string>;
   dismissedRules?: string[];
+  moreShortcuts?: string[];
 }
 
 export interface FocusRulesConfig {

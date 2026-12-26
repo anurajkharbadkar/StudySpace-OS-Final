@@ -352,6 +352,7 @@ export default function PaymentsPage() {
         <>
       {/* Layer 3: Controls Row */}
       <ControlsRow
+        dataGuide="payments-controls"
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search receipt no, name, mobile..."

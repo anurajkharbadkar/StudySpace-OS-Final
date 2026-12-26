@@ -1615,6 +1615,7 @@ function SeatMapContent() {
               <Button
                 variant="secondary"
                 size="sm"
+                data-guide="seats-builder-link"
                 onClick={() => {
                   if (activeBranchSeatCount === 0) {
                     setShowMobileBuilder(true);
@@ -2225,6 +2226,7 @@ function SeatMapContent() {
           )}
         </Section>
       ) : (
+      <div data-guide="seats-grid">
         <SeatGrid
           floor={selectedFloor}
           seats={floorSeats}
@@ -2256,6 +2258,7 @@ function SeatMapContent() {
           onQuickSetSeatType={handleQuickSetSeatType}
           onRotateDoorCell={handleRotateDoorCell}
         />
+        </div>
       )}
 
       {/* Seat Details Drawer */}

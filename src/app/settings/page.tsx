@@ -714,6 +714,7 @@ export default function SettingsPage() {
 
         {/* Right Pane: Active Settings Module */}
         <div
+          data-guide="settings-content"
           className={`space-y-4 min-w-0 ${
             mobileDetailOpen ? "block" : "hidden lg:block"
           }`}
@@ -821,8 +822,9 @@ export default function SettingsPage() {
             </Section>
           )}
 
-          {activeSection === "library" && (
-            <Section variant="card" className="space-y-4">
+          {activeSection === "library" &&
+            (canModifySettings ? (
+              <Section variant="card" className="space-y-4">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
                 <div className="flex items-center gap-2 text-fg">
                   <Building2 className="w-4 h-4 text-accent" />
@@ -1132,7 +1134,14 @@ export default function SettingsPage() {
                 </div>
               </div>
             </Section>
-          )}
+            ) : (
+              <AccessRestrictedCard
+                title="Library Settings Restricted"
+                description="Library identity, prefix, and dashboard rules are restricted to the library owner or authorized admin."
+                backHref="/settings"
+                backLabel="Back to Settings"
+              />
+            ))}
 
           {activeSection === "branches" &&
             (canModifySettings ? (

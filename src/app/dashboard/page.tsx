@@ -550,7 +550,10 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div
+          data-guide="dashboard-quick-actions"
+          className="flex flex-wrap items-center gap-2 shrink-0"
+        >
           {dashboard.setupChecklist?.isDismissed &&
             dashboard.setupChecklist.roleMode === "OWNER" && (
               <Button

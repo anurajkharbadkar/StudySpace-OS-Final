@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -9,6 +10,7 @@ import {
   BookOpen,
   Building2,
   Check,
+  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
@@ -21,6 +23,7 @@ import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import {
   computeCheckoutOrderBreakdown,
   getStarterModulesForTier,
@@ -115,6 +118,10 @@ function parseContact(raw: string): { email: string; phone: string; valid: boole
 export function TrialOnboardingWizard({
   initialPlan = "GROWTH_999",
 }: TrialOnboardingWizardProps) {
+  const searchParams = useSearchParams();
+  const isGoogleReturn = searchParams.get("google") === "1";
+  const googleUrlError = searchParams.get("error");
+
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Step 1: Owner Account & Library
@@ -124,10 +131,12 @@ export function TrialOnboardingWizard({
   const [contact, setContact] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [googleVerifiedEmail, setGoogleVerifiedEmail] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   // Step 2: Operational Setup
   const [seatCount, setSeatCount] = useState("51-150");
-  const [shiftPattern, setShiftPattern] = useState<string>("3_SHIFTS");
+  const [shiftPattern, setShiftPattern] = useState<string>("NO_SHIFTS");
   const [customShiftText, setCustomShiftText] = useState("");
   const [branchCount, setBranchCount] = useState<string>("1 Branch");
   const [currentSystem, setCurrentSystem] = useState<string>("Paper Register");
@@ -140,7 +149,6 @@ export function TrialOnboardingWizard({
   const [planInterest, setPlanInterest] =
     useState<Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM">>(resolvedInitialPlan);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("MONTHLY");
-  const [startWithSample, setStartWithSample] = useState(false);
 
   const selectedPlanBreakdown = useMemo(
     () =>
@@ -154,7 +162,58 @@ export function TrialOnboardingWizard({
   );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(googleUrlError);
+
+  useEffect(() => {
+    if (googleUrlError) {
+      setError(googleUrlError);
+    }
+  }, [googleUrlError]);
+
+  useEffect(() => {
+    if (!isGoogleReturn) return;
+    let active = true;
+    setGoogleLoading(true);
+    safeFetchJson<{
+      active?: boolean;
+      email?: string;
+      name?: string;
+      error?: string;
+    }>("/api/auth/google/context?kind=signup")
+      .then((res) => {
+        if (!active) return;
+        if (!res.ok || !res.data?.active || !res.data.email) {
+          setError(
+            res.errorMessage ||
+              "Google verification expired. Please continue with Google again or enter details below."
+          );
+          return;
+        }
+        const verifiedEmail = res.data.email.trim().toLowerCase();
+        setGoogleVerifiedEmail(verifiedEmail);
+        setContact(verifiedEmail);
+        if (res.data.name) {
+          setFullName((prev) => prev || res.data?.name || "");
+        }
+      })
+      .finally(() => {
+        if (active) setGoogleLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isGoogleReturn]);
+
+  const handleDisconnectGoogle = async () => {
+    await fetch("/api/auth/google/context", { method: "DELETE" }).catch(() => null);
+    setGoogleVerifiedEmail(null);
+    setContact("");
+  };
+
+  const isPasswordSatisfiedByGoogle = Boolean(
+    googleVerifiedEmail && parseContact(contact).email === googleVerifiedEmail
+  );
 
   const previewName = libraryName.trim() || "Your Study Library";
   const previewCode = useMemo(
@@ -180,7 +239,11 @@ export function TrialOnboardingWizard({
       setError("Please enter a valid 10-digit mobile number or email address.");
       return false;
     }
-    if (password.length < 8) {
+    if (password.length > 0 && password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return false;
+    }
+    if (!isPasswordSatisfiedByGoogle && password.length < 8) {
       setError("Password must be at least 8 characters.");
       return false;
     }
@@ -237,7 +300,7 @@ export function TrialOnboardingWizard({
           currentSystem,
           planInterest,
           billingCycle,
-          startWithSample,
+          startWithSample: false,
           modules: getStarterModulesForTier(
             mapPlanInterestToTier(planInterest),
             shiftPattern
@@ -422,6 +485,45 @@ export function TrialOnboardingWizard({
             {/* STEP 1: Library + Owner Account Credentials */}
             {step === 1 && (
               <div className="space-y-4">
+                {googleLoading ? (
+                  <div className="p-3 rounded-control bg-sunken border border-line text-secondary text-fg-2">
+                    Loading your Google account details...
+                  </div>
+                ) : googleVerifiedEmail ? (
+                  <div className="p-3 rounded-control bg-accent-soft border border-accent/25 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
+                      <div className="text-secondary text-fg min-w-0 truncate">
+                        Verified with Google:{" "}
+                        <span className="font-semibold">{googleVerifiedEmail}</span>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={handleDisconnectGoogle}
+                    >
+                      Change account
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <GoogleSignInButton
+                      mode="signup"
+                      planInterest={planInterest}
+                      label="Continue with Google"
+                    />
+                    <div className="relative flex items-center justify-center">
+                      <div className="absolute inset-x-0 top-1/2 border-t border-line" />
+                      <span className="relative bg-surface px-3 text-caption font-medium text-fg-3">
+                        or enter details manually
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label
@@ -495,47 +597,52 @@ export function TrialOnboardingWizard({
                         id="trial-contact"
                         type="text"
                         value={contact}
+                        readOnly={isPasswordSatisfiedByGoogle}
                         onChange={(e) => setContact(e.target.value)}
                         placeholder="9876543210 or owner@library.com"
-                        className="w-full min-h-11 lg:min-h-10 pl-10 pr-3.5 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                        className={`w-full min-h-11 lg:min-h-10 pl-10 pr-3.5 rounded-control border border-line-strong text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent ${
+                          isPasswordSatisfiedByGoogle ? "bg-sunken" : "bg-surface"
+                        }`}
                       />
                     </div>
                   </div>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="trial-password"
-                    className="block text-secondary font-semibold text-fg mb-1.5"
-                  >
-                    Create Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-fg-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="trial-password"
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 8 characters"
-                      className="w-full min-h-11 lg:min-h-10 pl-10 pr-11 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 text-fg-2 hover:text-fg"
+                {!isPasswordSatisfiedByGoogle && (
+                  <div>
+                    <label
+                      htmlFor="trial-password"
+                      className="block text-secondary font-semibold text-fg mb-1.5"
                     >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </Button>
+                      Create Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-fg-3 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="trial-password"
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Min 8 characters"
+                        className="w-full min-h-11 lg:min-h-10 pl-10 pr-11 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 text-fg-2 hover:text-fg"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="pt-2 space-y-3">
                   <Button
@@ -773,51 +880,6 @@ export function TrialOnboardingWizard({
                       Request a Franchise quote
                     </Link>
                   </p>
-                </div>
-
-                <div>
-                  <span className="block text-secondary font-semibold text-ink mb-2">
-                    How do you want to start?
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <Button
-                      type="button"
-                      variant={!startWithSample ? "ghost" : "secondary"}
-                      size="md"
-                      onClick={() => setStartWithSample(false)}
-                      className={`!min-h-16 !p-3.5 !rounded-card !border-[1.5px] !flex-col !items-start !justify-start !gap-1 !text-left ${
-                        !startWithSample
-                          ? "!border-accent !bg-accent-soft !text-accent"
-                          : "!border-line-strong !bg-surface !text-ink"
-                      }`}
-                    >
-                      <div className="text-secondary font-semibold text-ink">
-                        Start with my own library
-                      </div>
-                      <div className="text-caption text-ink-2 font-normal">
-                        Launch the 8-step setup checklist for your real rooms &amp; students
-                      </div>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant={startWithSample ? "ghost" : "secondary"}
-                      size="md"
-                      onClick={() => setStartWithSample(true)}
-                      className={`!min-h-16 !p-3.5 !rounded-card !border-[1.5px] !flex-col !items-start !justify-start !gap-1 !text-left ${
-                        startWithSample
-                          ? "!border-accent !bg-accent-soft !text-accent"
-                          : "!border-line-strong !bg-surface !text-ink"
-                      }`}
-                    >
-                      <div className="text-secondary font-semibold text-ink">
-                        Explore with sample data first
-                      </div>
-                      <div className="text-caption text-ink-2 font-normal">
-                        Pre-loads 12 labelled sample students you can remove in one tap
-                      </div>
-                    </Button>
-                  </div>
                 </div>
 
                 <div className="p-3.5 rounded-container bg-sunken border border-line text-secondary text-fg-2 space-y-1">

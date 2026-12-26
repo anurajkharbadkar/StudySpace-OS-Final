@@ -498,6 +498,7 @@ export default function SubscriptionPlansPage() {
 
   return (
     <div className="space-y-5 lg:space-y-6">
+      <div data-guide="subscription-header">
       <PageHeader
         title="Subscription & Plans"
         subtitle="Manage your StudySpace OS plan, seat capacity, add-ons, and GST billing."
@@ -520,6 +521,7 @@ export default function SubscriptionPlansPage() {
           />
         }
       />
+      </div>
 
       <div className="lg:hidden">
         <SegmentedControl<BillingCycle>

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import React from "react";
 import { TrialOnboardingWizard } from "@/components/onboarding/TrialOnboardingWizard";
 import { WorkspaceModulesPanel } from "@/components/ui/WorkspaceModulesPanel";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { DEFAULT_TENANT_MODULES } from "@/lib/domain/workspace-modules";
 import RequestDemoPage from "@/app/request-demo/page";
 
@@ -79,6 +80,9 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     expect(postedBody.currentSystem).toBe("Paper Register");
     expect(postedBody.modules?.shifts).toBe(true);
     expect(postedBody.modules?.attendance).toBe(false);
+    expect(postedBody.modules?.leads).toBe(false);
+    expect(postedBody.modules?.financeControls).toBe(false);
+    expect(postedBody.modules?.expenses).toBe(true);
   });
 
   it("renders WorkspaceModulesPanel with inline spinner inside active switch while loading", () => {
@@ -134,5 +138,23 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
       "/api/leads",
       expect.objectContaining({ method: "POST" })
     );
+  });
+
+  it("resets GoogleSignInButton spinner cleanly on browser pageshow / bfcache restore", async () => {
+    render(<GoogleSignInButton mode="login" />);
+
+    const btn = screen.getByRole("button", { name: /Continue with Google/i }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+
+    fireEvent.click(btn);
+    expect(btn.disabled).toBe(true);
+    expect(btn.querySelector(".animate-spin")).not.toBeNull();
+
+    // Simulate returning via browser Back / closing Google auth (bfcache pageshow)
+    fireEvent(window, new Event("pageshow"));
+    await waitFor(() => {
+      expect(btn.disabled).toBe(false);
+    });
+    expect(btn.querySelector(".animate-spin")).toBeNull();
   });
 });

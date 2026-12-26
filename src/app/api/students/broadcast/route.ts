@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest } from "@/lib/auth";
-import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import {
+  getStudentAppSettings,
+  getTenantSubscriptionState,
+} from "@/lib/domain/tenant-meta";
+import { isModuleIncludedInSubscription } from "@/lib/domain/subscription-plans";
 import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import {
   dispatchStudentNotification,
@@ -34,6 +38,43 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     const modBlocked = requireModuleEnabled(db, sec.tenantId, "notices");
     if (modBlocked) return modBlocked;
+    const tenant = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
+    const subState = getTenantSubscriptionState(db, sec.tenantId);
+    const addons = subState?.addons ?? [];
+    const hasStudentAppAccess = isModuleIncludedInSubscription({
+      key: "studentApp",
+      tier: tenant?.subscriptionPlan,
+      addons,
+    }).included;
+    const hasWhatsAppPack = addons.includes("WHATSAPP_PACK");
+    const requestedChannel = body?.channel || "WHATSAPP";
+    if (!body?.previewOnly) {
+      if (
+        (requestedChannel === "WHATSAPP" || requestedChannel === "SMS") &&
+        !hasWhatsAppPack
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "PLAN_UPGRADE_REQUIRED",
+            error:
+              "WhatsApp and SMS broadcasts require the WhatsApp Automation Pack add-on.",
+          },
+          { status: 403 }
+        );
+      }
+      if (requestedChannel === "IN_APP" && !hasStudentAppAccess) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "PLAN_UPGRADE_REQUIRED",
+            error:
+              "In-App Student Portal notices require the Scale plan or Public Student Portal add-on.",
+          },
+          { status: 403 }
+        );
+      }
+    }
     const settings = getStudentAppSettings(db, sec.tenantId);
     const isMarketing = Boolean(body?.isMarketing);
     const purpose = isMarketing ? "WHATSAPP_MARKETING" : "WHATSAPP_SERVICE";
