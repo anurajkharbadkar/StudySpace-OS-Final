@@ -748,12 +748,14 @@ describe("SetupWizardPage (/setup)", () => {
     const tabs = await screen.findAllByRole("tab");
     fireEvent.click(tabs[1]);
 
-    const customizeBtn = await screen.findByRole("button", { name: /Customize Map/i });
+    const customizeBtn = await screen.findByRole("button", { name: /Edit Map/i });
     fireEvent.click(customizeBtn);
 
     expect(await screen.findByTestId("seat-map-customizer")).toBeDefined();
+    expect(screen.queryByRole("tablist", { name: /Setup steps/i })).toBeNull();
     expect(screen.getByRole("button", { name: /Add Floor/i })).toBeDefined();
     expect(screen.getByRole("button", { name: /\+ Seat/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Delete/i })).toBeDefined();
     expect(screen.getByRole("button", { name: /Generate Grid/i })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /Save Layout/i }));

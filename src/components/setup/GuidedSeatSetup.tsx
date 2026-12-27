@@ -757,7 +757,7 @@ export function GuidedSeatSetup({
                 onClick={() => onOpenCustomizeMap(activePreviewFloor)}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Customize Map</span>
+                <span>Edit Map</span>
               </Button>
             ) : (
               <Link

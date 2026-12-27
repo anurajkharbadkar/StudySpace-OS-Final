@@ -6,11 +6,9 @@ import {
   Armchair,
   CheckSquare,
   DoorOpen,
-  Eraser,
   Layers,
   Monitor,
   Move,
-  Pencil,
   Plus,
   SlidersHorizontal,
   Trash2,
@@ -89,19 +87,23 @@ export interface SeatMapCustomizerProps {
   showToast: (message: string, type?: "success" | "error" | "warning" | "info") => void;
 }
 
-const EDIT_TOOLS: Array<{
+type ToolOption = {
   id: SeatEditBrush;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: "INSPECT", label: "Edit", icon: Pencil },
+};
+
+const ACTION_TOOLS: ToolOption[] = [
   { id: "MOVE", label: "Move", icon: Move },
+  { id: "CLEAR", label: "Delete", icon: Trash2 },
   { id: "SET_DEDICATED", label: "Dedicated", icon: CheckSquare },
   { id: "SET_FLEXIBLE", label: "Floating", icon: Layers },
+];
+
+const PLACE_TOOLS: ToolOption[] = [
   { id: "SEAT", label: "+ Seat", icon: Armchair },
   { id: "DOOR", label: "Door", icon: DoorOpen },
   { id: "RECEPTION", label: "Desk", icon: Monitor },
-  { id: "CLEAR", label: "Clear", icon: Eraser },
 ];
 
 /**
@@ -1411,10 +1413,10 @@ export function SeatMapCustomizer({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Main Canvas & Compact Brush Bar */}
+        {/* Left Main Canvas & Two-Row Toolbars */}
         <div className="lg:col-span-8 min-w-0 space-y-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5 text-caption">
-            {EDIT_TOOLS.map((tool) => {
+          {(() => {
+            const renderBrushButton = (tool: ToolOption) => {
               const Icon = tool.icon;
               const active = activeBrush === tool.id;
               const isPaletteDraggable =
@@ -1425,6 +1427,7 @@ export function SeatMapCustomizer({
                   type="button"
                   variant={active ? "primary" : "secondary"}
                   size="sm"
+                  aria-pressed={active}
                   draggable={isPaletteDraggable}
                   onDragStart={(e) => {
                     if (!isPaletteDraggable) return;
@@ -1434,14 +1437,16 @@ export function SeatMapCustomizer({
                   }}
                   onDragEnd={() => setDraggingPaletteType(null)}
                   onClick={() => {
-                    setActiveBrush(tool.id);
+                    setActiveBrush((prev) => (prev === tool.id ? "INSPECT" : tool.id));
                     setMoveSourceCell(null);
                   }}
                   className={`!min-h-[34px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
                     isPaletteDraggable ? "active:cursor-grabbing" : ""
                   } ${
                     active
-                      ? "!bg-chip-active !text-chip-active-fg !border-transparent"
+                      ? tool.id === "CLEAR"
+                        ? "!bg-bad !text-on-accent !border-transparent"
+                        : "!bg-chip-active !text-chip-active-fg !border-transparent"
                       : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
                   }`}
                 >
@@ -1449,28 +1454,39 @@ export function SeatMapCustomizer({
                   <span>{tool.label}</span>
                 </Button>
               );
-            })}
+            };
 
-            <Button
-              type="button"
-              variant={showQuickGen ? "primary" : "secondary"}
-              size="sm"
-              onClick={() => {
-                if (!genTargetRoomId) {
-                  setGenTargetRoomId(activeRoomId || draftLayouts[0]?.id || "");
-                }
-                setShowQuickGen((prev) => !prev);
-              }}
-              className={`!min-h-[34px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
-                showQuickGen
-                  ? "!bg-accent !text-on-accent !border-accent"
-                  : "!bg-sunken !text-fg !border-line hover:!bg-surface"
-              }`}
-            >
-              <Wand2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Generate Grid</span>
-            </Button>
-          </div>
+            return (
+              <div className="space-y-1.5 text-caption">
+                <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
+                  {ACTION_TOOLS.map(renderBrushButton)}
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
+                  {PLACE_TOOLS.map(renderBrushButton)}
+                  <Button
+                    type="button"
+                    variant={showQuickGen ? "primary" : "secondary"}
+                    size="sm"
+                    onClick={() => {
+                      if (!genTargetRoomId) {
+                        setGenTargetRoomId(activeRoomId || draftLayouts[0]?.id || "");
+                      }
+                      setShowQuickGen((prev) => !prev);
+                    }}
+                    className={`!min-h-[34px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
+                      showQuickGen
+                        ? "!bg-accent !text-on-accent !border-accent"
+                        : "!bg-sunken !text-fg !border-line hover:!bg-surface"
+                    }`}
+                  >
+                    <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Generate Grid</span>
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
 
           {activeBrush === "MOVE" && moveSourceCell && (
             <div className="px-3 py-2 rounded-control bg-accent-soft border border-accent/30 flex items-center justify-between gap-2 text-caption">

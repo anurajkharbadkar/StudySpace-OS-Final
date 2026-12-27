@@ -55,7 +55,7 @@ const TOOL_HINTS: Partial<Record<SeatEditBrush, string>> = {
   DOOR: "Tap an empty slot to place a Door, or tap an existing Door to rotate it.",
   RECEPTION: "Tap an empty slot on the grid to place a front desk marker.",
   AISLE: "Tap any empty slot to mark an aisle space.",
-  CLEAR: "Tap any unoccupied seat, door, or desk to remove it from the grid.",
+  CLEAR: "Tap any unoccupied seat, door, or desk to delete it from the grid.",
 };
 
 /**

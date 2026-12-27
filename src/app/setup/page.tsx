@@ -965,56 +965,60 @@ function SetupWizardContent() {
               : "pb-8 sm:pb-10 space-y-4"
           }`}
         >
-          <h1 className="font-display text-page-title font-bold tracking-tight text-ink">
-            Set up your library
-          </h1>
+          {!isCustomizeWideStep && (
+            <>
+              <h1 className="font-display text-page-title font-bold tracking-tight text-ink">
+                Set up your library
+              </h1>
 
-          <SegmentedMeter
-            value={step + 1}
-            max={SETUP_STEPS.length}
-            segments={SETUP_STEPS.length}
-            tone="accent"
-            heightClass="h-1"
-          />
+              <SegmentedMeter
+                value={step + 1}
+                max={SETUP_STEPS.length}
+                segments={SETUP_STEPS.length}
+                tone="accent"
+                heightClass="h-1"
+              />
 
-          {/* Horizontal Stepper Rail: shown across mobile, tablet & desktop */}
-          <div
-            ref={stepRailRef}
-            role="tablist"
-            aria-label="Setup steps"
-            className="flex py-0.5 items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {SETUP_STEPS.map((item, idx) => {
-              const active = idx === step;
-              const done = Boolean(stepCompletedById[item.id]);
-              return (
-                <Button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-step-idx={idx}
-                  variant={active ? "primary" : "secondary"}
-                  size="sm"
-                  onClick={() => goToStep(idx)}
-                  className={`shrink-0 whitespace-nowrap !min-h-8 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
-                    active
-                      ? "!bg-accent hover:!bg-accent-hover !text-on-accent !border-accent"
-                      : "!bg-sunken !border-line-strong !text-ink-2 hover:!text-ink"
-                  }`}
-                >
-                  {done && !active ? (
-                    <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} />
-                  ) : (
-                    <span className="tabular-nums">{idx + 1}.</span>
-                  )}
-                  <span>
-                    {item.id === "plans" && !shiftsEnabled ? "Fee plans" : item.title}
-                  </span>
-                </Button>
-              );
-            })}
-          </div>
+              {/* Horizontal Stepper Rail: shown across mobile, tablet & desktop */}
+              <div
+                ref={stepRailRef}
+                role="tablist"
+                aria-label="Setup steps"
+                className="flex py-0.5 items-center gap-1.5 overflow-x-auto scroll-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {SETUP_STEPS.map((item, idx) => {
+                  const active = idx === step;
+                  const done = Boolean(stepCompletedById[item.id]);
+                  return (
+                    <Button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-step-idx={idx}
+                      variant={active ? "primary" : "secondary"}
+                      size="sm"
+                      onClick={() => goToStep(idx)}
+                      className={`shrink-0 whitespace-nowrap !min-h-8 !px-3 !py-1 !rounded-full !border-[1.5px] !text-chip !font-semibold ${
+                        active
+                          ? "!bg-accent hover:!bg-accent-hover !text-on-accent !border-accent"
+                          : "!bg-sunken !border-line-strong !text-ink-2 hover:!text-ink"
+                      }`}
+                    >
+                      {done && !active ? (
+                        <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} />
+                      ) : (
+                        <span className="tabular-nums">{idx + 1}.</span>
+                      )}
+                      <span>
+                        {item.id === "plans" && !shiftsEnabled ? "Fee plans" : item.title}
+                      </span>
+                    </Button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {errorMsg && (
             <div
@@ -1030,17 +1034,21 @@ function SetupWizardContent() {
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-wizard font-extrabold tracking-tight text-ink min-w-0">
-                  {currentMeta.id === "plans" && !shiftsEnabled
+                  {isCustomizeWideStep
+                    ? "Edit Map"
+                    : currentMeta.id === "plans" && !shiftsEnabled
                     ? "Fee plans"
                     : currentMeta.title}
                 </h2>
-                <div className="shrink-0">
-                  {currentMeta.required ? (
-                    <Badge variant="occupied">Essential</Badge>
-                  ) : (
-                    <Badge variant="neutral">Optional</Badge>
-                  )}
-                </div>
+                {!isCustomizeWideStep && (
+                  <div className="shrink-0">
+                    {currentMeta.required ? (
+                      <Badge variant="occupied">Essential</Badge>
+                    ) : (
+                      <Badge variant="neutral">Optional</Badge>
+                    )}
+                  </div>
+                )}
               </div>
               <p className="text-secondary text-ink-2">
                 {currentMeta.id === "branch" && "Appears on fee receipts and your library website."}
@@ -1276,7 +1284,7 @@ function SetupWizardContent() {
                     onSkipStep={() => goToStep(step + 1)}
                     onPreviewSeatClick={(seat) => {
                       showToast(
-                        `${seat.seatCode} (${seat.type === "FLEXIBLE" ? "Floating" : "Dedicated"}) — Use Customize Map or Reconfigure to edit.`,
+                        `${seat.seatCode} (${seat.type === "FLEXIBLE" ? "Floating" : "Dedicated"}) — Use Edit Map or Reconfigure to edit.`,
                         "info"
                       );
                     }}
