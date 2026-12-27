@@ -36,6 +36,7 @@ export const metadata: Metadata = {
   description:
     "Manage multi-shift seat maps, UPI fee collection, daily cash closing, anti-proxy QR attendance, and multi-branch study libraries from one platform.",
   applicationName: "StudySpace OS",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

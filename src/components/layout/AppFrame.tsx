@@ -4,6 +4,7 @@ import React, { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { StudySpaceProvider } from "@/context/StudySpaceContext";
 import AppShell from "@/components/layout/AppShell";
+import { PwaInstallProvider } from "@/components/pwa/PwaInstallProvider";
 
 const STANDALONE_ROUTES = new Set(["/", "/login", "/start-trial", "/request-demo", "/privacy", "/terms"]);
 
@@ -36,8 +37,10 @@ function AppFrameInner({ children }: { children: React.ReactNode }) {
 
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-page" />}>
-      <AppFrameInner>{children}</AppFrameInner>
-    </Suspense>
+    <PwaInstallProvider>
+      <Suspense fallback={<div className="min-h-dvh bg-page" />}>
+        <AppFrameInner>{children}</AppFrameInner>
+      </Suspense>
+    </PwaInstallProvider>
   );
 }

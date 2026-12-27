@@ -268,10 +268,11 @@ export function WorkspaceGuideKit({
       if (opts?.fromHelpDrawer || helpOpen) {
         onCloseHelp();
       }
-      // ON-G11: Only show tips whose target element is actually visible on screen
+      // ON-G11: Tips with a targetKey are shown only when that element is visible on screen;
+      // module-intro tips without a targetKey always render without highlighting a title.
       const finalTips = guide.tips
         .filter((tip) =>
-          typeof document === "undefined"
+          !tip.targetKey || typeof document === "undefined"
             ? true
             : Boolean(findVisibleGuideTarget(tip.targetKey))
         )
@@ -375,7 +376,7 @@ export function WorkspaceGuideKit({
       return;
     }
     const activeTip = activeTips[tourStepIdx];
-    if (!activeTip) {
+    if (!activeTip || !activeTip.targetKey) {
       setSpotRect(null);
       return;
     }
@@ -650,13 +651,7 @@ export function WorkspaceGuideKit({
         </div>
       )}
 
-      {/* Tour Backdrop & Cutout Spotlight (keeps highlighted element bright and legible) */}
-      {tourGuide && activeTip && !spotRect && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[55] bg-night/55 transition-opacity duration-200"
-        />
-      )}
+      {/* Cutout Spotlight (only rendered when a step highlights a target element) */}
       {tourGuide && activeTip && spotRect && (
         <div
           ref={spotElRef}

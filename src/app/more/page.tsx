@@ -17,7 +17,6 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { MoreShortcutsSection } from "@/components/more/MoreShortcutsSection";
 import {
@@ -80,11 +79,6 @@ export default function MoreNavigationPage() {
     };
   }, [canViewLeads, modules?.leads]);
 
-  const tenantName = isPlatformAdmin
-    ? "StudySpace Platform HQ"
-    : tenantMeta?.name ||
-      (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
-
   const sortedShifts = sortShiftsChronologically(shifts);
   const activeShift =
     sortedShifts.find((s) => s.id === selectedShiftId) || sortedShifts[0];
@@ -141,12 +135,6 @@ export default function MoreNavigationPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <PageHeader
-        title="More"
-        subtitle={`${tenantName}${activeBranchObj ? ` (${activeBranchObj.name})` : ""}`}
-        hideOnMobile
-      />
-
       {/* Operator & Workspace Context Strip */}
       <Section variant="card" className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

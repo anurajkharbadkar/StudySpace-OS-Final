@@ -12,7 +12,7 @@ export interface LocalizedCopy {
 
 export interface GuideTipItem {
   id: string;
-  targetKey: string;
+  targetKey?: string;
   title: LocalizedCopy;
   body: LocalizedCopy;
 }
@@ -166,7 +166,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "queue",
-        targetKey: "admissions-header",
         title: { en: "Desk intake & self-join queue", hi: "ऑनलाइन और डेस्क प्रवेश", mr: "ऑनलाइन आणि डेस्क प्रवेश" },
         body: {
           en: "Verify UTR/screenshots and assign seats for self-registered students before activating their pass.",
@@ -326,7 +325,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "grid",
-        targetKey: "lockers-header",
         title: { en: "Bulk-create numbered lockers", hi: "एक साथ लॉकर जोड़ें", mr: "एकत्र लॉकर्स तयार करा" },
         body: {
           en: "Create lockers by range (for example L-01 to L-30) with default monthly rent and key deposit.",
@@ -363,7 +361,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "closing",
-        targetKey: "payments-header",
         title: { en: "Record fees & itemized receipts", hi: "फीस दर्ज करें व रसीद दें", mr: "फी नोंदवा व पावती द्या" },
         body: {
           en: "Collect cash, UPI, or card payments, print GST-ready receipts, or open Daily Closing.",
@@ -401,7 +398,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "stage",
-        targetKey: "leads-header",
         title: { en: "Turn visits into admissions", hi: "विज़िट को एडमिशन में बदलें", mr: "भेटीचे प्रवेशात रूपांतर करा" },
         body: {
           en: "Add walk-in enquiries or print your gate QR poster so visitors land straight in this pipeline.",
@@ -439,7 +435,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "queue",
-        targetKey: "waitlist-header",
         title: { en: "Never lose a full-shift enquiry", hi: "प्रतीक्षा सूची में नाम जोड़ें", mr: "प्रतीक्षा यादीत नोंद करा" },
         body: {
           en: "Capture preferred shift and room details whenever your reading hall hits full capacity.",
@@ -477,7 +472,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "log",
-        targetKey: "expenses-header",
         title: { en: "Log operating expenses", hi: "दैनिक व मासिक खर्च जोड़ें", mr: "दैनिक व मासिक खर्च नोंदवा" },
         body: {
           en: "Record vendor bills and recurring branch costs with category tags for monthly P&L reports.",
@@ -515,7 +509,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "broadcast",
-        targetKey: "notices-header",
         title: { en: "Post to Student App feed", hi: "छात्र ऐप पर सूचना भेजें", mr: "विद्यार्थी ॲपवर सूचना पाठवा" },
         body: {
           en: "Publish holiday, rule, or maintenance announcements straight to students' phones.",
@@ -553,7 +546,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "header",
-        targetKey: "helpdesk-header",
         title: { en: "Log & resolve student issues", hi: "शिकायत दर्ज करें व हल करें", mr: "तक्रार नोंदवा व सोडवा" },
         body: {
           en: "Capture maintenance or facility tickets raised at the desk or from the Student App.",
@@ -590,7 +582,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "header",
-        targetKey: "requests-header",
         title: { en: "Approve pause & seat changes", hi: "पॉज़ और सीट बदलाव मंज़ूर करें", mr: "पॉझ व सीट बदल मंजूर करा" },
         body: {
           en: "Approving a request updates pass validity or seat assignment automatically with audit history.",
@@ -627,7 +618,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "exports",
-        targetKey: "reports-header",
         title: { en: "Branch-wise CSVs & analytics", hi: "शाखा-वार रिपोर्ट और एक्सपोर्ट", mr: "शाखानिहाय अहवाल व एक्सपोर्ट" },
         body: {
           en: "Filter by date or branch and export clean GST-ready fee, student, and attendance sheets.",
@@ -665,7 +655,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "header",
-        targetKey: "public-page-header",
         title: { en: "Publish your branch page", hi: "पब्लिक पेज लाइव करें", mr: "पब्लिक पेज लाइव्ह करा" },
         body: {
           en: "Edit your headline, amenities, timings, and photo gallery links so local students trust and join.",
@@ -693,7 +682,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "header",
-        targetKey: "student-app-header",
         title: { en: "Enable self-service for members", hi: "छात्र सेल्फ-सर्विस चालू करें", mr: "विद्यार्थी सेल्फ-सर्व्हिस सुरू करा" },
         body: {
           en: "Share your Student Portal link so members view passes, pay dues, and scan gate QR from mobile.",
@@ -757,7 +745,6 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "header",
-        targetKey: "subscription-header",
         title: { en: "Plans, usage & GST invoices", hi: "प्लान उपयोग और चालान", mr: "प्लॅन वापर व पावत्या" },
         body: {
           en: "Monitor seat/branch capacity, toggle optional add-ons, or upgrade anytime without losing data.",

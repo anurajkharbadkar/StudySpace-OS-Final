@@ -227,6 +227,71 @@ describe("WorkspaceGuideKit — Auto-Popup First-Visit Page Tours", () => {
     expect(progressCalls.length).toBe(0);
   });
 
+  it("renders module-intro tips without targetKey cleanly without highlighting the title", async () => {
+    const paymentsGuide = GUIDE_MODULES.find((g) => g.id === "payments")!;
+    expect(paymentsGuide.tips[0]?.targetKey).toBeUndefined();
+
+    mockPathname.mockReturnValue("/payments");
+    try {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/guides") {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              guides: [
+                {
+                  ...paymentsGuide,
+                  progress: null,
+                  showIntro: true,
+                  hasNewUpdate: false,
+                },
+              ],
+              sampleBatch: null,
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      })
+    );
+
+    render(
+      <div>
+        <h1 data-guide="payments-header">Payments</h1>
+        <WorkspaceGuideKit
+          helpOpen={false}
+          onCloseHelp={() => {}}
+          onOpenHelp={() => {}}
+        />
+      </div>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+      await Promise.resolve();
+    });
+
+    const dialog = screen.getByRole("dialog", {
+      name: /Record fees & itemized receipts/i,
+    });
+    expect(dialog).toBeDefined();
+    expect(
+      screen.getByText("Payments").classList.contains("ring-2")
+    ).toBe(false);
+    expect(document.querySelector(".bg-night\\/55")).toBeNull();
+    } finally {
+      mockPathname.mockReturnValue("/settings");
+    }
+  });
+
   it("covers all workspace module paths and enforces <= 4 tips per guide with EN/HI/MR copy", () => {
     const expectedPaths = [
       "/dashboard",

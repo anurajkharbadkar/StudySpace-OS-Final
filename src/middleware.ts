@@ -89,10 +89,15 @@ export async function evaluateMiddlewareAuth(
     options.enforceAuth ??
     (isProd || process.env.AUTH_ENFORCE === "true");
 
-  // Always allow static assets and public endpoints
+  // Always allow static assets, PWA files, and public endpoints
   if (
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
+    pathname === "/apple-touch-icon.png" ||
+    pathname === "/robots.txt" ||
+    pathname.startsWith("/icons/") ||
     pathname.startsWith("/join") ||
     pathname.startsWith("/api/join") ||
     pathname === "/enquire" ||
@@ -155,5 +160,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|apple-touch-icon\\.png|robots\\.txt|icons/).*)",
+  ],
 };

@@ -2,15 +2,18 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "StudySpace OS — Study Library Management",
     short_name: "StudySpace OS",
     description:
       "Operating system for reading rooms and study libraries: multi-shift seat maps, UPI fee collection, daily cash closing, and QR attendance.",
     start_url: "/",
+    scope: "/",
     display: "standalone",
     orientation: "portrait",
     background_color: "#F5F7FA",
-    theme_color: "#00A896",
+    theme_color: "#00796B",
+    prefer_related_applications: false,
     categories: ["business", "productivity", "education"],
     icons: [
       {
