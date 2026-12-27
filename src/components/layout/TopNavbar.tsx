@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import {
   Menu,
   Building2,
-  Download,
   MapPin,
   Lock,
   MoreVertical,
@@ -21,7 +20,6 @@ import { useTheme } from "@/context/ThemeContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
-import { usePwaInstall } from "@/components/pwa/PwaInstallProvider";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { ProfileMenu } from "./ProfileMenu";
 
@@ -50,7 +48,6 @@ export default function TopNavbar({
     showToast,
   } = useStudySpace();
   const { resolvedTheme, setTheme } = useTheme();
-  const { canInstall, promptInstall } = usePwaInstall();
   const topbarActions = useOptionalTopbarActions();
   const mobileMenuItems = topbarActions?.config.menuItems ?? [];
   const [menuOpen, setMenuOpen] = useState(false);
@@ -228,20 +225,6 @@ export default function TopNavbar({
 
       {/* Right: Sync Status + Desktop Utilities + Profile Menu (Home on mobile, all routes desktop) + Subpage 3-dot Menu (Mobile) */}
       <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
-        {canInstall && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            icon={Download}
-            onClick={() => void promptInstall()}
-            aria-label="Install StudySpace OS app"
-            title="Install StudySpace OS app"
-          >
-            <span className="hidden sm:inline">Install app</span>
-            <span className="sm:hidden">Install</span>
-          </Button>
-        )}
         {authReady && <OfflineSyncChip />}
 
         <div className="hidden lg:flex items-center gap-1">
