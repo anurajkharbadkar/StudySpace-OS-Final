@@ -283,9 +283,9 @@ export function Dropdown<T extends string = string>({
   const hasHiddenDisplay = /\bhidden\b/.test(wrapperClassName);
   const resolvedWrapperClasses =
     menuAlign === "responsive"
-      ? `sm:relative ${fullWidth ? "w-full" : "shrink-0"} ${wrapperClassName}`
-      : `relative ${
-          hasHiddenDisplay ? "" : fullWidth ? "w-full" : "inline-block shrink-0"
+      ? `sm:relative max-w-full min-w-0 ${fullWidth ? "w-full" : ""} ${wrapperClassName}`
+      : `relative max-w-full min-w-0 ${
+          hasHiddenDisplay ? "" : fullWidth ? "w-full" : "inline-block"
         } ${wrapperClassName}`;
 
   const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

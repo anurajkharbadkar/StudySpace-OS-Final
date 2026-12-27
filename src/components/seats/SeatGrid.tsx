@@ -18,17 +18,27 @@ import { SeatCard, formatCompactSeatNumber } from "./SeatCard";
 import { ElasticSeatCanvas } from "./ElasticSeatCanvas";
 import { SeatStatusFilterType } from "./SeatFilterBar";
 import { Button } from "@/components/ui/Button";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import {
   deriveDefaultRoomLayoutFromSeats,
   formatZoneLabel,
 } from "@/lib/domain/seat-layout";
 
 export type SeatEditBrush =
+  | "INSPECT"
   | "MOVE"
   | "SET_DEDICATED"
   | "SET_FLEXIBLE"
   | LayoutCellType
   | "CLEAR";
+
+const ROOM_ZONE_OPTIONS = [
+  { value: "AC_SILENT", label: "AC Silent Zone" },
+  { value: "NON_AC", label: "Non-AC General" },
+  { value: "PREMIUM_CUBICLE", label: "Premium Cubicles" },
+  { value: "DISCUSSION", label: "Discussion Zone" },
+  { value: "WOMEN_ONLY", label: "Women-Only Zone" },
+];
 
 interface SeatGridProps {
   floor: number;
@@ -72,6 +82,10 @@ interface SeatGridProps {
   onEditSeatMeta?: (seat: Seat) => void;
   onQuickSetSeatType?: (seat: Seat, type: SeatingType) => void;
   onRotateDoorCell?: (roomId: string, row: number, col: number) => void;
+  moveSourceCell?: { roomId: string; row: number; col: number } | null;
+  onTapMoveCell?: (roomId: string, row: number, col: number) => void;
+  containedCanvas?: boolean;
+  hideInlineRoomHeaderInputs?: boolean;
   canvasClassName?: string;
 }
 
@@ -106,6 +120,10 @@ export function SeatGrid({
   onEditSeatMeta,
   onQuickSetSeatType,
   onRotateDoorCell,
+  moveSourceCell = null,
+  onTapMoveCell,
+  containedCanvas = false,
+  hideInlineRoomHeaderInputs = false,
   canvasClassName,
 }: SeatGridProps) {
   const [dragSource, setDragSource] = useState<{
@@ -247,6 +265,7 @@ export function SeatGrid({
   return (
     <ElasticSeatCanvas
       disabledPan={isEditing}
+      contained={containedCanvas}
       viewportClassName={canvasClassName}
       fitTriggerKey={`${floor}-${floorRooms
         .map((r) => `${r.id}:${r.rows}x${r.cols}`)
@@ -319,8 +338,8 @@ export function SeatGrid({
                     isActiveRoom ? "border-accent/50" : "border-line"
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    {isActiveRoom && onRenameRoom ? (
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {!hideInlineRoomHeaderInputs && isActiveRoom && onRenameRoom ? (
                       <input
                         type="text"
                         aria-label={`Section name for ${room.name}`}
@@ -328,7 +347,7 @@ export function SeatGrid({
                         onChange={(e) => onRenameRoom(room.id, e.target.value)}
                         onClick={(e) => e.stopPropagation()}
                         placeholder="Section / Hall name"
-                        className="h-9 px-2.5 rounded-control border border-line-strong bg-surface text-caption font-semibold text-fg focus:outline-hidden focus:border-accent w-36 sm:w-48 max-w-full"
+                        className="h-9 px-2.5 rounded-control border border-line-strong bg-surface text-caption font-semibold text-fg focus:outline-hidden focus:border-accent w-36 sm:w-44 max-w-full"
                       />
                     ) : (
                       <span className="text-caption font-semibold text-fg whitespace-nowrap">
@@ -336,20 +355,28 @@ export function SeatGrid({
                       </span>
                     )}
 
-                    {isActiveRoom && onChangeRoomZone ? (
-                      <input
-                        type="text"
-                        aria-label={`Study zone for ${room.name}`}
-                        value={formatZoneLabel(roomZone)}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          onChangeRoomZone(room.id, e.target.value)
-                        }
-                        placeholder="Zone (e.g. Silent Wing)"
-                        className="h-9 px-2.5 rounded-control border border-line-strong bg-sunken text-caption font-medium text-fg focus:outline-hidden focus:border-accent w-32 sm:w-40 max-w-full"
-                      />
+                    {!hideInlineRoomHeaderInputs && isActiveRoom && onChangeRoomZone ? (
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <SelectDropdown
+                          variant="compact"
+                          aria-label={`Study zone for ${room.name}`}
+                          value={roomZone}
+                          onChange={(e) =>
+                            onChangeRoomZone(room.id, e.target.value as SeatZone)
+                          }
+                        >
+                          {ROOM_ZONE_OPTIONS.map((z) => (
+                            <option key={z.value} value={z.value}>
+                              {z.label}
+                            </option>
+                          ))}
+                          {!ROOM_ZONE_OPTIONS.some((z) => z.value === roomZone) && (
+                            <option value={roomZone}>{formatZoneLabel(roomZone)}</option>
+                          )}
+                        </SelectDropdown>
+                      </div>
                     ) : (
-                      <span className="text-overline font-medium px-2 py-0.5 rounded-full bg-sunken text-fg-2">
+                      <span className="text-overline font-medium px-2 py-0.5 rounded-full bg-sunken text-fg-2 whitespace-nowrap">
                         {formatZoneLabel(roomZone)}
                       </span>
                     )}
@@ -440,14 +467,14 @@ export function SeatGrid({
               </div>
               )}
 
-              {/* Heatmap Grid with Google Sheets Hover (+) Row/Col Indicators & Auto-Expand Edge Drop Zones */}
+              {/* Heatmap Grid with Row Alphabet Labels, Desktop Insert Indicators & Labeled Row/Col Append */}
               <div className="inline-flex flex-col gap-2">
-                {/* Google Sheets Column Hover (+) Bar (Customize Mode) */}
+                {/* Desktop Column Hover (+) Bar (Hidden on mobile touch to avoid tiny 20px noise) */}
                 {isEditing && isActiveRoom && (
                   <div className="flex items-center gap-2 sm:gap-3">
                     <div className="w-5 shrink-0" />
                     <div
-                      className="grid gap-2"
+                      className="hidden lg:grid gap-1.5"
                       style={{
                         gridTemplateColumns: `repeat(${displayCols}, var(--seat-w))`,
                       }}
@@ -490,7 +517,7 @@ export function SeatGrid({
                               onClick={() => onInsertCol(room.id, c)}
                               title={`Insert column before Col ${c + 1}`}
                               aria-label={`Insert column at ${c + 1}`}
-                              className="!w-5 !h-5 !min-h-5 !p-0 !rounded-full opacity-100 lg:opacity-0 lg:group-hover/col:opacity-100 focus:opacity-100 transition-opacity"
+                              className="!w-5 !h-5 !min-h-5 !p-0 !rounded-full opacity-0 group-hover/col:opacity-100 focus:opacity-100 transition-opacity"
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </Button>
@@ -498,19 +525,6 @@ export function SeatGrid({
                         </div>
                       ))}
                     </div>
-                    {onAddCol && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => onAddCol(room.id)}
-                        title="Add column at end"
-                        aria-label="Add column"
-                        className="!w-6 !h-6 !min-h-6 !p-0 !rounded-full !border !border-dashed !border-accent !text-accent hover:!bg-accent-soft opacity-70 hover:opacity-100 transition-opacity"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </Button>
-                    )}
                   </div>
                 )}
 
@@ -549,7 +563,7 @@ export function SeatGrid({
                         isEditing ? "gap-2 sm:gap-3" : "gap-3 sm:gap-4"
                       }`}
                     >
-                      {/* View Mode: Row Alphabet | Customize Mode: Google Sheets Hover (+) Row Indicator */}
+                      {/* Row Alphabet (Always legible on both View & Customize Mode; desktop shows hover + insert) */}
                       {isEditing && isActiveRoom ? (
                         <div
                           onDragOver={(e) => e.preventDefault()}
@@ -577,17 +591,20 @@ export function SeatGrid({
                             }
                             setDragSource(null);
                           }}
-                          className="group/row w-5 h-8 flex items-center justify-center shrink-0"
+                          className="group/row relative w-5 h-8 flex items-center justify-center shrink-0"
                         >
+                          <span className="text-caption font-semibold text-fg-3 select-none lg:group-hover/row:opacity-0 transition-opacity">
+                            {rowLabel}
+                          </span>
                           {onInsertRow && (
                             <Button
                               type="button"
                               variant="primary"
                               size="icon"
                               onClick={() => onInsertRow(room.id, r)}
-                              title={`Insert row before Row ${r + 1}`}
+                              title={`Insert row before Row ${rowLabel}`}
                               aria-label={`Insert row at ${r + 1}`}
-                              className="!w-5 !h-5 !min-h-5 !p-0 !rounded-full opacity-100 lg:opacity-0 lg:group-hover/row:opacity-100 focus:opacity-100 transition-opacity"
+                              className="!hidden lg:!inline-flex !absolute !w-5 !h-5 !min-h-5 !p-0 !rounded-full opacity-0 group-hover/row:opacity-100 focus:opacity-100 transition-opacity"
                             >
                               <Plus className="w-2.5 h-2.5" />
                             </Button>
@@ -664,8 +681,11 @@ export function SeatGrid({
                                   setDragSource(null);
                                 },
                                 onClick: () => {
-                                  if (
+                                  if (activeBrush === "MOVE" && onTapMoveCell) {
+                                    onTapMoveCell(room.id, r, c);
+                                  } else if (
                                     activeBrush !== "MOVE" &&
+                                    activeBrush !== "INSPECT" &&
                                     activeBrush !== "SET_DEDICATED" &&
                                     activeBrush !== "SET_FLEXIBLE" &&
                                     onCellClickEdit
@@ -675,6 +695,12 @@ export function SeatGrid({
                                 },
                               }
                             : {};
+
+                          const isMoveSelected =
+                            canEditThisRoom &&
+                            moveSourceCell?.roomId === room.id &&
+                            moveSourceCell.row === r &&
+                            moveSourceCell.col === c;
 
                           if (!cell || cell.cellType === "AISLE") {
                             return (
@@ -687,6 +713,8 @@ export function SeatGrid({
                                     ? `border border-dashed cursor-pointer ${
                                         isDropTarget
                                           ? "border-accent bg-accent-soft"
+                                          : activeBrush === "MOVE" && moveSourceCell
+                                          ? "border-accent/60 bg-accent-soft/30 hover:border-accent hover:bg-accent-soft"
                                           : "border-line hover:border-accent hover:bg-accent-soft/60"
                                       }`
                                     : ""
@@ -715,8 +743,15 @@ export function SeatGrid({
                                 onClick={(e) => {
                                   if (
                                     canEditThisRoom &&
+                                    activeBrush === "MOVE" &&
+                                    onTapMoveCell
+                                  ) {
+                                    e.stopPropagation();
+                                    onTapMoveCell(room.id, r, c);
+                                  } else if (
+                                    canEditThisRoom &&
                                     cell.cellType === "DOOR" &&
-                                    (activeBrush === "MOVE" ||
+                                    (activeBrush === "INSPECT" ||
                                       activeBrush === "DOOR") &&
                                     onRotateDoorCell
                                   ) {
@@ -728,10 +763,12 @@ export function SeatGrid({
                                 }}
                                 className={`${
                                   canEditThisRoom
-                                    ? "cursor-grab active:cursor-grabbing"
+                                    ? "cursor-pointer lg:cursor-grab lg:active:cursor-grabbing"
                                     : ""
                                 } ${
-                                  isDropTarget
+                                  isMoveSelected
+                                    ? "ring-2 ring-accent rounded-seat bg-accent-soft"
+                                    : isDropTarget
                                     ? "ring-2 ring-accent rounded-control"
                                     : ""
                                 }`}
@@ -791,6 +828,13 @@ export function SeatGrid({
                                 onClick={(e) => {
                                   if (
                                     canEditThisRoom &&
+                                    activeBrush === "MOVE" &&
+                                    onTapMoveCell
+                                  ) {
+                                    e.stopPropagation();
+                                    onTapMoveCell(room.id, r, c);
+                                  } else if (
+                                    canEditThisRoom &&
                                     isTypeBrush &&
                                     onQuickSetSeatType
                                   ) {
@@ -803,7 +847,7 @@ export function SeatGrid({
                                     );
                                   } else if (
                                     canEditThisRoom &&
-                                    activeBrush === "MOVE" &&
+                                    activeBrush === "INSPECT" &&
                                     onEditSeatMeta
                                   ) {
                                     e.stopPropagation();
@@ -814,26 +858,26 @@ export function SeatGrid({
                                 }}
                                 title={
                                   isTypeBrush
-                                    ? `${seat.seatCode} | Click to set as ${
+                                    ? `${seat.seatCode} | Tap to set as ${
                                         activeBrush === "SET_FLEXIBLE"
-                                          ? "FLEXIBLE"
-                                          : "DEDICATED"
+                                          ? "Floating"
+                                          : "Dedicated"
                                       }`
-                                    : `${seat.seatCode} (${seat.type}) | Drag to move or click to edit`
+                                    : activeBrush === "MOVE"
+                                    ? `${seat.seatCode} | Tap to select & move or drag`
+                                    : `${seat.seatCode} (${seat.type}) | Tap to edit`
                                 }
                                 aria-label={`Seat ${seat.seatCode}, ${seat.type}`}
                                 className={`!min-w-8 !min-h-8 !w-8 !h-8 !p-0 !rounded-seat border-[1.5px] !font-mono !text-caption !font-semibold tabular-nums select-none ${
                                   isFlexible ? "border-dashed" : "border-solid"
                                 } ${
-                                  canEditThisRoom && isTypeBrush
-                                    ? "cursor-pointer hover:ring-2 hover:ring-accent"
-                                    : canEditThisRoom && activeBrush === "MOVE"
+                                  canEditThisRoom
                                     ? "cursor-pointer hover:ring-2 hover:ring-accent/60"
-                                    : canEditThisRoom
-                                    ? "cursor-pointer"
                                     : ""
                                 } ${
-                                  isDropTarget
+                                  isMoveSelected
+                                    ? "!border-accent !bg-accent !text-on-accent ring-2 ring-accent/40"
+                                    : isDropTarget
                                     ? "!border-accent !bg-accent-soft !text-fg ring-2 ring-accent"
                                     : "!bg-surface !border-line-strong !text-fg hover:!border-accent hover:!bg-accent-soft"
                                 }`}
@@ -856,20 +900,35 @@ export function SeatGrid({
                     </div>
                   );
                 })}
-                {/* Google Sheets Append Row (+) Indicator at Bottom (Customize Mode) */}
-                {isEditing && isActiveRoom && onAddRow && (
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onAddRow(room.id)}
-                      title="Add row at bottom"
-                      aria-label="Add row"
-                      className="!w-6 !h-6 !min-h-6 !p-0 !rounded-full !border !border-dashed !border-accent !text-accent hover:!bg-accent-soft opacity-70 hover:opacity-100 transition-opacity"
-                    >
-                      <Plus className="w-3 h-3" />
-                    </Button>
+                {/* Labeled Append Row / Column Controls (Replaces ambiguous bare floating + circles) */}
+                {isEditing && isActiveRoom && (onAddRow || onAddCol) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 pl-6 sm:pl-7">
+                    {onAddRow && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onAddRow(room.id)}
+                        aria-label="Add row"
+                        className="!min-h-8 !px-2.5 !text-caption whitespace-nowrap"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-accent" />
+                        <span>Add row</span>
+                      </Button>
+                    )}
+                    {onAddCol && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onAddCol(room.id)}
+                        aria-label="Add column"
+                        className="!min-h-8 !px-2.5 !text-caption whitespace-nowrap"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-accent" />
+                        <span>Add col</span>
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>

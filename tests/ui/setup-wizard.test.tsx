@@ -10,30 +10,41 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const mockStudySpaceState = {
+  seats: [] as unknown[],
+  shifts: [
+    { id: "sh-1", name: "Morning Shift", code: "MORN", startTime: "06:00 AM", endTime: "12:00 PM" },
+  ] as unknown[],
+  plans: [
+    {
+      id: "pl-1",
+      name: "Morning Monthly",
+      shiftId: "sh-1",
+      durationDays: 30,
+      basePrice: 1200,
+      seatingType: "DEDICATED",
+    },
+  ] as unknown[],
+  students: [] as unknown[],
+  branches: [{ id: "branch-main", name: "Main Branch", code: "APX-01", isDefault: true }],
+  currentTenantId: "tenant-apex",
+  currentRole: "OWNER",
+  sessionUser: { canonicalRole: "LIBRARY_OWNER" },
+  isAuthReady: true,
+  retryHydration: vi.fn().mockResolvedValue(undefined),
+  showToast: vi.fn(),
+};
+
+let authReadyOverride = true;
+let plansOverride: unknown[] | null = null;
+let seatsOverride: unknown[] | null = null;
+
 vi.mock("@/context/StudySpaceContext", () => ({
   useStudySpace: () => ({
-    seats: [],
-    shifts: [
-      { id: "sh-1", name: "Morning Shift", code: "MORN", startTime: "06:00 AM", endTime: "12:00 PM" },
-    ],
-    plans: [
-      {
-        id: "pl-1",
-        name: "Morning Monthly",
-        shiftId: "sh-1",
-        durationDays: 30,
-        basePrice: 1200,
-        seatingType: "DEDICATED",
-      },
-    ],
-    students: [],
-    branches: [{ id: "branch-main", name: "Main Branch", code: "APX-01", isDefault: true }],
-    currentTenantId: "tenant-apex",
-    currentRole: "OWNER",
-    sessionUser: { canonicalRole: "LIBRARY_OWNER" },
-    isAuthReady: true,
-    retryHydration: vi.fn().mockResolvedValue(undefined),
-    showToast: vi.fn(),
+    ...mockStudySpaceState,
+    isAuthReady: authReadyOverride,
+    plans: plansOverride ?? mockStudySpaceState.plans,
+    seats: seatsOverride ?? mockStudySpaceState.seats,
   }),
 }));
 
@@ -44,9 +55,12 @@ vi.mock("@/context/TopbarActionsContext", () => ({
 describe("SetupWizardPage (/setup)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    authReadyOverride = true;
+    plansOverride = null;
+    seatsOverride = null;
   });
 
-  it("places Features & modules near the end (step 8 of 9) and puts Shift-based seating toggle on Shifts and plans", async () => {
+  it("places Features & modules before Reminders & Go live (step 7 of 9) and puts Shift-based seating toggle on Shifts and plans", async () => {
     const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.startsWith("/api/onboarding/state") && (!init?.method || init.method === "GET")) {
@@ -121,8 +135,8 @@ describe("SetupWizardPage (/setup)", () => {
       "4.Getting paid",
       "5.Your team",
       "6.Your students",
-      "7.Reminders",
-      "8.Features & modules",
+      "7.Features & modules",
+      "8.Reminders",
       "9.Go live",
     ]);
 
@@ -143,8 +157,8 @@ describe("SetupWizardPage (/setup)", () => {
       );
     });
 
-    // Step 8: Features & modules excludes Shift-based seating to avoid duplication
-    fireEvent.click(tabs[7]);
+    // Step 7: Features & modules excludes Shift-based seating to avoid duplication
+    fireEvent.click(tabs[6]);
     expect(await screen.findByTestId("module-toggle-row-attendance")).toBeDefined();
     expect(screen.queryByTestId("module-toggle-row-shifts")).toBeNull();
   });
@@ -206,19 +220,19 @@ describe("SetupWizardPage (/setup)", () => {
 
     render(<SetupWizardPage />);
 
-    // SubpageHeader shows opted Starter plan and Step 1 flags multi-branch upgrade
-    expect(await screen.findByText(/Step 1 of 9 — Starter plan/i)).toBeDefined();
-    expect(screen.getByText(/Starter plan includes 1 branch/i)).toBeDefined();
+    // Step 1 flags multi-branch upgrade and keeps header free of Step X of Y clutter
+    expect(await screen.findByText(/Starter plan includes 1 branch/i)).toBeDefined();
+    expect(screen.queryByText(/Step 1 of 9/i)).toBeNull();
 
     const tabs = await screen.findAllByRole("tab");
 
-    // Step 2 shows seat quota + warning for 151-300 signup selection
+    // Step 2 shows warning for 151-300 signup selection without capacity bar clutter
     fireEvent.click(tabs[1]);
-    expect(await screen.findByText(/40 \/ 100 workspace seats used/i)).toBeDefined();
-    expect(screen.getByText(/you selected 151-300 seats during signup/i)).toBeDefined();
+    expect(await screen.findByText(/you selected 151-300 seats during signup/i)).toBeDefined();
+    expect(screen.queryByText(/workspace seats used/i)).toBeNull();
 
-    // Step 8 locks Growth+ & Scale modules cleanly
-    fireEvent.click(tabs[7]);
+    // Step 7 locks Growth+ & Scale modules cleanly
+    fireEvent.click(tabs[6]);
     const attRow = await screen.findByTestId("module-toggle-row-attendance");
     expect((within(attRow).getByRole("switch") as HTMLInputElement).disabled).toBe(true);
     expect(within(attRow).getByRole("link", { name: /Upgrade plan/i })).toBeDefined();
@@ -226,10 +240,10 @@ describe("SetupWizardPage (/setup)", () => {
     const leadsRow = screen.getByTestId("module-toggle-row-leads");
     expect((within(leadsRow).getByRole("switch") as HTMLInputElement).disabled).toBe(false);
 
-    // Step 9 replaces Gate QR / Showcase publish with clear plan upgrade prompts
+    // Step 9 replaces Gate QR / Library Website publish with clear plan upgrade prompts
     fireEvent.click(tabs[8]);
     expect(await screen.findByText(/90-second anti-proxy QR gate check-in unlocks on Growth/i)).toBeDefined();
-    expect(screen.getByText(/Live public showcase and self-admission link are included on Growth/i)).toBeDefined();
+    expect(screen.getByText(/Live library website and self-admission link are included on Growth/i)).toBeDefined();
   });
 
   it("shows multi-branch Scale controls when user opted for Scale (ENTERPRISE)", async () => {
@@ -277,8 +291,8 @@ describe("SetupWizardPage (/setup)", () => {
     });
 
     render(<SetupWizardPage />);
-    expect(await screen.findByText(/Step 1 of 9 — Scale plan/i)).toBeDefined();
-    expect(screen.getByText(/2 of 5 branches active/i)).toBeDefined();
+    expect(await screen.findByText(/2 of 5 branches active/i)).toBeDefined();
+    expect(screen.queryByText(/Step 1 of 9/i)).toBeNull();
 
     const tabs = await screen.findAllByRole("tab");
     fireEvent.click(tabs[8]);
@@ -564,5 +578,196 @@ describe("SetupWizardPage (/setup)", () => {
 
     expect(await screen.findByTestId("seat-grid")).toBeDefined();
     expect(screen.getByRole("button", { name: /Seat A1/i })).toBeDefined();
+  });
+
+  it("renders safely across isAuthReady false -> true cold-load transition without React hook mismatch", async () => {
+    authReadyOverride = false;
+    vi.spyOn(global, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          shiftsEnabled: true,
+          modules: { ...DEFAULT_TENANT_MODULES },
+          tenantName: "Apex Study Library",
+          branchDefaults: {
+            id: "branch-main",
+            name: "Main Branch",
+            code: "APX-01",
+            publicSlug: "apex-main",
+            address: "Pusa Road",
+            phone: "9876543210",
+            openingHours: "06:00 AM - 11:00 PM",
+            publicStatus: "DRAFT",
+          },
+          summary: { seatCount: 10, studentsCount: 0, teamCount: 1, shifts: [], plans: [] },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const { rerender } = render(<SetupWizardPage />);
+    authReadyOverride = true;
+    rerender(<SetupWizardPage />);
+
+    expect(await screen.findByRole("heading", { name: /Set up your library/i })).toBeDefined();
+  });
+
+  it("validates Essential steps (seats/plans), clears UPI ID when emptied, and lets mobile step sheet jump directly", async () => {
+    plansOverride = [];
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.startsWith("/api/onboarding/state") && (!init?.method || init.method === "GET")) {
+        return new Response(
+          JSON.stringify({
+            shiftsEnabled: true,
+            modules: { ...DEFAULT_TENANT_MODULES },
+            tenantName: "Apex Study Library",
+            paymentUpiId: "old@okicici",
+            branchDefaults: {
+              id: "branch-main",
+              name: "Main Branch",
+              code: "APX-01",
+              publicSlug: "apex-main",
+              address: "Pusa Road",
+              phone: "9876543210",
+              openingHours: "06:00 AM - 11:00 PM",
+              publicStatus: "DRAFT",
+            },
+            summary: { seatCount: 0, studentsCount: 0, teamCount: 1, shifts: [], plans: [] },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.startsWith("/api/seats/layout")) {
+        return new Response(JSON.stringify({ layouts: [], occupiedSeatCountsByRoom: {} }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    });
+
+    render(<SetupWizardPage />);
+    const tabs = await screen.findAllByRole("tab");
+
+    const hoursChip = screen.getByRole("button", { name: /24x7 Open/i });
+    expect(hoursChip.className.split(/\s+/)).toContain("relative");
+
+    // Jump directly to Shifts and plans (step 3) via horizontal step pills
+    fireEvent.click(tabs[2]);
+
+    // Trying to continue on Essential Plans step without plans shows inline error
+    fireEvent.click(screen.getByRole("button", { name: /Next step/i }));
+    expect(await screen.findByText(/Create at least one membership plan before continuing/i)).toBeDefined();
+
+    // Jump to Getting paid (step 4) and clear saved UPI ID
+    fireEvent.click(tabs[3]);
+    const upiInput = await screen.findByLabelText(/Library UPI ID/i);
+    fireEvent.change(upiInput, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Next step/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/onboarding/state",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ upiId: "" }),
+        })
+      );
+    });
+  });
+
+  it("opens full SeatMapCustomizer inline from /setup Step 2 and saves changes cleanly", async () => {
+    const sampleSeat = {
+      id: "seat-1",
+      tenantId: "tenant-apex",
+      branchId: "branch-main",
+      seatCode: "A1",
+      floor: 1,
+      rowIndex: 0,
+      colIndex: 0,
+      zone: "AC_SILENT" as const,
+      type: "DEDICATED" as const,
+      status: "AVAILABLE" as const,
+      isActive: true,
+    };
+    const sampleLayout = {
+      id: "room-1",
+      tenantId: "tenant-apex",
+      branchId: "branch-main",
+      name: "Floor 1 Hall",
+      floor: 1,
+      zone: "AC_SILENT" as const,
+      rows: 2,
+      cols: 2,
+      updatedAt: new Date().toISOString(),
+      cells: [
+        { id: "c1", roomId: "room-1", row: 0, col: 0, cellType: "SEAT" as const, seatId: "seat-1" },
+      ],
+    };
+    seatsOverride = [sampleSeat];
+
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.startsWith("/api/onboarding/state")) {
+        return new Response(
+          JSON.stringify({
+            shiftsEnabled: true,
+            modules: { ...DEFAULT_TENANT_MODULES },
+            tenantName: "Apex Study Library",
+            branchDefaults: {
+              id: "branch-main",
+              name: "Main Branch",
+              code: "APX-01",
+              publicSlug: "apex-main",
+              address: "Pusa Road",
+              phone: "9876543210",
+              openingHours: "06:00 AM - 11:00 PM",
+              publicStatus: "DRAFT",
+            },
+            summary: { seatCount: 1, studentsCount: 0, teamCount: 1, shifts: [], plans: [] },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.startsWith("/api/seats/layout") && (!init?.method || init.method === "GET")) {
+        return new Response(
+          JSON.stringify({ layouts: [sampleLayout], occupiedSeatCountsByRoom: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.startsWith("/api/seats/layout") && init?.method === "POST") {
+        return new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    render(<SetupWizardPage />);
+    const tabs = await screen.findAllByRole("tab");
+    fireEvent.click(tabs[1]);
+
+    const customizeBtn = await screen.findByRole("button", { name: /Customize Map/i });
+    fireEvent.click(customizeBtn);
+
+    expect(await screen.findByTestId("seat-map-customizer")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Add Floor/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /\+ Seat/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Generate Grid/i })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Layout/i }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/seats/layout",
+        expect.objectContaining({
+          method: "POST",
+          body: expect.stringContaining('"action":"SAVE_LAYOUT"'),
+        })
+      );
+    });
+
+    expect(await screen.findByTestId("guided-seat-preview")).toBeDefined();
   });
 });

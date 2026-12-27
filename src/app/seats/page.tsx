@@ -1,24 +1,13 @@
 "use client";
 
-import React, { Suspense, useState, useEffect, useCallback, useMemo } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   SlidersHorizontal,
-  Save,
   Check,
   X,
-  Move,
-  Armchair,
-  DoorOpen,
-  Monitor,
-  Eraser,
-  Wand2,
   Grid3X3,
-  Plus,
-  Trash2,
-  CheckSquare,
-  Layers,
   Search,
   Building2,
   Lock,
@@ -27,21 +16,24 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import type {
-  LayoutCellType,
   RoomLayout,
   Seat,
   SeatZone,
   SeatingType,
 } from "@/types";
 import { SeatStatusFilterType } from "@/components/seats/SeatFilterBar";
-import { SeatGrid, type SeatEditBrush } from "@/components/seats/SeatGrid";
+import { SeatGrid } from "@/components/seats/SeatGrid";
 import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
+import {
+  SeatMapCustomizer,
+  type SeatMapCustomizerActions,
+  type SeatMapCustomizerState,
+} from "@/components/seats/SeatMapCustomizer";
 import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
 import { SeatDetailModal } from "@/components/seats/SeatDetailModal";
 import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
 import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
 import { Section } from "@/components/ui/Section";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { FilterChips } from "@/components/ui/FilterChips";
@@ -50,22 +42,8 @@ import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Drawer } from "@/components/ui/Drawer";
 import {
   deriveDefaultRoomLayoutFromSeats,
-  deriveRoomSeatAssignments,
-  deriveSeatCodeFromRowCol,
   formatZoneLabel,
-  generateRoomLayoutByRange,
 } from "@/lib/domain/seat-layout";
-
-type SeatMetaUpdate = {
-  id: string;
-  seatCode?: string;
-  rowLabel?: string;
-  rowIndex?: number;
-  colIndex?: number;
-  zone?: SeatZone;
-  type?: SeatingType;
-  isActive?: boolean;
-};
 
 type QuickChipId =
   | "ALL"
@@ -136,24 +114,13 @@ function SeatMapContent() {
   const [lockersCount, setLockersCount] = useState<number | undefined>(undefined);
   const [waitlistCount, setWaitlistCount] = useState<number | undefined>(undefined);
   const [isEditing, setIsEditing] = useState(false);
-  const [showMobileBuilder, setShowMobileBuilder] = useState(false);
-  const [draftLayouts, setDraftLayouts] = useState<RoomLayout[]>([]);
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
-  const [draftNewSeats, setDraftNewSeats] = useState<Seat[]>([]);
-  const [draftSeatUpdates, setDraftSeatUpdates] = useState<SeatMetaUpdate[]>(
-    []
-  );
-  const [activeBrush, setActiveBrush] = useState<SeatEditBrush>("MOVE");
-  const [draggingPaletteType, setDraggingPaletteType] =
-    useState<LayoutCellType | null>(null);
-  const [editingSeatMeta, setEditingSeatMeta] = useState<Seat | null>(null);
-  const [metaSeatCode, setMetaSeatCode] = useState("");
-  const [metaZone, setMetaZone] = useState<SeatZone>("AC_SILENT");
-  const [metaType, setMetaType] = useState<SeatingType>("DEDICATED");
-
-  const [showQuickGen, setShowQuickGen] = useState(false);
-  const [genRows, setGenRows] = useState(5);
-  const [genCols, setGenCols] = useState(8);
+  const customizerActionsRef = useRef<SeatMapCustomizerActions | null>(null);
+  const [customizerState, setCustomizerState] = useState<SeatMapCustomizerState>({
+    isSaving: false,
+    hasUnsavedChanges: false,
+    selectedFloor: 1,
+    deskCount: 0,
+  });
 
   // Vacant-Slot Finder Drawer (SEAT-10)
   const [showVacantFinder, setShowVacantFinder] = useState(false);
@@ -169,15 +136,6 @@ function SeatMapContent() {
   const [vacantLoading, setVacantLoading] = useState(false);
   const [vacantResults, setVacantResults] = useState<Seat[] | null>(null);
   const [vacantError, setVacantError] = useState<string | null>(null);
-  const [genAisleAfter, setGenAisleAfter] = useState("4");
-  const [genType, setGenType] = useState<SeatingType>("DEDICATED");
-  const [genZone, setGenZone] = useState<SeatZone>("General");
-  const [genTargetRoomId, setGenTargetRoomId] = useState<string>("");
-  const [isAddZoneOpen, setIsAddZoneOpen] = useState(false);
-  const [newZoneName, setNewZoneName] = useState("");
-  const [newZoneRows, setNewZoneRows] = useState(4);
-  const [newZoneCols, setNewZoneCols] = useState(6);
-  const [isSavingLayout, setIsSavingLayout] = useState(false);
 
   const currentShift =
     shifts.find((sh) => sh.id === selectedShiftId) || shifts[0];
@@ -195,7 +153,6 @@ function SeatMapContent() {
   useEffect(() => {
     if (setupParam) {
       setIsEditing(true);
-      setShowMobileBuilder(true);
       return;
     }
     if (tabParam === "lockers") {
@@ -212,21 +169,7 @@ function SeatMapContent() {
     return seats.filter((s) => (s.branchId || defaultBranchId) === currentBranchId);
   }, [seats, currentBranchId, branches.length, defaultBranchId]);
 
-  const mergedSeats = useMemo(() => {
-    const updateMap = new Map(draftSeatUpdates.map((u) => [u.id, u]));
-    return [
-      ...branchFilteredSeats.map((s) => {
-        const u = updateMap.get(s.id);
-        return u ? { ...s, ...u } : s;
-      }),
-      ...draftNewSeats.map((s) => {
-        const u = updateMap.get(s.id);
-        return u ? { ...s, ...u } : s;
-      }),
-    ];
-  }, [branchFilteredSeats, draftNewSeats, draftSeatUpdates]);
-
-  const rawFloorSeats = mergedSeats.filter(
+  const rawFloorSeats = branchFilteredSeats.filter(
     (s) => s.floor === selectedFloor && s.isActive !== false
   );
   const floorSeats = rawFloorSeats.map((s) =>
@@ -326,7 +269,7 @@ function SeatMapContent() {
   };
 
   const inspectedRawSeat = inspectedSeatId
-    ? mergedSeats.find((s) => s.id === inspectedSeatId)
+    ? branchFilteredSeats.find((s) => s.id === inspectedSeatId)
     : null;
   const inspectedSeat = inspectedRawSeat
     ? getSeatForShift(inspectedRawSeat, selectedShiftId)
@@ -336,7 +279,7 @@ function SeatMapContent() {
     ? students.find((st) => st.id === inspectedSeat.currentStudentId)
     : undefined;
 
-  const availableTargetSeats = mergedSeats
+  const availableTargetSeats = branchFilteredSeats
     .filter((s) => s.isActive !== false)
     .map((s) => getSeatForShift(s, selectedShiftId))
     .filter((s) => s.status === "AVAILABLE");
@@ -405,845 +348,6 @@ function SeatMapContent() {
   )
     .filter((f) => f >= 1)
     .sort((a, b) => a - b);
-
-  const handleStartEdit = () => {
-    const cloned = JSON.parse(
-      JSON.stringify(activeFloorLayouts)
-    ) as RoomLayout[];
-    setDraftLayouts(cloned);
-    setActiveRoomId(cloned[0]?.id ?? null);
-    setDraftNewSeats([]);
-    setDraftSeatUpdates([]);
-    setActiveBrush("MOVE");
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    setDraftLayouts([]);
-    setActiveRoomId(null);
-    setDraftNewSeats([]);
-    setDraftSeatUpdates([]);
-    setShowQuickGen(false);
-    setEditingSeatMeta(null);
-  };
-
-  const handleQuickSetSeatType = (seat: Seat, nextType: SeatingType) => {
-    const isNewDraftSeat = draftNewSeats.some((s) => s.id === seat.id);
-    if (isNewDraftSeat) {
-      setDraftNewSeats((prev) =>
-        prev.map((s) => (s.id === seat.id ? { ...s, type: nextType } : s))
-      );
-    } else {
-      setDraftSeatUpdates((prev) => {
-        const existing = prev.find((u) => u.id === seat.id);
-        const next: SeatMetaUpdate = {
-          ...(existing ?? { id: seat.id }),
-          type: nextType,
-        };
-        return [...prev.filter((u) => u.id !== seat.id), next];
-      });
-    }
-  };
-
-  const handleOpenEditSeatMeta = (seat: Seat) => {
-    setEditingSeatMeta(seat);
-    setMetaSeatCode(seat.seatCode);
-    setMetaZone(seat.zone ?? "AC_SILENT");
-    setMetaType(seat.type);
-  };
-
-  const syncAutoDerivedCodesForRooms = useCallback(
-    (layouts: RoomLayout[]) => {
-      const derivedBySeatId = new Map<
-        string,
-        { seatCode: string; rowLabel: string; rowIndex: number; colIndex: number }
-      >();
-      layouts.forEach((room, roomIdx) => {
-        const roomMap = deriveRoomSeatAssignments(
-          room,
-          selectedFloor,
-          roomIdx + 1
-        );
-        roomMap.forEach((val, seatId) => derivedBySeatId.set(seatId, val));
-      });
-
-      setDraftNewSeats((prev) =>
-        prev.map((ns) => {
-          const derived = derivedBySeatId.get(ns.id);
-          return derived ? { ...ns, ...derived } : ns;
-        })
-      );
-
-      setDraftSeatUpdates((prev) => {
-        const nextMap = new Map<string, SeatMetaUpdate>(
-          prev.map((u) => [u.id, { ...u }])
-        );
-        derivedBySeatId.forEach((derived, seatId) => {
-          const isNew = draftNewSeats.some((ns) => ns.id === seatId);
-          if (isNew) return;
-          const existing = nextMap.get(seatId) ?? { id: seatId };
-          nextMap.set(seatId, {
-            ...existing,
-            seatCode: derived.seatCode,
-            rowLabel: derived.rowLabel,
-            rowIndex: derived.rowIndex,
-            colIndex: derived.colIndex,
-          });
-        });
-        return Array.from(nextMap.values());
-      });
-    },
-    [selectedFloor, draftNewSeats]
-  );
-
-  const handleApplySeatMeta = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingSeatMeta) return;
-
-    const isNewDraftSeat = draftNewSeats.some(
-      (s) => s.id === editingSeatMeta.id
-    );
-    if (isNewDraftSeat) {
-      setDraftNewSeats((prev) =>
-        prev.map((s) =>
-          s.id === editingSeatMeta.id ? { ...s, type: metaType } : s
-        )
-      );
-    } else {
-      setDraftSeatUpdates((prev) => {
-        const existing = prev.find((u) => u.id === editingSeatMeta.id);
-        const next: SeatMetaUpdate = {
-          ...(existing ?? { id: editingSeatMeta.id }),
-          type: metaType,
-        };
-        return [...prev.filter((u) => u.id !== editingSeatMeta.id), next];
-      });
-    }
-
-    setEditingSeatMeta(null);
-  };
-
-  const handleMoveOrSwapCell = (
-    fromRow: number,
-    fromCol: number,
-    toRow: number,
-    toCol: number,
-    roomId: string
-  ) => {
-    if (fromRow === toRow && fromCol === toCol) return;
-
-    const targetRoom = draftLayouts.find((r) => r.id === roomId);
-    if (!targetRoom) return;
-
-    const shiftRow = toRow < 0 ? 1 : 0;
-    const shiftCol = toCol < 0 ? 1 : 0;
-    const adjFromRow = fromRow + shiftRow;
-    const adjFromCol = fromCol + shiftCol;
-    const adjToRow = Math.max(0, toRow);
-    const adjToCol = Math.max(0, toCol);
-
-    const sourceCell = targetRoom.cells.find(
-      (c) => c.row === fromRow && c.col === fromCol
-    );
-    if (!sourceCell) return;
-
-    const destCell =
-      shiftRow === 0 && shiftCol === 0
-        ? targetRoom.cells.find((c) => c.row === toRow && c.col === toCol)
-        : undefined;
-
-    // Any dragged component (SEAT, DOOR, RECEPTION) replaces target cell component in-place
-    if (destCell) {
-      if (destCell.seatId) {
-        const seatObj = floorSeats.find((s) => s.id === destCell.seatId);
-        if (
-          seatObj &&
-          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
-        ) {
-          showToast(
-            "Cannot replace an occupied seat. Reassign student first.",
-            "warning"
-          );
-          return;
-        }
-        setDraftSeatUpdates((prev) => [
-          ...prev.filter((u) => u.id !== destCell.seatId),
-          { id: destCell.seatId!, isActive: false },
-        ]);
-        setDraftNewSeats((prev) =>
-          prev.filter((ns) => ns.id !== destCell.seatId)
-        );
-      }
-
-      const nextLayouts = draftLayouts.map((room) => {
-        if (room.id !== roomId) return room;
-        const filtered = room.cells
-          .map((c) => ({
-            ...c,
-            row: c.row + shiftRow,
-            col: c.col + shiftCol,
-          }))
-          .filter(
-            (c) =>
-              !(c.row === adjToRow && c.col === adjToCol) &&
-              !(c.row === adjFromRow && c.col === adjFromCol)
-          );
-        return {
-          ...room,
-          rows: Math.max(room.rows + shiftRow, adjToRow + 1),
-          cols: Math.max(room.cols + shiftCol, adjToCol + 1),
-          cells: [
-            ...filtered,
-            { ...sourceCell, row: adjToRow, col: adjToCol },
-          ],
-        };
-      });
-      setDraftLayouts(nextLayouts);
-      syncAutoDerivedCodesForRooms(nextLayouts);
-      return;
-    }
-
-    const nextLayouts = draftLayouts.map((room) => {
-      if (room.id !== roomId) return room;
-      const nextCells = room.cells.map((c) => ({
-        ...c,
-        row: c.row + shiftRow,
-        col: c.col + shiftCol,
-      }));
-      const fromIdx = nextCells.findIndex(
-        (c) => c.row === adjFromRow && c.col === adjFromCol
-      );
-      if (fromIdx === -1) return room;
-
-      nextCells[fromIdx] = {
-        ...nextCells[fromIdx],
-        row: adjToRow,
-        col: adjToCol,
-      };
-
-      return {
-        ...room,
-        rows: Math.max(room.rows + shiftRow, adjToRow + 1),
-        cols: Math.max(room.cols + shiftCol, adjToCol + 1),
-        cells: nextCells,
-      };
-    });
-
-    setDraftLayouts(nextLayouts);
-    syncAutoDerivedCodesForRooms(nextLayouts);
-  };
-
-  const handleCellClickEdit = (row: number, col: number, roomId: string) => {
-    if (
-      activeBrush === "MOVE" ||
-      activeBrush === "SET_DEDICATED" ||
-      activeBrush === "SET_FLEXIBLE"
-    ) {
-      return;
-    }
-    const targetRoom = draftLayouts.find((r) => r.id === roomId);
-    if (!targetRoom) return;
-
-    const existing = targetRoom.cells.find(
-      (c) => c.row === row && c.col === col
-    );
-
-    if (activeBrush === "CLEAR") {
-      if (!existing) return;
-      if (existing.seatId) {
-        const seatObj = floorSeats.find((s) => s.id === existing.seatId);
-        if (
-          seatObj &&
-          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
-        ) {
-          showToast(
-            "Cannot remove an occupied seat. Reassign student first.",
-            "warning"
-          );
-          return;
-        }
-        setDraftSeatUpdates((prev) => [
-          ...prev.filter((u) => u.id !== existing.seatId),
-          { id: existing.seatId!, isActive: false },
-        ]);
-      }
-      const nextLayouts = draftLayouts.map((r) =>
-        r.id === roomId
-          ? {
-              ...r,
-              cells: r.cells.filter((c) => !(c.row === row && c.col === col)),
-            }
-          : r
-      );
-      setDraftLayouts(nextLayouts);
-      syncAutoDerivedCodesForRooms(nextLayouts);
-      return;
-    }
-
-    if (activeBrush === "SEAT") {
-      if (existing?.cellType === "SEAT") return;
-      const roomIndex = Math.max(
-        1,
-        draftLayouts.findIndex((r) => r.id === roomId) + 1
-      );
-      const { seatCode, rowLabel } = deriveSeatCodeFromRowCol({
-        row,
-        seatOrderInRow: col + 1,
-        floor: selectedFloor,
-        roomIndexOnFloor: roomIndex,
-      });
-      const targetZone: SeatZone =
-        targetRoom.zone ??
-        (() => {
-          const firstCell = targetRoom.cells.find(
-            (c) => c.cellType === "SEAT" && c.seatId
-          );
-          return (
-            (firstCell?.seatId
-              ? floorSeats.find((s) => s.id === firstCell.seatId)?.zone
-              : undefined) ?? "AC_SILENT"
-          );
-        })();
-      const newSeat: Seat = {
-        id: `seat-${currentTenantId}-f${selectedFloor}-${Date.now()}-${row}-${col}`,
-        tenantId: currentTenantId,
-        roomId: targetRoom.id,
-        seatCode,
-        floor: selectedFloor,
-        zone: targetZone,
-        rowIndex: row,
-        colIndex: col,
-        rowLabel,
-        isActive: true,
-        type: genType,
-        status: "AVAILABLE",
-      };
-      const nextLayouts = draftLayouts.map((r) =>
-        r.id === roomId
-          ? {
-              ...r,
-              rows: Math.max(r.rows, row + 1),
-              cols: Math.max(r.cols, col + 1),
-              cells: [
-                ...r.cells.filter((c) => !(c.row === row && c.col === col)),
-                { row, col, cellType: "SEAT" as const, seatId: newSeat.id },
-              ],
-            }
-          : r
-      );
-      setDraftNewSeats((prev) => [...prev, newSeat]);
-      setDraftLayouts(nextLayouts);
-      syncAutoDerivedCodesForRooms(nextLayouts);
-      return;
-    }
-
-    const landmarkLabels: Record<string, string> = {
-      DOOR: "6",
-      RECEPTION: "Desk",
-      AISLE: "Aisle",
-    };
-
-    if (existing?.seatId) {
-      const seatObj = floorSeats.find((s) => s.id === existing.seatId);
-      if (
-        seatObj &&
-        (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
-      ) {
-        showToast(
-          "Move occupied seat before placing a landmark here.",
-          "warning"
-        );
-        return;
-      }
-    }
-
-    setDraftLayouts((prev) =>
-      prev.map((r) =>
-        r.id === roomId
-          ? {
-              ...r,
-              rows: Math.max(r.rows, row + 1),
-              cols: Math.max(r.cols, col + 1),
-              cells: [
-                ...r.cells.filter((c) => !(c.row === row && c.col === col)),
-                {
-                  row,
-                  col,
-                  cellType: activeBrush,
-                  label: landmarkLabels[activeBrush] || activeBrush,
-                },
-              ],
-            }
-          : r
-      )
-    );
-  };
-
-  const handleRenameRoom = (roomId: string, name: string) => {
-    setDraftLayouts((prev) =>
-      prev.map((r) => (r.id === roomId ? { ...r, name } : r))
-    );
-  };
-
-  const handleAddRow = (roomId: string) => {
-    setDraftLayouts((prev) =>
-      prev.map((r) =>
-        r.id === roomId ? { ...r, rows: Math.min(26, r.rows + 1) } : r
-      )
-    );
-  };
-
-  const handleInsertRow = (roomId: string, atRow: number) => {
-    const nextLayouts = draftLayouts.map((r) => {
-      if (r.id !== roomId) return r;
-      return {
-        ...r,
-        rows: Math.min(26, r.rows + 1),
-        cells: r.cells.map((c) =>
-          c.row >= atRow ? { ...c, row: c.row + 1 } : c
-        ),
-      };
-    });
-    setDraftLayouts(nextLayouts);
-    syncAutoDerivedCodesForRooms(nextLayouts);
-  };
-
-  const handleRemoveRow = (roomId: string) => {
-    const room = draftLayouts.find((r) => r.id === roomId);
-    if (!room || room.rows <= 1) return;
-    const lastRow = room.rows - 1;
-    const cellsInRow = room.cells.filter((c) => c.row === lastRow);
-    for (const c of cellsInRow) {
-      if (c.seatId) {
-        const seatObj = floorSeats.find((s) => s.id === c.seatId);
-        if (
-          seatObj &&
-          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
-        ) {
-          showToast(
-            "Cannot remove row containing an occupied seat.",
-            "warning"
-          );
-          return;
-        }
-      }
-    }
-    const removedSeatIds = cellsInRow
-      .map((c) => c.seatId)
-      .filter((id): id is string => Boolean(id));
-    if (removedSeatIds.length > 0) {
-      setDraftSeatUpdates((prev) => [
-        ...prev.filter((u) => !removedSeatIds.includes(u.id)),
-        ...removedSeatIds.map((id) => ({ id, isActive: false })),
-      ]);
-    }
-    setDraftLayouts((prev) =>
-      prev.map((r) =>
-        r.id === roomId
-          ? {
-              ...r,
-              rows: r.rows - 1,
-              cells: r.cells.filter((c) => c.row < lastRow),
-            }
-          : r
-      )
-    );
-  };
-
-  const handleAddCol = (roomId: string) => {
-    setDraftLayouts((prev) =>
-      prev.map((r) =>
-        r.id === roomId ? { ...r, cols: Math.min(30, r.cols + 1) } : r
-      )
-    );
-  };
-
-  const handleInsertCol = (roomId: string, atCol: number) => {
-    const nextLayouts = draftLayouts.map((r) => {
-      if (r.id !== roomId) return r;
-      return {
-        ...r,
-        cols: Math.min(30, r.cols + 1),
-        cells: r.cells.map((c) =>
-          c.col >= atCol ? { ...c, col: c.col + 1 } : c
-        ),
-      };
-    });
-    setDraftLayouts(nextLayouts);
-    syncAutoDerivedCodesForRooms(nextLayouts);
-  };
-
-  const handleRemoveCol = (roomId: string) => {
-    const room = draftLayouts.find((r) => r.id === roomId);
-    if (!room || room.cols <= 1) return;
-    const lastCol = room.cols - 1;
-    const cellsInCol = room.cells.filter((c) => c.col === lastCol);
-    for (const c of cellsInCol) {
-      if (c.seatId) {
-        const seatObj = floorSeats.find((s) => s.id === c.seatId);
-        if (
-          seatObj &&
-          (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
-        ) {
-          showToast(
-            "Cannot remove column containing an occupied seat.",
-            "warning"
-          );
-          return;
-        }
-      }
-    }
-    const removedSeatIds = cellsInCol
-      .map((c) => c.seatId)
-      .filter((id): id is string => Boolean(id));
-    if (removedSeatIds.length > 0) {
-      setDraftSeatUpdates((prev) => [
-        ...prev.filter((u) => !removedSeatIds.includes(u.id)),
-        ...removedSeatIds.map((id) => ({ id, isActive: false })),
-      ]);
-    }
-    setDraftLayouts((prev) =>
-      prev.map((r) =>
-        r.id === roomId
-          ? {
-              ...r,
-              cols: r.cols - 1,
-              cells: r.cells.filter((c) => c.col < lastCol),
-            }
-          : r
-      )
-    );
-  };
-
-  const handleChangeRoomZone = (roomId: string, zone: SeatZone) => {
-    const targetRoom = draftLayouts.find((r) => r.id === roomId);
-    if (!targetRoom) return;
-
-    const roomSeatIds = new Set(
-      targetRoom.cells.map((c) => c.seatId).filter((id): id is string => Boolean(id))
-    );
-
-    setDraftLayouts((prev) =>
-      prev.map((r) => (r.id === roomId ? { ...r, zone } : r))
-    );
-
-    if (roomSeatIds.size > 0) {
-      setDraftNewSeats((prev) =>
-        prev.map((ns) => (roomSeatIds.has(ns.id) ? { ...ns, zone } : ns))
-      );
-      setDraftSeatUpdates((prev) => {
-        const nextMap = new Map<string, SeatMetaUpdate>(
-          prev.map((u) => [u.id, { ...u }])
-        );
-        roomSeatIds.forEach((seatId) => {
-          if (draftNewSeats.some((ns) => ns.id === seatId)) return;
-          const existing = nextMap.get(seatId) ?? { id: seatId };
-          nextMap.set(seatId, { ...existing, zone });
-        });
-        return Array.from(nextMap.values());
-      });
-    }
-  };
-
-  const handleAddRoom = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmedZone = newZoneName.trim();
-    if (!trimmedZone) {
-      showToast("Please enter a Zone name.", "warning");
-      return;
-    }
-    setIsSavingLayout(true);
-    try {
-      const res = await fetch("/api/seats/layout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": currentTenantId,
-          "x-user-role": currentRole,
-        },
-        body: JSON.stringify({
-          action: "ADD_ROOM",
-          branchId: effectiveBranchId || undefined,
-          floor: selectedFloor,
-          roomName: trimmedZone,
-          zone: trimmedZone,
-          rows: Math.max(2, Math.min(20, newZoneRows)),
-          cols: Math.max(2, Math.min(24, newZoneCols)),
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        success?: boolean;
-        layout?: RoomLayout;
-      };
-      if (!res.ok || !data.success || !data.layout) {
-        showToast(data.error || "Could not add zone.", "error");
-        return;
-      }
-      const createdZone: RoomLayout = { ...data.layout, zone: trimmedZone };
-      await loadLayouts();
-      setDraftLayouts((prev) => [...prev, createdZone]);
-      setActiveRoomId(createdZone.id);
-      setIsAddZoneOpen(false);
-      setNewZoneName("");
-      showToast(
-        `Added "${createdZone.name}" to Floor ${selectedFloor}.`,
-        "success"
-      );
-    } finally {
-      setIsSavingLayout(false);
-    }
-  };
-
-  const handleDeleteRoom = async (roomId: string) => {
-    setIsSavingLayout(true);
-    try {
-      const res = await fetch("/api/seats/layout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": currentTenantId,
-          "x-user-role": currentRole,
-        },
-        body: JSON.stringify({
-          action: "DELETE_ROOM",
-          branchId: effectiveBranchId || undefined,
-          floor: selectedFloor,
-          roomId,
-        }),
-      });
-      const data = (await res.json()) as { error?: string; success?: boolean };
-      if (!res.ok || !data.success) {
-        showToast(data.error || "Could not delete room.", "error");
-        return;
-      }
-      await loadLayouts();
-      await retryHydration();
-      setDraftLayouts((prev) => {
-        const next = prev.filter((r) => r.id !== roomId);
-        setActiveRoomId(next[0]?.id ?? null);
-        return next;
-      });
-      showToast("Room deleted.", "success");
-    } finally {
-      setIsSavingLayout(false);
-    }
-  };
-
-  const handleAddFloor = async () => {
-    setIsSavingLayout(true);
-    try {
-      const res = await fetch("/api/seats/layout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": currentTenantId,
-          "x-user-role": currentRole,
-        },
-        body: JSON.stringify({
-          action: "ADD_FLOOR",
-          branchId: effectiveBranchId || undefined,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        success?: boolean;
-        floor?: number;
-        layout?: RoomLayout;
-      };
-      if (!res.ok || !data.success || !data.floor) {
-        showToast(data.error || "Could not add floor.", "error");
-        return;
-      }
-      await loadLayouts();
-      setSelectedFloor(data.floor);
-      if (data.layout) {
-        setDraftLayouts([data.layout]);
-        setActiveRoomId(data.layout.id);
-      }
-      showToast(`Added Floor ${data.floor}.`, "success");
-    } finally {
-      setIsSavingLayout(false);
-    }
-  };
-
-  const handleDeleteFloor = async () => {
-    setIsSavingLayout(true);
-    try {
-      const res = await fetch("/api/seats/layout", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": currentTenantId,
-          "x-user-role": currentRole,
-        },
-        body: JSON.stringify({
-          action: "DELETE_FLOOR",
-          branchId: effectiveBranchId || undefined,
-          floor: selectedFloor,
-        }),
-      });
-      const data = (await res.json()) as { error?: string; success?: boolean };
-      if (!res.ok || !data.success) {
-        showToast(data.error || "Could not delete floor.", "error");
-        return;
-      }
-      const nextFloor =
-        availableFloors.find((f) => f !== selectedFloor) ?? 1;
-      await loadLayouts();
-      await retryHydration();
-      setSelectedFloor(nextFloor);
-      setIsEditing(false);
-      setDraftLayouts([]);
-      showToast(`Deleted Floor ${selectedFloor}.`, "success");
-    } finally {
-      setIsSavingLayout(false);
-    }
-  };
-
-  const handleSaveLayout = async () => {
-    if (draftLayouts.length === 0) return;
-    setIsSavingLayout(true);
-    try {
-      for (let i = 0; i < draftLayouts.length; i++) {
-        const room = draftLayouts[i];
-        const roomSeatIds = new Set(
-          room.cells.filter((c) => c.seatId).map((c) => c.seatId!)
-        );
-        const roomNewSeats = draftNewSeats.filter(
-          (ns) => ns.roomId === room.id || roomSeatIds.has(ns.id)
-        );
-        const res = await fetch("/api/seats/layout", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-tenant-id": currentTenantId,
-            "x-user-role": currentRole,
-          },
-          body: JSON.stringify({
-            action: "SAVE_LAYOUT",
-            branchId: effectiveBranchId || undefined,
-            layout: room,
-            seatUpdates: i === 0 ? draftSeatUpdates : [],
-            newSeats: roomNewSeats,
-          }),
-        });
-        const data = (await res.json()) as { error?: string; success?: boolean };
-        if (!res.ok || !data.success) {
-          showToast(data.error || `Failed to save ${room.name}.`, "error");
-          return;
-        }
-      }
-      await loadLayouts();
-      await retryHydration();
-      setIsEditing(false);
-      setDraftLayouts([]);
-      setActiveRoomId(null);
-      setDraftNewSeats([]);
-      setDraftSeatUpdates([]);
-      setEditingSeatMeta(null);
-      showToast(`Floor ${selectedFloor} layout saved.`, "success");
-    } catch {
-      showToast("Unable to save floor layout right now.", "error");
-    } finally {
-      setIsSavingLayout(false);
-    }
-  };
-
-  const handleQuickGenerate = async () => {
-    const targetRoom =
-      draftLayouts.find((r) => r.id === (genTargetRoomId || activeRoomId)) ||
-      draftLayouts[0];
-    if (!targetRoom) return;
-
-    const existingSeatIds = new Set(
-      targetRoom.cells
-        .map((c) => c.seatId)
-        .filter((id): id is string => Boolean(id))
-    );
-    const hasOccupied = floorSeats.some(
-      (s) =>
-        existingSeatIds.has(s.id) &&
-        (s.status === "OCCUPIED" || s.status === "EXPIRING")
-    );
-    if (hasOccupied) {
-      showToast(
-        `Cannot regenerate "${targetRoom.name}" because it has occupied seats. Add a new Zone or clear vacant seats instead.`,
-        "warning"
-      );
-      return;
-    }
-
-    const roomIndex = Math.max(
-      1,
-      draftLayouts.findIndex((r) => r.id === targetRoom.id) + 1
-    );
-    const targetZone: SeatZone = targetRoom.zone ?? genZone;
-    const aisleCols = genAisleAfter
-      .split(",")
-      .map((n) => parseInt(n.trim(), 10))
-      .filter((n) => Number.isFinite(n) && n >= 1 && n < genCols);
-
-    const floorPrefix = selectedFloor > 1 ? `F${selectedFloor}` : "";
-    const roomPrefix = roomIndex > 1 ? `R${roomIndex}` : "";
-    const combinedPrefix = `${floorPrefix}${roomPrefix}`;
-
-    const generated = generateRoomLayoutByRange({
-      tenantId: currentTenantId,
-      roomId: targetRoom.id,
-      roomName: targetRoom.name,
-      floor: selectedFloor,
-      rowCount: genRows,
-      seatsPerRow: genCols,
-      aisleAfterCols: aisleCols,
-      zone: targetZone,
-      seatingType: genType,
-      codePrefix: combinedPrefix ? `${combinedPrefix}-` : "",
-    });
-
-    // Deactivate old unoccupied seats in this zone and replace with generated draft seats
-    const oldExistingIds = Array.from(existingSeatIds).filter(
-      (id) => !draftNewSeats.some((ns) => ns.id === id)
-    );
-    setDraftSeatUpdates((prev) => [
-      ...prev.filter((u) => !existingSeatIds.has(u.id)),
-      ...oldExistingIds.map((id) => ({ id, isActive: false })),
-    ]);
-
-    const stamp = Date.now().toString(36);
-    const uniqueSeats: Seat[] = generated.seats.map((s, idx) => ({
-      ...s,
-      id: `seat-${currentTenantId}-f${selectedFloor}-${stamp}-${idx}`,
-      roomId: targetRoom.id,
-      zone: targetZone,
-    }));
-    const idMap = new Map(generated.seats.map((s, idx) => [s.id, uniqueSeats[idx].id]));
-    const updatedLayout: RoomLayout = {
-      ...generated.layout,
-      id: targetRoom.id,
-      name: targetRoom.name,
-      zone: targetZone,
-      cells: generated.layout.cells.map((c) =>
-        c.seatId ? { ...c, seatId: idMap.get(c.seatId) ?? c.seatId } : c
-      ),
-    };
-
-    setDraftNewSeats((prev) => [
-      ...prev.filter((ns) => !existingSeatIds.has(ns.id)),
-      ...uniqueSeats,
-    ]);
-    const nextLayouts = draftLayouts.map((r) =>
-      r.id === targetRoom.id ? updatedLayout : r
-    );
-    setDraftLayouts(nextLayouts);
-    syncAutoDerivedCodesForRooms(nextLayouts);
-    setShowQuickGen(false);
-    showToast(
-      `Generated ${uniqueSeats.length} seats in ${targetRoom.name}. Click Save to persist.`,
-      "success"
-    );
-  };
 
   const handleConfirmReassign = (
     studentId: string,
@@ -1329,165 +433,6 @@ function SeatMapContent() {
     });
   };
 
-  const handleRotateDoorCell = (roomId: string, row: number, col: number) => {
-    const cycle = ["12", "3", "6", "9"];
-    setDraftLayouts((prev) =>
-      prev.map((r) => {
-        if (r.id !== roomId) return r;
-        return {
-          ...r,
-          cells: r.cells.map((c) => {
-            if (c.row !== row || c.col !== col || c.cellType !== "DOOR") {
-              return c;
-            }
-            const cur = cycle.includes(c.label || "") ? c.label! : "6";
-            const nextLabel = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
-            return { ...c, label: nextLabel };
-          }),
-        };
-      })
-    );
-  };
-
-  const handleDropPaletteCell = (
-    roomId: string,
-    rawRow: number,
-    rawCol: number,
-    cellType: LayoutCellType
-  ) => {
-    const targetRoom = draftLayouts.find((r) => r.id === roomId);
-    if (!targetRoom) return;
-
-    const shiftRow = rawRow < 0 ? 1 : 0;
-    const shiftCol = rawCol < 0 ? 1 : 0;
-    const row = Math.max(0, rawRow);
-    const col = Math.max(0, rawCol);
-
-    const existingCell =
-      shiftRow === 0 && shiftCol === 0
-        ? targetRoom.cells.find((c) => c.row === row && c.col === col)
-        : undefined;
-    if (existingCell?.seatId) {
-      const seatObj = floorSeats.find((s) => s.id === existingCell.seatId);
-      if (
-        seatObj &&
-        (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
-      ) {
-        showToast(
-          "Cannot replace an occupied seat. Reassign student first.",
-          "warning"
-        );
-        return;
-      }
-      setDraftSeatUpdates((prev) => [
-        ...prev.filter((u) => u.id !== existingCell.seatId),
-        { id: existingCell.seatId!, isActive: false },
-      ]);
-      setDraftNewSeats((prev) =>
-        prev.filter((ns) => ns.id !== existingCell.seatId)
-      );
-    }
-
-    if (cellType === "SEAT") {
-      const roomIndex = Math.max(
-        1,
-        draftLayouts.findIndex((r) => r.id === roomId) + 1
-      );
-      const { seatCode, rowLabel } = deriveSeatCodeFromRowCol({
-        row,
-        seatOrderInRow: col + 1,
-        floor: selectedFloor,
-        roomIndexOnFloor: roomIndex,
-      });
-      const firstCell = targetRoom.cells.find(
-        (c) => c.cellType === "SEAT" && c.seatId
-      );
-      const targetZone: SeatZone =
-        targetRoom.zone ??
-        (firstCell?.seatId
-          ? floorSeats.find((s) => s.id === firstCell.seatId)?.zone
-          : undefined) ??
-        "AC_SILENT";
-
-      const newSeat: Seat = {
-        id: `seat-${currentTenantId}-f${selectedFloor}-${Date.now()}-${row}-${col}`,
-        tenantId: currentTenantId,
-        roomId: targetRoom.id,
-        seatCode,
-        floor: selectedFloor,
-        zone: targetZone,
-        rowIndex: row,
-        colIndex: col,
-        rowLabel,
-        isActive: true,
-        type: genType,
-        status: "AVAILABLE",
-      };
-
-      const nextLayouts = draftLayouts.map((r) => {
-        if (r.id !== roomId) return r;
-        const shiftedCells = r.cells
-          .map((c) => ({
-            ...c,
-            row: c.row + shiftRow,
-            col: c.col + shiftCol,
-          }))
-          .filter((c) => !(c.row === row && c.col === col));
-        return {
-          ...r,
-          rows: Math.max(r.rows + shiftRow, row + 1),
-          cols: Math.max(r.cols + shiftCol, col + 1),
-          cells: [
-            ...shiftedCells,
-            { row, col, cellType: "SEAT" as const, seatId: newSeat.id },
-          ],
-        };
-      });
-
-      setDraftNewSeats((prev) => [...prev, newSeat]);
-      setDraftLayouts(nextLayouts);
-      syncAutoDerivedCodesForRooms(nextLayouts);
-      return;
-    }
-
-    const label = cellType === "DOOR" ? "6" : "Desk";
-    const nextLayouts = draftLayouts.map((r) => {
-      if (r.id !== roomId) return r;
-      const shiftedCells = r.cells
-        .map((c) => ({
-          ...c,
-          row: c.row + shiftRow,
-          col: c.col + shiftCol,
-        }))
-        .filter((c) => !(c.row === row && c.col === col));
-      return {
-        ...r,
-        rows: Math.max(r.rows + shiftRow, row + 1),
-        cols: Math.max(r.cols + shiftCol, col + 1),
-        cells: [...shiftedCells, { row, col, cellType, label }],
-      };
-    });
-
-    setDraftLayouts(nextLayouts);
-    if (shiftRow || shiftCol || existingCell?.seatId) {
-      syncAutoDerivedCodesForRooms(nextLayouts);
-    }
-  };
-
-  const editTools: Array<{
-    id: SeatEditBrush;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    { id: "MOVE", label: "Move / Edit", icon: Move },
-    { id: "SET_DEDICATED", label: "Set Dedicated", icon: CheckSquare },
-    { id: "SET_FLEXIBLE", label: "Set Floating", icon: Layers },
-    { id: "SEAT", label: "+ Seat", icon: Armchair },
-    { id: "DOOR", label: "Door", icon: DoorOpen },
-    { id: "RECEPTION", label: "Desk", icon: Monitor },
-    { id: "CLEAR", label: "Clear", icon: Eraser },
-  ];
-
   const canEditMap =
     hasUserPermission("SEAT_LAYOUT_EDIT") ||
     hasUserPermission("SETTINGS_MODIFY");
@@ -1513,7 +458,13 @@ function SeatMapContent() {
       {isEditing ? (
         <SubpageHeader
           bleed="default"
-          onBack={handleCancelEdit}
+          onBack={() => {
+            if (activeBranchSeatCount === 0) {
+              setIsEditing(false);
+            } else {
+              customizerActionsRef.current?.cancel();
+            }
+          }}
           backAriaLabel="Cancel layout editing"
           title="Customize Map"
           subtitle={
@@ -1529,7 +480,7 @@ function SeatMapContent() {
                   size="sm"
                   aria-label="Cancel"
                   title="Cancel"
-                  onClick={handleCancelEdit}
+                  onClick={() => customizerActionsRef.current?.cancel()}
                 >
                   <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   <span className="hidden sm:inline">Cancel</span>
@@ -1539,11 +490,11 @@ function SeatMapContent() {
                   size="sm"
                   aria-label="Save Layout"
                   title="Save Layout"
-                  disabled={isSavingLayout}
-                  onClick={() => void handleSaveLayout()}
+                  disabled={customizerState.isSaving}
+                  onClick={() => void customizerActionsRef.current?.save()}
                 >
                   <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                  <span>{isSavingLayout ? "Saving..." : "Save"}</span>
+                  <span>{customizerState.isSaving ? "Saving..." : "Save"}</span>
                 </Button>
               </>
             ) : (
@@ -1616,15 +567,7 @@ function SeatMapContent() {
                 variant="secondary"
                 size="sm"
                 data-guide="seats-builder-link"
-                onClick={() => {
-                  if (activeBranchSeatCount === 0) {
-                    setShowMobileBuilder(true);
-                    setIsEditing(true);
-                  } else {
-                    setShowMobileBuilder(false);
-                    handleStartEdit();
-                  }
-                }}
+                onClick={() => setIsEditing(true)}
                 aria-label="Customize layout"
                 title="Customize layout"
                 className="!w-11 !h-11 lg:!w-auto lg:!h-auto lg:!min-h-9 !px-0 lg:!px-3"
@@ -1775,172 +718,7 @@ function SeatMapContent() {
       </StickyScrollRail>
       )}
 
-      {/* Redefined Generate Range Drawer (Populates seats into target Zone on draft canvas) */}
-      <Drawer
-        isOpen={isEditing && showQuickGen}
-        onClose={() => setShowQuickGen(false)}
-        title={`Generate Seats — Floor ${selectedFloor}`}
-        subtitle="Populate a row/column grid inside a Zone on the canvas. Seat codes auto-derive from row & column."
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleQuickGenerate();
-          }}
-          className="space-y-4 text-secondary"
-        >
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Target Zone on Canvas
-            </label>
-            <SelectDropdown
-              value={genTargetRoomId || activeRoomId || draftLayouts[0]?.id || ""}
-              onChange={(e) => setGenTargetRoomId(e.target.value)}
-              aria-label="Target zone on canvas"
-            >
-              {draftLayouts.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </SelectDropdown>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-fg mb-1.5">
-                Rows (A–Z)
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={26}
-                value={genRows}
-                onChange={(e) => setGenRows(Number(e.target.value))}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-fg mb-1.5">
-                Seats per Row
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={30}
-                value={genCols}
-                onChange={(e) => setGenCols(Number(e.target.value))}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Aisle After Column(s)
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. 4 (or leave blank for no aisle)"
-              value={genAisleAfter}
-              onChange={(e) => setGenAisleAfter(e.target.value)}
-              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Default Seat Type
-            </label>
-            <SelectDropdown
-              value={genType}
-              onChange={(e) => setGenType(e.target.value as SeatingType)}
-              aria-label="Generated seat type"
-            >
-              <option value="DEDICATED">DEDICATED</option>
-              <option value="FLEXIBLE">FLEXIBLE</option>
-            </SelectDropdown>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setShowQuickGen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSavingLayout}>
-              Generate into Canvas
-            </Button>
-          </div>
-        </form>
-      </Drawer>
-
-      {/* Create Custom Zone Drawer */}
-      <Drawer
-        isOpen={isEditing && isAddZoneOpen}
-        onClose={() => setIsAddZoneOpen(false)}
-        title={`Create Zone — Floor ${selectedFloor}`}
-        subtitle="Define a custom study zone on the floor canvas and add seats under it."
-      >
-        <form onSubmit={(e) => void handleAddRoom(e)} className="space-y-4 text-secondary">
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Zone Name
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. Silent Wing, Window Pods, Cabin Area"
-              value={newZoneName}
-              onChange={(e) => setNewZoneName(e.target.value)}
-              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base lg:text-sm text-fg focus:outline-none focus:border-accent"
-              required
-              autoFocus
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-fg mb-1.5">
-                Initial Rows
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={2}
-                max={20}
-                value={newZoneRows}
-                onChange={(e) => setNewZoneRows(Number(e.target.value))}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-fg mb-1.5">
-                Initial Cols
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={2}
-                max={24}
-                value={newZoneCols}
-                onChange={(e) => setNewZoneCols(Number(e.target.value))}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setIsAddZoneOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSavingLayout}>
-              {isSavingLayout ? "Creating..." : "Create Zone"}
-            </Button>
-          </div>
-        </form>
-      </Drawer>
-
-      {/* Unified Customize Seat Map (Left 3-Tab Builder Sidebar + Right Live Canvas) or Empty / View Mode */}
+      {/* Unified Customize Seat Map or Empty / View Mode */}
       {isEditing && activeBranchSeatCount === 0 ? (
         <SeatMapBuilder
           embedded
@@ -1991,214 +769,30 @@ function SeatMapContent() {
           }}
         />
       ) : isEditing ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Mobile Collapsible Builder Trigger */}
-          <div className="order-1 lg:hidden flex items-center justify-between gap-2 p-3 rounded-card border border-line bg-surface">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-fg">
-                Floors, Sizing &amp; Review
-              </p>
-              <p className="text-caption text-fg-3 truncate">
-                Reconfigure floors, room sizing, or numbering
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setShowMobileBuilder((v) => !v)}
-              className="shrink-0"
-            >
-              {showMobileBuilder ? "Hide Builder" : "Open Builder"}
-            </Button>
-          </div>
-
-          {/* Right Inspector Panel on Desktop / Expandable on Mobile */}
-          <div
-            className={`order-2 lg:order-2 ${
-              showMobileBuilder ? "block" : "hidden"
-            } lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20`}
-          >
-            <SeatMapBuilder
-              embedded
-              hidePreview
-              tenantId={currentTenantId}
-              branchId={effectiveBranchId}
-              branchName={activeBranchObj?.name || "Main Branch"}
-              branches={branches.filter((b) => b.isActive !== false)}
-              canSwitchBranch={currentRole === "OWNER" || currentRole === "LIBRARY_OWNER"}
-              onSelectBranch={(nextId) => setCurrentBranchId(nextId)}
-              existingLayouts={layouts.filter(
-                (l) => !effectiveBranchId || !l.branchId || l.branchId === effectiveBranchId
-              )}
-              existingSeats={branchFilteredSeats.filter((s) => s.isActive !== false)}
-              occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
-              occupiedSeatCodes={occupiedSeatCodes}
-              maxSeats={
-                tenantMeta?.subscriptionPlan
-                  ? getSaasPlanByTier(tenantMeta.subscriptionPlan).maxSeats
-                  : undefined
-              }
-              planName={
-                tenantMeta?.subscriptionPlan
-                  ? getSaasPlanByTier(tenantMeta.subscriptionPlan).name
-                  : undefined
-              }
-              otherBranchesSeatCount={
-                seats.filter(
-                  (s) =>
-                    s.isActive !== false &&
-                    effectiveBranchId &&
-                    s.branchId &&
-                    s.branchId !== effectiveBranchId
-                ).length
-              }
-              onCancel={handleCancelEdit}
-              onSuccess={async (res) => {
-                if (res.floors.length > 0) {
-                  setSelectedFloor(res.floors[0]);
-                }
-                await Promise.all([loadLayouts(), retryHydration()]);
-                setShowMobileBuilder(false);
-                setIsEditing(false);
-                showToast(
-                  `Seat map updated (${res.seatsCount} seats across ${res.floors.length} floor${
-                    res.floors.length === 1 ? "" : "s"
-                  }).`,
-                  "success"
-                );
-              }}
-            />
-          </div>
-
-          {/* Left Main Interactive Canvas on Desktop (Brush Toolbar + SeatGrid) */}
-          <div className="order-3 lg:order-1 lg:col-span-7 xl:col-span-8 min-w-0 space-y-3">
-            <div className="space-y-2 text-caption">
-              <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={isSavingLayout}
-                  onClick={() => setIsAddZoneOpen(true)}
-                  className="shrink-0 whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5 text-accent" />
-                  <span>Add Room</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={isSavingLayout}
-                  onClick={() => void handleAddFloor()}
-                  className="shrink-0 whitespace-nowrap"
-                >
-                  <Plus className="w-3.5 h-3.5 text-accent" />
-                  <span>Add Floor</span>
-                </Button>
-                {availableFloors.length > 1 && (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={isSavingLayout}
-                    onClick={() => void handleDeleteFloor()}
-                    className="shrink-0 whitespace-nowrap"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete Floor {selectedFloor}</span>
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5">
-                {editTools.map((tool) => {
-                  const Icon = tool.icon;
-                  const active = activeBrush === tool.id;
-                  const isPaletteDraggable =
-                    tool.id === "SEAT" ||
-                    tool.id === "DOOR" ||
-                    tool.id === "RECEPTION";
-                  return (
-                    <Button
-                      key={tool.id}
-                      type="button"
-                      variant={active ? "primary" : "secondary"}
-                      size="sm"
-                      draggable={isPaletteDraggable}
-                      onDragStart={(e) => {
-                        if (!isPaletteDraggable) return;
-                        const cellType = tool.id as LayoutCellType;
-                        setDraggingPaletteType(cellType);
-                        e.dataTransfer.setData(
-                          "application/studyspace-palette",
-                          cellType
-                        );
-                      }}
-                      onDragEnd={() => setDraggingPaletteType(null)}
-                      onClick={() => setActiveBrush(tool.id)}
-                      className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
-                        isPaletteDraggable ? "active:cursor-grabbing" : ""
-                      } ${
-                        active
-                          ? "!bg-chip-active !text-chip-active-fg !border-transparent"
-                          : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{tool.label}</span>
-                    </Button>
-                  );
-                })}
-
-                <Button
-                  type="button"
-                  variant={showQuickGen ? "primary" : "secondary"}
-                  size="sm"
-                  onClick={() => setShowQuickGen((prev) => !prev)}
-                  className={`!min-h-[36px] lg:!min-h-[32px] shrink-0 whitespace-nowrap !px-3 !py-1 !rounded-full !font-medium ${
-                    showQuickGen
-                      ? "!bg-accent !text-on-accent !border-accent"
-                      : "!bg-sunken !text-fg !border-line hover:!bg-surface"
-                  }`}
-                >
-                  <Wand2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Generate Range</span>
-                </Button>
-              </div>
-            </div>
-
-            <SeatGrid
-              floor={selectedFloor}
-              seats={floorSeats}
-              layouts={draftLayouts}
-              statusFilter={statusFilter}
-              roomFilter={roomFilter}
-              typeFilter={typeFilter}
-              zoneFilter={zoneFilter}
-              selectedSeatId={inspectedSeatId || undefined}
-              onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
-              isEditing
-              activeRoomId={activeRoomId || undefined}
-              onSelectRoom={(id) => setActiveRoomId(id)}
-              onRenameRoom={handleRenameRoom}
-              onChangeRoomZone={handleChangeRoomZone}
-              onDeleteRoom={(id) => void handleDeleteRoom(id)}
-              onAddRow={handleAddRow}
-              onRemoveRow={handleRemoveRow}
-              onInsertRow={handleInsertRow}
-              onAddCol={handleAddCol}
-              onRemoveCol={handleRemoveCol}
-              onInsertCol={handleInsertCol}
-              activeBrush={activeBrush}
-              draggingPaletteType={draggingPaletteType}
-              onDropPaletteCell={handleDropPaletteCell}
-              onMoveOrSwapCell={handleMoveOrSwapCell}
-              onCellClickEdit={handleCellClickEdit}
-              onEditSeatMeta={handleOpenEditSeatMeta}
-              onQuickSetSeatType={handleQuickSetSeatType}
-              onRotateDoorCell={handleRotateDoorCell}
-            />
-          </div>
-        </div>
+        <SeatMapCustomizer
+          tenantId={currentTenantId}
+          branchId={effectiveBranchId}
+          currentRole={currentRole}
+          layouts={layouts}
+          seats={branchFilteredSeats}
+          floors={floors}
+          selectedFloor={selectedFloor}
+          onSelectedFloorChange={setSelectedFloor}
+          mapSeatForDisplay={(seat) => getSeatForShift(seat, selectedShiftId)}
+          statusFilter={statusFilter}
+          roomFilter={roomFilter}
+          typeFilter={typeFilter}
+          zoneFilter={zoneFilter}
+          selectedSeatId={inspectedSeatId || undefined}
+          onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
+          actionsRef={customizerActionsRef}
+          onStateChange={setCustomizerState}
+          onRefreshLayouts={async () => {
+            await Promise.all([loadLayouts(), retryHydration()]);
+          }}
+          onClose={() => setIsEditing(false)}
+          showToast={showToast}
+        />
       ) : activeBranchSeatCount === 0 ? (
         <Section variant="card" className="p-8 text-center space-y-4 max-w-lg mx-auto my-6">
           <Grid3X3 className="w-10 h-10 text-accent mx-auto" />
@@ -2214,10 +808,7 @@ function SeatMapContent() {
             <div className="pt-1 flex justify-center">
               <Button
                 size="lg"
-                onClick={() => {
-                  setShowMobileBuilder(true);
-                  setIsEditing(true);
-                }}
+                onClick={() => setIsEditing(true)}
               >
                 <Building2 className="w-4 h-4" />
                 <span>Create Seat Map</span>
@@ -2238,25 +829,6 @@ function SeatMapContent() {
           selectedSeatId={inspectedSeatId || undefined}
           onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
           isEditing={false}
-          activeRoomId={activeRoomId || undefined}
-          onSelectRoom={(id) => setActiveRoomId(id)}
-          onRenameRoom={handleRenameRoom}
-          onChangeRoomZone={handleChangeRoomZone}
-          onDeleteRoom={(id) => void handleDeleteRoom(id)}
-          onAddRow={handleAddRow}
-          onRemoveRow={handleRemoveRow}
-          onInsertRow={handleInsertRow}
-          onAddCol={handleAddCol}
-          onRemoveCol={handleRemoveCol}
-          onInsertCol={handleInsertCol}
-          activeBrush={activeBrush}
-          draggingPaletteType={draggingPaletteType}
-          onDropPaletteCell={handleDropPaletteCell}
-          onMoveOrSwapCell={handleMoveOrSwapCell}
-          onCellClickEdit={handleCellClickEdit}
-          onEditSeatMeta={handleOpenEditSeatMeta}
-          onQuickSetSeatType={handleQuickSetSeatType}
-          onRotateDoorCell={handleRotateDoorCell}
         />
         </div>
       )}
@@ -2299,61 +871,6 @@ function SeatMapContent() {
           onToggleMaintenance={handleToggleMaintenance}
         />
       )}
-
-      {/* Edit Seat Properties Drawer (Customize Mode) */}
-      <Drawer
-        isOpen={Boolean(editingSeatMeta)}
-        onClose={() => setEditingSeatMeta(null)}
-        title={`Edit Seat ${editingSeatMeta?.seatCode ?? ""}`}
-        subtitle="Seat code is auto-derived from row & column. Update zone or seating type below."
-      >
-        <form onSubmit={handleApplySeatMeta} className="space-y-4 text-secondary">
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Seat Code (Auto-derived)
-            </label>
-            <div className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line bg-sunken font-mono text-sm text-fg flex items-center justify-between">
-              <span>{metaSeatCode}</span>
-              <span className="text-overline font-sans text-fg-3">
-                Row &amp; Column
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Zone (Inherited from Canvas Section)
-            </label>
-            <div className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line bg-sunken text-caption font-medium text-fg-2 flex items-center justify-between">
-              <span>{formatZoneLabel(metaZone)}</span>
-              <span className="text-overline text-fg-3">
-                Edit on Zone header
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-fg mb-1.5">
-              Seat Type
-            </label>
-            <SelectDropdown
-              value={metaType}
-              onChange={(e) => setMetaType(e.target.value as SeatingType)}
-              aria-label="Select seat type"
-            >
-              <option value="DEDICATED">Dedicated</option>
-              <option value="FLEXIBLE">Floating</option>
-            </SelectDropdown>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setEditingSeatMeta(null)}>
-              Cancel
-            </Button>
-            <Button type="submit">Apply Changes</Button>
-          </div>
-        </form>
-      </Drawer>
 
       {/* Vacant-Slot Finder Drawer (SEAT-10) */}
       <Drawer
@@ -2465,7 +982,11 @@ function SeatMapContent() {
       {!(isEditing && activeBranchSeatCount === 0) && (
         <div
           data-testid="seat-legend-bar"
-          className="fixed inset-x-0 lg:left-[72px] xl:left-64 bottom-[calc(59px+env(safe-area-inset-bottom))] lg:bottom-0 z-20 bg-surface border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3"
+          className={`fixed inset-x-0 lg:left-[72px] xl:left-[232px] lg:bottom-0 z-20 bg-surface border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
+            isEditing
+              ? "bottom-0 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(59px+env(safe-area-inset-bottom))]"
+          }`}
         >
           <div className="flex items-center gap-x-3.5 overflow-x-auto scroll-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden whitespace-nowrap text-caption text-fg-2 min-w-0 pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] sm:pr-0 sm:[mask-image:none]">
             {isEditing ? (
@@ -2517,7 +1038,7 @@ function SeatMapContent() {
 
           <div className="shrink-0 tabular-nums text-caption font-semibold text-fg whitespace-nowrap pl-2 border-l border-line sm:border-l-0 sm:pl-0">
             {isEditing
-              ? `${floorSeats.length} desks`
+              ? `${customizerState.deskCount} desks`
               : `${scopedCounts.vacant} / ${scopedCounts.total} Vacant`}
           </div>
         </div>

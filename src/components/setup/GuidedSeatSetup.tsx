@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -10,10 +10,12 @@ import {
   ExternalLink,
   Lock,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import type { RoomLayout, Seat, SeatZone, SeatingType } from "@/types";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { fieldControlClasses } from "@/components/ui/Field";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { NumberStepper } from "@/components/ui/NumberStepper";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -26,6 +28,14 @@ import {
   type FloorBlueprintInput,
 } from "@/lib/domain/seat-layout";
 
+export interface GuidedSeatNavState {
+  subFlowActive: boolean;
+  canGoPrev: boolean;
+  isBuildAction: boolean;
+  isSubmitting: boolean;
+  buildDisabled: boolean;
+}
+
 export interface GuidedSeatSetupProps {
   tenantId: string;
   branchId: string;
@@ -37,6 +47,15 @@ export interface GuidedSeatSetupProps {
   maxSeats?: number;
   planName?: string;
   otherBranchesSeatCount?: number;
+  /** Flatten outer card margins/borders when embedded inside /setup wizard canvas (Two-Surface Rule). */
+  embedded?: boolean;
+  /** Suppress the internal inline Back/Next footer when parent owns a unified sticky bar. */
+  hideInternalNavigator?: boolean;
+  navActionsRef?: React.MutableRefObject<{ back: () => void; next: () => void } | null>;
+  onSubFlowNavStateChange?: (state: GuidedSeatNavState) => void;
+  onPreviewSeatClick?: (seat: Seat) => void;
+  initialPreviewFloor?: number;
+  onOpenCustomizeMap?: (floorNumber: number) => void;
   onBuilt?: (result: {
     branchId: string | null;
     layouts: RoomLayout[];
@@ -217,6 +236,13 @@ export function GuidedSeatSetup({
   maxSeats,
   planName,
   otherBranchesSeatCount = 0,
+  embedded = false,
+  hideInternalNavigator = false,
+  navActionsRef,
+  onSubFlowNavStateChange,
+  onPreviewSeatClick,
+  initialPreviewFloor,
+  onOpenCustomizeMap,
   onBuilt,
   onBackStep,
   onSkipStep,
@@ -227,6 +253,7 @@ export function GuidedSeatSetup({
     [existingSeats]
   );
 
+  const hasEditedRef = useRef(false);
   const [stage, setStage] = useState<GuidedStage>(() =>
     activeExistingSeats.length > 0 ? "preview" : "floors"
   );
@@ -239,7 +266,7 @@ export function GuidedSeatSetup({
     () => floorsDraft[0]?.rooms[0]?.draftKey ?? null
   );
   const [previewFloor, setPreviewFloor] = useState<number>(
-    () => floorsDraft[0]?.floorNumber ?? 1
+    () => initialPreviewFloor ?? floorsDraft[0]?.floorNumber ?? 1
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -252,10 +279,37 @@ export function GuidedSeatSetup({
     onSubFlowActiveChange?.(subFlowActive);
   }, [subFlowActive, onSubFlowActiveChange]);
 
+  // Sync async hydrated layouts/seats until user explicitly edits or clicks Reconfigure
+  useEffect(() => {
+    if (isLoadingMap || hasEditedRef.current || builtSeats !== null) return;
+    if (activeExistingSeats.length === 0) return;
+
+    const synced = buildInitialDrafts(
+      existingLayouts,
+      existingSeats,
+      occupiedSeatCountsByRoom
+    );
+    setFloorsDraft(synced);
+    setPreviewFloor((prev) =>
+      synced.some((f) => f.floorNumber === prev)
+        ? prev
+        : synced[0]?.floorNumber ?? 1
+    );
+    setStage((prev) => (prev === "floors" ? "preview" : prev));
+  }, [
+    isLoadingMap,
+    existingLayouts,
+    existingSeats,
+    activeExistingSeats.length,
+    occupiedSeatCountsByRoom,
+    builtSeats,
+  ]);
+
   const displayLayouts = builtLayouts ?? existingLayouts;
   const displaySeats = builtSeats ?? activeExistingSeats;
 
   const updateFloorCount = (target: number) => {
+    hasEditedRef.current = true;
     const clamped = Math.min(10, Math.max(1, target));
     setErrorMsg(null);
     setFloorsDraft((prev) => {
@@ -291,6 +345,7 @@ export function GuidedSeatSetup({
   };
 
   const updateFloorRoomCount = (floorNumber: number, target: number) => {
+    hasEditedRef.current = true;
     const clamped = Math.min(8, Math.max(1, target));
     setErrorMsg(null);
     setFloorsDraft((prev) =>
@@ -327,6 +382,7 @@ export function GuidedSeatSetup({
   };
 
   const copyFloor1Rooms = (targetFloorNum: number) => {
+    hasEditedRef.current = true;
     const f1 = floorsDraft.find((f) => f.floorNumber === 1);
     if (!f1) return;
     setFloorsDraft((prev) =>
@@ -370,6 +426,7 @@ export function GuidedSeatSetup({
     draftKey: string,
     updater: (room: GuidedRoomDraft) => GuidedRoomDraft
   ) => {
+    hasEditedRef.current = true;
     setFloorsDraft((prev) =>
       prev.map((fl) =>
         fl.floorNumber !== floorNumber
@@ -549,106 +606,11 @@ export function GuidedSeatSetup({
     [displaySeats, activePreviewFloor]
   );
 
-  if (stage === "preview" && (displaySeats.length > 0 || isLoadingMap || isSubmitting)) {
-    const previewCanvasSizeClass =
-      "h-[clamp(230px,calc(100dvh-430px),410px)] sm:h-[clamp(260px,calc(100dvh-430px),400px)] lg:h-[clamp(280px,calc(100dvh-430px),390px)]";
-
-    return (
-      <div className="space-y-2.5" data-testid="guided-seat-preview">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 w-full sm:w-auto min-w-0">
-            {availableFloors.length > 1 ? (
-              <FilterChips
-                ariaLabel="Preview floor"
-                fadeEdge={false}
-                value={activePreviewFloor}
-                onChange={setPreviewFloor}
-                options={availableFloors.map((f) => ({
-                  value: f,
-                  label: `Floor ${f}`,
-                }))}
-              />
-            ) : (
-              <span className="text-caption font-semibold text-fg">
-                Floor {activePreviewFloor}
-              </span>
-            )}
-            <span className="text-caption text-fg-3 tabular-nums whitespace-nowrap">
-              {displaySeats.length} seats ready
-            </span>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={isLoadingMap || isSubmitting}
-              onClick={() => {
-                setFloorsDraft(
-                  buildInitialDrafts(
-                    displayLayouts,
-                    displaySeats,
-                    occupiedSeatCountsByRoom
-                  )
-                );
-                setRoomFloorIdx(0);
-                setSizingFloorIdx(0);
-                setExpandedRoomKey(null);
-                setErrorMsg(null);
-                setStage("floors");
-              }}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reconfigure</span>
-            </Button>
-            <Link
-              href="/seats"
-              className={buttonClasses({ variant: "secondary", size: "sm" })}
-            >
-              <span>Open Seat Map</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-
-        {(isLoadingMap && builtSeats === null) || isSubmitting ? (
-          <div
-            data-testid="seat-map-skeleton"
-            role="status"
-            aria-label="Loading seat map"
-            className={`-mx-4 sm:-mx-6 lg:-mx-8 bg-page border-t border-line px-4 sm:px-8 py-5 space-y-4 animate-pulse overflow-hidden ${previewCanvasSizeClass}`}
-          >
-            <div className="flex items-center justify-center gap-2 pb-2 border-b border-line">
-              <div className="h-3.5 w-28 bg-sunken rounded-control" />
-              <div className="h-5 w-20 bg-sunken rounded-full" />
-            </div>
-            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-w-md mx-auto">
-              {Array.from({ length: 24 }, (_, idx) => (
-                <div
-                  key={idx}
-                  className="h-8 bg-sunken rounded-seat border border-line/60"
-                />
-              ))}
-            </div>
-          </div>
-        ) : (
-          <SeatGrid
-            floor={activePreviewFloor}
-            seats={previewFloorSeats}
-            layouts={previewFloorLayouts}
-            statusFilter="ALL"
-            canvasClassName={previewCanvasSizeClass}
-            onSelectSeat={() => {}}
-          />
-        )}
-      </div>
-    );
-  }
-
   const isLastSizingFloor = safeSizingFloorIdx >= floorsDraft.length - 1;
   const canGoPrev =
     stage !== "floors" || activeExistingSeats.length > 0 || Boolean(onBackStep);
+  const isBuildAction = stage === "sizing" && isLastSizingFloor;
+  const buildDisabled = isSubmitting || seatQuotaExceeded || totalPlannedSeats === 0;
 
   const handlePrevSubStep = () => {
     setErrorMsg(null);
@@ -708,6 +670,146 @@ export function GuidedSeatSetup({
     }
   };
 
+  if (navActionsRef) {
+    navActionsRef.current = {
+      back: handlePrevSubStep,
+      next: handleNextSubStep,
+    };
+  }
+
+  useEffect(() => {
+    onSubFlowNavStateChange?.({
+      subFlowActive,
+      canGoPrev,
+      isBuildAction,
+      isSubmitting,
+      buildDisabled,
+    });
+  }, [
+    onSubFlowNavStateChange,
+    subFlowActive,
+    canGoPrev,
+    isBuildAction,
+    isSubmitting,
+    buildDisabled,
+  ]);
+
+  if (stage === "preview" && (displaySeats.length > 0 || isLoadingMap || isSubmitting)) {
+    const previewCanvasSizeClass =
+      "h-[clamp(240px,calc(100dvh-410px),410px)] sm:h-[clamp(260px,calc(100dvh-410px),400px)] lg:h-[clamp(280px,calc(100dvh-410px),390px)]";
+
+    return (
+      <div className="space-y-3" data-testid="guided-seat-preview">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 min-w-0">
+            {availableFloors.length > 1 ? (
+              <FilterChips
+                ariaLabel="Preview floor"
+                fadeEdge={false}
+                value={activePreviewFloor}
+                onChange={setPreviewFloor}
+                options={availableFloors.map((f) => ({
+                  value: f,
+                  label: `Floor ${f}`,
+                }))}
+              />
+            ) : (
+              <span className="text-caption font-semibold text-fg">
+                Floor {activePreviewFloor}
+              </span>
+            )}
+            <span className="text-caption text-fg-3 tabular-nums whitespace-nowrap">
+              {displaySeats.length} seats ready
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isLoadingMap || isSubmitting}
+              onClick={() => {
+                hasEditedRef.current = true;
+                setFloorsDraft(
+                  buildInitialDrafts(
+                    displayLayouts,
+                    displaySeats,
+                    occupiedSeatCountsByRoom
+                  )
+                );
+                setRoomFloorIdx(0);
+                setSizingFloorIdx(0);
+                setExpandedRoomKey(null);
+                setErrorMsg(null);
+                setStage("floors");
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reconfigure</span>
+            </Button>
+            {onOpenCustomizeMap ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={isLoadingMap || isSubmitting}
+                onClick={() => onOpenCustomizeMap(activePreviewFloor)}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Customize Map</span>
+              </Button>
+            ) : (
+              <Link
+                href="/seats"
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
+                <span>Open Seat Map</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {(isLoadingMap && builtSeats === null) || isSubmitting ? (
+          <div
+            data-testid="seat-map-skeleton"
+            role="status"
+            aria-label="Loading seat map"
+            className={`${
+              embedded
+                ? "rounded-card border border-line bg-page px-4 sm:px-6"
+                : "-mx-4 sm:-mx-6 lg:-mx-8 bg-page border-t border-line px-4 sm:px-8"
+            } py-5 space-y-4 animate-pulse overflow-hidden ${previewCanvasSizeClass}`}
+          >
+            <div className="flex items-center justify-center gap-2 pb-2 border-b border-line">
+              <div className="h-3.5 w-28 bg-sunken rounded-control" />
+              <div className="h-5 w-20 bg-sunken rounded-full" />
+            </div>
+            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-w-md mx-auto">
+              {Array.from({ length: 24 }, (_, idx) => (
+                <div
+                  key={idx}
+                  className="h-8 bg-sunken rounded-seat border border-line/60"
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <SeatGrid
+            floor={activePreviewFloor}
+            seats={previewFloorSeats}
+            layouts={previewFloorLayouts}
+            statusFilter="ALL"
+            containedCanvas={embedded}
+            canvasClassName={previewCanvasSizeClass}
+            onSelectSeat={(seat) => onPreviewSeatClick?.(seat)}
+          />
+        )}
+      </div>
+    );
+  }
+
   const renderFloorIndicator = (
     activeIdx: number,
     onSelectFloor: (idx: number) => void
@@ -757,7 +859,7 @@ export function GuidedSeatSetup({
 
       {/* STAGE 1: Ask how many floors */}
       {stage === "floors" && (
-        <div className="p-4 rounded-control border border-line bg-surface space-y-4">
+        <div className="p-4 rounded-card border border-line bg-surface space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-fg">
@@ -811,12 +913,30 @@ export function GuidedSeatSetup({
               inputAriaLabel="Number of floors"
             />
           </div>
+
+          {onOpenCustomizeMap && activeExistingSeats.length === 0 && (
+            <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2">
+              <span className="text-caption text-fg-3">
+                Prefer drawing rooms, aisles &amp; doors directly?
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={() => onOpenCustomizeMap(1)}
+                className="!px-0 text-accent whitespace-nowrap shrink-0"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Customize grid manually</span>
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
       {/* STAGE 2: Ask rooms floor by floor */}
       {stage === "rooms" && currentFloor && (
-        <div className="p-4 rounded-control border border-line bg-surface space-y-4">
+        <div className="p-4 rounded-card border border-line bg-surface space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-fg">
@@ -849,20 +969,9 @@ export function GuidedSeatSetup({
             })}
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-caption text-fg-2">More rooms?</span>
-            <div className="flex items-center gap-3">
-              {currentFloor.floorNumber > 1 && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={() => copyFloor1Rooms(currentFloor.floorNumber)}
-                  className="!px-0 !min-h-8 text-accent"
-                >
-                  Copy Floor 1 rooms
-                </Button>
-              )}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-caption text-fg-2">More rooms?</span>
               <NumberStepper
                 min={1}
                 max={8}
@@ -873,6 +982,19 @@ export function GuidedSeatSetup({
                 inputAriaLabel={`Rooms on Floor ${currentFloor.floorNumber}`}
               />
             </div>
+            {currentFloor.floorNumber > 1 && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => copyFloor1Rooms(currentFloor.floorNumber)}
+                  className="!px-0 text-accent whitespace-nowrap"
+                >
+                  Copy Floor 1 rooms
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2.5 pt-1">
@@ -903,7 +1025,7 @@ export function GuidedSeatSetup({
                     }))
                   }
                   placeholder={`Room ${idx + 1}`}
-                  className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm text-fg focus:outline-none focus:border-accent"
+                  className={fieldControlClasses({ className: "min-h-11 lg:min-h-10" })}
                 />
               </div>
             ))}
@@ -913,7 +1035,7 @@ export function GuidedSeatSetup({
 
       {/* STAGE 3: Size all rooms on the active floor (accordion, 1 room open at once) */}
       {stage === "sizing" && currentSizingFloor && (
-        <div className="p-4 rounded-control border border-line bg-surface space-y-3">
+        <div className="space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-fg">
@@ -930,7 +1052,7 @@ export function GuidedSeatSetup({
             })}
           </div>
 
-          <div className="divide-y divide-line rounded-control border border-line bg-page overflow-hidden">
+          <div className="divide-y divide-line rounded-card border border-line bg-surface overflow-hidden">
             {currentSizingFloor.rooms.map((rm) => {
               const isExpanded = rm.draftKey === expandedRoomKey;
               const summary = getRoomSizingSummary(rm);
@@ -1004,7 +1126,7 @@ export function GuidedSeatSetup({
                           >
                             Seats in {rm.name}
                           </label>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                             <input
                               id={`guided-seat-count-${rm.draftKey}`}
                               type="number"
@@ -1023,27 +1145,31 @@ export function GuidedSeatSetup({
                                   (r) => ({ ...r, targetSeatCount: val })
                                 );
                               }}
-                              className="w-28 min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
+                              className={fieldControlClasses({
+                                className: "w-full sm:w-28 min-h-11 lg:min-h-10 tabular-nums",
+                              })}
                             />
-                            {[16, 24, 36, 48].map((preset) => (
-                              <Button
-                                key={preset}
-                                type="button"
-                                variant={
-                                  rm.targetSeatCount === preset ? "primary" : "secondary"
-                                }
-                                size="sm"
-                                onClick={() =>
-                                  updateRoom(
-                                    currentSizingFloor.floorNumber,
-                                    rm.draftKey,
-                                    (r) => ({ ...r, targetSeatCount: preset })
-                                  )
-                                }
-                              >
-                                {preset}
-                              </Button>
-                            ))}
+                            <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+                              {[16, 24, 36, 48].map((preset) => (
+                                <Button
+                                  key={preset}
+                                  type="button"
+                                  variant={
+                                    rm.targetSeatCount === preset ? "primary" : "secondary"
+                                  }
+                                  size="sm"
+                                  onClick={() =>
+                                    updateRoom(
+                                      currentSizingFloor.floorNumber,
+                                      rm.draftKey,
+                                      (r) => ({ ...r, targetSeatCount: preset })
+                                    )
+                                  }
+                                >
+                                  {preset}
+                                </Button>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       ) : (
@@ -1073,7 +1199,9 @@ export function GuidedSeatSetup({
                                   (r) => ({ ...r, rows: val })
                                 );
                               }}
-                              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
+                              className={fieldControlClasses({
+                                className: "min-h-11 lg:min-h-10 tabular-nums",
+                              })}
                             />
                           </div>
                           <div>
@@ -1101,13 +1229,15 @@ export function GuidedSeatSetup({
                                   (r) => ({ ...r, cols: val })
                                 );
                               }}
-                              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-base sm:text-sm tabular-nums text-fg focus:outline-none focus:border-accent"
+                              className={fieldControlClasses({
+                                className: "min-h-11 lg:min-h-10 tabular-nums",
+                              })}
                             />
                           </div>
                         </div>
                       )}
 
-                      <div className="rounded-control border border-line bg-page px-3.5 py-2">
+                      <div className="pt-1">
                         <Switch
                           checked={rm.pairedColumns}
                           label="Pair seats in columns of 2"
@@ -1170,62 +1300,64 @@ export function GuidedSeatSetup({
         </div>
       )}
 
-      {/* In-flow Bottom Handlers (non-floating) */}
-      <div
-        data-testid="guided-seat-navigator"
-        className="pt-1 flex items-center justify-between gap-3"
-      >
-        <div>
-          {canGoPrev && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={handlePrevSubStep}
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Back</span>
-            </Button>
-          )}
-        </div>
+      {/* In-flow Bottom Handlers (suppressed when SetupWizardPage renders unified sticky bar) */}
+      {!hideInternalNavigator && (
+        <div
+          data-testid="guided-seat-navigator"
+          className="pt-1 flex items-center justify-between gap-3"
+        >
+          <div>
+            {canGoPrev && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={handlePrevSubStep}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Back</span>
+              </Button>
+            )}
+          </div>
 
-        <div className="flex items-center gap-3 ml-auto">
-          {onSkipStep && (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              onClick={onSkipStep}
-              className="!px-1 text-fg-2 hover:text-fg lg:hidden"
-            >
-              Skip step
-            </Button>
-          )}
+          <div className="flex items-center gap-3 ml-auto">
+            {onSkipStep && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={onSkipStep}
+                className="!px-1 text-fg-2 hover:text-fg"
+              >
+                Skip step
+              </Button>
+            )}
 
-          {stage === "sizing" && isLastSizingFloor ? (
-            <Button
-              type="button"
-              size="md"
-              loading={isSubmitting}
-              disabled={isSubmitting || seatQuotaExceeded || totalPlannedSeats === 0}
-              onClick={() => void submitFloors(floorsDraft)}
-            >
-              <span>Build &amp; Preview Map</span>
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={handleNextSubStep}
-            >
-              <span>Next</span>
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          )}
+            {isBuildAction ? (
+              <Button
+                type="button"
+                size="md"
+                loading={isSubmitting}
+                disabled={buildDisabled}
+                onClick={() => void submitFloors(floorsDraft)}
+              >
+                <span>Build &amp; Preview Map</span>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={handleNextSubStep}
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

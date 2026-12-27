@@ -643,9 +643,9 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     access: "OWNER_ONLY",
     moduleKey: "publicPage",
     title: {
-      en: "Public Showcase & QR",
-      hi: "पब्लिक पेज और QR पोस्टर",
-      mr: "पब्लिक पेज आणि QR पोस्टर",
+      en: "Library Website & QR",
+      hi: "लाइब्रेरी वेबसाइट और QR पोस्टर",
+      mr: "अभ्यासिका वेबसाइट आणि QR पोस्टर",
     },
     intro: {
       en: "Publish your library's live seat availability, timings, facilities, and Google Drive photos.",

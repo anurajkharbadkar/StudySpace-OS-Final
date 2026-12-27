@@ -52,7 +52,7 @@ export function Chip({
         size="sm"
         aria-pressed={ariaPressed}
         onClick={onClick}
-        className={`!min-h-7 !h-7 !px-3 !py-0 !rounded-full !text-chip after:content-[""] after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden ${interactiveNeutral} ${className}`}
+        className={`relative shrink-0 whitespace-nowrap !min-h-7 !h-7 !px-3 !py-0 !rounded-full !text-chip after:content-[""] after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden ${interactiveNeutral} ${className}`}
       >
         {icon}
         <span>{children}</span>

@@ -269,8 +269,8 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "public_page",
-    label: "Public Page",
-    description: "Branch showcase, enquiry form, and QR posters",
+    label: "Library Website",
+    description: "Library website, enquiry form, and QR posters",
     href: "/public-page",
     icon: Globe,
     tone: "neutral",

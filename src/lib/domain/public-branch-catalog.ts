@@ -47,7 +47,7 @@ export const PUBLIC_BRANCH_STATUS_OPTIONS: Array<{
   value: PublicBranchStatus;
   label: string;
 }> = [
-  { value: "PUBLISHED", label: "Published (Live Public Page)" },
+  { value: "PUBLISHED", label: "Published (Live Library Website)" },
   { value: "PAUSED", label: "Admissions Paused (Waitlist Only)" },
   { value: "DRAFT", label: "Draft (Hidden from Public)" },
 ];

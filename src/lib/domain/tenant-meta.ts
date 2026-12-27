@@ -99,6 +99,7 @@ export interface TenantOnboardingState {
   checklistDismissedUntil?: string;
   gateQrOpenedAt?: string;
   remindersConfiguredAt?: string;
+  featuresReviewedAt?: string;
   launchCompletedAt?: string;
   startedAt: string;
   updatedAt: string;

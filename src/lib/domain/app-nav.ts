@@ -277,8 +277,8 @@ export function getAppNavItems(params: {
       visible: modOn("helpdesk"),
     },
     {
-      name: "Public Page",
-      description: "Branch showcase, self-join form, photos, safety & QR posters",
+      name: "Library Website",
+      description: "Library website, self-join form, photos, safety & QR posters",
       href: "/public-page",
       icon: Globe,
       group: "workspace",
@@ -390,7 +390,7 @@ const DISABLED_MODULE_NAV_CATALOG: readonly DisabledModuleNavItem[] = [
   },
   {
     key: "publicPage",
-    name: "Public Page",
+    name: "Library Website",
     description: "Currently off — enable in Modules & Features",
     href: "/settings?section=modules",
     icon: Globe,

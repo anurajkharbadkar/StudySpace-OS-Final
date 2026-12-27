@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
 import { Dropdown, SelectDropdown } from "@/components/ui/Dropdown";
+import { fieldControlClasses } from "@/components/ui/Field";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Switch } from "@/components/ui/Switch";
@@ -575,136 +576,143 @@ export function ShiftsAndPlansCard({
           />
         )}
 
-        <Section variant="bleed">
-          {visibleShifts.length === 0 ? (
-            <div className="p-6 text-center text-caption text-fg-3">
-              No active shift schedules found.
-            </div>
-          ) : (
-            <>
-              <div className="lg:hidden divide-y divide-line px-4">
-                {visibleShifts.map((sh) => {
-                  const passCount = activePassesByShift.get(sh.id) || 0;
-                  const archived = sh.isActive === false;
-                  return (
-                    <div key={sh.id} className="py-3 flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-sm text-fg truncate">
-                            {sh.name}
-                          </span>
-                          <span className="font-mono text-caption text-fg-3">
-                            {sh.code}
-                          </span>
-                          {sh.crossesMidnight && <Badge variant="expiring">Overnight</Badge>}
-                          {archived && <Badge variant="neutral">Archived</Badge>}
-                        </div>
-                        <div className="text-caption tabular-nums text-fg-2 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-x-2">
-                            <span>
-                              {sh.startTime} – {sh.endTime}
+        {/* 1. Shift Schedules List */}
+        <div
+          className={
+            embedded
+              ? "rounded-card border border-line bg-surface overflow-hidden"
+              : "-mx-3.5 sm:mx-0 bg-surface border-y sm:border sm:rounded-card border-line overflow-hidden"
+          }
+        >
+            {visibleShifts.length === 0 ? (
+              <div className="p-6 text-center text-caption text-fg-3">
+                No active shift schedules found.
+              </div>
+            ) : (
+              <>
+                <div className="lg:hidden divide-y divide-line px-4">
+                  {visibleShifts.map((sh) => {
+                    const passCount = activePassesByShift.get(sh.id) || 0;
+                    const archived = sh.isActive === false;
+                    return (
+                      <div key={sh.id} className="py-3 flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-sm text-fg truncate">
+                              {sh.name}
                             </span>
-                            {passCount > 0 && (
-                              <span className="text-fg-3">({passCount} active)</span>
+                            <span className="font-mono text-caption text-fg-3">
+                              {sh.code}
+                            </span>
+                            {sh.crossesMidnight && <Badge variant="expiring">Overnight</Badge>}
+                            {archived && <Badge variant="neutral">Archived</Badge>}
+                          </div>
+                          <div className="text-caption tabular-nums text-fg-2 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-x-2">
+                              <span>
+                                {sh.startTime} – {sh.endTime}
+                              </span>
+                              {passCount > 0 && (
+                                <span className="text-fg-3">({passCount} active)</span>
+                              )}
+                            </div>
+                            {sh.branchId && (
+                              <p className="text-fg-3 truncate">
+                                {branchNameById.get(sh.branchId) || "Branch"}
+                              </p>
                             )}
                           </div>
-                          {sh.branchId && (
-                            <p className="text-fg-3 truncate">
-                              {branchNameById.get(sh.branchId) || "Branch"}
-                            </p>
-                          )}
                         </div>
+                        {canModifySettings && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Edit ${sh.name}`}
+                              onClick={() => openEditShift(sh)}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </Button>
+                          </div>
+                        )}
                       </div>
-                      {canModifySettings && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Edit ${sh.name}`}
-                            onClick={() => openEditShift(sh)}
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
 
-              <div className="hidden lg:block overflow-x-auto">
-                <table className="w-full text-left text-caption">
-                  <thead className="sticky top-0 z-10 bg-page">
-                    <tr className="h-10 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
-                      <th className="py-2 px-4">Shift</th>
-                      <th className="py-2 px-4">Code</th>
-                      <th className="py-2 px-4">Operating Window</th>
-                      <th className="py-2 px-4">Branch</th>
-                      <th className="py-2 px-4 text-right">Active Passes</th>
-                      <th className="py-2 px-4">Status</th>
-                      {canModifySettings && <th className="py-2 px-4 text-right">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {visibleShifts.map((sh) => {
-                      const passCount = activePassesByShift.get(sh.id) || 0;
-                      const archived = sh.isActive === false;
-                      return (
-                        <tr key={sh.id} className="h-[52px] hover:bg-sunken transition-colors">
-                          <td className="py-2 px-4 font-semibold text-fg">
-                            <div className="flex items-center gap-2">
-                              <span>{sh.name}</span>
-                              {sh.crossesMidnight && <Badge variant="expiring">Overnight</Badge>}
-                            </div>
-                          </td>
-                          <td className="py-2 px-4 font-mono text-fg-3">{sh.code}</td>
-                          <td className="py-2 px-4 tabular-nums text-fg-2">
-                            {sh.startTime} – {sh.endTime}
-                          </td>
-                          <td className="py-2 px-4 text-fg-2">
-                            {sh.branchId ? branchNameById.get(sh.branchId) || "Specific Branch" : "All Branches"}
-                          </td>
-                          <td className="py-2 px-4 text-right tabular-nums text-fg-2">
-                            {passCount}
-                          </td>
-                          <td className="py-2 px-4">
-                            <Badge variant={archived ? "neutral" : "active"}>
-                              {archived ? "Archived" : "Active"}
-                            </Badge>
-                          </td>
-                          {canModifySettings && (
-                            <td className="py-2 px-4">
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => openEditShift(sh)}
-                                >
-                                  Edit
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => void handleToggleShiftActive(sh)}
-                                >
-                                  {archived ? "Restore" : "Archive"}
-                                </Button>
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full text-left text-caption">
+                    <thead className="sticky top-0 z-10 bg-page">
+                      <tr className="h-10 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
+                        <th className="py-2 px-4">Shift</th>
+                        <th className="py-2 px-4">Code</th>
+                        <th className="py-2 px-4">Operating Window</th>
+                        <th className="py-2 px-4">Branch</th>
+                        <th className="py-2 px-4 text-right">Active Passes</th>
+                        <th className="py-2 px-4">Status</th>
+                        {canModifySettings && <th className="py-2 px-4 text-right">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {visibleShifts.map((sh) => {
+                        const passCount = activePassesByShift.get(sh.id) || 0;
+                        const archived = sh.isActive === false;
+                        return (
+                          <tr key={sh.id} className="h-[52px] hover:bg-sunken transition-colors">
+                            <td className="py-2 px-4 font-semibold text-fg">
+                              <div className="flex items-center gap-2">
+                                <span>{sh.name}</span>
+                                {sh.crossesMidnight && <Badge variant="expiring">Overnight</Badge>}
                               </div>
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </Section>
+                            <td className="py-2 px-4 font-mono text-fg-3">{sh.code}</td>
+                            <td className="py-2 px-4 tabular-nums text-fg-2">
+                              {sh.startTime} – {sh.endTime}
+                            </td>
+                            <td className="py-2 px-4 text-fg-2">
+                              {sh.branchId ? branchNameById.get(sh.branchId) || "Specific Branch" : "All Branches"}
+                            </td>
+                            <td className="py-2 px-4 text-right tabular-nums text-fg-2">
+                              {passCount}
+                            </td>
+                            <td className="py-2 px-4">
+                              <Badge variant={archived ? "neutral" : "active"}>
+                                {archived ? "Archived" : "Active"}
+                              </Badge>
+                            </td>
+                            {canModifySettings && (
+                              <td className="py-2 px-4">
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => openEditShift(sh)}
+                                  >
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => void handleToggleShiftActive(sh)}
+                                  >
+                                    {archived ? "Restore" : "Archive"}
+                                  </Button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
       </div>
       )}
 
@@ -768,220 +776,227 @@ export function ShiftsAndPlansCard({
           />
         )}
 
-        <Section variant="bleed">
-          {visiblePlans.length === 0 ? (
-            <div className="p-6 text-center text-caption text-fg-3">
-              No active plans configured yet.
-            </div>
-          ) : (
-            <>
-              <div className="lg:hidden divide-y divide-line px-4">
-                {visiblePlans.map((pl) => {
-                  const archived = pl.isActive === false;
-                  const passCount = activePassesByPlan.get(pl.id) || 0;
-                  return (
-                    <div key={pl.id} className="py-3 space-y-2">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-sm text-fg truncate">
-                              {pl.name}
-                            </span>
-                            {pl.popular && <Badge variant="available">Popular</Badge>}
-                            {pl.savePercent ? (
-                              <Badge variant="active">Save {pl.savePercent}%</Badge>
-                            ) : null}
-                            {archived && <Badge variant="neutral">Archived</Badge>}
-                          </div>
-                          <div className="text-caption tabular-nums text-fg-3 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            {pl.shiftName ? (
-                              <span className="font-medium text-accent">{pl.shiftName}</span>
-                            ) : (
-                              <span className="font-medium text-warn">No shift</span>
-                            )}
-                            <span>{pl.durationDays} Days</span>
-                            <span>{pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
-                            <span>
-                              {pl.billingMode === "CALENDAR_MONTH"
-                                ? pl.proRataFirstMonth
-                                  ? "Calendar Month (Pro-rata)"
-                                  : "Calendar Month"
-                                : "Fixed Days"}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="font-semibold tabular-nums text-sm text-fg">
-                            {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
-                          </div>
-                          {pl.depositPaise ? (
-                            <div className="text-caption text-fg-3 tabular-nums">
-                              +{formatPaise(pl.depositPaise)} dep
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      {canManagePlans && (
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <span className="text-caption text-fg-3 tabular-nums">
-                            {passCount > 0 ? `${passCount} active passes` : "Unused"}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Edit ${pl.name}`}
-                              onClick={() => openEditPlan(pl)}
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                void handleTogglePlanFlag(pl, { isActive: archived })
-                              }
-                            >
-                              {archived ? (
-                                <>
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                  <span>Restore</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Archive className="w-3.5 h-3.5" />
-                                  <span>Archive</span>
-                                </>
-                              )}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+        {/* 2. Membership Plans List */}
+        <div
+          className={
+            embedded
+              ? "rounded-card border border-line bg-surface overflow-hidden"
+              : "-mx-3.5 sm:mx-0 bg-surface border-y sm:border sm:rounded-card border-line overflow-hidden"
+          }
+        >
+            {visiblePlans.length === 0 ? (
+              <div className="p-6 text-center text-caption text-fg-3">
+                No active plans configured yet.
               </div>
-
-              <div className="hidden lg:block overflow-x-auto">
-                <table className="w-full text-left text-caption">
-                  <thead className="sticky top-0 z-10 bg-page">
-                    <tr className="h-10 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
-                      <th className="py-2 px-4">Plan</th>
-                      <th className="py-2 px-4">Rules &amp; Scope</th>
-                      <th className="py-2 px-4">Add-ons</th>
-                      <th className="py-2 px-4 text-right">Base Fee</th>
-                      <th className="py-2 px-4">Status</th>
-                      {canManagePlans && <th className="py-2 px-4 text-right">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {visiblePlans.map((pl) => {
-                      const archived = pl.isActive === false;
-                      return (
-                        <tr key={pl.id} className="h-[52px] hover:bg-sunken transition-colors">
-                          <td className="py-2 px-4">
+            ) : (
+              <>
+                <div className="lg:hidden divide-y divide-line px-4">
+                  {visiblePlans.map((pl) => {
+                    const archived = pl.isActive === false;
+                    const passCount = activePassesByPlan.get(pl.id) || 0;
+                    return (
+                      <div key={pl.id} className="py-3 space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-fg">{pl.name}</span>
+                              <span className="font-semibold text-sm text-fg truncate">
+                                {pl.name}
+                              </span>
                               {pl.popular && <Badge variant="available">Popular</Badge>}
                               {pl.savePercent ? (
                                 <Badge variant="active">Save {pl.savePercent}%</Badge>
                               ) : null}
+                              {archived && <Badge variant="neutral">Archived</Badge>}
                             </div>
-                          </td>
-                          <td className="py-2 px-4 text-fg-2">
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 tabular-nums">
-                              <span className="whitespace-nowrap">{pl.durationDays}d</span>
-                              <span className="whitespace-nowrap">
-                                {pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}
-                              </span>
-                              <span className="whitespace-nowrap">
+                            <div className="text-caption tabular-nums text-fg-3 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              {pl.shiftName ? (
+                                <span className="font-medium text-accent">{pl.shiftName}</span>
+                              ) : (
+                                <span className="font-medium text-warn">No shift</span>
+                              )}
+                              <span>{pl.durationDays} Days</span>
+                              <span>{pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
+                              <span>
                                 {pl.billingMode === "CALENDAR_MONTH"
                                   ? pl.proRataFirstMonth
-                                    ? "Calendar + Pro-rata"
+                                    ? "Calendar Month (Pro-rata)"
                                     : "Calendar Month"
                                   : "Fixed Days"}
                               </span>
-                              {pl.shiftName && (
-                                <span className="whitespace-nowrap text-accent">
-                                  {pl.shiftName}
-                                </span>
-                              )}
                             </div>
-                          </td>
-                          <td className="py-2 px-4 text-fg-2 tabular-nums">
-                            {pl.depositPaise || pl.registrationFeePaise ? (
-                              <span>
-                                {pl.depositPaise ? `Dep ${formatPaise(pl.depositPaise)}` : ""}
-                                {pl.depositPaise && pl.registrationFeePaise ? " + " : ""}
-                                {pl.registrationFeePaise
-                                  ? `Reg ${formatPaise(pl.registrationFeePaise)}`
-                                  : ""}
-                              </span>
-                            ) : (
-                              <span className="text-fg-3">—</span>
-                            )}
-                          </td>
-                          <td className="py-2 px-4 text-right font-semibold tabular-nums text-fg">
-                            {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
-                          </td>
-                          <td className="py-2 px-4">
-                            <Badge variant={archived ? "neutral" : "active"}>
-                              {archived ? "Archived" : "Active"}
-                            </Badge>
-                          </td>
-                          {canManagePlans && (
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="font-semibold tabular-nums text-sm text-fg">
+                              {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
+                            </div>
+                            {pl.depositPaise ? (
+                              <div className="text-caption text-fg-3 tabular-nums">
+                                +{formatPaise(pl.depositPaise)} dep
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {canManagePlans && (
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <span className="text-caption text-fg-3 tabular-nums">
+                              {passCount > 0 ? `${passCount} active passes` : "Unused"}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Edit ${pl.name}`}
+                                onClick={() => openEditPlan(pl)}
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  void handleTogglePlanFlag(pl, { isActive: archived })
+                                }
+                              >
+                                {archived ? (
+                                  <>
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    <span>Restore</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Archive className="w-3.5 h-3.5" />
+                                    <span>Archive</span>
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full text-left text-caption">
+                    <thead className="sticky top-0 z-10 bg-page">
+                      <tr className="h-10 border-b border-line text-fg-3 text-overline font-semibold uppercase tracking-[0.06em]">
+                        <th className="py-2 px-4">Plan</th>
+                        <th className="py-2 px-4">Rules &amp; Scope</th>
+                        <th className="py-2 px-4">Add-ons</th>
+                        <th className="py-2 px-4 text-right">Base Fee</th>
+                        <th className="py-2 px-4">Status</th>
+                        {canManagePlans && <th className="py-2 px-4 text-right">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {visiblePlans.map((pl) => {
+                        const archived = pl.isActive === false;
+                        return (
+                          <tr key={pl.id} className="h-[52px] hover:bg-sunken transition-colors">
                             <td className="py-2 px-4">
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  aria-label={`Toggle popular for ${pl.name}`}
-                                  title={pl.popular ? "Remove Popular highlight" : "Mark Popular"}
-                                  onClick={() =>
-                                    void handleTogglePlanFlag(pl, { popular: !pl.popular })
-                                  }
-                                >
-                                  <Star
-                                    className={`w-3.5 h-3.5 ${
-                                      pl.popular ? "text-warn fill-current" : "text-fg-3"
-                                    }`}
-                                  />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => openEditPlan(pl)}
-                                >
-                                  Edit
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() =>
-                                    void handleTogglePlanFlag(pl, { isActive: archived })
-                                  }
-                                >
-                                  {archived ? "Restore" : "Archive"}
-                                </Button>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-fg">{pl.name}</span>
+                                {pl.popular && <Badge variant="available">Popular</Badge>}
+                                {pl.savePercent ? (
+                                  <Badge variant="active">Save {pl.savePercent}%</Badge>
+                                ) : null}
                               </div>
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </Section>
+                            <td className="py-2 px-4 text-fg-2">
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 tabular-nums">
+                                <span className="whitespace-nowrap">{pl.durationDays}d</span>
+                                <span className="whitespace-nowrap">
+                                  {pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}
+                                </span>
+                                <span className="whitespace-nowrap">
+                                  {pl.billingMode === "CALENDAR_MONTH"
+                                    ? pl.proRataFirstMonth
+                                      ? "Calendar + Pro-rata"
+                                      : "Calendar Month"
+                                    : "Fixed Days"}
+                                </span>
+                                {pl.shiftName && (
+                                  <span className="whitespace-nowrap text-accent">
+                                    {pl.shiftName}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2 px-4 text-fg-2 tabular-nums">
+                              {pl.depositPaise || pl.registrationFeePaise ? (
+                                <span>
+                                  {pl.depositPaise ? `Dep ${formatPaise(pl.depositPaise)}` : ""}
+                                  {pl.depositPaise && pl.registrationFeePaise ? " + " : ""}
+                                  {pl.registrationFeePaise
+                                    ? `Reg ${formatPaise(pl.registrationFeePaise)}`
+                                    : ""}
+                                </span>
+                              ) : (
+                                <span className="text-fg-3">—</span>
+                              )}
+                            </td>
+                            <td className="py-2 px-4 text-right font-semibold tabular-nums text-fg">
+                              {formatPaise(pl.basePricePaise ?? rupeesToPaise(pl.basePrice))}
+                            </td>
+                            <td className="py-2 px-4">
+                              <Badge variant={archived ? "neutral" : "active"}>
+                                {archived ? "Archived" : "Active"}
+                              </Badge>
+                            </td>
+                            {canManagePlans && (
+                              <td className="py-2 px-4">
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Toggle popular for ${pl.name}`}
+                                    title={pl.popular ? "Remove Popular highlight" : "Mark Popular"}
+                                    onClick={() =>
+                                      void handleTogglePlanFlag(pl, { popular: !pl.popular })
+                                    }
+                                  >
+                                    <Star
+                                      className={`w-3.5 h-3.5 ${
+                                        pl.popular ? "text-warn fill-current" : "text-fg-3"
+                                      }`}
+                                    />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => openEditPlan(pl)}
+                                  >
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      void handleTogglePlanFlag(pl, { isActive: archived })
+                                    }
+                                  >
+                                    {archived ? "Restore" : "Archive"}
+                                  </Button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
       </div>
 
       {/* Drawer 1: Add / Edit Shift */}
@@ -1011,7 +1026,7 @@ export function ShiftsAndPlansCard({
                 placeholder="e.g. Early Morning"
                 value={shiftName}
                 onChange={(e) => setShiftName(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10" })}
               />
             </div>
 
@@ -1027,7 +1042,7 @@ export function ShiftsAndPlansCard({
                 placeholder="EARLY"
                 value={shiftCode}
                 onChange={(e) => setShiftCode(e.target.value.toUpperCase())}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg font-mono text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 font-mono" })}
               />
             </div>
 
@@ -1045,7 +1060,7 @@ export function ShiftsAndPlansCard({
                   setShiftStart24(next);
                   if (shiftEnd24) setShiftOvernight(shiftEnd24 <= next);
                 }}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
 
@@ -1063,7 +1078,7 @@ export function ShiftsAndPlansCard({
                   setShiftEnd24(next);
                   if (shiftStart24) setShiftOvernight(next <= shiftStart24);
                 }}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
           </div>
@@ -1137,7 +1152,7 @@ export function ShiftsAndPlansCard({
               placeholder="e.g. Morning Monthly Pass"
               value={planName}
               onChange={(e) => setPlanName(e.target.value)}
-              className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+              className={fieldControlClasses({ className: "min-h-11 lg:min-h-10" })}
             />
           </div>
 
@@ -1165,7 +1180,7 @@ export function ShiftsAndPlansCard({
                 required
                 value={planDays}
                 onChange={(e) => setPlanDays(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
 
@@ -1181,7 +1196,7 @@ export function ShiftsAndPlansCard({
                 required
                 value={planPrice}
                 onChange={(e) => setPlanPrice(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
 
@@ -1196,7 +1211,7 @@ export function ShiftsAndPlansCard({
                 min={0}
                 value={planMaxPause}
                 onChange={(e) => setPlanMaxPause(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
           </div>
@@ -1213,7 +1228,7 @@ export function ShiftsAndPlansCard({
                 min={0}
                 value={planDeposit}
                 onChange={(e) => setPlanDeposit(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
 
@@ -1228,7 +1243,7 @@ export function ShiftsAndPlansCard({
                 min={0}
                 value={planRegFee}
                 onChange={(e) => setPlanRegFee(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
 
@@ -1245,7 +1260,7 @@ export function ShiftsAndPlansCard({
                 placeholder="Optional"
                 value={planSavePercent}
                 onChange={(e) => setPlanSavePercent(e.target.value)}
-                className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg tabular-nums text-base lg:text-sm focus:outline-none focus:border-accent"
+                className={fieldControlClasses({ className: "min-h-11 lg:min-h-10 tabular-nums" })}
               />
             </div>
           </div>

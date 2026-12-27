@@ -137,9 +137,9 @@ export const WORKSPACE_MODULE_CATALOG: WorkspaceModuleDefinition[] = [
   },
   {
     key: "publicPage",
-    label: "Public Page",
+    label: "Library Website",
     description:
-      "Share your public library showcase, seat availability, and self-admission form.",
+      "Share your library website, live seat availability, and self-admission form.",
     category: "portals",
     routes: ["/public-page"],
   },

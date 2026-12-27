@@ -143,6 +143,7 @@ export async function PATCH(request: Request) {
       reopenChecklist?: boolean;
       markGateQrOpened?: boolean;
       markRemindersConfigured?: boolean;
+      markFeaturesReviewed?: boolean;
       publicStatus?: "PUBLISHED" | "DRAFT";
       shiftsEnabled?: boolean;
       modules?: Partial<TenantModulesConfig>;
@@ -253,6 +254,7 @@ export async function PATCH(request: Request) {
         },
         ...(body.markGateQrOpened ? { gateQrOpenedAt: nowIso } : {}),
         ...(body.markRemindersConfigured ? { remindersConfiguredAt: nowIso } : {}),
+        ...(body.markFeaturesReviewed ? { featuresReviewedAt: nowIso } : {}),
         updatedAt: nowIso,
       };
 

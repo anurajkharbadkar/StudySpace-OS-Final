@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 interface ElasticSeatCanvasProps {
   children: React.ReactNode;
   disabledPan?: boolean;
+  contained?: boolean;
   headerLeft?: React.ReactNode;
   fitTriggerKey?: string | number;
   viewportClassName?: string;
@@ -45,6 +46,7 @@ function getTouchMidpoint(
 export function ElasticSeatCanvas({
   children,
   disabledPan = false,
+  contained = false,
   headerLeft,
   fitTriggerKey,
   viewportClassName,
@@ -329,11 +331,17 @@ export function ElasticSeatCanvas({
   const zoomPercent = Math.round(scale * 100);
 
   return (
-    <div className="relative -mx-4 sm:-mx-6 lg:-mx-8 bg-page border-t border-line">
+    <div
+      className={
+        contained
+          ? "relative rounded-card border border-line bg-page overflow-hidden"
+          : "relative -mx-4 sm:-mx-6 lg:-mx-8 bg-page border-t border-line"
+      }
+    >
       {headerLeft && (
         <div className="px-4 sm:px-8 pt-3 text-caption text-fg-3">{headerLeft}</div>
       )}
-      {/* Open Unboxed Pan/Zoom Canvas */}
+      {/* Open Unboxed Pan/Zoom Canvas (scrolls horizontally cleanly in edit mode) */}
       <div
         ref={viewportRef}
         data-testid="seat-canvas"
@@ -345,11 +353,12 @@ export function ElasticSeatCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUpOrCancel}
         onPointerCancel={handlePointerUpOrCancel}
-        onDoubleClick={fitToViewport}
-        className={`relative w-full overflow-hidden bg-page select-none ${
+        onDoubleClick={disabledPan ? undefined : fitToViewport}
+        className={`relative w-full bg-page select-none ${
           disabledPan
-            ? viewportClassName || "min-h-[400px] touch-pan-y"
-            : `${
+            ? viewportClassName ||
+              "min-h-[340px] overflow-x-auto overflow-y-visible scroll-x touch-pan-x touch-pan-y"
+            : `overflow-hidden ${
                 viewportClassName ||
                 "h-[calc(100dvh-348px)] sm:h-[calc(100dvh-300px)] lg:h-[calc(100dvh-248px)]"
               } touch-none cursor-grab active:cursor-grabbing`
@@ -358,18 +367,21 @@ export function ElasticSeatCanvas({
         <div
           ref={worldRef}
           data-testid="seat-canvas-surface"
-          className="inline-block min-w-max px-4 sm:px-8 py-4 pb-10"
+          className={`inline-block min-w-max ${
+            contained ? "px-3.5 sm:px-5 py-4 pb-6" : "px-4 sm:px-8 py-4 pb-10"
+          }`}
           style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
+            transform: disabledPan ? undefined : `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
             transformOrigin: "0 0",
-            transition: isAnimating ? SPRING_TRANSITION : "none",
-            willChange: "transform",
+            transition: isAnimating && !disabledPan ? SPRING_TRANSITION : "none",
+            willChange: disabledPan ? undefined : "transform",
           }}
         >
           {children}
         </div>
 
-        {/* Minimal Floating Vertical Zoom Controls */}
+        {/* Minimal Floating Vertical Zoom Controls (View / Pan Mode only) */}
+        {!disabledPan && (
         <div className="absolute right-3 bottom-3 z-20 flex flex-col rounded-control border border-line bg-surface/95 elevation-1 overflow-hidden divide-y divide-line">
           <Button
             type="button"
@@ -406,6 +418,7 @@ export function ElasticSeatCanvas({
             <ZoomOut className="w-4 h-4" />
           </Button>
         </div>
+        )}
       </div>
     </div>
   );

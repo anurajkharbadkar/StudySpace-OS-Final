@@ -59,7 +59,9 @@ export function buttonClasses({
       ? "disabled:text-fg-3 disabled:no-underline disabled:cursor-not-allowed"
       : "disabled:bg-sunken disabled:text-fg-3 disabled:border-line disabled:cursor-not-allowed disabled:active:scale-100";
 
-  const positionClass = /\b(?:absolute|fixed|sticky|static|relative)\b/.test(className)
+  const positionClass = /(?:^|\s)(?:absolute|fixed|sticky|static|relative)(?:\s|$)/.test(
+    className
+  )
     ? ""
     : "relative";
   const displayClass = /(?:^|\s)(?:hidden|block|flex|inline-flex|grid|inline-block)(?:\s|$)/.test(

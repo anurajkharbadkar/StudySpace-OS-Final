@@ -438,7 +438,7 @@ export function BranchManagementCard() {
                         className={buttonClasses({ variant: "secondary" })}
                       >
                         <Globe className="w-3.5 h-3.5 text-accent" />
-                        <span>Public Page</span>
+                        <span>Library Website</span>
                       </Link>
 
                       <Button
@@ -664,14 +664,14 @@ export function BranchManagementCard() {
               {modalMode === "edit" && editingBranch && (
                 <div className="p-3 rounded-control bg-sunken border border-line flex flex-wrap items-center justify-between gap-3">
                   <span className="text-caption text-fg-2">
-                    Public URL, visibility, photos, safety &amp; rules are managed in the Public Page module.
+                    Website URL, visibility, photos, safety &amp; rules are managed in Library Website.
                   </span>
                   <Link
                     href={`/public-page?branchId=${encodeURIComponent(editingBranch.id)}`}
                     className={buttonClasses({ variant: "secondary", size: "sm" })}
                   >
                     <Globe className="w-3.5 h-3.5 text-accent" />
-                    <span>Configure Public Page</span>
+                    <span>Configure Library Website</span>
                   </Link>
                 </div>
               )}
@@ -701,7 +701,7 @@ export function BranchManagementCard() {
       <Drawer
         isOpen={Boolean(qrBranch)}
         onClose={() => setQrBranch(null)}
-        title="Gate QR & Public Page"
+        title="Gate QR & Website"
         subtitle={qrBranch ? `${qrBranch.name} (${qrBranch.code})` : undefined}
         width="max-w-[480px]"
       >
@@ -713,7 +713,7 @@ export function BranchManagementCard() {
                 size="sm"
                 onClick={() => setQrTarget("SHOWCASE")}
               >
-                Branch Showcase (/b)
+                Library Website (/b)
               </Button>
               <Button
                 variant={qrTarget === "ENQUIRE" ? "primary" : "secondary"}

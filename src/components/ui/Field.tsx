@@ -12,12 +12,12 @@ export function fieldControlClasses({
   className?: string;
 } = {}): string {
   return [
-    "w-full min-h-12 bg-surface text-ink placeholder:text-ink-3 text-input font-medium rounded-control border-[1.5px] transition-[border-color,box-shadow] duration-[120ms]",
+    "w-full min-h-10 bg-surface text-ink placeholder:text-ink-3 text-input font-medium rounded-control border-[1.5px] transition-[border-color,box-shadow] duration-[120ms]",
     "focus:outline-none focus:ring-2",
     hasError
       ? "border-bad focus:border-bad focus:ring-bad/25"
       : "border-line-strong focus:border-accent focus:ring-accent/25",
-    hasPrefix ? "pl-14 pr-3.5 py-2.5" : "px-3.5 py-2.5",
+    hasPrefix ? "pl-14 pr-3.5 py-1.5" : "px-3.5 py-1.5",
     className,
   ]
     .filter(Boolean)

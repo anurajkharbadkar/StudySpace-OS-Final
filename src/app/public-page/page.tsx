@@ -408,8 +408,8 @@ function PublicPageManagerInner() {
   if (authReady && !canModify) {
     return (
       <AccessRestrictedCard
-        title="Public Page Access Restricted"
-        description="You need Settings permission to configure the branch showcase and self-join page."
+        title="Library Website Access Restricted"
+        description="You need Settings permission to configure the library website and self-join form."
       />
     );
   }
@@ -418,8 +418,8 @@ function PublicPageManagerInner() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="public-page-header">
       <PageHeader
-        title="Public Page"
-        subtitle="Manage your branch showcase, self-join form, photos, safety signals, and QR posters."
+        title="Library Website"
+        subtitle="Manage your branch website, self-join form, photos, safety signals, and QR posters."
         hideOnMobile
         actions={
           <div className="flex items-center gap-2 shrink-0">
@@ -1058,7 +1058,7 @@ function PublicPageManagerInner() {
             <div className="flex justify-end">
               <Button type="submit" variant="primary" size="lg" loading={saving}>
                 <Save className="w-4 h-4" />
-                <span>{saving ? "Saving..." : "Save Public Page Settings"}</span>
+                <span>{saving ? "Saving..." : "Save Library Website Settings"}</span>
               </Button>
             </div>
           </form>

@@ -13,6 +13,7 @@ interface DrawerProps {
   footer?: React.ReactNode;
   width?: string;
   mobileMode?: "sheet" | "fullscreen";
+  printable?: boolean;
 }
 
 export function Drawer({
@@ -24,6 +25,7 @@ export function Drawer({
   footer,
   width = "max-w-[560px]",
   mobileMode = "sheet",
+  printable = false,
 }: DrawerProps) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(false);
@@ -139,16 +141,22 @@ export function Drawer({
   if (!shouldRender) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div
+      className={`fixed inset-0 z-50 overflow-hidden ${
+        printable ? "print:static print:overflow-visible print:inset-auto" : "no-print"
+      }`}
+    >
       <div
         onClick={onClose}
-        className={`fixed inset-0 bg-night/50 backdrop-blur-xs transition-opacity duration-200 ease-out ${
+        className={`no-print fixed inset-0 bg-night/50 backdrop-blur-xs transition-opacity duration-200 ease-out ${
           isVisible ? "opacity-100" : "opacity-0"
         }`}
       />
 
       <div
         className={`fixed max-w-full pointer-events-none flex ${
+          printable ? "print:static print:block print:w-full" : ""
+        } ${
           mobileMode === "fullscreen"
             ? "inset-0 items-stretch justify-stretch sm:inset-y-0 sm:right-0 sm:left-auto sm:justify-end sm:pl-10"
             : "inset-x-0 bottom-0 items-end justify-center sm:inset-y-0 sm:right-0 sm:left-auto sm:items-stretch sm:justify-end sm:pl-10"
@@ -166,6 +174,10 @@ export function Drawer({
               : undefined
           }
           className={`pointer-events-auto w-full sm:w-screen ${width} bg-surface text-ink border-t sm:border-t-0 sm:border-l border-line shadow-lift flex flex-col focus:outline-none ${
+            printable
+              ? "print:static print:w-full print:max-w-none print:h-auto print:max-h-none print:border-0 print:shadow-none print:translate-x-0 print:translate-y-0"
+              : ""
+          } ${
             mobileMode === "fullscreen"
               ? "h-dvh max-h-dvh rounded-none sm:h-full pb-[env(safe-area-inset-bottom)] sm:pb-0"
               : "max-h-[88dvh] sm:max-h-none sm:h-full rounded-t-sheet sm:rounded-none pb-[env(safe-area-inset-bottom)] sm:pb-0"
@@ -185,7 +197,7 @@ export function Drawer({
         >
           <div
             onPointerDown={handlePointerDown}
-            className={`select-none px-4 sm:px-6 border-b border-line bg-surface shrink-0 ${
+            className={`${printable ? "no-print " : ""}select-none px-4 sm:px-6 border-b border-line bg-surface shrink-0 ${
               mobileMode === "fullscreen"
                 ? "py-3 sm:py-4 rounded-none"
                 : "touch-none pt-2.5 sm:pt-4 pb-3.5 sm:pb-4 rounded-t-sheet sm:rounded-none cursor-grab active:cursor-grabbing sm:cursor-default"
@@ -230,7 +242,9 @@ export function Drawer({
                 variant="ghost"
                 size="icon"
                 onClick={onClose}
-                className="hidden sm:flex -mr-2"
+                className={`${printable ? "no-print " : ""}${
+                  mobileMode === "fullscreen" ? "hidden sm:flex " : "flex "
+                }-mr-2`}
                 aria-label="Close"
               >
                 <X className="w-5 h-5" strokeWidth={1.75} />

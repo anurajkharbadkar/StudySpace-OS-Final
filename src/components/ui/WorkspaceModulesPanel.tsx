@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
+import { buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { Switch } from "@/components/ui/Switch";
 import {
@@ -111,7 +112,7 @@ export function WorkspaceModulesPanel({
                 </div>
                 <Link
                   href="/subscription"
-                  className="text-caption font-semibold text-accent hover:underline shrink-0"
+                  className={buttonClasses({ variant: "link", size: "sm", className: "!px-0 shrink-0" })}
                 >
                   Upgrade plan
                 </Link>

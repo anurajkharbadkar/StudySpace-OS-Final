@@ -9,6 +9,7 @@ import {
   Download,
   MessageCircle,
   AlertTriangle,
+  ArrowLeft,
   RefreshCw,
   Upload,
   CreditCard,
@@ -265,10 +266,15 @@ export default function StudentsDirectoryPage() {
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
   const canExportCsv = hasUserPermission("CSV_EXPORT");
 
+  const [fromSetup, setFromSetup] = useState(false);
+
   useEffect(() => {
-    if (!canAdmit || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("import") === "1") {
+    if (params.get("from") === "setup") {
+      Promise.resolve().then(() => setFromSetup(true));
+    }
+    if (canAdmit && params.get("import") === "1") {
       Promise.resolve().then(() => setShowBulkImport(true));
     }
   }, [canAdmit]);
@@ -422,6 +428,21 @@ export default function StudentsDirectoryPage() {
           </div>
         }
       />
+
+      {fromSetup && (
+        <div className="mb-3 rounded-control border border-line bg-surface px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-caption">
+          <span className="text-fg-2">
+            Importing student records for library setup.
+          </span>
+          <Link
+            href="/setup?step=5"
+            className={buttonClasses({ variant: "secondary", size: "sm" })}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Setup</span>
+          </Link>
+        </div>
+      )}
 
       {pendingAdmissionsCount > 0 && canAdmit && (
         <DismissibleBanner

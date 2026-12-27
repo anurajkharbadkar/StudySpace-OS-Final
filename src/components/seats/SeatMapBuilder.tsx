@@ -275,17 +275,19 @@ export function SeatMapBuilder({
       if (clamped === prev.length) return prev;
       if (clamped > prev.length) {
         const next = [...prev];
-        for (let f = prev.length + 1; f <= clamped; f++) {
+        let nextNum = Math.max(0, ...next.map((f) => f.floorNumber)) + 1;
+        while (next.length < clamped) {
           next.push({
-            floorNumber: f,
+            floorNumber: nextNum,
             rooms: [
               makeRoomDraft({
-                floorNumber: f,
+                floorNumber: nextNum,
                 index: 0,
                 totalOnFloor: 1,
               }),
             ],
           });
+          nextNum += 1;
         }
         return next;
       }
@@ -308,6 +310,28 @@ export function SeatMapBuilder({
         setActiveRoomKey(candidate[0].rooms[0]?.draftKey ?? "");
       }
       return candidate;
+    });
+  };
+
+  const removeFloorByNumber = (floorNumber: number) => {
+    setFloorsDraft((prev) => {
+      if (prev.length <= 1) return prev;
+      const target = prev.find((fl) => fl.floorNumber === floorNumber);
+      if (!target) return prev;
+      if (target.rooms.some((r) => r.occupiedCount > 0)) {
+        setSubmitError(
+          `Floor ${floorNumber} has occupied seats and cannot be removed.`
+        );
+        return prev;
+      }
+      const next = prev.filter((fl) => fl.floorNumber !== floorNumber);
+      setSubmitError(null);
+      if (!next.some((f) => f.floorNumber === activeFloorNum)) {
+        setActiveFloorNum(next[0].floorNumber);
+        setPreviewFloorNum(next[0].floorNumber);
+        setActiveRoomKey(next[0].rooms[0]?.draftKey ?? "");
+      }
+      return next;
     });
   };
 
@@ -356,7 +380,8 @@ export function SeatMapBuilder({
     const source = floorsDraft.find((f) => f.floorNumber === sourceFloorNum);
     if (!source) return;
     setSubmitError(null);
-    const nextFloorNum = floorsDraft.length + 1;
+    const nextFloorNum =
+      Math.max(0, ...floorsDraft.map((f) => f.floorNumber)) + 1;
     const clonedFloor: BuilderFloorDraft = {
       floorNumber: nextFloorNum,
       rooms: source.rooms.map((rm, idx) =>
@@ -1021,7 +1046,7 @@ export function SeatMapBuilder({
 
               {/* Per-Floor Rooms Configuration */}
               <div className="divide-y divide-line">
-              {floorsDraft.map((fl) => (
+              {floorsDraft.map((fl, flIdx) => (
                 <div key={fl.floorNumber} className="py-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-baseline gap-2 min-w-0">
@@ -1056,15 +1081,14 @@ export function SeatMapBuilder({
                           Copy floor
                         </Button>
                       )}
-                      {fl.floorNumber > 1 &&
-                        fl.floorNumber === floorsDraft.length &&
+                      {flIdx > 0 &&
                         fl.rooms.every((r) => r.occupiedCount === 0) && (
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
                             aria-label={`Remove Floor ${fl.floorNumber}`}
-                            onClick={() => setFloorCount(floorsDraft.length - 1)}
+                            onClick={() => removeFloorByNumber(fl.floorNumber)}
                             className="!min-h-8 !min-w-8 text-fg-3 hover:text-bad"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
