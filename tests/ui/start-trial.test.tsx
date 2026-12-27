@@ -140,21 +140,22 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     );
   });
 
-  it("resets GoogleSignInButton spinner cleanly on browser pageshow / bfcache restore", async () => {
-    render(<GoogleSignInButton mode="login" />);
+  it("renders native OAuth href for single-click navigation and resets spinner cleanly on browser pageshow", async () => {
+    render(<GoogleSignInButton mode="login" tenantCode="apx" />);
 
-    const btn = screen.getByRole("button", { name: /Continue with Google/i }) as HTMLButtonElement;
-    expect(btn.disabled).toBe(false);
+    const link = screen.getByRole("link", { name: /Continue with Google/i }) as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe("/api/auth/google/start?mode=login&tenantCode=APX");
+    expect(link.getAttribute("aria-disabled")).toBe("false");
 
-    fireEvent.click(btn);
-    expect(btn.disabled).toBe(true);
-    expect(btn.querySelector(".animate-spin")).not.toBeNull();
+    fireEvent.click(link);
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(link.querySelector(".animate-spin")).not.toBeNull();
 
     // Simulate returning via browser Back / closing Google auth (bfcache pageshow)
     fireEvent(window, new Event("pageshow"));
     await waitFor(() => {
-      expect(btn.disabled).toBe(false);
+      expect(link.getAttribute("aria-disabled")).toBe("false");
     });
-    expect(btn.querySelector(".animate-spin")).toBeNull();
+    expect(link.querySelector(".animate-spin")).toBeNull();
   });
 });

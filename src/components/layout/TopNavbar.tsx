@@ -23,7 +23,7 @@ import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { ProfileMenu } from "./ProfileMenu";
 
-const TOPBAR_MENU_WIDTH = 208;
+const TOPBAR_MENU_WIDTH = 224;
 
 export default function TopNavbar({
   onMenuClick,
@@ -158,7 +158,7 @@ export default function TopNavbar({
     : selectedBranch?.name || "";
 
   return (
-    <header className="min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
+    <header className="min-h-14 sm:min-h-16 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 sm:py-3 bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
       {/* Left section: mobile hamburger + persistent workspace identity + branch selector */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <Button
@@ -336,13 +336,13 @@ export default function TopNavbar({
                         type="button"
                         role="menuitem"
                         variant="ghost"
-                        size="sm"
+                        size="md"
                         icon={Icon}
                         onClick={() => {
                           setMenuOpen(false);
                           item.onClick();
                         }}
-                        className="!flex w-full !justify-start !text-left !border-0 !text-ink hover:!bg-sunken"
+                        className="!flex w-full !justify-start !text-left !border-0 !text-row !font-medium !text-ink hover:!bg-sunken"
                       >
                         <span className="min-w-0 flex-1 text-left truncate">
                           {item.label}

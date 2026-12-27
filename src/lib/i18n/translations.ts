@@ -72,7 +72,7 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationDictionary> = {
       money: "Money",
       more: "More",
       admissions: "Admissions",
-      attendance: "Attendance",
+      attendance: "Gate Check-In",
       reports: "Reports",
       settings: "Settings",
     },

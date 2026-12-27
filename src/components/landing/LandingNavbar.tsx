@@ -26,11 +26,24 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
       if (e.key === "Escape") setMobileMenuOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [mobileMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-40 h-16 bg-surface/90 backdrop-blur-md border-b border-line">
+    <>
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-night/75 backdrop-blur-xs sm:hidden"
+        />
+      )}
+      <header className="sticky top-0 z-40 h-16 bg-surface/95 backdrop-blur-md border-b border-line">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
         <Link
           href="/"
@@ -98,7 +111,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
       </div>
 
       {mobileMenuOpen && (
-        <div className="sm:hidden border-b border-line bg-surface px-4 pb-5 pt-3 space-y-4 shadow-lift">
+        <div className="relative z-40 sm:hidden border-b border-line-strong bg-surface px-4 pb-5 pt-3 space-y-4 shadow-lift">
           <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-1.5">
             {NAV_LINKS.map((item) => (
               <a
@@ -151,6 +164,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
           </Button>
         </div>
       )}
-    </header>
+      </header>
+    </>
   );
 }

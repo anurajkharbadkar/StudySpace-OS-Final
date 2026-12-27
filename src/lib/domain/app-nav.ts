@@ -123,7 +123,7 @@ export function getAppNavItems(params: {
       visible: true,
     },
     {
-      name: locale === "en" ? "Attendance" : labels.attendance,
+      name: locale === "en" ? "Gate Check-In" : labels.attendance,
       description: "Gate check-ins, check-outs, QR terminal, and overstays",
       href: "/attendance",
       icon: CheckSquare,
@@ -334,7 +334,7 @@ const DISABLED_MODULE_NAV_CATALOG: readonly DisabledModuleNavItem[] = [
   },
   {
     key: "attendance",
-    name: "Attendance",
+    name: "Gate Check-In",
     description: "Currently off — enable in Modules & Features",
     href: "/settings?section=modules",
     icon: CheckSquare,

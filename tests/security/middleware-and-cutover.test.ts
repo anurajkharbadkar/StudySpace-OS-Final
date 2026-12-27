@@ -68,6 +68,13 @@ describe("Sprint 8: Middleware Auth & PostgreSQL Runtime Cutover", () => {
       );
       expect(uiRes.status).toBe(307);
       expect(uiRes.headers.get("location")).toBe("http://localhost/login");
+
+      const devUiRes = await evaluateMiddlewareAuth(
+        new Request(`http://localhost${protectedPath}`),
+        { nodeEnv: "development" }
+      );
+      expect(devUiRes.status).toBe(307);
+      expect(devUiRes.headers.get("location")).toBe("http://localhost/login");
     }
   });
 

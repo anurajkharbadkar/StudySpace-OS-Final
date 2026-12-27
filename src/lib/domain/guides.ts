@@ -275,9 +275,9 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     access: "ALL",
     moduleKey: "attendance",
     title: {
-      en: "Attendance",
-      hi: "उपस्थिति",
-      mr: "उपस्थिती",
+      en: "Gate Check-In",
+      hi: "गेट चेक-इन",
+      mr: "गेट चेक-इन",
     },
     intro: {
       en: "Who is inside the reading room right now, who checked out, and who is past shift time.",

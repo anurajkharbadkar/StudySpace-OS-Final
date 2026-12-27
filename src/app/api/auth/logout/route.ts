@@ -7,7 +7,10 @@ export async function POST(request?: Request) {
   if (sec.isAuthorized && sec.tenantId && sec.userId) {
     invalidateActiveSessionCache(sec.tenantId, sec.userId);
   }
-  const response = NextResponse.json({ success: true });
+  const response = NextResponse.json(
+    { success: true },
+    { headers: { "Cache-Control": "no-store" } }
+  );
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",

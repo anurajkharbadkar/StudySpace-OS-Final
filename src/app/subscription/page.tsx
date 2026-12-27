@@ -574,6 +574,7 @@ export default function SubscriptionPlansPage() {
         </div>
       )}
 
+      <div className="hidden lg:block">
       <SummaryStrip
         mainLabel="Current plan"
         mainValue={currentPlan.name}
@@ -634,6 +635,7 @@ export default function SubscriptionPlansPage() {
           },
         ]}
       />
+      </div>
 
       {/* Current Subscription Overview & Controls */}
       <Section variant="card" className="p-4 sm:p-5 space-y-5">

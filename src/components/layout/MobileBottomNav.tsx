@@ -85,7 +85,7 @@ export function MobileBottomNav({
     if (modOn("attendance")) {
       list.push({
         id: "check_in",
-        label: "Attendance",
+        label: "Gate Check-In",
         description: "Gate check-ins, check-outs, and inside list",
         href: "/attendance",
         icon: CheckSquare,

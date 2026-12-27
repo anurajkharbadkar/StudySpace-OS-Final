@@ -271,11 +271,11 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
               <QrCode className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
-              <h3 className="font-semibold text-base text-fg">
-                Dynamic Gate Pass QR Terminal
+              <h3 className="font-semibold text-base text-fg leading-snug">
+                Gate Pass QR
               </h3>
               <p className="text-caption text-fg-3">
-                HMAC-SHA256 rotating attendance verification
+                Rotating check-in &amp; check-out code
               </p>
             </div>
           </div>
@@ -321,15 +321,15 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         ) : tokenData ? (
-          <div className="p-5 rounded-card bg-sunken border border-line flex flex-col items-center space-y-3">
-            <div className="flex items-center justify-between w-full text-caption">
-              <span className="inline-flex items-center gap-1.5 font-medium text-ok bg-ok-bg px-2.5 h-[22px] rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Tenant: {tokenData.tenantId}
+          <div className="p-4 sm:p-5 rounded-card bg-sunken border border-line flex flex-col items-center space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full text-caption">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ok bg-ok-bg px-2.5 py-1 rounded-full whitespace-nowrap">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                <span>Live QR</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-semibold text-fg bg-surface border border-line px-2.5 h-[22px] rounded-full">
-                <Clock className="w-3.5 h-3.5 text-accent" strokeWidth={1.75} />
-                Refreshes in {displaySeconds}s
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums font-semibold text-fg bg-surface border border-line px-2.5 py-1 rounded-full whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} />
+                <span>Refreshes in {displaySeconds}s</span>
               </span>
             </div>
 
@@ -352,7 +352,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
             {tokenData.checkInCode && (
               <div
                 data-testid="reception-checkin-code"
-                className="w-full p-3 rounded-control bg-surface border border-line text-center space-y-0.5"
+                className="w-full pt-3 border-t border-line text-center space-y-1"
               >
                 <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
                   Reception Backup Code (90s)
@@ -366,8 +366,8 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            <div className="w-full p-2.5 rounded-control bg-surface border border-line flex items-center justify-between gap-2">
-              <span className="text-caption font-mono tabular-nums text-fg-2 truncate">
+            <div className="w-full pt-3 border-t border-line flex items-center justify-between gap-3">
+              <span className="text-caption font-mono tabular-nums text-fg-3 min-w-0 truncate">
                 {tokenData.token}
               </span>
               <Button
@@ -375,9 +375,10 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                 variant="secondary"
                 size="sm"
                 onClick={() => void fetchToken(true)}
+                className="shrink-0 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Rotate
+                <span>Rotate</span>
               </Button>
             </div>
           </div>
@@ -397,20 +398,20 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
 
         {/* Interactive Scan Verification Form */}
         <form onSubmit={handleScanSubmit} className="space-y-3 pt-3 border-t border-line">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <label
               htmlFor="qr-student-input"
               className="text-overline font-semibold text-fg-3 uppercase tracking-[0.06em]"
             >
               Front-Desk Scan Verification
             </label>
-            <div className="flex items-center gap-1 bg-sunken p-0.5 rounded-control text-caption font-medium">
+            <div className="inline-flex items-center self-start sm:self-auto gap-1 bg-sunken p-0.5 rounded-control text-caption font-medium shrink-0">
               <Button
                 type="button"
                 variant={scanAction === "CHECK_IN" ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => setScanAction("CHECK_IN")}
-                className={`!min-h-8 !px-2.5 !py-1 !rounded-tag !text-caption ${
+                className={`!min-h-8 !px-3 !py-1 !rounded-tag !text-caption whitespace-nowrap ${
                   scanAction === "CHECK_IN"
                     ? "!bg-surface !text-fg !border-line !font-semibold"
                     : "!border-transparent !text-fg-2 hover:!text-fg !font-medium"
@@ -423,7 +424,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                 variant={scanAction === "CHECK_OUT" ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => setScanAction("CHECK_OUT")}
-                className={`!min-h-8 !px-2.5 !py-1 !rounded-tag !text-caption ${
+                className={`!min-h-8 !px-3 !py-1 !rounded-tag !text-caption whitespace-nowrap ${
                   scanAction === "CHECK_OUT"
                     ? "!bg-surface !text-fg !border-line !font-semibold"
                     : "!border-transparent !text-fg-2 hover:!text-fg !font-medium"

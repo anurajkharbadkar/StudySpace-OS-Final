@@ -149,13 +149,13 @@ export function PageHeader({
                           type="button"
                           role="menuitem"
                           variant={item.danger ? "danger" : "ghost"}
-                          size="sm"
+                          size="md"
                           icon={Icon}
                           onClick={() => {
                             setMenuOpen(false);
                             item.onClick();
                           }}
-                          className={`!flex w-full !justify-start !text-left !border-0 ${
+                          className={`!flex w-full !justify-start !text-left !border-0 !text-row !font-medium ${
                             item.danger
                               ? "mt-1 !bg-transparent hover:!bg-bad-bg !text-bad"
                               : "!text-ink hover:!bg-sunken"

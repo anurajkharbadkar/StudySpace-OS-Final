@@ -78,6 +78,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     showToast,
   } = useStudySpace();
   const authReady = isAuthReady !== false;
+  const isTestEnv =
+    process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+  const isUnauthenticatedBrowser =
+    !isTestEnv && authReady && !sessionUser;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const disabledModule =
@@ -110,6 +114,21 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  // Redirect immediately to /login if workspace shell loads unauthenticated (e.g. bfcache or expired cookie)
+  useEffect(() => {
+    if (isUnauthenticatedBrowser && typeof window !== "undefined") {
+      window.location.replace("/login");
+    }
+  }, [isUnauthenticatedBrowser]);
+
+  if (isUnauthenticatedBrowser) {
+    return (
+      <div className="min-h-dvh bg-page flex items-center justify-center p-4 text-secondary text-fg-2">
+        Redirecting to sign in...
+      </div>
+    );
+  }
 
   return (
     <div

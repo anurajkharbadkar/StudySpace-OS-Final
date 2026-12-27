@@ -84,10 +84,14 @@ export async function evaluateMiddlewareAuth(
   const url = new URL(request.url);
   const pathname = url.pathname;
 
-  const isProd = (options.nodeEnv ?? process.env.NODE_ENV) === "production";
+  const runtimeNodeEnv = options.nodeEnv ?? process.env.NODE_ENV;
+  const isProd = runtimeNodeEnv === "production";
+  const isTest =
+    runtimeNodeEnv === "test" ||
+    (options.nodeEnv === undefined && process.env.VITEST === "true");
   const enforce =
     options.enforceAuth ??
-    (isProd || process.env.AUTH_ENFORCE === "true");
+    (!isTest || process.env.AUTH_ENFORCE === "true");
 
   // Always allow static assets, PWA files, and public endpoints
   if (

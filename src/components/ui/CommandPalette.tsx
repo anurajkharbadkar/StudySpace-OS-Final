@@ -115,7 +115,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible: hasUserPermission("ADMISSION_CREATE"),
           },
           {
-            label: "Attendance",
+            label: "Gate Check-In",
             icon: CheckSquare,
             href: "/attendance",
             category: "Actions",

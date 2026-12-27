@@ -102,7 +102,7 @@ export function RecordRow({
       aria-label={onPress ? pressAriaLabel || title : undefined}
       onClick={onPress}
       onKeyDown={handleKeyDown}
-      className={`relative grid items-center gap-2.5 sm:gap-3 min-h-[54px] sm:min-h-[64px] px-3.5 sm:px-4 py-2.5 sm:py-3.5 bg-surface transition-colors duration-[120ms] ease-out ${
+      className={`relative grid items-center gap-3 sm:gap-3.5 min-h-[64px] sm:min-h-[72px] px-4 sm:px-5 py-3.5 sm:py-4 bg-surface transition-colors duration-[120ms] ease-out ${
         hasAvatar
           ? "grid-cols-[36px_minmax(0,1fr)_auto] sm:grid-cols-[40px_minmax(0,1fr)_auto]"
           : "grid-cols-[minmax(0,1fr)_auto]"
@@ -116,7 +116,7 @@ export function RecordRow({
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute top-0 right-0 h-px bg-line ${
-            hasAvatar ? "left-14 sm:left-17" : "left-3.5 sm:left-4"
+            hasAvatar ? "left-16 sm:left-18" : "left-4 sm:left-5"
           }`}
         />
       )}
@@ -130,7 +130,7 @@ export function RecordRow({
         </div>
       )}
 
-      <div className="min-w-0 flex flex-col gap-0.5 sm:gap-1">
+      <div className="min-w-0 flex flex-col gap-1 sm:gap-1.5">
         <p
           className={`font-semibold text-secondary sm:text-row leading-snug text-ink ${
             twoLineTitle ? "line-clamp-2" : "truncate"

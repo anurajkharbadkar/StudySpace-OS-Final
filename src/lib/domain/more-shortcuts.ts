@@ -117,7 +117,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "attendance",
-    label: "Attendance",
+    label: "Gate Check-In",
     description: "Gate check-ins, check-outs, and inside register",
     href: "/attendance",
     icon: CheckSquare,

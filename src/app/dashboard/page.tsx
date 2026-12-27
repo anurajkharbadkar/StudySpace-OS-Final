@@ -603,7 +603,7 @@ export default function DashboardPage() {
               variant="secondary"
               size="sm"
               onClick={() => setShowQuickActions(true)}
-              className="whitespace-nowrap shrink-0"
+              className="hidden lg:inline-flex whitespace-nowrap shrink-0"
             >
               {!canCreateAdmission && (
                 <Plus className="w-4 h-4 text-accent" strokeWidth={1.75} />
