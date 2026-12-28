@@ -1,4 +1,4 @@
-const CACHE_NAME = "studyspace-os-v2";
+const CACHE_NAME = "studyspace-os-v3";
 const STATIC_ASSETS = ["/", "/login", "/student/login", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

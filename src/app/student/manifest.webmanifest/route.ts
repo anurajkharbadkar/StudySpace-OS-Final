@@ -6,13 +6,14 @@ export function GET(request: NextRequest) {
   const libName = searchParams.get("name")?.trim();
   const branchCode = searchParams.get("lib")?.trim();
 
-  const shortName = libName ? libName.slice(0, 16) : "StudySpace Student";
+  const shortName = libName ? libName.slice(0, 12) : "Student App";
   const name = libName ? `${libName} — Student App` : "StudySpace — Student App";
   const startUrl = branchCode
     ? `/student?lib=${encodeURIComponent(branchCode)}`
     : "/student";
 
   const manifest = {
+    id: "/student",
     name,
     short_name: shortName,
     description:
@@ -26,19 +27,19 @@ export function GET(request: NextRequest) {
     categories: ["education", "productivity"],
     icons: [
       {
-        src: "/icons/icon-192.png",
+        src: "/icons/icon-192.png?v=3",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: "/icons/icon-512.png?v=3",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-maskable-512.png",
+        src: "/icons/icon-maskable-512.png?v=3",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
