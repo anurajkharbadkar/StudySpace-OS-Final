@@ -14,6 +14,7 @@ interface AdmissionActionMenuProps {
   label?: string;
   variant?: "primary" | "secondary";
   size?: "sm" | "md" | "lg";
+  className?: string;
   dataGuide?: string;
 }
 
@@ -28,6 +29,7 @@ export function AdmissionActionMenu({
   label = "New Admission",
   variant = "primary",
   size = "md",
+  className = "",
   dataGuide,
 }: AdmissionActionMenuProps) {
   const router = useRouter();
@@ -106,6 +108,7 @@ export function AdmissionActionMenu({
         variant={variant}
         size={size}
         data-guide={dataGuide}
+        className={className}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}

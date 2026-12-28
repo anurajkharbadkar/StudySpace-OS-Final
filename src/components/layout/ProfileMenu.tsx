@@ -395,7 +395,7 @@ export function ProfileMenu({
                     className={`${menuLinkClass} flex-1 min-w-0`}
                   >
                     <ExternalLink className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
-                    <span className="truncate">Public Library Page</span>
+                    <span className="truncate">Library Website</span>
                   </Link>
                   <Button
                     type="button"
@@ -405,11 +405,11 @@ export function ProfileMenu({
                       void handleCopyPath(
                         "public",
                         `/b/${publicBranchSlug}`,
-                        "Public Library Page"
+                        "Library Website"
                       )
                     }
-                    aria-label="Copy Public Library Page link"
-                    title="Copy Public Library Page link"
+                    aria-label="Copy Library Website link"
+                    title="Copy Library Website link"
                     className="!w-9 !h-9 lg:!w-8 lg:!h-8 !p-0 !border-0 !rounded-seat-sm !text-fg-3 hover:!text-fg hover:!bg-sunken shrink-0"
                   >
                     {copiedKey === "public" ? (

@@ -141,7 +141,7 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
     const subLink = screen.getByRole("menuitem", { name: /Subscription & Plans/i });
     expect(subLink.getAttribute("href")).toBe("/subscription");
     expect(subLink.textContent).toContain("Growth");
-    const publicLink = screen.getByRole("menuitem", { name: /Public Library Page/i });
+    const publicLink = screen.getByRole("menuitem", { name: /Library Website/i });
     expect(publicLink.getAttribute("href")).toBe("/b/apex-main");
     const studentAppLink = screen.getByRole("menuitem", { name: /Student App/i });
     expect(studentAppLink.getAttribute("href")).toBe("/student/login");
@@ -151,7 +151,7 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
       value: { writeText: writeTextMock },
       configurable: true,
     });
-    fireEvent.click(screen.getByRole("button", { name: /Copy Public Library Page link/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy Library Website link/i }));
     expect(writeTextMock).toHaveBeenCalledWith(expect.stringMatching(/\/b\/apex-main$/));
     fireEvent.click(screen.getByRole("button", { name: /Copy Student App link/i }));
     expect(writeTextMock).toHaveBeenCalledWith(expect.stringMatching(/\/student\/login$/));
@@ -185,7 +185,7 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
     expect(screen.getByRole("menuitem", { name: /Platform Console/i })).toBeDefined();
     expect(screen.queryByRole("menuitem", { name: /Subscription & Plans/i })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Library Settings/i })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: /Public Library Page/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Library Website/i })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Help & Guides/i })).toBeNull();
   });
 

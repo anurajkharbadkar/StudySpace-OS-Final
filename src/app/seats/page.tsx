@@ -22,7 +22,7 @@ import type {
   SeatingType,
 } from "@/types";
 import { SeatStatusFilterType } from "@/components/seats/SeatFilterBar";
-import { SeatGrid } from "@/components/seats/SeatGrid";
+import { SeatGrid, SeatMapSkeleton } from "@/components/seats/SeatGrid";
 import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
 import {
   SeatMapCustomizer,
@@ -54,6 +54,22 @@ type QuickChipId =
   | "EXPIRING"
   | "MAINTENANCE";
 
+interface SeatLayoutSnapshot {
+  layouts: RoomLayout[];
+  floors: number[];
+  occupiedSeatCountsByRoom: Record<string, number>;
+  occupiedSeatCodes: string[];
+  lockersCount?: number;
+  waitlistCount?: number;
+}
+
+const canUseSeatLayoutSessionCache =
+  typeof window !== "undefined" &&
+  process.env.NODE_ENV !== "test" &&
+  !process.env.VITEST;
+
+const seatLayoutSnapshotCache = new Map<string, SeatLayoutSnapshot>();
+
 function SeatMapContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -82,6 +98,8 @@ function SeatMapContent() {
     currentRole,
     hasUserPermission,
     retryHydration,
+    isHydrating,
+    isAuthReady,
     showToast,
   } = useStudySpace();
 
@@ -113,7 +131,34 @@ function SeatMapContent() {
   const [occupiedSeatCodes, setOccupiedSeatCodes] = useState<string[]>([]);
   const [lockersCount, setLockersCount] = useState<number | undefined>(undefined);
   const [waitlistCount, setWaitlistCount] = useState<number | undefined>(undefined);
+  const [loadedLayoutKey, setLoadedLayoutKey] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+
+  const currentLayoutKey = `${currentTenantId}:${currentRole}:${layoutFetchBranchId || "ALL"}`;
+  const cachedSnapshot = canUseSeatLayoutSessionCache
+    ? seatLayoutSnapshotCache.get(currentLayoutKey)
+    : undefined;
+  const isContextLoading = isHydrating === true || isAuthReady === false;
+  const hasStateForCurrentKey = loadedLayoutKey === currentLayoutKey;
+  const activeLayouts = hasStateForCurrentKey
+    ? layouts
+    : cachedSnapshot?.layouts ?? [];
+  const activeFloors = hasStateForCurrentKey
+    ? floors
+    : cachedSnapshot?.floors ?? [1];
+  const activeOccupiedSeatCountsByRoom = hasStateForCurrentKey
+    ? occupiedSeatCountsByRoom
+    : cachedSnapshot?.occupiedSeatCountsByRoom ?? {};
+  const activeOccupiedSeatCodes = hasStateForCurrentKey
+    ? occupiedSeatCodes
+    : cachedSnapshot?.occupiedSeatCodes ?? [];
+  const activeLockersCount = hasStateForCurrentKey
+    ? lockersCount
+    : cachedSnapshot?.lockersCount;
+  const activeWaitlistCount = hasStateForCurrentKey
+    ? waitlistCount
+    : cachedSnapshot?.waitlistCount;
+  const isLoadingMap = (!hasStateForCurrentKey || isContextLoading) && !cachedSnapshot;
   const customizerActionsRef = useRef<SeatMapCustomizerActions | null>(null);
   const [customizerState, setCustomizerState] = useState<SeatMapCustomizerState>({
     isSaving: false,
@@ -177,17 +222,18 @@ function SeatMapContent() {
   );
 
   // Reset room filter when switching floors if room no longer exists on that floor
-  const savedFloorLayouts = layouts.filter((l) => l.floor === selectedFloor);
-  const activeFloorLayouts: RoomLayout[] =
-    savedFloorLayouts.length > 0
-      ? savedFloorLayouts
-      : [
-          deriveDefaultRoomLayoutFromSeats(
-            rawFloorSeats,
-            selectedFloor,
-            currentTenantId
-          ),
-        ];
+  const savedFloorLayouts = activeLayouts.filter((l) => l.floor === selectedFloor);
+  const activeFloorLayouts: RoomLayout[] = isLoadingMap
+    ? []
+    : savedFloorLayouts.length > 0
+    ? savedFloorLayouts
+    : [
+        deriveDefaultRoomLayoutFromSeats(
+          rawFloorSeats,
+          selectedFloor,
+          currentTenantId
+        ),
+      ];
 
   const availableFloorZones = useMemo(
     () =>
@@ -203,19 +249,21 @@ function SeatMapContent() {
   );
 
   useEffect(() => {
+    if (isLoadingMap) return;
     if (
       roomFilter !== "ALL" &&
       !activeFloorLayouts.some((r) => r.id === roomFilter)
     ) {
       setRoomFilter("ALL");
     }
-  }, [roomFilter, activeFloorLayouts]);
+  }, [isLoadingMap, roomFilter, activeFloorLayouts]);
 
   useEffect(() => {
+    if (isLoadingMap) return;
     if (zoneFilter !== "ALL" && !availableFloorZones.includes(zoneFilter)) {
       setZoneFilter("ALL");
     }
-  }, [zoneFilter, availableFloorZones]);
+  }, [isLoadingMap, zoneFilter, availableFloorZones]);
 
   const seatRoomZoneById = useMemo(() => {
     const map = new Map<string, SeatZone>();
@@ -330,6 +378,10 @@ function SeatMapContent() {
     .filter((s) => s.status === "AVAILABLE");
 
   const loadLayouts = useCallback(async () => {
+    const requestKey = `${currentTenantId}:${currentRole}:${layoutFetchBranchId || "ALL"}`;
+    const prevCached = canUseSeatLayoutSessionCache
+      ? seatLayoutSnapshotCache.get(requestKey)
+      : undefined;
     try {
       const headers = {
         "x-tenant-id": currentTenantId,
@@ -343,6 +395,13 @@ function SeatMapContent() {
         modules?.lockers !== false ? fetch("/api/lockers", { headers }) : Promise.resolve(null),
         modules?.waitlist !== false ? fetch("/api/waitlist", { headers }) : Promise.resolve(null),
       ]);
+      let nextLayouts = prevCached?.layouts ?? [];
+      let nextFloors = prevCached?.floors ?? [1];
+      let nextOccupiedByRoom = prevCached?.occupiedSeatCountsByRoom ?? {};
+      let nextOccupiedCodes = prevCached?.occupiedSeatCodes ?? [];
+      let nextLockersCount = prevCached?.lockersCount;
+      let nextWaitlistCount = prevCached?.waitlistCount;
+
       if (res.ok) {
         const data = (await res.json()) as {
           layouts?: RoomLayout[];
@@ -350,31 +409,50 @@ function SeatMapContent() {
           occupiedSeatCountsByRoom?: Record<string, number>;
           occupiedSeatCodes?: string[];
         };
-        setLayouts(data.layouts ?? []);
-        setOccupiedSeatCountsByRoom(data.occupiedSeatCountsByRoom ?? {});
-        setOccupiedSeatCodes(data.occupiedSeatCodes ?? []);
+        nextLayouts = data.layouts ?? [];
+        nextOccupiedByRoom = data.occupiedSeatCountsByRoom ?? {};
+        nextOccupiedCodes = data.occupiedSeatCodes ?? [];
         if (Array.isArray(data.floors) && data.floors.length > 0) {
-          setFloors(data.floors);
+          nextFloors = data.floors;
         }
+        setLayouts(nextLayouts);
+        setOccupiedSeatCountsByRoom(nextOccupiedByRoom);
+        setOccupiedSeatCodes(nextOccupiedCodes);
+        setFloors(nextFloors);
       }
       if (lRes && lRes.ok) {
         const lData = (await lRes.json()) as { lockers?: Array<unknown> };
-        setLockersCount((lData.lockers ?? []).length);
+        nextLockersCount = (lData.lockers ?? []).length;
+        setLockersCount(nextLockersCount);
       }
       if (wRes && wRes.ok) {
         const wData = (await wRes.json()) as {
           waitlist?: Array<{ status?: string }>;
         };
-        setWaitlistCount(
-          (wData.waitlist ?? []).filter((w) => w.status === "WAITING").length
-        );
+        nextWaitlistCount = (wData.waitlist ?? []).filter(
+          (w) => w.status === "WAITING"
+        ).length;
+        setWaitlistCount(nextWaitlistCount);
+      }
+      if (res.ok && canUseSeatLayoutSessionCache) {
+        seatLayoutSnapshotCache.set(requestKey, {
+          layouts: nextLayouts,
+          floors: nextFloors,
+          occupiedSeatCountsByRoom: nextOccupiedByRoom,
+          occupiedSeatCodes: nextOccupiedCodes,
+          lockersCount: nextLockersCount,
+          waitlistCount: nextWaitlistCount,
+        });
       }
     } catch {
       // Fallback to derived layout
+    } finally {
+      setLoadedLayoutKey(requestKey);
     }
   }, [currentTenantId, currentRole, layoutFetchBranchId, modules?.lockers, modules?.waitlist]);
 
   useEffect(() => {
+    if (isAuthReady === false) return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) void loadLayouts();
@@ -382,12 +460,12 @@ function SeatMapContent() {
     return () => {
       active = false;
     };
-  }, [loadLayouts]);
+  }, [isAuthReady, loadLayouts]);
 
   const availableFloors = Array.from(
     new Set([
-      ...floors,
-      ...layouts.map((l) => l.floor),
+      ...activeFloors,
+      ...activeLayouts.map((l) => l.floor),
       ...branchFilteredSeats.filter((s) => s.isActive !== false).map((s) => s.floor),
     ])
   )
@@ -572,7 +650,7 @@ function SeatMapContent() {
                   })}
                 >
                   <Lock className="w-3.5 h-3.5 text-accent shrink-0" />
-                  <span>Lockers{lockersCount !== undefined ? ` (${lockersCount})` : ""}</span>
+                  <span>Lockers{activeLockersCount !== undefined ? ` (${activeLockersCount})` : ""}</span>
                 </Link>
               )}
               {modules?.waitlist !== false && (
@@ -585,7 +663,7 @@ function SeatMapContent() {
                   })}
                 >
                   <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                  <span>Waitlist{waitlistCount !== undefined ? ` (${waitlistCount})` : ""}</span>
+                  <span>Waitlist{activeWaitlistCount !== undefined ? ` (${activeWaitlistCount})` : ""}</span>
                 </Link>
               )}
             </div>
@@ -758,7 +836,11 @@ function SeatMapContent() {
       )}
 
       {/* Unified Customize Seat Map or Empty / View Mode */}
-      {isEditing && activeBranchSeatCount === 0 ? (
+      {isLoadingMap ? (
+        <div data-guide="seats-grid">
+          <SeatMapSkeleton />
+        </div>
+      ) : isEditing && activeBranchSeatCount === 0 ? (
         <SeatMapBuilder
           embedded
           tenantId={currentTenantId}
@@ -767,12 +849,12 @@ function SeatMapContent() {
           branches={branches.filter((b) => b.isActive !== false)}
           canSwitchBranch={currentRole === "OWNER" || currentRole === "LIBRARY_OWNER"}
           onSelectBranch={(nextId) => setCurrentBranchId(nextId)}
-          existingLayouts={layouts.filter(
+          existingLayouts={activeLayouts.filter(
             (l) => !effectiveBranchId || !l.branchId || l.branchId === effectiveBranchId
           )}
           existingSeats={branchFilteredSeats.filter((s) => s.isActive !== false)}
-          occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
-          occupiedSeatCodes={occupiedSeatCodes}
+          occupiedSeatCountsByRoom={activeOccupiedSeatCountsByRoom}
+          occupiedSeatCodes={activeOccupiedSeatCodes}
           maxSeats={
             tenantMeta?.subscriptionPlan
               ? getSaasPlanByTier(tenantMeta.subscriptionPlan).maxSeats
@@ -812,9 +894,9 @@ function SeatMapContent() {
           tenantId={currentTenantId}
           branchId={effectiveBranchId}
           currentRole={currentRole}
-          layouts={layouts}
+          layouts={activeLayouts}
           seats={branchFilteredSeats}
-          floors={floors}
+          floors={activeFloors}
           selectedFloor={selectedFloor}
           onSelectedFloorChange={setSelectedFloor}
           mapSeatForDisplay={(seat) => getSeatForShift(seat, selectedShiftId)}
@@ -1088,13 +1170,7 @@ function SeatMapContent() {
 
 export default function SeatMapPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-[320px] flex items-center justify-center text-caption text-fg-3">
-          Loading seat map...
-        </div>
-      }
-    >
+    <Suspense fallback={<SeatMapSkeleton />}>
       <SeatMapContent />
     </Suspense>
   );

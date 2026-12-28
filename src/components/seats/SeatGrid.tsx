@@ -954,3 +954,48 @@ export function SeatGrid({
     </ElasticSeatCanvas>
   );
 }
+
+/**
+ * Placeholder grid shown while `/api/seats/layout` or context hydration settles so the UI
+ * never flashes a derived single-room fallback layout before saved rooms arrive.
+ */
+export function SeatMapSkeleton({
+  rooms = 2,
+  containedCanvas = false,
+  className = "",
+}: {
+  rooms?: number;
+  containedCanvas?: boolean;
+  className?: string;
+}) {
+  const roomCount = Math.max(1, rooms);
+  return (
+    <div
+      data-testid="seat-map-skeleton"
+      role="status"
+      aria-label="Loading seat map"
+      className={`${
+        containedCanvas
+          ? "rounded-card border border-line bg-page px-4 sm:px-6"
+          : "-mx-4 sm:-mx-6 lg:-mx-8 bg-page border-t border-line px-4 sm:px-8"
+      } py-6 space-y-8 animate-pulse overflow-hidden ${className}`.trim()}
+    >
+      {Array.from({ length: roomCount }, (_, roomIdx) => (
+        <section key={roomIdx} className="space-y-3">
+          <div className="flex items-center justify-center gap-2 pb-2 border-b border-line">
+            <div className="h-3.5 w-32 bg-sunken rounded-control" />
+            <div className="h-5 w-20 bg-sunken rounded-full" />
+          </div>
+          <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-w-md mx-auto">
+            {Array.from({ length: 18 }, (_, idx) => (
+              <div
+                key={idx}
+                className="h-9 bg-sunken rounded-seat border border-line/60"
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

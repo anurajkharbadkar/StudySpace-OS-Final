@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { Grid3X3, Check, AlertTriangle } from "lucide-react";
 import type { RoomLayout, Seat, SeatingType, Shift } from "@/types";
 import { Badge } from "@/components/ui/Badge";
+import { SeatMapSkeleton } from "@/components/seats/SeatGrid";
 import { deriveDefaultRoomLayoutFromSeats } from "@/lib/domain/seat-layout";
 import { getSeatZoneAndAmenities } from "@/components/seats/SeatCard";
 import {
@@ -15,6 +16,7 @@ import {
 interface Step3SeatPickerProps {
   seats: Seat[];
   layouts?: RoomLayout[];
+  isLoadingLayouts?: boolean;
   shift?: Shift;
   floor: number;
   onSelectFloor: (floor: number) => void;
@@ -28,6 +30,7 @@ interface Step3SeatPickerProps {
 export function Step3SeatPicker({
   seats,
   layouts = [],
+  isLoadingLayouts = false,
   shift,
   floor,
   onSelectFloor,
@@ -48,6 +51,7 @@ export function Step3SeatPicker({
   );
 
   const normalizedRooms: VisualMapRoom[] = useMemo(() => {
+    if (isLoadingLayouts) return [];
     const floorNums = Array.from(
       new Set([
         ...activeSeats.map((s) => s.floor),
@@ -129,7 +133,7 @@ export function Step3SeatPicker({
       }
     }
     return roomsList;
-  }, [activeSeats, layouts, seatMap]);
+  }, [activeSeats, isLoadingLayouts, layouts, seatMap]);
 
   const normalizedSeats: VisualMapSeat[] = useMemo(
     () =>
@@ -175,16 +179,20 @@ export function Step3SeatPicker({
         </div>
       )}
 
-      <VisualSeatMapPicker
-        rooms={normalizedRooms}
-        seats={normalizedSeats}
-        floor={floor}
-        onSelectFloor={onSelectFloor}
-        selectedSeatId={selectedSeatId}
-        onSelectSeat={onSelectSeat}
-        requiredSeatType={requiredSeatType}
-        disabled={disabled}
-      />
+      {isLoadingLayouts ? (
+        <SeatMapSkeleton rooms={1} containedCanvas />
+      ) : (
+        <VisualSeatMapPicker
+          rooms={normalizedRooms}
+          seats={normalizedSeats}
+          floor={floor}
+          onSelectFloor={onSelectFloor}
+          selectedSeatId={selectedSeatId}
+          onSelectSeat={onSelectSeat}
+          requiredSeatType={requiredSeatType}
+          disabled={disabled}
+        />
+      )}
 
       {selectedSeat && selectedAmenities && (
         <div className="px-3.5 py-2.5 bg-accent-soft border border-accent/25 rounded-control text-caption flex items-center justify-between gap-2">

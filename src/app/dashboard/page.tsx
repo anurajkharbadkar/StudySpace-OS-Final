@@ -14,7 +14,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { Section } from "@/components/ui/Section";
-import { Button, buttonClasses } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SummaryBar, type SummaryBarTone } from "@/components/ui/SummaryBar";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -33,6 +33,7 @@ import {
   OverstayCheckOutSheet,
   QuickActionsSheet,
 } from "@/components/dashboard/DashboardSheets";
+import { AdmissionActionMenu } from "@/components/admissions/AdmissionActionMenu";
 import { SelfAdmissionShareDrawer } from "@/components/admissions/SelfAdmissionShareDrawer";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import type {
@@ -567,11 +568,23 @@ export default function DashboardPage() {
           data-guide="dashboard-quick-actions"
           className="flex flex-wrap items-center gap-2 shrink-0"
         >
+          {refreshError && (
+            <Button
+              variant="danger-outline"
+              size="md"
+              onClick={() => void fetchDashboard()}
+              className="whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </Button>
+          )}
+
           {dashboard.setupChecklist?.isDismissed &&
             dashboard.setupChecklist.roleMode === "OWNER" && (
               <Button
                 variant="secondary"
-                size="sm"
+                size="md"
                 onClick={() => {
                   void fetch("/api/onboarding/state", {
                     method: "PATCH",
@@ -583,6 +596,7 @@ export default function DashboardPage() {
                     body: JSON.stringify({ reopenChecklist: true }),
                   }).then(() => fetchDashboard());
                 }}
+                className="whitespace-nowrap shrink-0"
               >
                 <span className="tabular-nums">
                   Setup {dashboard.setupChecklist.percentComplete}%
@@ -590,31 +604,10 @@ export default function DashboardPage() {
               </Button>
             )}
 
-          {refreshError && (
-            <Button
-              variant="danger-outline"
-              size="sm"
-              onClick={() => void fetchDashboard()}
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry</span>
-            </Button>
-          )}
-
-          {canCreateAdmission && (
-            <Link
-              href="/admissions/new"
-              className={`${buttonClasses({ variant: "primary", size: "md" })} !min-h-10 whitespace-nowrap shrink-0`}
-            >
-              <Plus className="w-4 h-4 shrink-0" strokeWidth={2} />
-              <span>New Admission</span>
-            </Link>
-          )}
-
           {quickActions.length > 0 && (
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => setShowQuickActions(true)}
               className="hidden lg:inline-flex whitespace-nowrap shrink-0"
             >
@@ -623,6 +616,13 @@ export default function DashboardPage() {
               )}
               <span>Quick actions</span>
             </Button>
+          )}
+
+          {canCreateAdmission && (
+            <AdmissionActionMenu
+              onSendSelfJoinLink={() => setShowShareLinkDrawer(true)}
+              className="whitespace-nowrap shrink-0"
+            />
           )}
         </div>
       </header>

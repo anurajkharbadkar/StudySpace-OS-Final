@@ -124,5 +124,15 @@ describe("Dashboard Instant Range & Trend Metric Switching", () => {
 
     // Neither range switches nor trend metric switches triggered an extra GET /api/dashboard
     expect(dashboardGetCalls).toBe(callsAfterInitialLoad);
+
+    // Header "+ New Admission" is a dropdown matching Students module (3 options + Self-Join modal)
+    const admissionMenuTrigger = screen.getByRole("button", { name: /New Admission/i });
+    fireEvent.click(admissionMenuTrigger);
+    expect(screen.getByRole("menuitem", { name: /Quick Walk-In/i })).toBeDefined();
+    const selfJoinItem = screen.getByRole("menuitem", { name: /Send Self-Join Link/i });
+    fireEvent.click(selfJoinItem);
+    await waitFor(() => {
+      expect(screen.getByText(/Send Self-Admission Link/i)).toBeDefined();
+    });
   });
 });

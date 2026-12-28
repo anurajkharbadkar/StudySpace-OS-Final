@@ -238,6 +238,7 @@ function NewAdmissionContent() {
 
   // Form State: Step 3 (Seat)
   const [roomLayouts, setRoomLayouts] = useState<RoomLayout[]>([]);
+  const [loadedLayoutKey, setLoadedLayoutKey] = useState<string | null>(null);
   const [selectedSeatId, setSelectedSeatId] = useState<string>(preselectSeatId || "");
   const [seatFloor, setSeatFloor] = useState<number>(() => {
     if (preselectSeatId) {
@@ -246,6 +247,10 @@ function NewAdmissionContent() {
     }
     return 1;
   });
+
+  const layoutTargetKey = `${sessionUser?.tenantId || "default"}:${currentBranchId || "ALL"}`;
+  const isLoadingLayouts = !authReady || loadedLayoutKey !== layoutTargetKey;
+  const effectiveRoomLayouts = loadedLayoutKey === layoutTargetKey ? roomLayouts : [];
 
   useEffect(() => {
     if (!authReady) return;
@@ -261,11 +266,16 @@ function NewAdmissionContent() {
           setRoomLayouts(data.layouts);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setLoadedLayoutKey(layoutTargetKey);
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [authReady, currentBranchId]);
+  }, [authReady, currentBranchId, layoutTargetKey]);
 
   // Form State: Step 4 (Commercials)
   const [deposit, setDeposit] = useState<number>(200);
@@ -697,7 +707,8 @@ function NewAdmissionContent() {
             <div className={admissionMode === "quick" ? "pt-6 border-t border-line" : ""}>
               <Step3SeatPicker
                 seats={shiftAwareSeats}
-                layouts={roomLayouts}
+                layouts={effectiveRoomLayouts}
+                isLoadingLayouts={isLoadingLayouts}
                 shift={shift}
                 floor={seatFloor}
                 onSelectFloor={setSeatFloor}
