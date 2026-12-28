@@ -43,6 +43,7 @@ import {
   formatPaymentMethodLabel,
   formatShortDate,
   formatShortDateTime,
+  matchesSearchQuery,
 } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 
@@ -127,6 +128,10 @@ export default function PaymentsPage() {
     if (due > 0) studentDuesMap.set(s.id, due);
   }
 
+  useEffect(() => {
+    setVisibleLimit(25);
+  }, [searchQuery, methodFilter, sortKey]);
+
   const sortedPayments = stabilizeOrder(
     sortPayments(payments, sortKey, studentDuesMap),
     (p) => p.id
@@ -134,10 +139,11 @@ export default function PaymentsPage() {
 
   // Filter payments
   const filteredPayments = sortedPayments.filter((p) => {
-    const matchesSearch =
-      p.receiptNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.studentPhone.includes(searchQuery);
+    const matchesSearch = matchesSearchQuery(
+      searchQuery,
+      [p.receiptNo, p.studentName],
+      [p.studentPhone]
+    );
 
     const matchesMethod = methodFilter === "ALL" || p.method === methodFilter;
 

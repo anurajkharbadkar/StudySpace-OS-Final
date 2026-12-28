@@ -31,11 +31,16 @@ export function SegmentedControl<T extends string | number>({
   className = "",
 }: SegmentedControlProps<T>) {
   if (variant === "underline") {
+    const showScrollMask = options.length > 3;
     return (
       <div
         role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-4 sm:gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] lg:pr-0 lg:[mask-image:none] flex-1 min-w-0 lg:flex-none ${className}`}
+        className={`flex items-center gap-3 sm:gap-5 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          showScrollMask
+            ? "pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] lg:pr-0 lg:[mask-image:none]"
+            : ""
+        } flex-1 min-w-0 lg:flex-none ${className}`}
       >
         {options.map((opt) => {
           const isActive = opt.value === value;

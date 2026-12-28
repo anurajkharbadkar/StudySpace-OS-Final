@@ -56,6 +56,7 @@ import {
   formatRelativeMembershipEnd,
   formatShortDate,
   getTodayIstDateString,
+  matchesSearchQuery,
 } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, paiseToRupees, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
@@ -195,11 +196,11 @@ export default function MembershipsPage() {
 
   const filteredItems = withPass.filter((item) => {
     const m = item.membership!;
-    const matchesSearch =
-      item.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.studentCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.phone.includes(searchQuery) ||
-      m.seatCode.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = matchesSearchQuery(
+      searchQuery,
+      [item.studentName, item.studentCode, m.seatCode],
+      [item.phone]
+    );
     if (!matchesSearch) return false;
 
     if (statusFilter === "ALL") return true;
@@ -644,14 +645,15 @@ export default function MembershipsPage() {
           setStatusFilter((prev) => (next === "ALL" ? "ALL" : prev === next ? "ALL" : next))
         }
         chips={[
-          { value: "ALL", label: "All" },
+          { value: "ALL", label: "All", count: withPass.length },
           {
             value: "NEEDS_ACTION",
             label: "Needs action",
+            count: needsActionItems.length,
             dotTone: needsActionItems.length > 0 ? "red" : undefined,
           },
-          { value: "ACTIVE", label: "Active" },
-          { value: "ENDED", label: "Ended" },
+          { value: "ACTIVE", label: "Active", count: activeGroupItems.length },
+          { value: "ENDED", label: "Ended", count: endedGroupItems.length },
           { value: "PAUSED", label: "Paused", count: pausedItems.length },
           ...(statusFilter === "EXPIRING"
             ? [{ value: "EXPIRING" as const, label: "Expiring 7d", count: filteredItems.length }]

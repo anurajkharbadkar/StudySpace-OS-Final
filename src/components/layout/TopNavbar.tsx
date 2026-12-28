@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import {
   Menu,
   Building2,
-  MapPin,
   Lock,
   MoreVertical,
   Sun,
@@ -18,7 +17,7 @@ import {
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
-import { SelectDropdown } from "@/components/ui/Dropdown";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { ProfileMenu } from "./ProfileMenu";
@@ -127,8 +126,7 @@ export default function TopNavbar({
     ? "Zenith Reading Hall (ZNT)"
     : "Study Library";
 
-  const handleBranchChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextBranch = e.target.value;
+  const handleBranchChange = (nextBranch: string) => {
     setCurrentBranchId(nextBranch);
     if (nextBranch === "ALL") {
       showToast("Showing all branches across the library.", "info");
@@ -142,6 +140,8 @@ export default function TopNavbar({
   };
 
   const activeBranches = branches.filter((b) => b.isActive);
+  const showBranchTitleDropdown =
+    authReady && !isPlatformAdmin && !isBranchLocked && activeBranches.length > 0;
   const lockedBranch = branches.find(
     (b) => b.id === (sessionUser?.defaultBranchId || currentBranchId)
   );
@@ -172,7 +172,7 @@ export default function TopNavbar({
           <Menu className="w-5 h-5" strokeWidth={1.75} />
         </Button>
 
-        {/* Persistent Workspace Identity across Mobile, Tablet, and Desktop */}
+        {/* Persistent Workspace Identity (acts as branch switcher dropdown when multi-branch) */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 lg:flex-initial">
           <div className="w-7 h-7 rounded-tag bg-accent-soft border border-line flex items-center justify-center text-accent shrink-0">
             <Building2 className="w-4 h-4" strokeWidth={1.75} />
@@ -182,45 +182,42 @@ export default function TopNavbar({
               className="inline-block h-4 w-32 sm:w-40 rounded-tag bg-sunken animate-pulse"
               aria-label="Loading library"
             />
+          ) : showBranchTitleDropdown ? (
+            <Dropdown
+              triggerVariant="ghost"
+              size="sm"
+              menuAlign="left"
+              triggerLabel={libraryTitle}
+              value={currentBranchId}
+              onChange={handleBranchChange}
+              ariaLabel={`Select active branch (${branchScopeLabel || libraryTitle})`}
+              menuAriaLabel="Select active branch"
+              options={[
+                { value: "ALL", label: `All Branches (${activeBranches.length})` },
+                ...activeBranches.map((b) => ({
+                  value: b.id,
+                  label: `${b.name} (${b.code})`,
+                })),
+              ]}
+              wrapperClassName="min-w-0"
+              className="!border-0 !bg-transparent hover:!bg-sunken/70 !px-1.5 !-mx-1.5 !py-1 !min-h-8 !rounded-tag !text-row !font-medium !text-ink"
+            />
           ) : (
-            <span className="truncate text-row font-medium text-ink">
-              {libraryTitle}
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="truncate text-row font-medium text-ink">
+                {libraryTitle}
+              </span>
+              {authReady && !isPlatformAdmin && isBranchLocked && (
+                <span
+                  title={`Branch locked: ${lockedBranch ? lockedBranch.code : "Locked Branch"}`}
+                  className="inline-flex items-center text-fg-3 shrink-0"
+                >
+                  <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </span>
+              )}
             </span>
           )}
         </div>
-
-        {/* Multi-Branch Switcher */}
-        {authReady && !isPlatformAdmin && activeBranches.length > 0 && (
-          <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-line min-w-0">
-            {isBranchLocked ? (
-              <span
-                title="Branch locked by staff assignment"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-tag bg-sunken text-caption font-medium text-fg whitespace-nowrap"
-              >
-                <Lock className="w-3.5 h-3.5 text-fg-3" strokeWidth={1.75} />
-                <span>{lockedBranch ? lockedBranch.code : "Locked Branch"}</span>
-              </span>
-            ) : (
-              <div className="flex items-center gap-1 text-caption text-fg-3">
-                <MapPin className="w-3.5 h-3.5 text-accent shrink-0" strokeWidth={1.75} />
-                <SelectDropdown
-                  variant="ghost"
-                  value={currentBranchId}
-                  onChange={handleBranchChange}
-                  aria-label="Select active branch"
-                  className="max-w-[175px] truncate text-caption font-semibold"
-                >
-                  <option value="ALL">All Branches ({activeBranches.length})</option>
-                  {activeBranches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} ({b.code})
-                    </option>
-                  ))}
-                </SelectDropdown>
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Right: Sync Status + Desktop Utilities + Profile Menu (Home on mobile, all routes desktop) + Subpage 3-dot Menu (Mobile) */}

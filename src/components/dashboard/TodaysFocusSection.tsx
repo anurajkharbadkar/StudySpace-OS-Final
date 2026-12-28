@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Armchair,
   ArrowRight,
@@ -100,6 +101,58 @@ export function FocusRow({
 }: FocusRowProps) {
   const RuleIcon = FOCUS_RULE_ICON[item.rule] ?? Sparkles;
   const priorityMeta = PRIORITY_META[item.priority];
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
+
+  const updateMenuPosition = useCallback(() => {
+    const trigger = menuTriggerRef.current;
+    if (!trigger || typeof window === "undefined") return;
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const menuWidth = 176;
+    const menuHeight = 124;
+    const gap = 6;
+    const margin = 8;
+    // Leave room for mobile bottom navigation bar on viewports < 1024px
+    const bottomReserved = vw < 1024 ? 80 : 12;
+    const spaceBelow = vh - rect.bottom - gap - bottomReserved;
+    const spaceAbove = rect.top - gap - margin;
+    const openUp =
+      menuPlacement === "top"
+        ? spaceAbove >= 80 || spaceAbove > spaceBelow
+        : spaceBelow < menuHeight && spaceAbove > spaceBelow;
+
+    const left = Math.max(margin, Math.min(rect.right - menuWidth, vw - menuWidth - margin));
+    const top = openUp
+      ? Math.max(margin, rect.top - gap - menuHeight)
+      : Math.min(vh - menuHeight - bottomReserved, rect.bottom + gap);
+
+    setMenuStyle({
+      position: "fixed",
+      top: Math.round(top),
+      left: Math.round(left),
+      width: menuWidth,
+    });
+  }, [menuPlacement]);
+
+  useLayoutEffect(() => {
+    if (!isMenuOpen) {
+      setMenuStyle(null);
+      return;
+    }
+    updateMenuPosition();
+  }, [isMenuOpen, updateMenuPosition]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [isMenuOpen, updateMenuPosition]);
 
   const handleRowKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -114,7 +167,7 @@ export function FocusRow({
       tabIndex={0}
       onClick={() => onRunAction(item)}
       onKeyDown={handleRowKeyDown}
-      className={`group ${rowPaddingClassName} flex items-center justify-between gap-3 bg-surface hover:bg-sunken/50 transition-colors duration-[120ms] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:first:rounded-t-card sm:last:rounded-b-card`}
+      className={`group ${rowPaddingClassName} flex items-center justify-between gap-2.5 sm:gap-3 bg-surface hover:bg-sunken/50 transition-colors duration-[120ms] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:first:rounded-t-card sm:last:rounded-b-card`}
     >
       <div className="flex items-start gap-3 min-w-0 flex-1">
         <div
@@ -140,13 +193,14 @@ export function FocusRow({
       </div>
 
       <div
-        className="flex items-center gap-1.5 shrink-0 relative"
+        className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
         {item.dismissible && (
           <div className="relative">
             <Button
+              ref={menuTriggerRef}
               type="button"
               variant="ghost"
               size="icon"
@@ -158,42 +212,52 @@ export function FocusRow({
               <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
             </Button>
 
-            {isMenuOpen && (
-              <div
-                role="menu"
-                className={`absolute right-0 ${
-                  menuPlacement === "top" ? "bottom-10" : "top-10"
-                } z-40 w-44 rounded-tag border border-line bg-surface shadow-lift p-1.5 text-caption space-y-0.5`}
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onSnoozeOrDismiss(item.rule, "snooze1", item.count)}
-                  className="w-full !justify-start !border-0 !rounded-seat-sm !text-ink hover:!bg-sunken"
+            {isMenuOpen &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <div
+                  role="menu"
+                  onClick={(e) => e.stopPropagation()}
+                  style={
+                    menuStyle ?? {
+                      position: "fixed",
+                      top: -9999,
+                      left: -9999,
+                      width: 176,
+                    }
+                  }
+                  className="z-[65] rounded-tag border border-line bg-surface shadow-lift p-1.5 text-caption space-y-0.5"
                 >
-                  Snooze 1 day
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onSnoozeOrDismiss(item.rule, "snooze7", item.count)}
-                  className="w-full !justify-start !border-0 !rounded-seat-sm !text-ink hover:!bg-sunken"
-                >
-                  Snooze 7 days
-                </Button>
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  onClick={() => onSnoozeOrDismiss(item.rule, "dismiss", item.count)}
-                  className="w-full !justify-start !border-0 !rounded-seat-sm !bg-transparent hover:!bg-bad-bg !text-bad"
-                >
-                  Dismiss
-                </Button>
-              </div>
-            )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onSnoozeOrDismiss(item.rule, "snooze1", item.count)}
+                    className="w-full !justify-start !border-0 !rounded-seat-sm !text-ink hover:!bg-sunken"
+                  >
+                    Snooze 1 day
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onSnoozeOrDismiss(item.rule, "snooze7", item.count)}
+                    className="w-full !justify-start !border-0 !rounded-seat-sm !text-ink hover:!bg-sunken"
+                  >
+                    Snooze 7 days
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => onSnoozeOrDismiss(item.rule, "dismiss", item.count)}
+                    className="w-full !justify-start !border-0 !rounded-seat-sm !bg-transparent hover:!bg-bad-bg !text-bad"
+                  >
+                    Dismiss
+                  </Button>
+                </div>,
+                document.body
+              )}
           </div>
         )}
 

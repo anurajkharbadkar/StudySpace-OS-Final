@@ -535,7 +535,7 @@ export default function DashboardPage() {
           <h1 className="font-display text-page-title sm:text-wizard font-extrabold tracking-tight text-ink truncate">
             {greeting}
           </h1>
-          <div className="text-caption sm:text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 sm:mt-1">
+          <div className="text-caption sm:text-secondary text-ink-3 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5 sm:mt-1">
             <span>{headerDate}</span>
             <span className="inline-flex items-center gap-2 min-w-0">
               <DotDivider />
@@ -591,7 +591,7 @@ export default function DashboardPage() {
           {canCreateAdmission && (
             <Link
               href="/admissions/new"
-              className={`${buttonClasses({ variant: "primary", size: "sm" })} whitespace-nowrap shrink-0`}
+              className={`${buttonClasses({ variant: "primary", size: "md" })} !min-h-10 whitespace-nowrap shrink-0`}
             >
               <Plus className="w-4 h-4 shrink-0" strokeWidth={2} />
               <span>New Admission</span>
@@ -651,11 +651,13 @@ export default function DashboardPage() {
                 dashboard.availableTileIds.length > 0 && (
                   <Button
                     variant="secondary"
-                    size="icon"
+                    size="sm"
                     onClick={() => setShowCustomizeTiles(true)}
                     aria-label="Customize key numbers tiles"
+                    className="!rounded-tag shrink-0"
                   >
-                    <SlidersHorizontal className="w-4 h-4 text-fg-2" strokeWidth={1.75} />
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-fg-2" strokeWidth={1.75} />
+                    <span>Edit</span>
                   </Button>
                 )}
             </div>
@@ -817,47 +819,45 @@ export default function DashboardPage() {
 
           {hasMonthEndAgeing && dashboard.monthEndSummary && (
             <section aria-labelledby="ageing-heading" className="space-y-3.5 sm:space-y-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-3">
                 <h2
                   id="ageing-heading"
-                  className="font-display text-section font-bold text-fg tracking-tight"
+                  className="font-display text-section font-bold text-fg tracking-tight min-w-0 truncate"
                 >
                   Dues ageing ({dashboard.monthEndSummary.monthLabel})
                 </h2>
                 <Link
                   href="/memberships?filter=needs_action"
-                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline whitespace-nowrap shrink-0"
                 >
                   <span>Collect dues</span>
-                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                 </Link>
               </div>
 
               <Section variant="bleed" className="sm:shadow-sm">
-                <div className="p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
-                    <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
-                      Monthly collection vs ageing buckets
-                    </span>
-                    <span className="tabular-nums font-semibold text-ok">
-                      Collected{" "}
-                      {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border border-line rounded-control overflow-hidden">
-                    {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
-                      <div key={b} className="bg-surface px-3 py-2">
-                        <p className="text-overline uppercase font-semibold text-fg-3">
-                          {b}
-                        </p>
-                        <p className="text-sm font-semibold tabular-nums text-fg mt-0.5">
-                          {formatPaise(
-                            dashboard.monthEndSummary!.standardBuckets[b].totalPaise
-                          )}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
+                <div className="px-4 py-3 bg-sunken/35 border-b border-line flex flex-wrap items-center justify-between gap-2 text-caption">
+                  <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
+                    Monthly collection vs ageing
+                  </span>
+                  <span className="tabular-nums font-semibold text-ok">
+                    Collected{" "}
+                    {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line">
+                  {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
+                    <div key={b} className="bg-surface px-4 py-3 min-w-0">
+                      <p className="text-overline uppercase font-semibold text-fg-3">
+                        {b}
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums text-fg mt-0.5 truncate">
+                        {formatPaise(
+                          dashboard.monthEndSummary!.standardBuckets[b].totalPaise
+                        )}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </Section>
             </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Section } from "@/components/ui/Section";
@@ -19,6 +19,8 @@ export function DashboardTrendChart({
   onChangeMetric,
 }: DashboardTrendChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const plotRef = useRef<HTMLDivElement | null>(null);
   const showCollectionToggle = trend.allowedMetrics.includes("collection");
   const isCollection =
     trend.metric === "collection" && showCollectionToggle;
@@ -47,6 +49,19 @@ export function DashboardTrendChart({
     : "";
 
   const barCount = trend.points.length;
+
+  const selectIndexAtClientX = useCallback(
+    (clientX: number) => {
+      const el = plotRef.current;
+      if (!el || barCount <= 0) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+      const idx = Math.min(barCount - 1, Math.max(0, Math.floor(ratio * barCount)));
+      setHoveredIdx(idx);
+    },
+    [barCount]
+  );
 
   return (
     <section aria-labelledby="dashboard-trend-heading" className="space-y-3.5 sm:space-y-4">
@@ -115,7 +130,27 @@ export function DashboardTrendChart({
             aria-hidden="true"
             className="absolute inset-x-0 top-2/3 border-t border-dashed border-line pointer-events-none"
           />
-          <div className="relative h-36 flex items-end gap-1.5 sm:gap-2 border-b border-line pb-1.5">
+          <div
+            ref={plotRef}
+            onPointerDown={(e) => {
+              setIsScrubbing(true);
+              selectIndexAtClientX(e.clientX);
+            }}
+            onPointerMove={(e) => {
+              if (isScrubbing || e.pointerType === "touch") {
+                selectIndexAtClientX(e.clientX);
+              }
+            }}
+            onPointerUp={() => setIsScrubbing(false)}
+            onPointerCancel={() => setIsScrubbing(false)}
+            onTouchStart={(e) => {
+              if (e.touches[0]) selectIndexAtClientX(e.touches[0].clientX);
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) selectIndexAtClientX(e.touches[0].clientX);
+            }}
+            className="relative h-36 flex items-end gap-1 sm:gap-2 border-b border-line pb-1.5 select-none touch-pan-y"
+          >
             {trend.points.map((pt, idx) => {
               const val = isCollection ? (pt.collectionPaise ?? 0) : pt.attendanceCount;
               const heightPct = val > 0 ? Math.max(12, Math.round((val / maxVal) * 100)) : 5;
@@ -132,13 +167,13 @@ export function DashboardTrendChart({
                   aria-label={`${pt.label}: ${
                     isCollection ? formatPaise(pt.collectionPaise ?? 0) : `${pt.attendanceCount} check-ins`
                   }`}
-                  className="flex-1 !h-full !min-h-0 !p-0 !border-0 !bg-transparent !items-end !justify-center !rounded-t-tag group"
+                  className="flex-1 !h-full !min-h-0 !min-w-0 !px-0 !py-0 !border-0 !bg-transparent !items-end !justify-center !rounded-t-tag group"
                 >
                   <span
                     className={`w-full rounded-t-tag transition-[height,background-color] duration-200 motion-reduce:transition-none ${
                       val === 0
                         ? isSelected
-                          ? "bg-line-strong"
+                          ? "bg-accent/55"
                           : "bg-sunken"
                         : isSelected
                           ? "bg-accent"

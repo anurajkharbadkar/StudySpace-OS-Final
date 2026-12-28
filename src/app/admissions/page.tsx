@@ -64,8 +64,12 @@ interface PendingAdmissionItem {
   isMinor?: boolean;
   notes?: string;
   branchId: string | null;
+  planId?: string;
   planName: string;
+  planSeatType?: "DEDICATED" | "FLEXIBLE" | string;
+  shiftId?: string;
   shiftName: string;
+  seatId?: string;
   seatCode: string;
   startDate?: string;
   endDate?: string;
@@ -100,6 +104,8 @@ export default function AdmissionsQueuePage() {
     currentTenantId,
     currentBranchId,
     currentRole,
+    seats,
+    getSeatForShift,
     shiftsEnabled,
     sessionUser,
     isAuthReady,
@@ -131,6 +137,9 @@ export default function AdmissionsQueuePage() {
   const [refIdByStudent, setRefIdByStudent] = useState<Record<string, string>>(
     {}
   );
+  const [assignedSeatIdByStudent, setAssignedSeatIdByStudent] = useState<
+    Record<string, string>
+  >({});
 
   const fetchPending = useCallback(async () => {
     if (!canAdmit) {
@@ -200,6 +209,7 @@ export default function AdmissionsQueuePage() {
         customFeeStr !== undefined && customFeeStr.trim() !== ""
           ? rupeesToPaise(Math.max(0, Number(customFeeStr) || 0))
           : item.feePaise;
+      const assignedSeatId = assignedSeatIdByStudent[item.studentId]?.trim() || undefined;
 
       const res = await fetch("/api/admissions/pending", {
         method: "PATCH",
@@ -208,7 +218,12 @@ export default function AdmissionsQueuePage() {
           studentId: item.studentId,
           action,
           ...(action === "APPROVE"
-            ? { paymentMethod: selectedMethod, refId, feeCollectedPaise }
+            ? {
+                paymentMethod: selectedMethod,
+                refId,
+                feeCollectedPaise,
+                ...(assignedSeatId ? { seatId: assignedSeatId } : {}),
+              }
             : {}),
           ...(action === "EXTEND" ? { extendHours: 24 } : {}),
           ...(action === "REJECT" ? { reason: "Cancelled from admissions queue" } : {}),
@@ -239,6 +254,23 @@ export default function AdmissionsQueuePage() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const getAvailableSeatsForPending = (item: PendingAdmissionItem) => {
+    const planType =
+      item.planSeatType === "FLEXIBLE" || item.planSeatType === "DEDICATED"
+        ? item.planSeatType
+        : undefined;
+    return seats
+      .filter(
+        (s) =>
+          s.isActive !== false &&
+          (!item.branchId || !s.branchId || s.branchId === item.branchId) &&
+          (!planType || s.type === planType)
+      )
+      .map((s) => getSeatForShift(s, item.shiftId || undefined))
+      .filter((s) => s.status === "AVAILABLE")
+      .sort((a, b) => a.floor - b.floor || a.seatCode.localeCompare(b.seatCode));
   };
 
   const expiringSoonCount = pending.filter(
@@ -459,6 +491,16 @@ export default function AdmissionsQueuePage() {
                 ? `${Math.floor(item.remainingMinutes / 60)}h ${item.remainingMinutes % 60}m left`
                 : `${item.remainingMinutes}m left`;
 
+            const isFloatingPlan =
+              item.planSeatType === "FLEXIBLE" || item.seatCode === "FLEX";
+            const needsSeatAssignment =
+              !isFloatingPlan && (!item.seatCode || item.seatCode === "TBD");
+            const availableSeatOptions = needsSeatAssignment
+              ? getAvailableSeatsForPending(item)
+              : [];
+            const selectedSeatOverride =
+              assignedSeatIdByStudent[item.studentId] ?? "";
+
             return (
               <div key={item.studentId} className="p-3.5 sm:p-4 space-y-3 bg-surface">
                 {/* Identity & Fee Header */}
@@ -492,9 +534,15 @@ export default function AdmissionsQueuePage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-tag bg-sunken border border-line text-caption font-mono font-semibold text-fg">
-                        Seat {item.seatCode}
-                      </span>
+                      {isFloatingPlan ? (
+                        <Badge variant="neutral">Open Seating</Badge>
+                      ) : needsSeatAssignment ? (
+                        <Badge variant="expiring">Seat not selected</Badge>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-tag bg-sunken border border-line text-caption font-mono font-semibold text-fg">
+                          Seat {item.seatCode}
+                        </span>
+                      )}
                       <Badge variant="neutral">
                         {formatPaymentChannelLabel(item.paymentOption)}
                       </Badge>
@@ -528,7 +576,7 @@ export default function AdmissionsQueuePage() {
 
                 {/* Managed Settlement & Decision Tray */}
                 <div className="rounded-control bg-sunken/75 border border-line/80 p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center gap-2.5">
-                  <div className="grid grid-cols-[108px_minmax(0,1fr)] sm:flex sm:items-center gap-2 flex-1 min-w-0">
+                  <div className="grid grid-cols-[108px_minmax(0,1fr)] sm:flex sm:flex-wrap sm:items-center gap-2 flex-1 min-w-0">
                     <Dropdown
                       triggerVariant="field"
                       size="sm"
@@ -560,8 +608,37 @@ export default function AdmissionsQueuePage() {
                       }
                       placeholder="UTR / Receipt Ref"
                       aria-label={`UTR or receipt reference for ${item.fullName}`}
-                      className="w-full sm:max-w-56 min-w-0 min-h-9 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-caption outline-none focus:border-accent"
+                      className="w-full sm:max-w-44 min-w-0 min-h-9 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base sm:text-caption outline-none focus:border-accent"
                     />
+                    {needsSeatAssignment && (
+                      <Dropdown
+                        triggerVariant="field"
+                        size="sm"
+                        ariaLabel={`Assign seat for ${item.fullName}`}
+                        fullWidth
+                        wrapperClassName="col-span-2 sm:col-span-1 w-full sm:w-44 shrink-0"
+                        value={selectedSeatOverride}
+                        onChange={(nextSeatId) =>
+                          setAssignedSeatIdByStudent((prev) => ({
+                            ...prev,
+                            [item.studentId]: nextSeatId,
+                          }))
+                        }
+                        options={[
+                          {
+                            value: "",
+                            label:
+                              availableSeatOptions.length > 0
+                                ? "Assign seat (optional)"
+                                : "No vacant seats",
+                          },
+                          ...availableSeatOptions.map((s) => ({
+                            value: s.id,
+                            label: `${s.seatCode} (Floor ${s.floor})`,
+                          })),
+                        ]}
+                      />
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
@@ -644,6 +721,43 @@ export default function AdmissionsQueuePage() {
           reviewItem
             ? `${reviewItem.fullName} — ${reviewItem.studentCode}`
             : undefined
+        }
+        footer={
+          reviewItem ? (
+            <div className="space-y-2">
+              <Button
+                variant="primary"
+                size="lg"
+                disabled={busyId === reviewItem.studentId}
+                onClick={() => void runAction(reviewItem, "APPROVE")}
+                className="w-full"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Accept Fees &amp; Confirm Admission</span>
+              </Button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busyId === reviewItem.studentId}
+                  onClick={() => void runAction(reviewItem, "EXTEND")}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>+24h Hold</span>
+                </Button>
+                <Button
+                  variant="danger-outline"
+                  size="sm"
+                  disabled={busyId === reviewItem.studentId}
+                  onClick={() => void runAction(reviewItem, "REJECT")}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Reject</span>
+                </Button>
+              </div>
+            </div>
+          ) : undefined
         }
       >
         {reviewItem && (
@@ -754,7 +868,11 @@ export default function AdmissionsQueuePage() {
               <div className="flex justify-between">
                 <span className="text-fg-3">Selected Seat</span>
                 <span className="font-mono font-semibold text-accent">
-                  Seat {reviewItem.seatCode}
+                  {reviewItem.planSeatType === "FLEXIBLE" || reviewItem.seatCode === "FLEX"
+                    ? "Open Seating (Floating)"
+                    : !reviewItem.seatCode || reviewItem.seatCode === "TBD"
+                    ? "Not selected (select at desk)"
+                    : `Seat ${reviewItem.seatCode}`}
                 </span>
               </div>
               {reviewItem.startDate && (
@@ -827,6 +945,43 @@ export default function AdmissionsQueuePage() {
                   />
                 </div>
               </div>
+              {reviewItem.planSeatType !== "FLEXIBLE" &&
+                reviewItem.seatCode !== "FLEX" && (
+                  <div>
+                    <label className="block text-overline text-fg-3 font-medium mb-1">
+                      {!reviewItem.seatCode || reviewItem.seatCode === "TBD"
+                        ? "Assign Seat (while approving)"
+                        : "Change Seat (optional)"}
+                    </label>
+                    <Dropdown
+                      triggerVariant="field"
+                      size="sm"
+                      ariaLabel={`Assign seat in review for ${reviewItem.fullName}`}
+                      fullWidth
+                      value={assignedSeatIdByStudent[reviewItem.studentId] ?? ""}
+                      onChange={(nextSeatId) =>
+                        setAssignedSeatIdByStudent((prev) => ({
+                          ...prev,
+                          [reviewItem.studentId]: nextSeatId,
+                        }))
+                      }
+                      options={[
+                        {
+                          value: "",
+                          label:
+                            !reviewItem.seatCode || reviewItem.seatCode === "TBD"
+                              ? "Assign later at desk"
+                              : `Keep Seat ${reviewItem.seatCode}`,
+                        },
+                        ...getAvailableSeatsForPending(reviewItem).map((s) => ({
+                          value: s.id,
+                          label: `${s.seatCode} (Floor ${s.floor})`,
+                        })),
+                      ]}
+                    />
+                  </div>
+                )}
+
               <input
                 type="text"
                 value={
@@ -841,40 +996,8 @@ export default function AdmissionsQueuePage() {
                   }))
                 }
                 placeholder="UTR / Receipt Ref (optional)"
-                className="w-full min-h-10 px-2.5 rounded-control border border-line-strong bg-surface text-fg font-mono text-sm outline-none focus:border-accent"
+                className="w-full min-h-10 px-2.5 rounded-control border border-line-strong bg-surface text-fg font-mono text-base sm:text-sm outline-none focus:border-accent"
               />
-
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={busyId === reviewItem.studentId}
-                onClick={() => void runAction(reviewItem, "APPROVE")}
-                className="w-full"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Accept Fees &amp; Confirm Admission</span>
-              </Button>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={busyId === reviewItem.studentId}
-                  onClick={() => void runAction(reviewItem, "EXTEND")}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>+24h Hold</span>
-                </Button>
-                <Button
-                  variant="danger-outline"
-                  size="sm"
-                  disabled={busyId === reviewItem.studentId}
-                  onClick={() => void runAction(reviewItem, "REJECT")}
-                >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>Reject</span>
-                </Button>
-              </div>
             </div>
           </div>
         )}

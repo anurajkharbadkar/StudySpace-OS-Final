@@ -469,9 +469,9 @@ export function SetupChecklistPanel({
                     aria-label="Hide setup checklist for 14 days"
                     disabled={busyAction}
                     onClick={() => void handleDismissChecklist()}
-                    className="sm:hidden !w-7 !h-7 !border-0 !text-white/75 hover:!text-white hover:!bg-white/12 shrink-0"
+                    className="sm:hidden !border-0 !text-white/75 hover:!text-white hover:!bg-white/12 -mr-1.5 -mt-1 shrink-0"
                   >
-                    <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <X className="w-4 h-4" strokeWidth={1.75} />
                   </Button>
                 </div>
                 <p className="text-caption text-white/75 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
@@ -683,11 +683,11 @@ export function SetupChecklistPanel({
           )}
 
           {/* Setup Call & Guided Wizard Footer */}
-          <div className="pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3 text-caption">
+          <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 text-caption">
             <Link
               href="/setup"
               onClick={() => setChecklistOpen(false)}
-              className="inline-flex items-center gap-1.5 font-semibold text-fg hover:text-accent shrink-0"
+              className="min-h-11 inline-flex items-center gap-1.5 font-semibold text-fg hover:text-accent shrink-0"
             >
               <span>Reopen 8-step setup wizard</span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -695,7 +695,7 @@ export function SetupChecklistPanel({
             <Link
               href="/request-demo"
               onClick={() => setChecklistOpen(false)}
-              className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline shrink-0"
+              className="min-h-11 inline-flex items-center gap-1.5 font-semibold text-accent hover:underline shrink-0"
             >
               <PhoneCall className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>Book a 20-min call</span>

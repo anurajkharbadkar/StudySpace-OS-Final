@@ -340,6 +340,11 @@ export function ActionInboxSection({
               item={item}
               isPrimary={idx === 0 && !showPendingAdmissions}
               isMenuOpen={openMenuRule === item.rule}
+              menuPlacement={
+                visibleFocus.length > 1 && idx >= visibleFocus.length - 1
+                  ? "top"
+                  : "bottom"
+              }
               onToggleMenu={onToggleMenu}
               onRunAction={onRunAction}
               onSnoozeOrDismiss={onSnoozeOrDismiss}

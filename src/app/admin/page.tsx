@@ -20,8 +20,9 @@ import { RecordRow } from "@/components/ui/RecordRow";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { FilterChips } from "@/components/ui/FilterChips";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
-import { formatShortDate } from "@/lib/domain/formatters";
+import { formatShortDate, matchesSearchQuery } from "@/lib/domain/formatters";
 import type { LeadRequest } from "@/types";
 
 interface AdminTenantRow {
@@ -68,6 +69,26 @@ export default function PlatformAdminPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [selectedTenant, setSelectedTenant] = useState<AdminTenantRow | null>(null);
   const [selectedLead, setSelectedLead] = useState<LeadRequest | null>(null);
+  const [tenantSearch, setTenantSearch] = useState("");
+  const [tenantStatusFilter, setTenantStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED">("ALL");
+  const [leadSearch, setLeadSearch] = useState("");
+  const [leadStatusFilter, setLeadStatusFilter] = useState<
+    "ALL" | "NEW" | "CONTACTED" | "CONVERTED" | "ARCHIVED"
+  >("ALL");
+
+  const filteredTenants = tenants.filter((t) => {
+    if (tenantStatusFilter !== "ALL" && t.status !== tenantStatusFilter) return false;
+    return matchesSearchQuery(tenantSearch, [t.name, t.code, t.receiptPrefix, t.id]);
+  });
+
+  const filteredLeads = leads.filter((lead) => {
+    if (leadStatusFilter !== "ALL" && lead.status !== leadStatusFilter) return false;
+    return matchesSearchQuery(
+      leadSearch,
+      [lead.libraryName, lead.fullName, lead.city, lead.email],
+      [lead.phone]
+    );
+  });
 
   const testSecurityHeaders = React.useMemo<Record<string, string>>((): Record<string, string> => {
     if (process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie) {
@@ -334,16 +355,73 @@ export default function PlatformAdminPage() {
         </div>
       )}
 
+      {/* Tenant Directory Controls */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-full sm:w-64 lg:w-72 shrink-0">
+            <SearchBar
+              variant="default"
+              value={tenantSearch}
+              onChange={setTenantSearch}
+              placeholder="Search library, code, prefix..."
+            />
+          </div>
+          <FilterChips
+            ariaLabel="Filter tenants"
+            value={tenantStatusFilter}
+            onChange={(next) =>
+              setTenantStatusFilter((prev) =>
+                next === "ALL" ? "ALL" : prev === next ? "ALL" : next
+              )
+            }
+            options={[
+              { value: "ALL", label: "All", count: tenants.length },
+              {
+                value: "ACTIVE",
+                label: "Active",
+                count: tenants.filter((t) => t.status === "ACTIVE").length,
+              },
+              {
+                value: "SUSPENDED",
+                label: "Suspended",
+                count: tenants.filter((t) => t.status === "SUSPENDED").length,
+              },
+            ]}
+          />
+        </div>
+        <p className="text-caption text-fg-3 tabular-nums shrink-0">
+          {filteredTenants.length} {filteredTenants.length === 1 ? "tenant" : "tenants"}
+        </p>
+      </div>
+
       {/* Tenant Directory */}
       <Section variant="bleed">
         {/* Mobile & Tablet Tenant Rows */}
         <div className="lg:hidden">
           {loading ? (
             <div className="py-8 text-center text-fg-3 text-caption">Loading tenants...</div>
-          ) : tenants.length === 0 ? (
-            <div className="py-8 text-center text-fg-3 text-caption">No tenants provisioned yet.</div>
+          ) : filteredTenants.length === 0 ? (
+            <div className="py-8 text-center text-fg-3 text-caption space-y-2">
+              <p>
+                {tenants.length === 0
+                  ? "No tenants provisioned yet."
+                  : "No tenants match these filters."}
+              </p>
+              {tenants.length > 0 && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => {
+                    setTenantSearch("");
+                    setTenantStatusFilter("ALL");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </div>
           ) : (
-            tenants.map((t, idx) => (
+            filteredTenants.map((t, idx) => (
               <RecordRow
                 key={t.id}
                 title={t.name}
@@ -383,8 +461,30 @@ export default function PlatformAdminPage() {
                     Loading tenants...
                   </td>
                 </tr>
+              ) : filteredTenants.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-fg-3 space-y-2">
+                    <p>
+                      {tenants.length === 0
+                        ? "No tenants provisioned yet."
+                        : "No tenants match these filters."}
+                    </p>
+                    {tenants.length > 0 && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => {
+                          setTenantSearch("");
+                          setTenantStatusFilter("ALL");
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    )}
+                  </td>
+                </tr>
               ) : (
-                tenants.map((t) => (
+                filteredTenants.map((t) => (
                   <tr key={t.id} className="h-[52px] hover:bg-sunken transition-colors">
                     <td className="py-2 px-6">
                       <div className="font-semibold text-fg">{t.name}</div>
@@ -434,16 +534,81 @@ export default function PlatformAdminPage() {
       )}
 
       {adminTab === "LEADS" && (
+        <>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-full sm:w-64 lg:w-72 shrink-0">
+                <SearchBar
+                  variant="default"
+                  value={leadSearch}
+                  onChange={setLeadSearch}
+                  placeholder="Search library, contact, city, phone..."
+                />
+              </div>
+              <FilterChips
+                ariaLabel="Filter requests and leads"
+                value={leadStatusFilter}
+                onChange={(next) =>
+                  setLeadStatusFilter((prev) =>
+                    next === "ALL" ? "ALL" : prev === next ? "ALL" : next
+                  )
+                }
+                options={[
+                  { value: "ALL", label: "All", count: leads.length },
+                  {
+                    value: "NEW",
+                    label: "New",
+                    count: leads.filter((l) => l.status === "NEW").length,
+                  },
+                  {
+                    value: "CONTACTED",
+                    label: "Contacted",
+                    count: leads.filter((l) => l.status === "CONTACTED").length,
+                  },
+                  {
+                    value: "CONVERTED",
+                    label: "Converted",
+                    count: leads.filter((l) => l.status === "CONVERTED").length,
+                  },
+                  {
+                    value: "ARCHIVED",
+                    label: "Archived",
+                    count: leads.filter((l) => l.status === "ARCHIVED").length,
+                  },
+                ]}
+              />
+            </div>
+            <p className="text-caption text-fg-3 tabular-nums shrink-0">
+              {filteredLeads.length} {filteredLeads.length === 1 ? "request" : "requests"}
+            </p>
+          </div>
+
         <Section variant="bleed">
           <div className="lg:hidden">
             {loading ? (
               <div className="py-8 text-center text-fg-3 text-caption">Loading requests...</div>
-            ) : leads.length === 0 ? (
-              <div className="py-8 text-center text-fg-3 text-caption">
-                No trial signups or callback requests yet.
+            ) : filteredLeads.length === 0 ? (
+              <div className="py-8 text-center text-fg-3 text-caption space-y-2">
+                <p>
+                  {leads.length === 0
+                    ? "No trial signups or callback requests yet."
+                    : "No requests match these filters."}
+                </p>
+                {leads.length > 0 && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => {
+                      setLeadSearch("");
+                      setLeadStatusFilter("ALL");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                )}
               </div>
             ) : (
-              leads.map((lead, idx) => (
+              filteredLeads.map((lead, idx) => (
                 <RecordRow
                   key={lead.id}
                   title={lead.libraryName}
@@ -488,14 +653,30 @@ export default function PlatformAdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {leads.length === 0 ? (
+                {filteredLeads.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-fg-3">
-                      No trial signups or callback requests yet.
+                    <td colSpan={6} className="py-8 text-center text-fg-3 space-y-2">
+                      <p>
+                        {leads.length === 0
+                          ? "No trial signups or callback requests yet."
+                          : "No requests match these filters."}
+                      </p>
+                      {leads.length > 0 && (
+                        <Button
+                          variant="link"
+                          size="sm"
+                          onClick={() => {
+                            setLeadSearch("");
+                            setLeadStatusFilter("ALL");
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ) : (
-                  leads.map((lead) => (
+                  filteredLeads.map((lead) => (
                     <tr key={lead.id} className="h-[52px] hover:bg-sunken transition-colors">
                       <td className="py-2 px-6">
                         <div className="font-semibold text-fg">
@@ -561,6 +742,7 @@ export default function PlatformAdminPage() {
             </table>
           </div>
         </Section>
+        </>
       )}
 
       {selectedLead && (

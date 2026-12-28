@@ -146,7 +146,7 @@ export async function POST(
         {
           success: false,
           error:
-            "Temporary hold limit reached for 24 hours due to repeated unused holds. Please contact the library desk.",
+            "Online seat selection is temporarily paused on this device. Please skip seat selection and pick your seat at the library.",
         },
         { status: 429 }
       );
@@ -190,7 +190,8 @@ export async function POST(
       return NextResponse.json(
         {
           success: false,
-          error: `Maximum ${MAX_DAILY_HOLDS} seat holds per day reached. Visit the desk or try again after 24 hours.`,
+          error:
+            "Too many seat changes from this device. Please skip seat selection and choose your seat at the library desk.",
         },
         { status: 429 }
       );
@@ -206,9 +207,7 @@ export async function POST(
       return NextResponse.json(
         {
           success: false,
-          error: `Seat ${seat.seatCode} is currently held by another student until ${new Date(
-            conflictHold.expiresAt
-          ).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}.`,
+          error: `Seat ${seat.seatCode} was just picked by another applicant. Please choose another seat or select one at the library.`,
         },
         { status: 409 }
       );

@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/student-leads";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/domain/dpdp";
 import { requireModuleEnabled } from "@/lib/domain/module-guard";
+import { matchesSearchQuery } from "@/lib/domain/formatters";
 import type { LeadPriority, StudentLead } from "@/types";
 
 export async function GET(request: Request) {
@@ -105,7 +106,7 @@ export async function GET(request: Request) {
       if (filter === "overdue" && !isLeadOverdue(lead, nowMs)) return false;
       if (filter === "cold" && !isLeadCold(lead, config, nowMs)) return false;
       if (filter === "visits_today") {
-        if (!lead.visitScheduledAt) return false;
+        if (lead.outcome !== "OPEN" || !lead.visitScheduledAt) return false;
         const todayIst = new Date(nowMs + 330 * 60_000).toISOString().slice(0, 10);
         const visitIst = new Date(Date.parse(lead.visitScheduledAt) + 330 * 60_000)
           .toISOString()
@@ -119,18 +120,20 @@ export async function GET(request: Request) {
           canViewAll,
           canUnmaskStudentPii: canUnmask,
         });
-        const haystack = [
-          lead.fullName,
-          lead.leadCode,
-          lead.examGoal || "",
-          lead.source,
-          lead.preferredShiftName || "",
-          lead.notes || "",
-          allowPhoneSearch ? lead.phone : lead.phone.slice(-4),
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
+        const matched = matchesSearchQuery(
+          q,
+          [
+            lead.fullName,
+            lead.leadCode,
+            lead.examGoal || "",
+            lead.source,
+            lead.preferredShiftName || "",
+            lead.notes || "",
+            !allowPhoneSearch ? lead.phone.slice(-4) : null,
+          ],
+          allowPhoneSearch ? [lead.phone] : []
+        );
+        if (!matched) return false;
       }
       return true;
     });

@@ -46,10 +46,15 @@ import { Student } from "@/types";
 import {
   formatRelativeMembershipEnd,
   getTodayIstDateString,
+  matchesSearchQuery,
 } from "@/lib/domain/formatters";
 import { deriveStudentRecordState } from "@/lib/domain/student-actions";
 import { isStudentProfileNeedsCompletion } from "@/lib/domain/profile-completeness";
-import { sortStudents, type StudentSortKey } from "@/lib/domain/sorting";
+import {
+  getStudentFilterBucket,
+  sortStudents,
+  type StudentSortKey,
+} from "@/lib/domain/sorting";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 import { buildDuesReminderWhatsAppLink } from "@/lib/whatsapp";
@@ -203,38 +208,24 @@ export default function StudentsDirectoryPage() {
   });
 
   // Sort first with stable snapshot, then filter so rows never jump after inline actions
+  useEffect(() => {
+    setVisibleLimit(25);
+  }, [searchQuery, statusFilter, sortKey]);
+
   const sortedStudents = stabilizeOrder(
     sortStudents(students, sortKey, todayIso),
     (s) => s.id
   );
   const filteredStudents = sortedStudents.filter((s) => {
-    const matchesSearch =
-      s.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.phone.includes(searchQuery) ||
-      s.studentCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (s.activeMembership?.seatCode && s.activeMembership.seatCode.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesSearch = matchesSearchQuery(
+      searchQuery,
+      [s.fullName, s.studentCode, s.activeMembership?.seatCode],
+      [s.phone]
+    );
 
-    const balPaise =
-      s.activeMembership?.balanceDuePaise ??
-      rupeesToPaise(s.activeMembership?.balanceDue || 0);
-    const needsAction =
-      s.status === "PENDING" || s.status === "EXPIRING" || s.status === "OVERDUE" || balPaise > 0;
-    const isEnded =
-      s.status === "EXITED" ||
-      s.status === "INACTIVE" ||
-      s.status === "FROZEN" ||
-      (!s.activeMembership && !needsAction && s.status !== "ACTIVE");
-
+    const bucket = getStudentFilterBucket(s);
     const matchesStatus =
-      statusFilter === "ALL"
-        ? true
-        : statusFilter === "PENDING"
-        ? s.status === "PENDING"
-        : statusFilter === "NEEDS_ACTION"
-        ? needsAction
-        : statusFilter === "ACTIVE"
-        ? s.status === "ACTIVE" && !needsAction
-        : isEnded;
+      statusFilter === "ALL" ? true : bucket === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
@@ -493,32 +484,18 @@ export default function StudentsDirectoryPage() {
           (s) => s.status === "ACTIVE" || s.status === "EXPIRING"
         ).length;
         const expiringCount = students.filter((s) => s.status === "EXPIRING").length;
-        const pendingCount = students.filter((s) => s.status === "PENDING").length;
-        const needsActionCount = students.filter((s) => {
-          const bal =
-            s.activeMembership?.balanceDuePaise ??
-            rupeesToPaise(s.activeMembership?.balanceDue || 0);
-          return s.status === "PENDING" || s.status === "EXPIRING" || s.status === "OVERDUE" || bal > 0;
-        }).length;
-        const activeClearCount = students.filter((s) => {
-          const bal =
-            s.activeMembership?.balanceDuePaise ??
-            rupeesToPaise(s.activeMembership?.balanceDue || 0);
-          return s.status === "ACTIVE" && bal <= 0;
-        }).length;
-        const endedCount = students.filter((s) => {
-          const bal =
-            s.activeMembership?.balanceDuePaise ??
-            rupeesToPaise(s.activeMembership?.balanceDue || 0);
-          const needs =
-            s.status === "EXPIRING" || s.status === "OVERDUE" || bal > 0;
-          return (
-            s.status === "EXITED" ||
-            s.status === "INACTIVE" ||
-            s.status === "FROZEN" ||
-            (!s.activeMembership && !needs && s.status !== "ACTIVE")
-          );
-        }).length;
+        const pendingCount = students.filter(
+          (s) => getStudentFilterBucket(s) === "PENDING"
+        ).length;
+        const needsActionCount = students.filter(
+          (s) => getStudentFilterBucket(s) === "NEEDS_ACTION"
+        ).length;
+        const activeClearCount = students.filter(
+          (s) => getStudentFilterBucket(s) === "ACTIVE"
+        ).length;
+        const endedCount = students.filter(
+          (s) => getStudentFilterBucket(s) === "ENDED"
+        ).length;
         const totalDuePaise = students.reduce((acc, s) => {
           const bal =
             s.activeMembership?.balanceDuePaise ??

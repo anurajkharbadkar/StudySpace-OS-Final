@@ -139,16 +139,6 @@ export function SeatGrid({
 
   const activeSeats = seats.filter((s) => s.isActive !== false);
 
-  const matchesFilters = (s: Seat): boolean => {
-    if (statusFilter === "AVAILABLE" && s.status !== "AVAILABLE") return false;
-    if (statusFilter === "OCCUPIED" && s.status !== "OCCUPIED") return false;
-    if (statusFilter === "EXPIRING" && s.status !== "EXPIRING") return false;
-    if (statusFilter === "MAINTENANCE" && s.status !== "BLOCKED") return false;
-    if (typeFilter !== "ALL" && s.type !== typeFilter) return false;
-    if (zoneFilter !== "ALL" && s.zone !== zoneFilter) return false;
-    return true;
-  };
-
   const allRooms: RoomLayout[] =
     layouts && layouts.length > 0
       ? layouts
@@ -160,6 +150,29 @@ export function SeatGrid({
               activeSeats[0]?.tenantId || ""
             ),
         ];
+
+  const seatRoomZoneById = new Map<string, SeatZone>();
+  for (const r of allRooms) {
+    if (!r.zone) continue;
+    for (const c of r.cells) {
+      if (c.cellType === "SEAT" && c.seatId) {
+        seatRoomZoneById.set(c.seatId, r.zone);
+      }
+    }
+  }
+
+  const matchesFilters = (s: Seat): boolean => {
+    if (statusFilter === "AVAILABLE" && s.status !== "AVAILABLE") return false;
+    if (statusFilter === "OCCUPIED" && s.status !== "OCCUPIED") return false;
+    if (statusFilter === "EXPIRING" && s.status !== "EXPIRING") return false;
+    if (statusFilter === "MAINTENANCE" && s.status !== "BLOCKED") return false;
+    if (typeFilter !== "ALL" && s.type !== typeFilter) return false;
+    if (zoneFilter !== "ALL") {
+      const effectiveZone = s.zone ?? seatRoomZoneById.get(s.id);
+      if (effectiveZone !== zoneFilter) return false;
+    }
+    return true;
+  };
 
   const floorRooms =
     !isEditing && roomFilter !== "ALL"
@@ -253,7 +266,9 @@ export function SeatGrid({
     return (
       <div className="w-full bg-surface rounded-card border border-line p-6 text-center space-y-1.5">
         <p className="font-semibold text-fg text-sm">
-          No seats match &apos;{statusFilter}&apos;
+          {statusFilter !== "ALL"
+            ? `No seats match '${statusFilter}'`
+            : "No seats match these filters"}
         </p>
         <p className="text-caption text-fg-3">
           Try adjusting your filters or selecting another floor.

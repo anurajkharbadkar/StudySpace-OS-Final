@@ -285,4 +285,80 @@ describe("AppShell chromeMode behavior", () => {
     const subpageProfileBtn = screen.getByRole("button", { name: /Open profile menu/i });
     expect(subpageProfileBtn.parentElement?.parentElement?.className).toContain("hidden lg:block");
   });
+
+  it("turns the TopNavbar library title itself into a branch switcher dropdown when multiple branches are active", () => {
+    const setBranchMock = vi.fn();
+    mockPathname.mockReturnValue("/dashboard");
+    mockUseStudySpace.mockReturnValue({
+      ...baseContext,
+      currentBranchId: "ALL",
+      setCurrentBranchId: setBranchMock,
+      branches: [
+        {
+          id: "branch-1",
+          tenantId: "tenant-apex",
+          name: "Main Branch",
+          code: "APX-01",
+          isActive: true,
+          seatNumberingMode: "ROW_COL",
+        },
+        {
+          id: "branch-2",
+          tenantId: "tenant-apex",
+          name: "North Wing",
+          code: "APX-02",
+          isActive: true,
+          seatNumberingMode: "ROW_COL",
+        },
+      ],
+    });
+
+    render(
+      <AppShell>
+        <div>Dashboard content</div>
+      </AppShell>
+    );
+
+    const titleDropdown = screen.getByRole("button", {
+      name: /Select active branch \(All Branches \(2\)\)/i,
+    });
+    expect(titleDropdown.textContent).toContain("Apex Study Library (APX)");
+    expect(screen.queryByRole("combobox", { name: /Select active branch/i })).toBeNull();
+
+    fireEvent.click(titleDropdown);
+    const branch2Option = screen.getByRole("menuitemradio", {
+      name: /North Wing \(APX-02\)/i,
+    });
+    fireEvent.click(branch2Option);
+    expect(setBranchMock).toHaveBeenCalledWith("branch-2");
+  });
+
+  it("shows an upward-facing arrow on truncated toast messages to expand and collapse the full message", async () => {
+    mockPathname.mockReturnValue("/seats");
+    mockUseStudySpace.mockReturnValue({
+      ...baseContext,
+      toast: {
+        id: "toast-long-1",
+        type: "info",
+        message: "B-05 (Dedicated) — Use Edit Map or Reconfigure to move or delete this seat.",
+      } as unknown as typeof baseContext.toast,
+    });
+
+    render(
+      <AppShell>
+        <div>Seats content</div>
+      </AppShell>
+    );
+
+    const expandBtn = await screen.findByRole("button", { name: /View full message/i });
+    expect(expandBtn.getAttribute("aria-expanded")).toBe("false");
+    const msgSpan = screen.getByText(/B-05 \(Dedicated\)/i);
+    expect(msgSpan.className).toContain("truncate");
+
+    fireEvent.click(expandBtn);
+    const collapseBtn = screen.getByRole("button", { name: /Collapse message/i });
+    expect(collapseBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(msgSpan.className).toContain("whitespace-normal");
+    expect(msgSpan.className).not.toContain("truncate");
+  });
 });

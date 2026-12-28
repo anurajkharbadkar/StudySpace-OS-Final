@@ -23,6 +23,7 @@ import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
+import { extractIsoDatePart, formatShortDate } from "@/lib/domain/formatters";
 import { computeDuesAgeing } from "@/lib/domain/dues-ageing";
 import { computeMembershipMetrics } from "@/lib/domain/membership-metrics";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
@@ -80,15 +81,16 @@ export default function ReportsPage() {
         .catch(() => undefined);
     }
   }, [branchFilter, hasUserPermission]);
-  const filteredStudents = students.filter((s) => {
-    if (branchFilter && s.branchId !== branchFilter) return false;
-    if (planFilter && s.activeMembership?.planId !== planFilter) return false;
-    return true;
-  });
+  const branchFilteredStudents = (students ?? []).filter((s) =>
+    branchFilter ? s.branchId === branchFilter : true
+  );
+  const filteredStudents = branchFilteredStudents.filter((s) =>
+    planFilter ? s.activeMembership?.planId === planFilter : true
+  );
   const allowedStudentIds =
     branchFilter || planFilter ? new Set(filteredStudents.map((s) => s.id)) : null;
 
-  const filteredPayments = payments.filter((p) => {
+  const filteredPayments = (payments ?? []).filter((p) => {
     if (allowedStudentIds && !allowedStudentIds.has(p.studentId)) return false;
     const pDate = (p.date || "").slice(0, 10);
     if (dateFrom && pDate < dateFrom) return false;
@@ -96,7 +98,9 @@ export default function ReportsPage() {
     return true;
   });
 
-  const filteredExpenses = expenses.filter((e) => {
+  const filteredExpenses = (expenses ?? []).filter((e) => {
+    const expBranchId = (e as { branchId?: string }).branchId;
+    if (branchFilter && expBranchId && expBranchId !== branchFilter) return false;
     const eDate = (e.date || "").slice(0, 10);
     if (dateFrom && eDate < dateFrom) return false;
     if (dateTo && eDate > dateTo) return false;
@@ -104,8 +108,27 @@ export default function ReportsPage() {
   });
 
   const filteredSeats = branchFilter
-    ? seats.filter((s) => s.branchId === branchFilter)
-    : seats;
+    ? (seats ?? []).filter((s) => s.branchId === branchFilter)
+    : (seats ?? []);
+
+  const seatBranchByCode = new Map((seats ?? []).map((s) => [s.seatCode, s.branchId]));
+  const studentBranchById = new Map((students ?? []).map((s) => [s.id, s.branchId]));
+  const filteredAttendance = (attendance ?? []).filter((a) => {
+    if (branchFilter) {
+      const aBranch =
+        a.branchId ??
+        studentBranchById.get(a.studentId) ??
+        seatBranchByCode.get(a.seatCode);
+      if (aBranch && aBranch !== branchFilter) return false;
+    }
+    if (planFilter && allowedStudentIds && !allowedStudentIds.has(a.studentId)) {
+      return false;
+    }
+    const aDate = extractIsoDatePart(a.date) || (a.date || "").slice(0, 10);
+    if (dateFrom && aDate < dateFrom) return false;
+    if (dateTo && aDate > dateTo) return false;
+    return true;
+  });
 
   const duesAgeing = computeDuesAgeing(filteredStudents, todayIso);
   useRegisterMobileActions(
@@ -172,7 +195,7 @@ export default function ReportsPage() {
 
   const totalSeats = filteredSeats.length;
   const occupiedSeats = filteredSeats.filter((s) => {
-    const derived = deriveSeatStatusForShift(s, filteredStudents);
+    const derived = deriveSeatStatusForShift(s, branchFilteredStudents);
     return derived.status === "OCCUPIED" || derived.status === "EXPIRING";
   }).length;
   const occupancyRate = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
@@ -218,7 +241,7 @@ export default function ReportsPage() {
     if (key === "attendance") {
       downloadXlsx("studyspace-attendance.xlsx", "Attendance", [
         ["Date", "Time", "Student Name", "Phone", "Seat", "Shift", "Type"],
-        ...attendance.map((a) => [
+        ...filteredAttendance.map((a) => [
           a.date,
           a.timestamp,
           a.studentName,
@@ -480,7 +503,15 @@ export default function ReportsPage() {
         <Section variant="card" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-fg text-sm">Collections by Tender Method</h2>
-            <span className="text-overline text-fg-3 font-medium">All-time</span>
+            <span className="text-overline text-fg-3 font-medium">
+              {dateFrom && dateTo
+                ? `${formatShortDate(dateFrom)} - ${formatShortDate(dateTo)}`
+                : dateFrom
+                ? `From ${formatShortDate(dateFrom)}`
+                : dateTo
+                ? `Until ${formatShortDate(dateTo)}`
+                : "All-time"}
+            </span>
           </div>
 
           <div className="space-y-3.5">

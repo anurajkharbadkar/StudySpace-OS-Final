@@ -10,7 +10,6 @@ import {
   Building2,
   Check,
   CheckCircle2,
-  Clock,
   CreditCard,
   Grid3X3,
   Sparkles,
@@ -105,9 +104,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   );
   const [seatFloor, setSeatFloor] = useState<number>(1);
   const [heldSeat, setHeldSeat] = useState<SeatHoldState | null>(null);
+  const [skipSeatAtLibrary, setSkipSeatAtLibrary] = useState<boolean>(false);
   const [holdBusy, setHoldBusy] = useState(false);
   const [holdError, setHoldError] = useState<string | null>(null);
-  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(0);
 
   const [paymentOption, setPaymentOption] = useState<
     "PAY_AT_DESK" | "ONLINE_SANDBOX" | "UPI_DIRECT"
@@ -184,16 +183,14 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
 
   useEffect(() => {
     if (!heldSeat) {
-      setHoldSecondsLeft(0);
       return;
     }
     const updateTick = () => {
-      const diff = Math.max(0, Math.floor((Date.parse(heldSeat.expiresAt) - Date.now()) / 1000));
-      setHoldSecondsLeft(diff);
+      const diff = Date.parse(heldSeat.expiresAt) - Date.now();
       if (diff <= 0) setHeldSeat(null);
     };
     updateTick();
-    const timer = setInterval(updateTick, 1000);
+    const timer = setInterval(updateTick, 5000);
     return () => clearInterval(timer);
   }, [heldSeat]);
 
@@ -349,6 +346,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   const handleHoldSeat = async (seatId: string) => {
     if (shiftsEnabled && !shiftId) return;
     setHoldError(null);
+    setSkipSeatAtLibrary(false);
     setHoldBusy(true);
     try {
       const res = await fetch(`/api/join/${encodeURIComponent(branchCode)}/hold`, {
@@ -362,7 +360,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
         error?: string;
       } | null;
       if (!res.ok || !json?.success || !json.hold) {
-        setHoldError(json?.error || "Could not select seat.");
+        setHoldError(
+          json?.error || "Could not select seat. You can choose one at the library instead."
+        );
         return;
       }
       setHeldSeat(json.hold);
@@ -376,6 +376,15 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
     await fetch(`/api/join/${encodeURIComponent(branchCode)}/hold`, { method: "DELETE" }).catch(
       () => undefined
     );
+  };
+
+  const handleSkipSeatSelection = () => {
+    setHoldError(null);
+    setSkipSeatAtLibrary(true);
+    if (heldSeat) {
+      void handleReleaseHold();
+    }
+    setCurrentStep(4);
   };
 
   const handleJoinWaitlist = async () => {
@@ -586,7 +595,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
       : "Student Admission";
 
   return (
-    <div className="min-h-screen bg-page py-5 px-3.5 sm:px-6 pb-14">
+    <div className="min-h-screen bg-page py-4 sm:py-5 px-3.5 sm:px-6 pb-24 lg:pb-14">
       <div className="max-w-5xl mx-auto space-y-5 lg:space-y-6">
         {/* Clean Banner-Free Header */}
         <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
@@ -673,7 +682,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
               </div>
               <div>
                 <p className="text-fg-3">Selected Seat</p>
-                <p className="font-mono font-semibold text-fg">{result.seatCode}</p>
+                <p className="font-mono font-semibold text-fg">
+                  {result.seatCode === "TBD" ? "Select at library" : result.seatCode}
+                </p>
               </div>
               <div>
                 <p className="text-fg-3">
@@ -691,7 +702,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
             </div>
             {result.pendingExpiresAt && (
               <p className="text-caption text-fg-3">
-                Desk hold expires on{" "}
+                Please visit the reception desk before{" "}
                 <strong className="text-fg">
                   {new Date(result.pendingExpiresAt).toLocaleString("en-IN", {
                     day: "2-digit",
@@ -699,8 +710,8 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
-                </strong>
-                . Reception will verify your details, accept fees, and unlock your Student App &amp; Digital ID once confirmed.
+                </strong>{" "}
+                to complete verification and fee payment. Once confirmed, your Student App &amp; Digital ID will be unlocked.
               </p>
             )}
             {result.paymentStatus === "PAID" && result.activationToken && (
@@ -788,12 +799,12 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
             )}
 
             {/* Identical Two-Column Stepped Layout (8 Cols Form + 4 Cols Live Summary) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-8 bg-surface rounded-container border border-line p-5 sm:p-6 space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
+              <div className="lg:col-span-8 bg-surface rounded-container border border-line p-4 sm:p-6 space-y-5 sm:space-y-6">
                 {currentStep === 1 && (
                   <Step1StudentKYC
                     variant="full"
-                    defaultOptionalOpen
+                    defaultOptionalOpen={false}
                     formData={kycData}
                     onChange={(updates) => {
                       setKycData((prev) => ({ ...prev, ...updates }));
@@ -837,34 +848,31 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                           <Grid3X3 className="w-5 h-5 text-accent" />
                           <span>
                             {selectedPlan?.seatType === "FLEXIBLE"
-                              ? "Floating Pool Pass"
+                              ? "Open Seating Pass"
                               : shiftsEnabled && selectedShift?.name
-                              ? `Select Desk (${selectedShift.name})`
-                              : "Select Desk"}
+                              ? `Choose Your Seat (${selectedShift.name})`
+                              : "Choose Your Seat"}
                           </span>
                         </h2>
                         <p className="text-caption text-fg-3 mt-0.5">
-                          Step 3: Tap an available seat on the floor map to reserve it for{" "}
-                          {sc?.branch.seatHoldMinutes ?? 10} minutes.
+                          {selectedPlan?.seatType === "FLEXIBLE"
+                            ? "No seat assignment needed for this plan."
+                            : "Tap an available seat on the floor map, or skip to choose one at the library."}
                         </p>
                       </div>
                       {heldSeat && (
                         <div className="flex items-center gap-2">
                           <Badge variant="active">
-                            <Clock className="w-3 h-3" />
-                            <span className="tabular-nums">
-                              {heldSeat.seatCode} ({Math.floor(holdSecondsLeft / 60)}:
-                              {String(holdSecondsLeft % 60).padStart(2, "0")})
-                            </span>
+                            <span className="font-mono">Selected: {heldSeat.seatCode}</span>
                           </Badge>
                           <Button
                             type="button"
                             variant="link"
                             size="sm"
                             onClick={() => void handleReleaseHold()}
-                            className="!min-h-0 !h-auto !p-0 !text-caption !text-fg-3 underline"
+                            className="!min-h-8 !px-1 !text-caption !text-fg-3 underline"
                           >
-                            Release
+                            Clear
                           </Button>
                         </div>
                       )}
@@ -876,38 +884,80 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                       <div className="p-4 rounded-control bg-sunken border border-line text-caption text-fg-2">
                         This plan includes flexible open-seating access — no fixed seat selection is needed.
                       </div>
-                    ) : freeSeatCount === 0 && visualSeats.length > 0 ? (
-                      <div className="p-4 rounded-control bg-warn-bg border border-warn/30 space-y-2">
-                        <p className="text-caption text-warn font-medium">
-                          {shiftsEnabled
-                            ? "No dedicated desks are free in this shift right now."
-                            : "No dedicated desks are free right now."}
-                        </p>
-                        {waitlistMsg ? (
-                          <p className="text-caption text-ok font-semibold">{waitlistMsg}</p>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            disabled={submitting}
-                            onClick={() => void handleJoinWaitlist()}
-                          >
-                            {shiftsEnabled ? "Join Shift Waitlist Instead" : "Join Waitlist Instead"}
-                          </Button>
-                        )}
-                      </div>
                     ) : (
-                      <VisualSeatMapPicker
-                        rooms={visualRooms}
-                        seats={visualSeats}
-                        floor={seatFloor}
-                        onSelectFloor={setSeatFloor}
-                        selectedSeatId={heldSeat?.seatId || ""}
-                        onSelectSeat={(sid) => void handleHoldSeat(sid)}
-                        requiredSeatType={selectedPlan?.seatType}
-                        disabled={holdBusy}
-                      />
+                      <>
+                        {skipSeatAtLibrary && !heldSeat ? (
+                          <div className="p-3.5 rounded-control bg-accent-soft border border-accent/25 flex flex-wrap items-center justify-between gap-2.5 text-caption">
+                            <span className="font-medium text-fg">
+                              Seat selection skipped — you can choose your seat when you visit the library.
+                            </span>
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              onClick={() => setSkipSeatAtLibrary(false)}
+                              className="!min-h-8 !text-caption"
+                            >
+                              Pick on map instead
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="p-3.5 rounded-control bg-sunken border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="min-w-0">
+                              <p className="text-caption font-semibold text-fg">
+                                Not sure which seat to pick?
+                              </p>
+                              <p className="text-caption text-fg-3">
+                                Skip for now and select your seat in person at the library desk.
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={handleSkipSeatSelection}
+                              className="!bg-surface !border !border-line-strong shrink-0 w-full sm:w-auto"
+                            >
+                              Skip &amp; select at library
+                            </Button>
+                          </div>
+                        )}
+
+                        {freeSeatCount === 0 && visualSeats.length > 0 ? (
+                          <div className="p-4 rounded-control bg-warn-bg border border-warn/30 space-y-2">
+                            <p className="text-caption text-warn font-medium">
+                              {shiftsEnabled
+                                ? "No dedicated desks are free in this shift right now."
+                                : "No dedicated desks are free right now."}
+                            </p>
+                            {waitlistMsg ? (
+                              <p className="text-caption text-ok font-semibold">{waitlistMsg}</p>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={submitting}
+                                onClick={() => void handleJoinWaitlist()}
+                              >
+                                {shiftsEnabled ? "Join Shift Waitlist Instead" : "Join Waitlist Instead"}
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          <VisualSeatMapPicker
+                            rooms={visualRooms}
+                            seats={visualSeats}
+                            floor={seatFloor}
+                            onSelectFloor={setSeatFloor}
+                            selectedSeatId={heldSeat?.seatId || ""}
+                            onSelectSeat={(sid) => void handleHoldSeat(sid)}
+                            requiredSeatType={selectedPlan?.seatType}
+                            disabled={holdBusy}
+                            studentFacing
+                          />
+                        )}
+                      </>
                     )}
                   </div>
                 )}
@@ -1005,37 +1055,59 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                   </div>
                 )}
 
-                {/* Navigation Footer */}
-                <div className="pt-4 border-t border-line flex justify-between items-center gap-3">
+                {/* Navigation Footer (sticky on mobile/tablet so handlers stay reachable) */}
+                <div className="sticky bottom-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line rounded-b-container shadow-lift lg:static lg:mx-0 lg:px-0 lg:py-0 lg:pt-4 lg:rounded-none lg:bg-transparent lg:backdrop-blur-none lg:shadow-none flex items-center justify-between gap-2.5">
                   {currentStep > 1 ? (
-                    <Button type="button" variant="secondary" onClick={handleBack}>
+                    <Button type="button" variant="secondary" size="lg" onClick={handleBack}>
                       <ArrowLeft className="w-4 h-4" />
-                      Back
+                      <span>Back</span>
                     </Button>
                   ) : (
                     <div />
                   )}
 
                   {currentStep < 4 ? (
-                    <Button type="button" onClick={handleNext}>
-                      Continue
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={() => {
+                        if (
+                          currentStep === 3 &&
+                          !heldSeat &&
+                          selectedPlan?.seatType !== "FLEXIBLE"
+                        ) {
+                          handleSkipSeatSelection();
+                          return;
+                        }
+                        handleNext();
+                      }}
+                      className="flex-1 sm:flex-initial"
+                    >
+                      <span>
+                        {currentStep === 3 &&
+                        !heldSeat &&
+                        selectedPlan?.seatType !== "FLEXIBLE"
+                          ? "Skip & Continue"
+                          : "Continue"}
+                      </span>
                       <ArrowRight className="w-4 h-4" />
                     </Button>
                   ) : (
                     <Button
                       type="button"
+                      size="lg"
                       disabled={submitting}
                       loading={submitting}
                       onClick={() => void handleSubmit()}
-                      className="w-full sm:w-auto"
+                      className="flex-1 sm:flex-initial whitespace-nowrap"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>
                         {submitting
                           ? "Submitting..."
                           : paymentOption === "ONLINE_SANDBOX"
                           ? `Pay ${formatPaise(totalIntakePaise)} & Confirm`
-                          : "Submit Admission Application"}
+                          : "Submit Application"}
                       </span>
                     </Button>
                   )}
@@ -1078,7 +1150,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                         ? `Seat ${heldSeat.seatCode}`
                         : selectedPlan?.seatType === "FLEXIBLE"
                         ? "Floating Pool"
-                        : "Any Available"}
+                        : "Select at library"}
                     </span>
                   </div>
 

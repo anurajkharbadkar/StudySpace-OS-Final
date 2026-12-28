@@ -644,7 +644,7 @@ export function TrialOnboardingWizard({
                   </div>
                 )}
 
-                <div className="pt-2 space-y-3">
+                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none">
                   <Button
                     type="button"
                     variant="primary"
@@ -655,15 +655,14 @@ export function TrialOnboardingWizard({
                     <span>Continue to Library Setup</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
-
-                  <div className="text-center">
-                    <Link
-                      href="/request-demo"
-                      className={buttonClasses({ variant: "link", size: "md" })}
-                    >
-                      Need a walkthrough first? Request Guided Demo
-                    </Link>
-                  </div>
+                </div>
+                <div className="text-center">
+                  <Link
+                    href="/request-demo"
+                    className={buttonClasses({ variant: "link", size: "md" })}
+                  >
+                    Need a walkthrough first? Request Guided Demo
+                  </Link>
                 </div>
               </div>
             )}
@@ -797,7 +796,7 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
+                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none flex items-center justify-between gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
@@ -812,6 +811,7 @@ export function TrialOnboardingWizard({
                     variant="primary"
                     size="lg"
                     onClick={handleNextFromStep2}
+                    className="flex-1 sm:flex-initial"
                   >
                     <span>Continue to Plan &amp; Launch</span>
                     <ArrowRight className="w-4 h-4" />
@@ -899,7 +899,7 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="pt-2 flex flex-col-reverse sm:flex-row justify-between gap-3">
+                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none flex items-center justify-between gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
@@ -914,6 +914,7 @@ export function TrialOnboardingWizard({
                     variant="primary"
                     size="lg"
                     loading={isSubmitting}
+                    className="flex-1 sm:flex-initial"
                   >
                     <span>
                       {isSubmitting

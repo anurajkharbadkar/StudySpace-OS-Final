@@ -30,7 +30,12 @@ import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { useModuleSort } from "@/hooks/useModuleSort";
-import { diffCalendarDays, extractIsoDatePart, getTodayIstDateString } from "@/lib/domain/formatters";
+import {
+  diffCalendarDays,
+  extractIsoDatePart,
+  getTodayIstDateString,
+  matchesSearchQuery,
+} from "@/lib/domain/formatters";
 import { formatZoneLabel } from "@/lib/domain/seat-layout";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import {
@@ -292,10 +297,10 @@ export default function WaitlistPage() {
       if (statusFilter !== "ALL" && w.status !== statusFilter) return false;
       if (shiftFilter !== "ALL" && w.preferredShiftId !== shiftFilter) return false;
       if (!q) return true;
-      return (
-        w.studentName.toLowerCase().includes(q) ||
-        w.phone.includes(q) ||
-        (w.notes || "").toLowerCase().includes(q)
+      return matchesSearchQuery(
+        searchQuery,
+        [w.studentName, w.notes],
+        [w.phone]
       );
     });
 
@@ -528,7 +533,11 @@ export default function WaitlistPage() {
         searchVariant="minimal"
         filterAriaLabel="Filter waitlist status"
         filterValue={statusFilter}
-        onFilterChange={(next) => setStatusFilter(next as WaitlistChip)}
+        onFilterChange={(next) =>
+          setStatusFilter((prev) =>
+            next === "ALL" ? "ALL" : prev === next ? "ALL" : (next as WaitlistChip)
+          )
+        }
         chips={[
           { value: "ALL", label: "All", count: entries.length },
           { value: "WAITING", label: "Waiting", count: waitingCount, dotTone: "red" },

@@ -189,6 +189,19 @@ function SeatMapContent() {
           ),
         ];
 
+  const availableFloorZones = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...floorSeats.map((s) => s.zone).filter(Boolean),
+          ...activeFloorLayouts
+            .map((l) => l.zone)
+            .filter((z): z is string => Boolean(z)),
+        ])
+      ),
+    [floorSeats, activeFloorLayouts]
+  );
+
   useEffect(() => {
     if (
       roomFilter !== "ALL" &&
@@ -198,7 +211,34 @@ function SeatMapContent() {
     }
   }, [roomFilter, activeFloorLayouts]);
 
-  const scopedCounts = useMemo(() => {
+  useEffect(() => {
+    if (zoneFilter !== "ALL" && !availableFloorZones.includes(zoneFilter)) {
+      setZoneFilter("ALL");
+    }
+  }, [zoneFilter, availableFloorZones]);
+
+  const seatRoomZoneById = useMemo(() => {
+    const map = new Map<string, SeatZone>();
+    for (const r of activeFloorLayouts) {
+      if (!r.zone) continue;
+      for (const c of r.cells) {
+        if (c.cellType === "SEAT" && c.seatId) {
+          map.set(c.seatId, r.zone);
+        }
+      }
+    }
+    return map;
+  }, [activeFloorLayouts]);
+
+  const matchesSeatStatus = (s: Seat, status: SeatStatusFilterType) => {
+    if (status === "AVAILABLE") return s.status === "AVAILABLE";
+    if (status === "OCCUPIED") return s.status === "OCCUPIED";
+    if (status === "EXPIRING") return s.status === "EXPIRING";
+    if (status === "MAINTENANCE") return s.status === "BLOCKED";
+    return true;
+  };
+
+  const roomAndZoneSeats = useMemo(() => {
     const visibleRoomLayouts =
       !isEditing && roomFilter !== "ALL"
         ? activeFloorLayouts.filter((r) => r.id === roomFilter)
@@ -208,50 +248,57 @@ function SeatMapContent() {
         r.cells.filter((c) => c.cellType === "SEAT" && c.seatId).map((c) => c.seatId!)
       )
     );
-    const matching = floorSeats.filter((s) => {
+    return floorSeats.filter((s) => {
       if (roomFilter !== "ALL" && !roomSeatIds.has(s.id)) return false;
-      if (statusFilter === "AVAILABLE" && s.status !== "AVAILABLE") return false;
-      if (statusFilter === "OCCUPIED" && s.status !== "OCCUPIED") return false;
-      if (statusFilter === "EXPIRING" && s.status !== "EXPIRING") return false;
-      if (statusFilter === "MAINTENANCE" && s.status !== "BLOCKED") return false;
+      if (zoneFilter !== "ALL") {
+        const effectiveZone = s.zone ?? seatRoomZoneById.get(s.id);
+        if (effectiveZone !== zoneFilter) return false;
+      }
+      return true;
+    });
+  }, [floorSeats, activeFloorLayouts, isEditing, roomFilter, zoneFilter, seatRoomZoneById]);
+
+  const scopedCounts = useMemo(() => {
+    const matching = roomAndZoneSeats.filter((s) => {
+      if (!matchesSeatStatus(s, statusFilter)) return false;
       if (typeFilter !== "ALL" && s.type !== typeFilter) return false;
-      if (zoneFilter !== "ALL" && s.zone !== zoneFilter) return false;
       return true;
     });
     return {
       total: matching.length,
       vacant: matching.filter((s) => s.status === "AVAILABLE").length,
     };
-  }, [
-    floorSeats,
-    activeFloorLayouts,
-    isEditing,
-    roomFilter,
-    statusFilter,
-    typeFilter,
-    zoneFilter,
-  ]);
+  }, [roomAndZoneSeats, statusFilter, typeFilter]);
 
   const counts = useMemo(() => {
+    const seatsForTypeChips =
+      statusFilter === "ALL"
+        ? roomAndZoneSeats
+        : roomAndZoneSeats.filter((s) => matchesSeatStatus(s, statusFilter));
+    const seatsForStatusChips =
+      typeFilter === "ALL"
+        ? roomAndZoneSeats
+        : roomAndZoneSeats.filter((s) => s.type === typeFilter);
     return {
-      total: floorSeats.length,
-      dedicated: floorSeats.filter((s) => s.type === "DEDICATED").length,
-      flexible: floorSeats.filter((s) => s.type === "FLEXIBLE").length,
-      available: floorSeats.filter((s) => s.status === "AVAILABLE").length,
-      occupied: floorSeats.filter((s) => s.status === "OCCUPIED").length,
-      expiring: floorSeats.filter((s) => s.status === "EXPIRING").length,
-      blocked: floorSeats.filter((s) => s.status === "BLOCKED").length,
+      total: roomAndZoneSeats.length,
+      dedicated: seatsForTypeChips.filter((s) => s.type === "DEDICATED").length,
+      flexible: seatsForTypeChips.filter((s) => s.type === "FLEXIBLE").length,
+      available: seatsForStatusChips.filter((s) => s.status === "AVAILABLE").length,
+      occupied: seatsForStatusChips.filter((s) => s.status === "OCCUPIED").length,
+      expiring: seatsForStatusChips.filter((s) => s.status === "EXPIRING").length,
+      blocked: seatsForStatusChips.filter((s) => s.status === "BLOCKED").length,
     };
-  }, [floorSeats]);
+  }, [roomAndZoneSeats, statusFilter, typeFilter]);
 
-  const activeQuickChip: QuickChipId =
-    typeFilter === "DEDICATED"
-      ? "DEDICATED"
-      : typeFilter === "FLEXIBLE"
-      ? "FLEXIBLE"
-      : statusFilter !== "ALL"
-      ? statusFilter
-      : "ALL";
+  const activeQuickChips: QuickChipId[] =
+    typeFilter === "ALL" && statusFilter === "ALL"
+      ? ["ALL"]
+      : [
+          ...(typeFilter !== "ALL" ? [typeFilter as QuickChipId] : []),
+          ...(statusFilter !== "ALL" ? [statusFilter as QuickChipId] : []),
+        ];
+
+  const activeQuickChip: QuickChipId = activeQuickChips[0] ?? "ALL";
 
   const handleQuickChipChange = (chip: QuickChipId) => {
     if (chip === "ALL") {
@@ -260,12 +307,10 @@ function SeatMapContent() {
       return;
     }
     if (chip === "DEDICATED" || chip === "FLEXIBLE") {
-      setTypeFilter(chip);
-      setStatusFilter("ALL");
+      setTypeFilter((prev) => (prev === chip ? "ALL" : chip));
       return;
     }
-    setTypeFilter("ALL");
-    setStatusFilter(chip);
+    setStatusFilter((prev) => (prev === chip ? "ALL" : chip));
   };
 
   const inspectedRawSeat = inspectedSeatId
@@ -682,14 +727,7 @@ function SeatMapContent() {
                 containerClassName="shrink-0"
               >
                 <option value="ALL">All Zones</option>
-                {Array.from(
-                  new Set([
-                    ...floorSeats.map((s) => s.zone).filter(Boolean),
-                    ...activeFloorLayouts
-                      .map((l) => l.zone)
-                      .filter((z): z is string => Boolean(z)),
-                  ])
-                ).map((z) => (
+                {availableFloorZones.map((z) => (
                   <option key={z} value={z}>
                     {formatZoneLabel(z)}
                   </option>
@@ -703,6 +741,7 @@ function SeatMapContent() {
         <FilterChips
           ariaLabel="Quick seat selectors"
           value={activeQuickChip}
+          activeValues={activeQuickChips}
           onChange={handleQuickChipChange}
           options={[
             { value: "ALL", label: "All", count: counts.total },

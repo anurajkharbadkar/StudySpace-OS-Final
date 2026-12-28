@@ -13,6 +13,7 @@ export interface FilterChipOption<T extends string | number = string> {
 export interface FilterChipsProps<T extends string | number = string> {
   options: Array<FilterChipOption<T>>;
   value: T;
+  activeValues?: T[];
   onChange: (value: T) => void;
   ariaLabel?: string;
   fadeEdge?: boolean;
@@ -28,6 +29,7 @@ export interface FilterChipsProps<T extends string | number = string> {
 export function FilterChips<T extends string | number = string>({
   options,
   value,
+  activeValues,
   onChange,
   ariaLabel = "List filters",
   fadeEdge = true,
@@ -49,7 +51,7 @@ export function FilterChips<T extends string | number = string>({
       } ${className}`}
     >
       {options.map((opt) => {
-        const active = opt.value === value;
+        const active = activeValues ? activeValues.includes(opt.value) : opt.value === value;
         return (
           <Button
             key={opt.value}

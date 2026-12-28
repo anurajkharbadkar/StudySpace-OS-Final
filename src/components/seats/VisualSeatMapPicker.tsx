@@ -47,6 +47,7 @@ interface VisualSeatMapPickerProps {
   requiredSeatType?: SeatingType;
   disabled?: boolean;
   shiftLabel?: string;
+  studentFacing?: boolean;
 }
 
 interface MapSeatTileProps {
@@ -55,6 +56,7 @@ interface MapSeatTileProps {
   isSelectable: boolean;
   matchesPlanType: boolean;
   disabled?: boolean;
+  studentFacing?: boolean;
   onSelect: (seatId: string) => void;
 }
 
@@ -64,6 +66,7 @@ const MapSeatTile = React.memo(function MapSeatTile({
   isSelectable,
   matchesPlanType,
   disabled,
+  studentFacing = false,
   onSelect,
 }: MapSeatTileProps) {
   const isFlexible = seat.type === "FLEXIBLE";
@@ -89,8 +92,10 @@ const MapSeatTile = React.memo(function MapSeatTile({
       "!bg-surface !border-line-strong !text-fg-3 opacity-65 seat-blocked-pattern";
     statusTitle = seat.blockedReason ? `Blocked (${seat.blockedReason})` : "Maintenance";
   } else if (isHeld) {
-    tileClasses = "!bg-warn-bg !border-warn/60 !text-warn opacity-75";
-    statusTitle = "Held";
+    tileClasses = studentFacing
+      ? "!bg-line !border-line-strong !text-fg-3 opacity-65"
+      : "!bg-warn-bg !border-warn/60 !text-warn opacity-75";
+    statusTitle = studentFacing ? "Unavailable" : "Held";
   } else if (isOccupied) {
     tileClasses = "!bg-line !border-line-strong !text-fg-3 opacity-65";
     statusTitle = seat.occupiedLabel ? `Occupied (${seat.occupiedLabel})` : "Occupied";
@@ -186,6 +191,7 @@ export function VisualSeatMapPicker({
   onSelectSeat,
   requiredSeatType,
   disabled = false,
+  studentFacing = false,
 }: VisualSeatMapPickerProps) {
   const floorOptions = useMemo(() => {
     const unique = Array.from(new Set(rooms.map((r) => r.floor)))
@@ -441,6 +447,7 @@ export function VisualSeatMapPicker({
                       isSelectable={selectable}
                       matchesPlanType={matchesPlanType}
                       disabled={disabled}
+                      studentFacing={studentFacing}
                       onSelect={onSelectSeat}
                     />
                   );

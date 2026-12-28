@@ -144,4 +144,80 @@ describe("Phase 3: Student Self-Service PWA & Public Branch Self-Registration", 
     expect(postJson.success).toBe(true);
     expect(postJson.status).toBe("PENDING");
   });
+
+  it("allows self-join without selecting a seat and lets desk assign a seat during pending approval", async () => {
+    const db = await getDatabase();
+    const branch = db.branches?.[0];
+    expect(branch).toBeDefined();
+    const tenantId = branch!.tenantId;
+    const dedicatedPlan = (db.plans || []).find(
+      (p) => (!p.tenantId || p.tenantId === tenantId) && p.seatType !== "FLEXIBLE"
+    );
+    const freeSeat = (db.seats || []).find(
+      (s) =>
+        (!s.tenantId || s.tenantId === tenantId) &&
+        (!s.branchId || s.branchId === branch!.id) &&
+        s.isActive !== false &&
+        s.status === "AVAILABLE" &&
+        s.type === (dedicatedPlan?.seatType || "DEDICATED")
+    );
+    expect(dedicatedPlan).toBeDefined();
+    expect(freeSeat).toBeDefined();
+
+    const postRes = await joinPostHandler(
+      new Request(`http://localhost:3000/api/join/${branch!.code}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: "Skipped Seat Applicant",
+          phone: "9899776655",
+          planId: dedicatedPlan!.id,
+          privacyAccepted: true,
+        }),
+      }),
+      { params: Promise.resolve({ branchCode: branch!.code }) }
+    );
+    expect(postRes.status).toBe(201);
+    const postJson = (await postRes.json()) as {
+      success: boolean;
+      status: string;
+      seatCode: string;
+      studentCode: string;
+    };
+    expect(postJson.success).toBe(true);
+    expect(postJson.status).toBe("PENDING");
+    expect(postJson.seatCode).toBe("TBD");
+
+    const updatedDb = await getDatabase();
+    const pendingStudent = updatedDb.students.find((s) => s.studentCode === postJson.studentCode);
+    expect(pendingStudent).toBeDefined();
+
+    const { PATCH: pendingPatchHandler } = await import("@/app/api/admissions/pending/route");
+    const approveRes = await pendingPatchHandler(
+      new Request("http://localhost:3000/api/admissions/pending", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": tenantId,
+          "x-user-role": "OWNER",
+          "x-user-id": "usr-owner-1",
+          "x-user-name": "Owner",
+        },
+        body: JSON.stringify({
+          studentId: pendingStudent!.id,
+          action: "APPROVE",
+          paymentMethod: "CASH",
+          seatId: freeSeat!.id,
+        }),
+      })
+    );
+    expect(approveRes.status).toBe(200);
+    const approveJson = (await approveRes.json()) as {
+      success: boolean;
+      student?: { activeMembership?: { seatId?: string; seatCode?: string } };
+    };
+    expect(approveJson.success).toBe(true);
+    expect(approveJson.student?.activeMembership?.seatId).toBe(freeSeat!.id);
+    expect(approveJson.student?.activeMembership?.seatCode).toBe(freeSeat!.seatCode);
+  });
 });

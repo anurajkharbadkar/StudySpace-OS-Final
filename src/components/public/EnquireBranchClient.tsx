@@ -297,7 +297,7 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
     : null;
 
   return (
-    <div className="min-h-screen bg-page py-6 px-4">
+    <div className="min-h-screen bg-page py-4 sm:py-6 px-3.5 sm:px-4 pb-20 sm:pb-10">
       <div className="max-w-lg mx-auto space-y-4">
         <div>
           <Link
@@ -309,8 +309,8 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
@@ -328,7 +328,7 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
           <div
             role="group"
             aria-label="Form language"
-            className="inline-flex items-center gap-1 rounded-control border border-line bg-surface p-1 shrink-0"
+            className="inline-flex self-start sm:self-auto items-center gap-1 rounded-control border border-line bg-surface p-1 shrink-0"
           >
             {LOCALE_PILLS.map((opt) => (
               <Button
@@ -532,9 +532,11 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 <span>{copy.consentLabel}</span>
               </label>
 
-              <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-                {submitting ? copy.submittingLabel : copy.submitLabel}
-              </Button>
+              <div className="sticky bottom-0 z-30 -mx-4 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line rounded-b-card shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:rounded-none sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none">
+                <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+                  {submitting ? copy.submittingLabel : copy.submitLabel}
+                </Button>
+              </div>
             </form>
           </Section>
         )}

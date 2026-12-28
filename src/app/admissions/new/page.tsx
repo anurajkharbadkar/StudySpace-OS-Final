@@ -649,7 +649,7 @@ function NewAdmissionContent() {
       {/* Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Step Form Container (8 Cols) */}
-        <div className="lg:col-span-8 bg-surface rounded-container border border-line p-5 sm:p-6 space-y-6">
+        <div className="lg:col-span-8 bg-surface rounded-container border border-line p-4 sm:p-6 space-y-5 sm:space-y-6">
           {/* STEP 1 (or all sections stacked in Quick Walk-In Mode) */}
           {(admissionMode === "quick" || currentStep === 1) && (
             <Step1StudentKYC
@@ -744,11 +744,12 @@ function NewAdmissionContent() {
             />
           )}
 
-          {/* Stepper / Quick Submit Navigation Buttons */}
-          <div className="pt-4 border-t border-line flex justify-between items-center gap-3">
+          {/* Stepper / Quick Submit Navigation Buttons (sticky on mobile/tablet) */}
+          <div className="sticky bottom-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift lg:static lg:mx-0 lg:px-0 lg:py-0 lg:pt-4 lg:bg-transparent lg:backdrop-blur-none lg:shadow-none flex justify-between items-center gap-2.5">
             {admissionMode === "wizard" && currentStep > 1 ? (
               <Button
                 variant="secondary"
+                size="lg"
                 data-testid="admissions-back-btn"
                 onClick={handleBack}
               >
@@ -761,18 +762,21 @@ function NewAdmissionContent() {
 
             {admissionMode === "wizard" && currentStep < 5 ? (
               <Button
+                size="lg"
                 data-testid="admissions-continue-btn"
                 onClick={handleNext}
+                className="flex-1 sm:flex-initial"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" />
               </Button>
             ) : (
               <Button
+                size="lg"
                 data-testid="admissions-submit-btn"
                 disabled={isSubmitting}
                 onClick={handleFinalSubmit}
-                className="w-full sm:w-auto"
+                className="flex-1 sm:flex-initial"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {isSubmitting ? "Committing Admission..." : "Commit Admission & Print Receipt"}

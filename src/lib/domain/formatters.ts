@@ -295,3 +295,42 @@ export function formatExpenseCategoryLabel(category?: string | null): string {
       return category || "Other";
   }
 }
+
+/**
+ * Strips non-digit characters for tolerant phone substring matching.
+ */
+export function normalizePhoneDigits(value?: string | null): string {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+/**
+ * Matches a search query against text fields (trimmed, case-insensitive) and optional
+ * phone fields (digits-normalized for phone-like queries such as "+91 98765").
+ */
+export function matchesSearchQuery(
+  query: string,
+  textFields: ReadonlyArray<string | number | null | undefined>,
+  phoneFields: ReadonlyArray<string | null | undefined> = []
+): boolean {
+  const trimmed = query.trim().toLowerCase();
+  if (!trimmed) return true;
+
+  for (const field of textFields) {
+    if (field != null && String(field).toLowerCase().includes(trimmed)) {
+      return true;
+    }
+  }
+
+  const queryDigits = normalizePhoneDigits(trimmed);
+  const isPhoneLikeQuery = queryDigits.length > 0 && !/[a-z]/i.test(trimmed);
+
+  for (const phone of phoneFields) {
+    if (!phone) continue;
+    if (phone.toLowerCase().includes(trimmed)) return true;
+    if (isPhoneLikeQuery && normalizePhoneDigits(phone).includes(queryDigits)) {
+      return true;
+    }
+  }
+
+  return false;
+}

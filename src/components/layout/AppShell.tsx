@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
@@ -31,7 +31,7 @@ import {
   TopbarActionsProvider,
   useOptionalTopbarActions,
 } from "@/context/TopbarActionsContext";
-import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Info, ChevronUp, X } from "lucide-react";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -64,6 +64,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [toastExpanded, setToastExpanded] = useState(false);
+  const [toastCanExpand, setToastCanExpand] = useState(false);
+  const toastTextRef = useRef<HTMLSpanElement | null>(null);
   const {
     activeReceipt,
     setActiveReceipt,
@@ -88,6 +91,29 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     authReady && !isPlatformAdmin
       ? resolveDisabledModuleForPath(pathname, modules)
       : null;
+
+  useEffect(() => {
+    setToastExpanded(false);
+    if (!toast) {
+      setToastCanExpand(false);
+      return;
+    }
+    const measure = () => {
+      const el = toastTextRef.current;
+      if (!el) return;
+      if (el.clientWidth > 0) {
+        setToastCanExpand(el.scrollWidth > el.clientWidth + 1);
+      } else {
+        setToastCanExpand(toast.message.length > 44);
+      }
+    };
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+    };
+  }, [toast]);
   const isAllowedPlatformRoute =
     Boolean(pathname) &&
     (pathname.startsWith("/admin") ||
@@ -231,31 +257,44 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <div
           role={toast.type === "error" ? "alert" : "status"}
           aria-live="polite"
-          className={`fixed lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[70] flex items-center gap-3 px-4 py-3 rounded-control bg-night text-white border border-white/15 shadow-lift text-row font-medium transition-opacity duration-[180ms] ${
+          className={`fixed lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 lg:max-w-[400px] mx-auto lg:mx-0 z-[70] flex ${
+            toastExpanded ? "items-start" : "items-center"
+          } gap-2.5 px-4 py-3 rounded-control bg-night text-white border border-white/15 shadow-lift text-row font-medium transition-opacity duration-[180ms] ${
             hideBottomChrome
               ? "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
               : "bottom-[calc(84px+env(safe-area-inset-bottom))]"
           }`}
         >
-          {toast.type === "error" ? (
-            <AlertTriangle
-              className="w-4 h-4 text-bad-dot shrink-0"
-              strokeWidth={1.75}
-            />
-          ) : toast.type === "success" ? (
-            <CheckCircle2
-              className="w-4 h-4 text-ok-dot shrink-0"
-              strokeWidth={1.75}
-            />
-          ) : toast.type === "warning" ? (
-            <AlertTriangle
-              className="w-4 h-4 text-lamp shrink-0"
-              strokeWidth={1.75}
-            />
-          ) : (
-            <Info className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
-          )}
-          <span className="flex-1 truncate">{toast.message}</span>
+          <span className={toastExpanded ? "mt-0.5 shrink-0" : "shrink-0"}>
+            {toast.type === "error" ? (
+              <AlertTriangle
+                className="w-4 h-4 text-bad-dot"
+                strokeWidth={1.75}
+              />
+            ) : toast.type === "success" ? (
+              <CheckCircle2
+                className="w-4 h-4 text-ok-dot"
+                strokeWidth={1.75}
+              />
+            ) : toast.type === "warning" ? (
+              <AlertTriangle
+                className="w-4 h-4 text-lamp"
+                strokeWidth={1.75}
+              />
+            ) : (
+              <Info className="w-4 h-4 text-accent" strokeWidth={1.75} />
+            )}
+          </span>
+          <span
+            ref={toastTextRef}
+            className={
+              toastExpanded
+                ? "flex-1 min-w-0 whitespace-normal break-words leading-snug"
+                : "flex-1 min-w-0 truncate"
+            }
+          >
+            {toast.message}
+          </span>
           {toast.action && (
             <Button
               type="button"
@@ -265,9 +304,28 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 toast.action?.onClick();
                 clearToast();
               }}
-              className="!px-2 !py-1 !text-white !underline whitespace-nowrap"
+              className="!px-2 !py-1 !text-white !underline whitespace-nowrap shrink-0"
             >
               {toast.action.label}
+            </Button>
+          )}
+          {(toastCanExpand || toastExpanded) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setToastExpanded((prev) => !prev)}
+              className="!w-9 !h-9 -my-1 !text-white/75 hover:!text-white hover:!bg-white/10 shrink-0"
+              aria-label={toastExpanded ? "Collapse message" : "View full message"}
+              aria-expanded={toastExpanded}
+              title={toastExpanded ? "Collapse message" : "View full message"}
+            >
+              <ChevronUp
+                className={`w-4 h-4 transition-transform duration-[150ms] ${
+                  toastExpanded ? "rotate-180" : ""
+                }`}
+                strokeWidth={1.75}
+              />
             </Button>
           )}
           <Button
@@ -275,7 +333,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             variant="ghost"
             size="icon"
             onClick={clearToast}
-            className="!w-9 !h-9 -my-1 -mr-1 !text-white/75 hover:!text-white hover:!bg-white/10"
+            className="!w-9 !h-9 -my-1 -mr-1 !text-white/75 hover:!text-white hover:!bg-white/10 shrink-0"
             aria-label="Dismiss notification"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />

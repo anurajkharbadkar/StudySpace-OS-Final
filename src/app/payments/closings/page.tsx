@@ -346,7 +346,9 @@ export default function DailyCashClosingsPage() {
         filterAriaLabel="Filter cash closings"
         filterValue={statusFilter}
         onFilterChange={(next) =>
-          setStatusFilter(next as ClosingStatusFilter)
+          setStatusFilter((prev) =>
+            next === "ALL" ? "ALL" : prev === next ? "ALL" : (next as ClosingStatusFilter)
+          )
         }
         chips={[
           { value: "ALL", label: "All", count: dailyClosings.length },

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import React from "react";
 import { TodaysFocusSection } from "@/components/dashboard/TodaysFocusSection";
-import { FocusAllDrawer } from "@/components/dashboard/DashboardSheets";
+import { CustomizeTilesDrawer, FocusAllDrawer } from "@/components/dashboard/DashboardSheets";
 import type { FocusItem } from "@/lib/domain/dashboard-engine";
+import type { DashboardTileId } from "@/types";
 
 const SAMPLE_ITEMS: FocusItem[] = [
   {
@@ -151,5 +152,60 @@ describe("TodaysFocusSection", () => {
     // Restore snoozed rule
     fireEvent.click(screen.getByRole("button", { name: /Restore/i }));
     expect(onRestoreRule).toHaveBeenCalledWith("quiet_students");
+  });
+
+  it("CustomizeTilesDrawer enforces min-3/max-4 explicit feedback, supports reordering & reset, and saves ordered tiles", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    const available: DashboardTileId[] = [
+      "collection_today",
+      "dues_outstanding",
+      "active_students",
+      "occupancy",
+      "inside_now",
+      "expiring_passes",
+    ];
+
+    render(
+      <CustomizeTilesDrawer
+        isOpen
+        onClose={onClose}
+        availableTileIds={available}
+        selectedTileIds={[
+          "collection_today",
+          "dues_outstanding",
+          "active_students",
+          "occupancy",
+        ]}
+        onSave={onSave}
+      />
+    );
+
+    // Clicking an available tile at 4/4 shows explicit feedback instead of silently replacing tile 1
+    fireEvent.click(screen.getByRole("button", { name: /Inside now/i }));
+    expect(
+      screen.getByText(/Maximum 4 tiles selected\. Remove one above first\./i)
+    ).toBeDefined();
+
+    // Remove Occupancy -> 3/4, then trying to remove another shows min-3 feedback
+    fireEvent.click(screen.getByRole("button", { name: "Remove Occupancy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Active members" }));
+    expect(
+      screen.getByText(/Keep at least 3 tiles on the dashboard\./i)
+    ).toBeDefined();
+
+    // Add Inside now -> 4/4, move it up one slot, and save
+    fireEvent.click(screen.getByRole("button", { name: /Inside now/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Inside now up" }));
+    fireEvent.click(screen.getByRole("button", { name: /Save tiles/i }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith([
+        "collection_today",
+        "dues_outstanding",
+        "inside_now",
+        "active_students",
+      ]);
+    });
   });
 });

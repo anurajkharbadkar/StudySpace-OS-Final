@@ -8,6 +8,7 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
+import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { paiseToRupees } from "@/lib/money";
 import type { PaymentMethod, PaymentTransaction } from "@/types";
 
@@ -38,6 +39,9 @@ export async function GET(request: Request) {
     )
     .map((s) => {
       const m = s.activeMembership;
+      const plan = (db.plans || []).find(
+        (p) => p.id === m?.planId && (!p.tenantId || p.tenantId === sec.tenantId)
+      );
       const linkedOrder = (db.paymentOrders || []).find(
         (o) =>
           o.tenantId === sec.tenantId &&
@@ -78,6 +82,7 @@ export async function GET(request: Request) {
         branchId: s.branchId || null,
         planId: m?.planId || "",
         planName: m?.planName || "Plan",
+        planSeatType: plan?.seatType || "DEDICATED",
         shiftId: m?.shiftId || "",
         shiftName: shiftsEnabled ? m?.shiftName || "Shift" : "",
         seatId: m?.seatId || "",
@@ -113,6 +118,7 @@ export async function PATCH(request: Request) {
       paymentMethod?: PaymentMethod;
       feeCollectedPaise?: number;
       refId?: string;
+      seatId?: string;
       extendHours?: number;
       reason?: string;
       notes?: string;
@@ -226,6 +232,61 @@ export async function PATCH(request: Request) {
     }
 
     // APPROVE
+    if (body.seatId?.trim()) {
+      const requestedSeatId = body.seatId.trim();
+      const chosenSeat = (db.seats || []).find(
+        (se) =>
+          se.id === requestedSeatId &&
+          se.isActive !== false &&
+          (!se.tenantId || se.tenantId === sec.tenantId) &&
+          (!student.branchId || !se.branchId || se.branchId === student.branchId)
+      );
+      if (!chosenSeat) {
+        return NextResponse.json(
+          { success: false, error: "Selected seat not found for this branch." },
+          { status: 404 }
+        );
+      }
+      const shiftId = student.activeMembership?.shiftId || "";
+      if (chosenSeat.id !== student.activeMembership?.seatId) {
+        const derived = deriveSeatStatusForShift(
+          chosenSeat,
+          (db.students || []).filter((st) => (st.tenantId || "tenant-apex") === sec.tenantId),
+          shiftId,
+          db.shifts || []
+        );
+        if (derived.status !== "AVAILABLE") {
+          return NextResponse.json(
+            { success: false, error: `Seat ${chosenSeat.seatCode} is not available for this shift.` },
+            { status: 409 }
+          );
+        }
+        const prevSeatId = student.activeMembership?.seatId;
+        if (prevSeatId) {
+          const prevSeat = (db.seats || []).find(
+            (se) => se.id === prevSeatId && se.tenantId === sec.tenantId
+          );
+          if (prevSeat && prevSeat.currentStudentId === student.id && prevSeat.status !== "BLOCKED") {
+            prevSeat.status = "AVAILABLE";
+            prevSeat.currentStudentId = undefined;
+          }
+        }
+      }
+      if (student.activeMembership) {
+        student.activeMembership.seatId = chosenSeat.id;
+        student.activeMembership.seatCode = chosenSeat.seatCode;
+        const dbMem = (db.memberships || []).find(
+          (m) =>
+            m.id === student.activeMembership!.id ||
+            ("studentId" in m && m.studentId === student.id)
+        );
+        if (dbMem && "seatId" in dbMem) {
+          dbMem.seatId = chosenSeat.id;
+          dbMem.seatCode = chosenSeat.seatCode;
+        }
+      }
+    }
+
     const pendingOrder = (db.paymentOrders || []).find(
       (o) =>
         o.tenantId === sec.tenantId &&

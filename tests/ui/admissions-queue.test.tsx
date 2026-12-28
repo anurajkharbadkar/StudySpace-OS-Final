@@ -148,4 +148,129 @@ describe("AdmissionsQueuePage — Managed Record Queue", () => {
     expect(screen.getByRole("button", { name: /Copy Admission Link/i })).toBeDefined();
     expect(screen.getByText(/\/b\/.*\/join/i)).toBeDefined();
   });
+
+  it("allows assigning a seat while approving a pending student who skipped seat selection", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/api/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            authenticated: true,
+            user: {
+              id: "owner-1",
+              fullName: "Meera Patil",
+              role: "OWNER",
+              canonicalRole: "LIBRARY_OWNER",
+              permissions: ["ADMISSION_CREATE", "CSV_EXPORT"],
+              tenantId: "tenant-apex",
+              branchIds: ["b1"],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/api/data")) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            tenantId: "tenant-apex",
+            branches: [{ id: "b1", name: "Main", code: "APX-01", isDefault: true, isActive: true }],
+            seats: [
+              {
+                id: "seat-free-1",
+                tenantId: "tenant-apex",
+                branchId: "b1",
+                seatCode: "A-01",
+                floor: 1,
+                zone: "AC_SILENT",
+                type: "DEDICATED",
+                status: "AVAILABLE",
+                isActive: true,
+              },
+            ],
+            shifts: [],
+            plans: [],
+            students: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("/api/admissions/pending")) {
+        if (init?.method === "PATCH") {
+          return new Response(
+            JSON.stringify({ success: true, action: "APPROVE", receiptNo: "RCP-101" }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            pending: [
+              {
+                studentId: "stu-unassigned-1",
+                studentCode: "APX-1099",
+                fullName: "Rohan Joshi",
+                phoneMasked: "******8811",
+                branchId: "b1",
+                planName: "Monthly Pass",
+                planSeatType: "DEDICATED",
+                shiftName: "Morning Shift",
+                seatId: "",
+                seatCode: "TBD",
+                feePaise: 120000,
+                paymentOption: "PAY_AT_DESK",
+                utrSubmitted: null,
+                pendingSubmittedAt: "2026-12-22T09:00:00.000Z",
+                pendingExpiresAt: "2026-12-23T09:00:00.000Z",
+                remainingMinutes: 400,
+                isExpired: false,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <StudySpaceProvider>
+            <TopbarActionsProvider>
+              <AdmissionsQueuePage />
+            </TopbarActionsProvider>
+          </StudySpaceProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Rohan Joshi")).toBeDefined();
+      expect(screen.getByText("Assign seat (optional)")).toBeDefined();
+    });
+    expect(screen.getByText("Seat not selected")).toBeDefined();
+
+    // Assign seat from the card dropdown and approve
+    fireEvent.click(screen.getByRole("button", { name: /Assign seat for Rohan Joshi/i }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /A-01 \(Floor 1\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve & Collect/i }));
+
+    await waitFor(() => {
+      const patchCall = fetchMock.mock.calls.find(
+        ([u, i]) => String(u).includes("/api/admissions/pending") && i?.method === "PATCH"
+      );
+      expect(patchCall).toBeDefined();
+      const body = JSON.parse(String(patchCall?.[1]?.body || "{}")) as {
+        action?: string;
+        seatId?: string;
+      };
+      expect(body.action).toBe("APPROVE");
+      expect(body.seatId).toBe("seat-free-1");
+    });
+  });
 });

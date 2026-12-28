@@ -84,6 +84,34 @@ export function getStudentBalancePaise(student: Student): number {
   );
 }
 
+export type StudentFilterBucket = "PENDING" | "NEEDS_ACTION" | "ACTIVE" | "ENDED";
+
+/**
+ * Assigns each student to a mutually exclusive directory filter bucket so
+ * chip counts, summary breakdown rows, and filtered table rows always match.
+ */
+export function getStudentFilterBucket(student: Student): StudentFilterBucket {
+  if (student.status === "PENDING") return "PENDING";
+  if (
+    student.status === "EXITED" ||
+    student.status === "INACTIVE" ||
+    student.status === "FROZEN"
+  ) {
+    return "ENDED";
+  }
+  const balPaise = getStudentBalancePaise(student);
+  if (
+    student.status === "EXPIRING" ||
+    student.status === "OVERDUE" ||
+    student.status === "EXPIRED" ||
+    balPaise > 0
+  ) {
+    return "NEEDS_ACTION";
+  }
+  if (student.status === "ACTIVE") return "ACTIVE";
+  return "ENDED";
+}
+
 function getDaysLeft(endDate?: string | null, todayIso?: string): number | null {
   const endIso = extractIsoDatePart(endDate);
   if (!endIso || !todayIso) return null;

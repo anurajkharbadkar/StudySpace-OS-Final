@@ -36,10 +36,19 @@ import {
   type LeadListGroup,
   type LeadSummaryMetrics,
 } from "@/lib/domain/student-leads";
+import { matchesSearchQuery } from "@/lib/domain/formatters";
 import type { LeadsConfig, StudentLead } from "@/types";
 
 type LeadWithMask = StudentLead & { phoneMasked?: boolean };
-type LeadFilterKey = "ALL" | "due_now" | "cold" | "visits_today" | "WON" | "LOST" | "archived";
+type LeadFilterKey =
+  | "ALL"
+  | "due_now"
+  | "overdue"
+  | "cold"
+  | "visits_today"
+  | "WON"
+  | "LOST"
+  | "archived";
 type LeadSortKey = "urgency" | "score_desc" | "newest" | "name_asc";
 
 function formatShortDueTime(iso?: string): string {
@@ -104,7 +113,9 @@ function LeadsContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [filterKey, setFilterKey] = useState<LeadFilterKey>(
-    ["ALL", "due_now", "cold", "visits_today", "WON", "LOST", "archived"].includes(initialFilter)
+    ["ALL", "due_now", "overdue", "cold", "visits_today", "WON", "LOST", "archived"].includes(
+      initialFilter
+    )
       ? initialFilter
       : "ALL"
   );
@@ -124,6 +135,7 @@ function LeadsContent() {
     setLoadError(null);
     try {
       const params = new URLSearchParams();
+      params.set("limit", "500");
       if (currentBranchId && currentBranchId !== "ALL") {
         params.set("branchId", currentBranchId);
       }
@@ -246,15 +258,15 @@ function LeadsContent() {
   );
 
   const visibleLeads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const nowMs = Date.now();
     const list = leads.filter((l) => {
       if (filterKey === "WON" && l.outcome !== "WON") return false;
       if (filterKey === "LOST" && l.outcome !== "LOST") return false;
       if (filterKey === "due_now" && getLeadGroup(l, nowMs) !== "due_now") return false;
+      if (filterKey === "overdue" && !isLeadOverdue(l, nowMs)) return false;
       if (filterKey === "cold" && !isLeadCold(l, config, nowMs)) return false;
       if (filterKey === "visits_today") {
-        if (!l.visitScheduledAt) return false;
+        if (l.outcome !== "OPEN" || !l.visitScheduledAt) return false;
         const todayIst = new Date(nowMs + 330 * 60_000).toISOString().slice(0, 10);
         const visitIst = new Date(Date.parse(l.visitScheduledAt) + 330 * 60_000)
           .toISOString()
@@ -263,19 +275,21 @@ function LeadsContent() {
       }
       if (stageFilter !== "ALL" && l.stage !== stageFilter) return false;
       if (sourceFilter !== "ALL" && l.source !== sourceFilter) return false;
-      if (q) {
-        const hay = [
-          l.fullName,
-          l.leadCode,
-          l.phone,
-          l.examGoal || "",
-          l.source,
-          l.preferredShiftName || "",
-          l.assignedStaffName || "",
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (
+        !matchesSearchQuery(
+          searchQuery,
+          [
+            l.fullName,
+            l.leadCode,
+            l.examGoal || "",
+            l.source,
+            l.preferredShiftName || "",
+            l.assignedStaffName || "",
+          ],
+          [l.phone]
+        )
+      ) {
+        return false;
       }
       return true;
     });
@@ -412,15 +426,24 @@ function LeadsContent() {
         searchPlaceholder="Search name, phone tail, code, exam..."
         filterAriaLabel="Filter leads"
         filterValue={filterKey}
-        onFilterChange={(v) => setFilterKey(v)}
+        onFilterChange={(v) =>
+          setFilterKey((prev) => (v === "ALL" ? "ALL" : prev === v ? "ALL" : v))
+        }
         chips={[
           { value: "ALL", label: "All", count: summary.total },
           { value: "due_now", label: "Due now", count: summary.dueNow },
+          ...(filterKey === "overdue"
+            ? [{ value: "overdue" as LeadFilterKey, label: "Overdue", count: summary.overdue }]
+            : []),
           { value: "cold", label: "Going cold", count: summary.goingCold },
           { value: "visits_today", label: "Visits", count: summary.visitsToday },
           { value: "WON", label: "Joined" },
           { value: "LOST", label: "Lost" },
-          { value: "archived", label: "Archived" },
+          {
+            value: "archived",
+            label: "Archived",
+            count: filterKey === "archived" ? leads.length : undefined,
+          },
         ]}
         resultCount={visibleLeads.length}
         resultNoun={visibleLeads.length === 1 ? "lead" : "leads"}

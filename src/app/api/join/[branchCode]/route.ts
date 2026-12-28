@@ -324,7 +324,10 @@ export async function POST(
       );
       if (conflictHold) {
         return NextResponse.json(
-          { success: false, error: `Seat ${seat.seatCode} is held by another applicant.` },
+          {
+            success: false,
+            error: `Seat ${seat.seatCode} was just picked by another applicant. Please choose another seat or skip seat selection.`,
+          },
           { status: 409 }
         );
       }
@@ -601,7 +604,9 @@ export async function POST(
         ...(activationToken ? { activationToken } : {}),
         message:
           paymentStatus === "PAID"
-            ? `Admission confirmed! Receipt ${receiptNo} issued and seat ${assignedSeatCode} assigned.`
+            ? assignedSeatId
+              ? `Admission confirmed! Receipt ${receiptNo} issued and seat ${assignedSeatCode} assigned.`
+              : `Admission confirmed! Receipt ${receiptNo} issued. Pick your seat at the desk.`
             : paymentStatus === "UTR_PENDING"
             ? "Registration submitted with UPI UTR! Desk verification is pending."
             : "Form submitted! Our front desk team will verify your details, accept fees, and confirm your admission.",

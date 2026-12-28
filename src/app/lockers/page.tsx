@@ -27,7 +27,10 @@ import { SearchBar } from "@/components/ui/SearchBar";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { useModuleSort } from "@/hooks/useModuleSort";
-import { getTodayIstDateString } from "@/lib/domain/formatters";
+import {
+  getTodayIstDateString,
+  matchesSearchQuery,
+} from "@/lib/domain/formatters";
 import {
   compareCodes,
   compareNames,
@@ -242,17 +245,19 @@ export default function LockersPage() {
   const todayIso = getTodayIstDateString();
 
   const sortedAndFiltered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const filtered = lockers.filter((lk) => {
       if (floorFilter !== "ALL" && lk.floor !== Number(floorFilter)) return false;
       if (statusFilter === "AVAILABLE" && lk.status !== "AVAILABLE") return false;
       if (statusFilter === "ASSIGNED" && lk.status !== "ASSIGNED") return false;
       if (statusFilter === "MAINTENANCE" && lk.status !== "MAINTENANCE") return false;
       if (statusFilter === "LOST_KEY" && lk.keyStatus !== "LOST") return false;
-      if (!q) return true;
-      return (
-        lk.lockerCode.toLowerCase().includes(q) ||
-        (lk.assignedStudentName || "").toLowerCase().includes(q)
+      const assignedStu = lk.assignedStudentId
+        ? studentById.get(lk.assignedStudentId)
+        : undefined;
+      return matchesSearchQuery(
+        searchQuery,
+        [lk.lockerCode, lk.assignedStudentName, assignedStu?.studentCode],
+        [assignedStu?.phone]
       );
     });
 
@@ -470,7 +475,11 @@ export default function LockersPage() {
         searchVariant="minimal"
         filterAriaLabel="Filter lockers"
         filterValue={statusFilter}
-        onFilterChange={(next) => setStatusFilter(next as LockerFilterChip)}
+        onFilterChange={(next) =>
+          setStatusFilter((prev) =>
+            next === "ALL" ? "ALL" : prev === next ? "ALL" : (next as LockerFilterChip)
+          )
+        }
         chips={[
           { value: "ALL", label: "All", count: lockers.length },
           { value: "AVAILABLE", label: "Available", count: availableCount, dotTone: "teal" },

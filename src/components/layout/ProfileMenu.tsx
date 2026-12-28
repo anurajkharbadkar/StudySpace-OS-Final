@@ -391,7 +391,7 @@ export function ProfileMenu({
                     />
                     <span>Quick Jump</span>
                   </span>
-                  <kbd className="px-1.5 py-0.5 rounded-seat-sm bg-sunken border border-line font-mono text-overline text-fg-3">
+                  <kbd className="hidden lg:inline-block px-1.5 py-0.5 rounded-seat-sm bg-sunken border border-line font-mono text-overline text-fg-3">
                     ⌘K
                   </kbd>
                 </Button>

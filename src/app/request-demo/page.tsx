@@ -341,7 +341,7 @@ function RequestDemoContent() {
                 />
               </div>
 
-              <div className="pt-2 space-y-3">
+              <div className="sticky bottom-0 z-30 -mx-5 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none">
                 <Button
                   type="submit"
                   variant="primary"
@@ -352,15 +352,14 @@ function RequestDemoContent() {
                   <span>{isSubmitting ? "Submitting..." : "Request Guided Demo"}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Button>
-
-                <div className="text-center">
-                  <Link
-                    href="/start-trial"
-                    className={buttonClasses({ variant: "link", size: "md" })}
-                  >
-                    Want to start right away? Create your workspace
-                  </Link>
-                </div>
+              </div>
+              <div className="text-center">
+                <Link
+                  href="/start-trial"
+                  className={buttonClasses({ variant: "link", size: "md" })}
+                >
+                  Want to start right away? Create your workspace
+                </Link>
               </div>
             </form>
 

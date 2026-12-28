@@ -41,6 +41,7 @@ import {
   formatCompactDuration,
   formatShortDate,
   getTodayIstDateString,
+  matchesSearchQuery,
 } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 import { buildOverstayAlertWhatsAppLink } from "@/lib/whatsapp";
@@ -127,8 +128,6 @@ export default function AttendanceTerminalPage() {
 
   const [activeTab, setActiveTab] = useState<"inside" | "ledger">("inside");
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterFloor, setFilterFloor] = useState<number | "ALL">("ALL");
-  const [onlyOverstaying, setOnlyOverstaying] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [todayReadable, setTodayReadable] = useState("");
   const [todayIso, setTodayIso] = useState("");
@@ -166,8 +165,19 @@ export default function AttendanceTerminalPage() {
     tenantMeta?.name ||
     (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
 
+  const isAllBranches = !currentBranchId || currentBranchId === "ALL";
+  const branchSeats = isAllBranches
+    ? seats
+    : seats.filter((s) => !s.branchId || s.branchId === currentBranchId);
+  const branchStudents = isAllBranches
+    ? students
+    : students.filter((s) => !s.branchId || s.branchId === currentBranchId);
+
+  const branchSeatCodes = new Set(branchSeats.map((s) => s.seatCode));
+  const branchStudentIds = new Set(branchStudents.map((s) => s.id));
+
   // Derive active session list from server-enriched activeSessions (with attendance fallback if /api/attendance failed)
-  const resolvedSessions: ActiveSession[] =
+  const rawSessions: ActiveSession[] =
     activeSessions.length > 0 || !attendanceError
       ? activeSessions
       : attendance
@@ -187,18 +197,28 @@ export default function AttendanceTerminalPage() {
               a.overstayStatus === "OVERSTAY" || a.overstayStatus === "CRITICAL_OVERSTAY",
           }));
 
+  const resolvedSessions: ActiveSession[] = isAllBranches
+    ? rawSessions
+    : rawSessions.filter((s) => {
+        const stu = students.find((st) => st.id === s.studentId);
+        if (stu?.branchId) return stu.branchId === currentBranchId;
+        const seatMatch = seats.find(
+          (seat) => seat.seatCode === s.seatCode && (!seat.branchId || seat.branchId === currentBranchId)
+        );
+        if (seatMatch?.branchId) return seatMatch.branchId === currentBranchId;
+        return branchStudentIds.has(s.studentId) || branchSeatCodes.has(s.seatCode);
+      });
+
   // Find matching student
   const queryClean = searchQuery.trim().toLowerCase();
   const matchedStudent: Student | undefined =
     queryClean.length >= 2
-      ? students.find(
-          (s) =>
-            s.fullName.toLowerCase().includes(queryClean) ||
-            (queryClean.replace(/\D/g, "").length > 0 &&
-              s.phone.replace(/\D/g, "").includes(queryClean.replace(/\D/g, ""))) ||
-            (s.activeMembership?.seatCode &&
-              s.activeMembership.seatCode.toLowerCase().includes(queryClean)) ||
-            s.studentCode.toLowerCase().includes(queryClean)
+      ? branchStudents.find((s) =>
+          matchesSearchQuery(
+            searchQuery,
+            [s.fullName, s.activeMembership?.seatCode, s.studentCode],
+            [s.phone]
+          )
         )
       : undefined;
 
@@ -272,17 +292,40 @@ export default function AttendanceTerminalPage() {
 
   const [attendanceFilter, setAttendanceFilter] = useState<string>("ALL");
 
-  const getSessionFloor = (s: ActiveSession) => {
-    const seatRecord = seats.find((seat) => seat.seatCode === s.seatCode);
+  useEffect(() => {
+    setVisibleLimit(25);
+  }, [searchQuery, attendanceFilter, currentBranchId]);
+
+  const getSessionFloor = (s: ActiveSession): number | null => {
+    const seatRecord =
+      branchSeats.find((seat) => seat.seatCode === s.seatCode) ||
+      seats.find((seat) => seat.seatCode === s.seatCode);
+    if (seatRecord?.floor != null) return seatRecord.floor;
+    const prefixMatch = s.seatCode.match(/^F(\d+)/i);
+    if (prefixMatch) return Number(prefixMatch[1]);
+    if (/flex/i.test(s.seatCode)) return null;
     const seatNum = parseInt(s.seatCode.replace(/\D/g, ""), 10);
-    return seatRecord?.floor ?? (seatNum <= 40 ? 1 : 2);
+    if (!Number.isFinite(seatNum)) return null;
+    return seatNum <= 40 ? 1 : 2;
   };
 
   const floorNumbers = Array.from(
-    new Set(seats.length > 0 ? seats.map((s) => s.floor) : [1, 2])
+    new Set(branchSeats.length > 0 ? branchSeats.map((s) => s.floor) : [1, 2])
   ).sort((a, b) => a - b);
 
   const filteredSessions = sortedSessions.filter((s) => {
+    const student =
+      branchStudents.find((st) => st.id === s.studentId) ||
+      students.find((st) => st.id === s.studentId);
+    if (
+      !matchesSearchQuery(
+        searchQuery,
+        [s.studentName, s.seatCode, student?.studentCode, s.shiftName],
+        [student?.phone]
+      )
+    ) {
+      return false;
+    }
     if (attendanceFilter === "OVERSTAY") return Boolean(s.isOverstaying);
     if (attendanceFilter.startsWith("FLOOR_")) {
       const targetFloor = Number(attendanceFilter.slice("FLOOR_".length));
@@ -600,12 +643,15 @@ export default function AttendanceTerminalPage() {
                 <p className="text-sm font-medium text-fg">
                   No students currently checked in under this filter.
                 </p>
-                {attendanceFilter !== "ALL" ? (
+                {attendanceFilter !== "ALL" || searchQuery.trim().length > 0 ? (
                   <Button
                     type="button"
                     variant="link"
                     size="md"
-                    onClick={() => setAttendanceFilter("ALL")}
+                    onClick={() => {
+                      setAttendanceFilter("ALL");
+                      setSearchQuery("");
+                    }}
                   >
                     Clear filters
                   </Button>
@@ -701,12 +747,15 @@ export default function AttendanceTerminalPage() {
                         <p className="text-sm font-medium text-fg">
                           No students currently checked in under this filter.
                         </p>
-                        {attendanceFilter !== "ALL" ? (
+                        {attendanceFilter !== "ALL" || searchQuery.trim().length > 0 ? (
                           <Button
                             type="button"
                             variant="link"
                             size="md"
-                            onClick={() => setAttendanceFilter("ALL")}
+                            onClick={() => {
+                              setAttendanceFilter("ALL");
+                              setSearchQuery("");
+                            }}
                           >
                             Clear filters
                           </Button>

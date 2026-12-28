@@ -37,6 +37,7 @@ import {
   formatExpenseCategoryLabel,
   formatShortDate,
   getTodayIstDateString,
+  matchesSearchQuery,
 } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees, rupeesToPaise } from "@/lib/money";
 
@@ -96,10 +97,11 @@ export default function ExpensesPage() {
   );
 
   const filteredExpenses = sortedExpenses.filter((e) => {
-    const matchesSearch =
-      e.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (e.reference && e.reference.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      e.recordedBy.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = matchesSearchQuery(searchQuery, [
+      e.description,
+      e.reference,
+      e.recordedBy,
+    ]);
 
     const matchesCategory = categoryFilter === "ALL" || e.category === categoryFilter;
 

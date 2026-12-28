@@ -6,15 +6,19 @@ import { CreditCard, MessageCircle } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { ControlsRow } from "@/components/ui/ControlsRow";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
-import { SortControl } from "@/components/ui/SortControl";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import {
   buildDuesReminderWhatsAppUrl,
   computeDuesAgeing,
+  type AgeingBucket,
 } from "@/lib/domain/dues-ageing";
-import { getTodayIstDateString } from "@/lib/domain/formatters";
+import {
+  getTodayIstDateString,
+  matchesSearchQuery,
+} from "@/lib/domain/formatters";
 import {
   compareNames,
   compareNullableNumber,
@@ -32,6 +36,8 @@ export function PaymentsDuesTab() {
   } = useStudySpace();
   const { locale } = useLanguage();
   const [todayIso, setTodayIso] = useState("2026-12-02");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [bucketFilter, setBucketFilter] = useState<"ALL" | AgeingBucket>("ALL");
   const [isQueuingReminders, setIsQueuingReminders] = useState(false);
 
   useEffect(() => {
@@ -72,15 +78,24 @@ export function PaymentsDuesTab() {
     (item) => item.studentId
   );
 
+  const filteredDuesItems = sortedDuesItems.filter((item) => {
+    if (bucketFilter !== "ALL" && item.bucket !== bucketFilter) return false;
+    return matchesSearchQuery(
+      searchQuery,
+      [item.studentName, item.studentCode, item.seatCode],
+      [item.phone]
+    );
+  });
+
   const handleBulkQueueReminders = async () => {
-    if (sortedDuesItems.length === 0) return;
+    if (filteredDuesItems.length === 0) return;
     setIsQueuingReminders(true);
     try {
       const res = await fetch("/api/reminders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          entries: sortedDuesItems.slice(0, 25).map((item) => ({
+          entries: filteredDuesItems.slice(0, 25).map((item) => ({
             studentId: item.studentId,
             studentName: item.studentName,
             kind: "DUES" as const,
@@ -112,28 +127,32 @@ export function PaymentsDuesTab() {
 
   return (
     <div className="space-y-4">
-      {/* Queue Controls & Bulk Action */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-caption text-fg-3 tabular-nums">
-          {sortedDuesItems.length} overdue {sortedDuesItems.length === 1 ? "account" : "accounts"} | Reminder language: {locale.toUpperCase()}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <SortControl
-            value={duesSortKey}
-            defaultValue={duesDefaultKey}
-            onChange={setDuesSortKey}
-            onReset={resetDuesSort}
-            options={[
-              {
-                key: "default",
-                label: "Oldest & largest",
-                description: "90+ days first, then amount high to low",
-              },
-              { key: "highest_amount", label: "Highest amount" },
-              { key: "name_asc", label: "Student name" },
-            ]}
-          />
-          {sortedDuesItems.length > 0 && (
+      <ControlsRow
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search student, code, mobile, seat..."
+        searchVariant="minimal"
+        filterAriaLabel="Filter overdue duration"
+        filterValue={bucketFilter}
+        onFilterChange={(next) =>
+          setBucketFilter((prev) =>
+            next === "ALL" ? "ALL" : prev === next ? "ALL" : (next as "ALL" | AgeingBucket)
+          )
+        }
+        chips={[
+          { value: "ALL", label: "All", count: sortedDuesItems.length },
+          {
+            value: "30+d",
+            label: "30+ days",
+            count: duesAgeing.buckets["30+d"].count,
+            dotTone: duesAgeing.buckets["30+d"].count > 0 ? "red" : undefined,
+          },
+          { value: "16-30d", label: "16-30d", count: duesAgeing.buckets["16-30d"].count },
+          { value: "8-15d", label: "8-15d", count: duesAgeing.buckets["8-15d"].count },
+          { value: "0-7d", label: "0-7d", count: duesAgeing.buckets["0-7d"].count },
+        ]}
+        extraControl={
+          filteredDuesItems.length > 0 ? (
             <Button
               variant="secondary"
               size="sm"
@@ -143,26 +162,58 @@ export function PaymentsDuesTab() {
               <MessageCircle className="w-4 h-4 text-accent" />
               <span>{isQueuingReminders ? "Logging..." : "Log Bulk Queue"}</span>
             </Button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+        resultCount={filteredDuesItems.length}
+        resultNoun={filteredDuesItems.length === 1 ? "account" : "accounts"}
+        sortValue={duesSortKey}
+        defaultSortValue={duesDefaultKey}
+        onSortChange={setDuesSortKey}
+        onSortReset={resetDuesSort}
+        sortOptions={[
+          {
+            key: "default",
+            label: "Oldest & largest",
+            description: "90+ days first, then amount high to low",
+          },
+          { key: "highest_amount", label: "Highest amount" },
+          { key: "name_asc", label: "Student name" },
+        ]}
+      />
 
       {isHydrating ? (
         <div className="space-y-2 animate-pulse">
           <div className="h-16 bg-sunken rounded-control" />
           <div className="h-16 bg-sunken rounded-control" />
         </div>
-      ) : sortedDuesItems.length === 0 ? (
+      ) : filteredDuesItems.length === 0 ? (
         <Section variant="card" className="text-center py-10 space-y-2">
-          <p className="text-sm font-semibold text-fg">No pending dues right now</p>
-          <p className="text-caption text-fg-3">
-            All active and expiring accounts have zero outstanding balance.
+          <p className="text-sm font-semibold text-fg">
+            {sortedDuesItems.length === 0
+              ? "No pending dues right now"
+              : "No overdue accounts match these filters"}
           </p>
+          <p className="text-caption text-fg-3">
+            {sortedDuesItems.length === 0
+              ? "All active and expiring accounts have zero outstanding balance."
+              : `Reminder language: ${locale.toUpperCase()}. Clear your search or bucket filter to see all ${sortedDuesItems.length} overdue accounts.`}
+          </p>
+          {sortedDuesItems.length > 0 && (
+            <Button
+              variant="link"
+              onClick={() => {
+                setSearchQuery("");
+                setBucketFilter("ALL");
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </Section>
       ) : (
         <Section variant="list">
           <div className="lg:hidden">
-            {sortedDuesItems.map((item, idx) => (
+            {filteredDuesItems.map((item, idx) => (
               <RecordRow
                 key={item.studentId}
                 title={item.studentName}
@@ -199,7 +250,7 @@ export function PaymentsDuesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {sortedDuesItems.map((item) => (
+                {filteredDuesItems.map((item) => (
                   <tr key={item.studentId} className="h-[52px] hover:bg-sunken transition-colors">
                     <td className="py-2 px-4 font-semibold text-fg">
                       <Link
