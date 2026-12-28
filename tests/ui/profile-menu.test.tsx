@@ -143,6 +143,19 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
     expect(subLink.textContent).toContain("Growth");
     const publicLink = screen.getByRole("menuitem", { name: /Public Library Page/i });
     expect(publicLink.getAttribute("href")).toBe("/b/apex-main");
+    const studentAppLink = screen.getByRole("menuitem", { name: /Student App/i });
+    expect(studentAppLink.getAttribute("href")).toBe("/student/login");
+
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Copy Public Library Page link/i }));
+    expect(writeTextMock).toHaveBeenCalledWith(expect.stringMatching(/\/b\/apex-main$/));
+    fireEvent.click(screen.getByRole("button", { name: /Copy Student App link/i }));
+    expect(writeTextMock).toHaveBeenCalledWith(expect.stringMatching(/\/student\/login$/));
+
     const profileLink = screen.getByRole("menuitem", { name: /My Profile & Password/i });
     expect(profileLink.getAttribute("href")).toBe("/settings?section=profile");
 

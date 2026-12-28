@@ -291,6 +291,7 @@ export default function TopNavbar({
             isPlatformAdmin={isPlatformAdmin}
             onOpenCommandPalette={authReady ? onOpenCommandPalette : undefined}
             onOpenHelp={authReady ? onOpenHelp : undefined}
+            onNotify={showToast}
             onLogout={logout}
           />
         </div>

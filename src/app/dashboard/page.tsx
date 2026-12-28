@@ -273,7 +273,7 @@ export default function DashboardPage() {
       setIsLoading(true);
     }
     void fetchDashboard();
-  }, [authReady, isPlatformAdmin, currentBranchId, selectedRange, trendMetric, currentRole, currentTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authReady, isPlatformAdmin, currentBranchId, currentRole, currentTenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!authReady || isPlatformAdmin) return;
@@ -443,6 +443,9 @@ export default function DashboardPage() {
 
   const handleRangeChange = async (nextRange: DashboardRange) => {
     setSelectedRange(nextRange);
+    if (!dashboard?.rangeSnapshots?.[nextRange]) {
+      void fetchDashboard({ silent: true, rangeOverride: nextRange });
+    }
     try {
       await fetch("/api/dashboard/preferences", {
         method: "POST",
@@ -519,6 +522,16 @@ export default function DashboardPage() {
   const updatedText = formatRelativeAge(fetchedAtMs, clockMs);
 
   const canCreateAdmission = quickActions.some((a) => a.id === "add_student");
+  const activeRange: DashboardRange = selectedRange ?? dashboard.range;
+  const activeRangeSnapshot = dashboard.rangeSnapshots?.[activeRange];
+  const displayedTiles = activeRangeSnapshot?.tiles ?? dashboard.tiles;
+  const displayedTrend = dashboard.trend
+    ? {
+        ...dashboard.trend,
+        metric: trendMetric ?? dashboard.trend.metric,
+        points: activeRangeSnapshot?.trendPoints ?? dashboard.trend.points,
+      }
+    : undefined;
   const hasMonthEndAgeing = Boolean(
     dashboard.permissions.canViewFinancials && dashboard.monthEndSummary
   );
@@ -625,7 +638,7 @@ export default function DashboardPage() {
       )}
 
       {/* Tier 2: Full-Width Overview KPI Strip */}
-      {dashboard.tiles && dashboard.tiles.length > 0 && (
+      {displayedTiles && displayedTiles.length > 0 && (
         <section aria-labelledby="key-numbers-heading" className="space-y-3.5 sm:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
@@ -638,7 +651,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <SegmentedControl
                 ariaLabel="Date range"
-                value={dashboard.range}
+                value={activeRange}
                 onChange={(r) => void handleRangeChange(r)}
                 options={[
                   { value: "today", label: "Today" },
@@ -664,7 +677,7 @@ export default function DashboardPage() {
           </div>
 
           <SummaryBar
-            items={dashboard.tiles.map((tile) => ({
+            items={displayedTiles.map((tile) => ({
               label: tile.label,
               value:
                 tile.kind === "money"
@@ -715,9 +728,9 @@ export default function DashboardPage() {
 
         {/* Right Supporting Rail: Trend Chart + Today's Register (Owner) + Student Portal */}
         <div className="lg:col-span-5 space-y-6 sm:space-y-7 lg:space-y-8">
-          {dashboard.trend && (
+          {displayedTrend && (
             <DashboardTrendChart
-              trend={dashboard.trend}
+              trend={displayedTrend}
               onChangeMetric={(metric) => setTrendMetric(metric)}
             />
           )}

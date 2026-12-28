@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  BookOpen,
   Check,
   ChevronDown,
   Database,
@@ -15,6 +14,7 @@ import {
   Sun,
 } from "lucide-react";
 import type { PlanInterestCode } from "./LeadCaptureModal";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { useOptionalTheme } from "@/context/ThemeContext";
@@ -445,9 +445,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-5 space-y-3">
               <Link href="/" className="inline-flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
-                  <BookOpen className="w-4 h-4" />
-                </span>
+                <BrandMark size="sm" />
                 <span className="font-display text-base font-bold text-fg">
                   StudySpace <span className="text-accent">OS</span>
                 </span>

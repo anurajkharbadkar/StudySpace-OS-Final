@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
+  Check,
   Command,
+  Copy,
   ExternalLink,
   HelpCircle,
   LogOut,
@@ -12,6 +14,7 @@ import {
   Moon,
   Settings,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   UserCog,
@@ -44,6 +47,7 @@ export interface ProfileMenuProps {
   isPlatformAdmin: boolean;
   onOpenCommandPalette?: () => void;
   onOpenHelp?: () => void;
+  onNotify?: (message: string, type?: "success" | "error" | "warning" | "info") => void;
   onLogout: () => Promise<void> | void;
 }
 
@@ -88,13 +92,16 @@ export function ProfileMenu({
   isPlatformAdmin,
   onOpenCommandPalette,
   onOpenHelp,
+  onNotify,
   onLogout,
 }: ProfileMenuProps) {
   const { theme, setTheme } = useTheme();
   const { locale, setLocale } = useLanguage();
 
   const [open, setOpen] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"public" | "student" | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -180,6 +187,30 @@ export function ProfileMenu({
       window.removeEventListener("scroll", handleViewportChange, true);
     };
   }, [open, updateMenuPosition]);
+
+  const handleCopyPath = async (
+    key: "public" | "student",
+    path: string,
+    label: string
+  ) => {
+    const fullUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+    try {
+      await navigator.clipboard?.writeText(fullUrl);
+      setCopiedKey(key);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 1800);
+      onNotify?.(`${label} link copied.`, "success");
+    } catch {
+      onNotify?.(`Could not copy ${label} link.`, "error");
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   if (isLoading) {
     return (
@@ -356,15 +387,69 @@ export function ProfileMenu({
               )}
 
               {!isPlatformAdmin && publicBranchSlug && (
-                <Link
-                  href={`/b/${publicBranchSlug}`}
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className={menuLinkClass}
-                >
-                  <ExternalLink className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
-                  <span>Public Library Page</span>
-                </Link>
+                <div className="flex items-center gap-0.5">
+                  <Link
+                    href={`/b/${publicBranchSlug}`}
+                    role="menuitem"
+                    onClick={() => setOpen(false)}
+                    className={`${menuLinkClass} flex-1 min-w-0`}
+                  >
+                    <ExternalLink className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">Public Library Page</span>
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      void handleCopyPath(
+                        "public",
+                        `/b/${publicBranchSlug}`,
+                        "Public Library Page"
+                      )
+                    }
+                    aria-label="Copy Public Library Page link"
+                    title="Copy Public Library Page link"
+                    className="!w-9 !h-9 lg:!w-8 lg:!h-8 !p-0 !border-0 !rounded-seat-sm !text-fg-3 hover:!text-fg hover:!bg-sunken shrink-0"
+                  >
+                    {copiedKey === "public" ? (
+                      <Check className="w-3.5 h-3.5 text-ok" strokeWidth={2} />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {!isPlatformAdmin && (
+                <div className="flex items-center gap-0.5">
+                  <Link
+                    href="/student/login"
+                    role="menuitem"
+                    onClick={() => setOpen(false)}
+                    className={`${menuLinkClass} flex-1 min-w-0`}
+                  >
+                    <Smartphone className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">Student App</span>
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      void handleCopyPath("student", "/student/login", "Student App")
+                    }
+                    aria-label="Copy Student App link"
+                    title="Copy Student App link"
+                    className="!w-9 !h-9 lg:!w-8 lg:!h-8 !p-0 !border-0 !rounded-seat-sm !text-fg-3 hover:!text-fg hover:!bg-sunken shrink-0"
+                  >
+                    {copiedKey === "student" ? (
+                      <Check className="w-3.5 h-3.5 text-ok" strokeWidth={2} />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    )}
+                  </Button>
+                </div>
               )}
             </div>
 

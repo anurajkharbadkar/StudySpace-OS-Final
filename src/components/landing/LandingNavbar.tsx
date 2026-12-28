@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { BookOpen, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button, buttonClasses } from "@/components/ui/Button";
 
 interface LandingNavbarProps {
@@ -49,9 +50,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
           href="/"
           className="flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 rounded-control"
         >
-          <span className="w-8 h-8 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
-            <BookOpen className="w-4 h-4" />
-          </span>
+          <BrandMark size="sm" />
           <span className="font-display text-base font-bold tracking-tight text-fg whitespace-nowrap">
             StudySpace <span className="text-accent">OS</span>
           </span>

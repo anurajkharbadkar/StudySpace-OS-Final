@@ -228,6 +228,10 @@ export interface DashboardPayload {
   tiles?: DashboardTile[];
   availableTileIds?: DashboardTileId[];
   selectedTileIds?: DashboardTileId[];
+  rangeSnapshots?: Record<
+    DashboardRange,
+    { tiles: DashboardTile[]; trendPoints: DashboardTrendPoint[] }
+  >;
   trend?: DashboardTrendPayload;
   upcoming?: DashboardUpcomingItem[];
   monthEndSummary?: DashboardMonthEndSummary;
@@ -1393,12 +1397,6 @@ export function computeDashboardPayload(params: {
     });
   };
 
-  let collectionRangePaise = 0;
-  for (let i = 0; i < rangeDays; i += 1) {
-    const dIso = addDaysIso(todayIso, -i);
-    collectionRangePaise += getDaySummary(dIso).totalCollectionPaise;
-  }
-
   const duesAgeing = computeDuesAgeing(scopedStudents, todayIso);
   const activeStudentsCount = scopedStudents.filter((s) => {
     const m = s.activeMembership;
@@ -1419,10 +1417,6 @@ export function computeDashboardPayload(params: {
     seats: scopedSeats,
     todayIso,
   });
-  const newAdmissionsCount = scopedStudents.filter((s) => {
-    const jDate = extractIsoDatePart(s.joinDate) || "";
-    return Boolean(jDate) && jDate >= rangeStartIso && jDate <= todayIso;
-  }).length;
 
   const allowedTileIds = getAllowedTileIds(canViewFinancials, attendanceEnabled);
   const selectedTileIds = resolveSelectedTileIds(
@@ -1431,21 +1425,40 @@ export function computeDashboardPayload(params: {
     attendanceEnabled
   );
 
-  const rangeLabel =
-    range === "30d" ? "Last 30 days" : range === "7d" ? "Last 7 days" : "Today";
+  // 5. Trend chart (precompute 30 days once so Today / 7D / 30D and Attendance / Collection switch instantaneously)
+  const requestedTrendMetric =
+    params.trendMetric || (attendanceEnabled ? "attendance" : "collection");
+  const effectiveTrendMetric: "attendance" | "collection" =
+    !attendanceEnabled && canViewFinancials
+      ? "collection"
+      : requestedTrendMetric === "collection" && canViewFinancials
+      ? "collection"
+      : "attendance";
+  const allowedTrendMetrics: Array<"attendance" | "collection"> = [
+    ...(attendanceEnabled ? (["attendance"] as const) : []),
+    ...(canViewFinancials ? (["collection"] as const) : []),
+  ];
 
-  const tileCatalog: Record<DashboardTileId, DashboardTile | null> = {
-    collection_today: canViewFinancials
-      ? {
-          id: "collection_today",
-          label: range === "today" ? "Collection today" : `Collection (${range})`,
-          subLabel: rangeLabel,
-          kind: "money",
-          value: collectionRangePaise,
-          link: "/payments",
-          tone: "ok",
-        }
-      : null,
+  const allTrendPoints30: DashboardTrendPoint[] = [];
+  const dailyCollection30: number[] = [];
+  if (!isNewCoreIncomplete) {
+    for (let i = 29; i >= 0; i -= 1) {
+      const dIso = addDaysIso(todayIso, -i);
+      const daySum = getDaySummary(dIso);
+      dailyCollection30.push(daySum.totalCollectionPaise);
+      allTrendPoints30.push({
+        date: dIso,
+        label: formatShortDayLabel(dIso),
+        attendanceCount: attendanceEnabled ? daySum.checkInsCount : 0,
+        ...(canViewFinancials ? { collectionPaise: daySum.totalCollectionPaise } : {}),
+      });
+    }
+  }
+
+  const staticTileCatalog: Record<
+    Exclude<DashboardTileId, "collection_today" | "new_admissions">,
+    DashboardTile | null
+  > = {
     dues_outstanding: canViewFinancials
       ? {
           id: "dues_outstanding",
@@ -1502,48 +1515,74 @@ export function computeDashboardPayload(params: {
       link: "/reports",
       tone: membershipMetrics.renewalRatePercent >= 60 ? "ok" : "default",
     },
-    new_admissions: {
-      id: "new_admissions",
-      label: "New admissions",
-      subLabel: rangeLabel,
-      kind: "count",
-      value: newAdmissionsCount,
-      link: "/students",
-      tone: "default",
-    },
+  };
+
+  const buildTilesForRange = (targetRange: DashboardRange): DashboardTile[] => {
+    const days = targetRange === "30d" ? 30 : targetRange === "7d" ? 7 : 1;
+    const startIso = addDaysIso(todayIso, -(days - 1));
+    const targetRangeLabel =
+      targetRange === "30d" ? "Last 30 days" : targetRange === "7d" ? "Last 7 days" : "Today";
+    const collectionSumPaise = dailyCollection30
+      .slice(-days)
+      .reduce((acc, v) => acc + v, 0);
+    const admissionsCount = scopedStudents.filter((s) => {
+      const jDate = extractIsoDatePart(s.joinDate) || "";
+      return Boolean(jDate) && jDate >= startIso && jDate <= todayIso;
+    }).length;
+
+    const catalog: Record<DashboardTileId, DashboardTile | null> = {
+      ...staticTileCatalog,
+      collection_today: canViewFinancials
+        ? {
+            id: "collection_today",
+            label:
+              targetRange === "today" ? "Collection today" : `Collection (${targetRange})`,
+            subLabel: targetRangeLabel,
+            kind: "money",
+            value: collectionSumPaise,
+            link: "/payments",
+            tone: "ok",
+          }
+        : null,
+      new_admissions: {
+        id: "new_admissions",
+        label: "New admissions",
+        subLabel: targetRangeLabel,
+        kind: "count",
+        value: admissionsCount,
+        link: "/students",
+        tone: "default",
+      },
+    };
+
+    return selectedTileIds
+      .map((id) => catalog[id])
+      .filter((t): t is DashboardTile => Boolean(t));
   };
 
   const tiles: DashboardTile[] | undefined = isNewCoreIncomplete
     ? undefined
-    : selectedTileIds
-        .map((id) => tileCatalog[id])
-        .filter((t): t is DashboardTile => Boolean(t));
+    : buildTilesForRange(range);
 
-  // 5. Trend chart (7d default or 30d; Front desk allowed "attendance" only)
-  const trendDays = range === "30d" ? 30 : 7;
-  const requestedTrendMetric = params.trendMetric || (attendanceEnabled ? "attendance" : "collection");
-  const effectiveTrendMetric: "attendance" | "collection" =
-    !attendanceEnabled && canViewFinancials
-      ? "collection"
-      : requestedTrendMetric === "collection" && canViewFinancials
-      ? "collection"
-      : "attendance";
-  const allowedTrendMetrics: Array<"attendance" | "collection"> = [
-    ...(attendanceEnabled ? (["attendance"] as const) : []),
-    ...(canViewFinancials ? (["collection"] as const) : []),
-  ];
+  const trendPoints7d = allTrendPoints30.slice(-7);
+  const trendPoints = range === "30d" ? allTrendPoints30 : trendPoints7d;
 
-  const trendPoints: DashboardTrendPoint[] = [];
-  for (let i = trendDays - 1; i >= 0; i -= 1) {
-    const dIso = addDaysIso(todayIso, -i);
-    const daySum = getDaySummary(dIso);
-    trendPoints.push({
-      date: dIso,
-      label: formatShortDayLabel(dIso),
-      attendanceCount: attendanceEnabled ? daySum.checkInsCount : 0,
-      ...(canViewFinancials ? { collectionPaise: daySum.totalCollectionPaise } : {}),
-    });
-  }
+  const rangeSnapshots: DashboardPayload["rangeSnapshots"] = isNewCoreIncomplete
+    ? undefined
+    : {
+        today: {
+          tiles: buildTilesForRange("today"),
+          trendPoints: trendPoints7d,
+        },
+        "7d": {
+          tiles: buildTilesForRange("7d"),
+          trendPoints: trendPoints7d,
+        },
+        "30d": {
+          tiles: buildTilesForRange("30d"),
+          trendPoints: allTrendPoints30,
+        },
+      };
 
   const trend: DashboardTrendPayload | undefined =
     isNewCoreIncomplete || allowedTrendMetrics.length === 0
@@ -1847,6 +1886,7 @@ export function computeDashboardPayload(params: {
     snoozedOrDismissedRules,
     live,
     ...(tiles ? { tiles, availableTileIds: allowedTileIds, selectedTileIds } : {}),
+    ...(rangeSnapshots ? { rangeSnapshots } : {}),
     ...(trend ? { trend } : {}),
     ...(boundedUpcoming.length > 0 ? { upcoming: boundedUpcoming } : {}),
     ...(monthEndSummary ? { monthEndSummary } : {}),

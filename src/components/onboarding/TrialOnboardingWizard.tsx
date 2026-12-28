@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Building2,
   Check,
   CheckCircle2,
@@ -21,6 +20,7 @@ import {
 import { load } from "@cashfreepayments/cashfree-js";
 import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
@@ -379,9 +379,7 @@ export function TrialOnboardingWizard({
       <header className="sticky top-0 z-30 bg-surface border-b border-line">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 min-h-11">
-            <div className="w-9 h-9 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
-              <BookOpen className="w-5 h-5" />
-            </div>
+            <BrandMark size="md" />
             <div className="leading-tight">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-semibold text-fg tracking-tight">

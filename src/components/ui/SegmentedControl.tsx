@@ -101,7 +101,7 @@ export function SegmentedControl<T extends string | number>({
             onClick={() => onChange(opt.value)}
             className={`${
               fullWidthOnMobile ? "flex-1 lg:flex-none justify-center" : ""
-            } !min-h-8 sm:!min-h-9 !px-2.5 sm:!px-3 !py-0.5 sm:!py-1 !rounded-tag whitespace-nowrap ${
+            } !min-h-8 sm:!min-h-9 !px-2.5 sm:!px-3 !py-0.5 sm:!py-1 !rounded-tag !duration-75 whitespace-nowrap ${
               isActive
                 ? "!bg-surface !text-ink !border !border-line-strong font-semibold"
                 : "!bg-transparent !text-ink-2 hover:!text-ink !border !border-transparent font-medium"

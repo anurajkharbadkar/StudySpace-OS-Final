@@ -4,12 +4,12 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
   ChevronDown,
   X,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/Button";
 import {
@@ -159,9 +159,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       >
         {/* Brand Header */}
         <div className="h-14 flex items-center pl-5 pr-2 lg:px-0 lg:justify-center xl:justify-start xl:pl-5 xl:pr-4 gap-3 border-b border-white/10 shrink-0">
-          <div className="w-9 h-9 rounded-control bg-accent flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5 text-on-accent" strokeWidth={1.75} />
-          </div>
+          <BrandMark size="md" variant="night" />
           <div className="flex-1 min-w-0 block lg:hidden xl:block">
             <div className="font-display font-bold text-base tracking-tight flex items-center gap-1.5">
               <span>StudySpace</span>

@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
-  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -14,6 +13,7 @@ import {
   Mail,
 } from "lucide-react";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 
@@ -189,9 +189,7 @@ function LoginPageContent() {
     <div className="min-h-dvh bg-page flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-surface rounded-card border border-line p-6 sm:p-8 space-y-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-control bg-accent text-on-accent flex items-center justify-center">
-            <Building2 className="w-5 h-5" />
-          </div>
+          <BrandMark size="lg" />
           <div>
             <h1 className="font-display text-page-title font-bold text-ink">
               StudySpace OS
