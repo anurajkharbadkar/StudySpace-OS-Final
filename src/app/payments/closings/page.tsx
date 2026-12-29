@@ -91,10 +91,18 @@ export default function DailyCashClosingsPage() {
         cashRefundsPaise: 0,
         systemCashPaise: 0,
       };
-  const expectedCashPaise =
+  const cashSummary =
     !isBlindMode && dailyClosingMeta?.expectedSummary
-      ? dailyClosingMeta.expectedSummary.systemCashPaise
-      : fallbackBreakdown.systemCashPaise;
+      ? dailyClosingMeta.expectedSummary
+      : fallbackBreakdown;
+  const expectedCashPaise = cashSummary.systemCashPaise;
+  const latestClosing = useMemo(
+    () =>
+      dailyClosings.length > 0
+        ? [...dailyClosings].sort((a, b) => b.date.localeCompare(a.date))[0]
+        : null,
+    [dailyClosings]
+  );
 
   const reconciledCount = useMemo(
     () => dailyClosings.filter((dc) => dc.status === "RECONCILED").length,
@@ -331,22 +339,167 @@ export default function DailyCashClosingsPage() {
             tone: flaggedCount > 0 ? "warn" : "default",
           },
         ]}
-        breakdownTitle="Cash Drawer Summary"
-        breakdownRows={[
-          {
-            label: "Today's Status",
-            value: todayAlreadyClosed ? "Reconciled" : "Pending closing",
-          },
-          {
-            label: "Expected Drawer Cash",
-            value: isBlindMode
-              ? "Hidden until closing"
-              : formatPaise(expectedCashPaise),
-          },
-          { label: "Reconciled Days", value: reconciledCount },
-          { label: "Variance Flagged Days", value: flaggedCount },
-          { label: "Total Records", value: dailyClosings.length },
-        ]}
+        breakdownTitle="Cash Drawer Register"
+        breakdownContent={
+          isBlindMode && !latestClosing
+            ? undefined
+            : (close) => {
+                const resolvedDateLabel = formatShortDate(
+                  targetDate || getIstTodayDate()
+                );
+                const latestSystemPaise = latestClosing
+                  ? latestClosing.systemCashPaise ??
+                    rupeesToPaise(latestClosing.systemCash)
+                  : 0;
+                const latestCountedPaise = latestClosing
+                  ? latestClosing.countedCashPaise ??
+                    rupeesToPaise(latestClosing.countedCash)
+                  : 0;
+                const latestVariancePaise = latestClosing
+                  ? latestClosing.variancePaise ??
+                    rupeesToPaise(latestClosing.variance)
+                  : 0;
+
+                return (
+                  <div className="space-y-4">
+                    {!isBlindMode && (
+                      <section aria-label="Today's Cash Register Equation" className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                            Cash Register Formula ({resolvedDateLabel})
+                          </h4>
+                        </div>
+                        <dl className="rounded-card border border-line bg-surface overflow-hidden">
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                            <dt className="text-secondary text-ink-2">
+                              Cash from Admissions
+                            </dt>
+                            <dd className="text-row font-medium text-ok tabular-nums">
+                              + {formatPaise(cashSummary.cashAdmissionsPaise)}
+                            </dd>
+                          </div>
+                          <div className="px-3.5 py-2.5 border-t border-line flex items-center justify-between gap-3">
+                            <dt className="text-secondary text-ink-2">
+                              Cash from Dues &amp; Renewals
+                            </dt>
+                            <dd className="text-row font-medium text-fg tabular-nums">
+                              + {formatPaise(cashSummary.cashDuesPaise)}
+                            </dd>
+                          </div>
+                          <div className="px-3.5 py-2.5 border-t border-line flex items-center justify-between gap-3">
+                            <dt className="text-secondary text-ink-2">
+                              Cash Refunds Issued
+                            </dt>
+                            <dd
+                              className={`text-row font-medium tabular-nums ${
+                                cashSummary.cashRefundsPaise > 0 ? "text-bad" : "text-fg-3"
+                              }`}
+                            >
+                              {cashSummary.cashRefundsPaise > 0
+                                ? `- ${formatPaise(cashSummary.cashRefundsPaise)}`
+                                : formatPaise(0)}
+                            </dd>
+                          </div>
+                          <div className="px-3.5 py-3 border-t border-dashed border-line-strong bg-sunken/50 flex items-center justify-between gap-3">
+                            <dt className="text-row font-semibold text-fg">
+                              Expected Drawer Cash
+                            </dt>
+                            <dd className="text-price font-bold text-fg tabular-nums">
+                              {formatPaise(expectedCashPaise)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </section>
+                    )}
+
+                    {latestClosing && (
+                      <section aria-label="Latest Closing Audit" className="space-y-2">
+                        <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                          Latest Closing Audit
+                        </h4>
+                        <div className="rounded-card border border-line bg-surface overflow-hidden">
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-line">
+                            <div className="min-w-0">
+                              <p className="text-row font-semibold text-fg">
+                                {formatShortDate(latestClosing.date)}
+                              </p>
+                              <p className="text-caption text-fg-3 truncate">
+                                Closed by {latestClosing.closedBy}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={
+                                latestClosing.status === "RECONCILED"
+                                  ? "active"
+                                  : "expiring"
+                              }
+                              dot
+                            >
+                              {latestClosing.status === "RECONCILED"
+                                ? "Reconciled"
+                                : "Flagged"}
+                            </Badge>
+                          </div>
+
+                          <dl className="grid grid-cols-3 gap-px bg-line">
+                            <div className="bg-surface px-3 py-2.5 min-w-0">
+                              <dt className="text-overline uppercase tracking-[0.06em] text-fg-3 truncate">
+                                System
+                              </dt>
+                              <dd className="mt-0.5 text-secondary font-semibold text-fg tabular-nums truncate">
+                                {formatWholeRupees(latestSystemPaise)}
+                              </dd>
+                            </div>
+                            <div className="bg-surface px-3 py-2.5 min-w-0">
+                              <dt className="text-overline uppercase tracking-[0.06em] text-fg-3 truncate">
+                                Counted
+                              </dt>
+                              <dd className="mt-0.5 text-secondary font-semibold text-fg tabular-nums truncate">
+                                {formatWholeRupees(latestCountedPaise)}
+                              </dd>
+                            </div>
+                            <div className="bg-surface px-3 py-2.5 min-w-0">
+                              <dt className="text-overline uppercase tracking-[0.06em] text-fg-3 truncate">
+                                Variance
+                              </dt>
+                              <dd
+                                className={`mt-0.5 text-secondary font-semibold tabular-nums truncate ${
+                                  latestVariancePaise !== 0 ? "text-bad" : "text-ok"
+                                }`}
+                              >
+                                {formatWholeRupees(latestVariancePaise)}
+                              </dd>
+                            </div>
+                          </dl>
+
+                          {latestClosing.reason && (
+                            <div className="px-3.5 py-2 border-t border-line bg-warn-bg text-caption text-warn">
+                              Note: {latestClosing.reason}
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                    )}
+
+                    {!todayAlreadyClosed && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="lg"
+                        onClick={() => {
+                          close();
+                          handleOpenDrawer();
+                        }}
+                        className="w-full"
+                      >
+                        <Lock className="w-4 h-4" aria-hidden="true" />
+                        <span>Close Today&apos;s Drawer</span>
+                      </Button>
+                    )}
+                  </div>
+                );
+              }
+        }
       />
 
       <ControlsRow

@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/Button";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { StudentRequestsQueue } from "@/components/students/StudentRequestsQueue";
 
 interface ErasureRequestItem {
@@ -191,35 +190,7 @@ export default function StudentRequestsPage() {
       />
       </div>
 
-      <div data-guide="requests-summary">
-      <SummaryStrip
-        mainValue={pendingRequestsCount}
-        mainLabel="Pending portal requests"
-        secondary={[
-          {
-            label: "DPDP erasure",
-            value: pendingErasureCount,
-            tone: pendingErasureCount > 0 ? "warn" : "default",
-          },
-          {
-            label: canDecideRequests ? "Can approve" : "View only",
-          },
-        ]}
-        desktopItems={[
-          { label: "Pending Requests", value: pendingRequestsCount },
-          {
-            label: "DPDP Erasure Pending",
-            value: pendingErasureCount,
-            tone: pendingErasureCount > 0 ? "warn" : "default",
-          },
-          {
-            label: "Queue Policy",
-            value: canDecideRequests ? "Can approve" : "View only",
-          },
-        ]}
-      />
-      </div>
-
+      <div data-guide="requests-queue" className="space-y-4">
       {canManagePrivacy && (
         <SegmentedControl
           variant="underline"
@@ -337,6 +308,7 @@ export default function StudentRequestsPage() {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

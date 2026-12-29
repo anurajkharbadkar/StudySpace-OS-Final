@@ -25,6 +25,7 @@ import {
   ClipboardCheck,
   Sparkles,
   UserX,
+  ChevronRight,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
@@ -833,20 +834,217 @@ export default function StudentsDirectoryPage() {
                   tone: totalDuePaise > 0 ? "bad" : "default",
                 },
               ]}
-              breakdownTitle="Student Summary"
-              breakdownRows={[
-                { label: "Active Students", value: activeRunningCount },
-                { label: "Needs Action", value: needsActionCount, tone: needsActionCount > 0 ? "bad" : "default" },
-                { label: "Expiring", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },
-                { label: "Active (No Issues)", value: activeClearCount, tone: "ok" },
-                { label: "Paused", value: pausedCount },
-                { label: "Left", value: leftCount },
-                {
-                  label: "Total Dues",
-                  value: formatPaise(totalDuePaise),
-                  tone: totalDuePaise > 0 ? "bad" : "default",
-                },
-              ]}
+              breakdownTitle="Student Seat & Plan Insights"
+              breakdownContent={
+                students.length === 0
+                  ? undefined
+                  : (close) => {
+                      const resolvedToday = todayIso || getTodayIstDateString();
+                      const seatTypeByCode = new Map<string, string>();
+                      for (const seat of seats) {
+                        seatTypeByCode.set(seat.seatCode, seat.type);
+                      }
+
+                      let reservedCount = 0;
+                      let rotationalCount = 0;
+                      let unassignedCount = 0;
+                      let expiringUrgentCount = 0;
+                      let expiringLaterCount = 0;
+                      const planCounts = new Map<string, number>();
+                      let activeMembersAnalyzed = 0;
+
+                      for (const s of students) {
+                        const isRunning =
+                          s.status !== "FROZEN" &&
+                          s.status !== "EXITED" &&
+                          s.status !== "INACTIVE" &&
+                          s.status !== "PENDING" &&
+                          s.activeMembership &&
+                          s.activeMembership.status !== "PAUSED" &&
+                          !isStudentPassExpired(s, todayIso);
+
+                        if (!isRunning || !s.activeMembership) continue;
+                        activeMembersAnalyzed += 1;
+
+                        const code = s.activeMembership.seatCode?.trim();
+                        if (!code) {
+                          unassignedCount += 1;
+                        } else if (
+                          /flex|rot/i.test(code) ||
+                          seatTypeByCode.get(code) === "ROTATIONAL"
+                        ) {
+                          rotationalCount += 1;
+                        } else {
+                          reservedCount += 1;
+                        }
+
+                        const planLabel =
+                          s.activeMembership.planName?.trim() || "Custom Pass";
+                        planCounts.set(planLabel, (planCounts.get(planLabel) ?? 0) + 1);
+
+                        const endIso = extractIsoDatePart(s.activeMembership.endDate);
+                        if (endIso) {
+                          const daysLeft = diffCalendarDays(endIso, resolvedToday);
+                          if (daysLeft >= 0 && daysLeft <= 3) expiringUrgentCount += 1;
+                          else if (daysLeft >= 4 && daysLeft <= 7) expiringLaterCount += 1;
+                        }
+                      }
+
+                      const sortedPlans = Array.from(planCounts.entries()).sort(
+                        (a, b) => b[1] - a[1]
+                      );
+                      const reservedPct =
+                        activeMembersAnalyzed > 0
+                          ? Math.round((reservedCount / activeMembersAnalyzed) * 100)
+                          : 0;
+                      const rotationalPct =
+                        activeMembersAnalyzed > 0
+                          ? Math.round((rotationalCount / activeMembersAnalyzed) * 100)
+                          : 0;
+
+                      return (
+                        <div className="space-y-4">
+                          {activeMembersAnalyzed > 0 && (
+                            <section aria-label="Seat Allocation" className="space-y-2.5">
+                              <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                                Seat Type Split ({activeMembersAnalyzed} active)
+                              </h4>
+                              <div className="h-2.5 rounded-full bg-sunken overflow-hidden flex gap-0.5">
+                                {reservedCount > 0 && (
+                                  <div
+                                    className="h-full bg-ok-dot"
+                                    style={{ width: `${Math.max(4, reservedPct)}%` }}
+                                  />
+                                )}
+                                {rotationalCount > 0 && (
+                                  <div
+                                    className="h-full bg-accent"
+                                    style={{ width: `${Math.max(4, rotationalPct)}%` }}
+                                  />
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption">
+                                <span className="inline-flex items-center gap-1.5 text-fg-2 tabular-nums">
+                                  <span className="w-2 h-2 rounded-full bg-ok-dot" />
+                                  <span className="font-semibold text-fg">{reservedCount}</span>
+                                  <span>Reserved</span>
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 text-fg-2 tabular-nums">
+                                  <span className="w-2 h-2 rounded-full bg-accent" />
+                                  <span className="font-semibold text-fg">{rotationalCount}</span>
+                                  <span>Rotational</span>
+                                </span>
+                                {unassignedCount > 0 && (
+                                  <span className="inline-flex items-center gap-1.5 text-warn tabular-nums">
+                                    <span className="w-2 h-2 rounded-full bg-warn-dot" />
+                                    <span className="font-semibold">{unassignedCount}</span>
+                                    <span>Unassigned</span>
+                                  </span>
+                                )}
+                              </div>
+                            </section>
+                          )}
+
+                          {sortedPlans.length > 0 && (
+                            <section aria-label="Active Pass Mix" className="space-y-2">
+                              <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                                Membership Plan Mix
+                              </h4>
+                              <div className="rounded-card border border-line bg-surface divide-y divide-line overflow-hidden">
+                                {sortedPlans.slice(0, 5).map(([planName, count]) => {
+                                  const share =
+                                    activeMembersAnalyzed > 0
+                                      ? Math.round((count / activeMembersAnalyzed) * 100)
+                                      : 0;
+                                  return (
+                                    <div
+                                      key={planName}
+                                      className="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                                    >
+                                      <span className="text-secondary font-medium text-ink-2 truncate">
+                                        {planName}
+                                      </span>
+                                      <span className="inline-flex items-center gap-2 shrink-0 tabular-nums">
+                                        <span className="text-caption text-fg-3">
+                                          {share}%
+                                        </span>
+                                        <Badge variant="neutral">{count}</Badge>
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </section>
+                          )}
+
+                          {(expiringCount > 0 || duesAccountsCount > 0) && (
+                            <section aria-label="Quick Triage" className="space-y-2">
+                              <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                                Quick Triage (Tap to open)
+                              </h4>
+                              <div className="rounded-card border border-line bg-surface divide-y divide-line overflow-hidden">
+                                {expiringCount > 0 && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setGuidedTab(undefined);
+                                      setActiveTab("directory");
+                                      setStatusFilter("EXPIRING");
+                                      close();
+                                    }}
+                                    className="w-full !h-auto !min-h-12 !px-3.5 !py-2.5 !justify-between !rounded-none !border-0 hover:!bg-sunken/60"
+                                  >
+                                    <span className="text-left">
+                                      <span className="block text-secondary font-medium text-ink">
+                                        Expiring within 7 days
+                                      </span>
+                                      <span className="block text-caption text-fg-3 tabular-nums">
+                                        {expiringUrgentCount} urgent (1-3d), {expiringLaterCount} in 4-7d
+                                      </span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 shrink-0">
+                                      <Badge variant={expiringUrgentCount > 0 ? "overdue" : "expiring"}>
+                                        {expiringCount}
+                                      </Badge>
+                                      <ChevronRight className="w-4 h-4 text-fg-3" aria-hidden="true" />
+                                    </span>
+                                  </Button>
+                                )}
+                                {duesAccountsCount > 0 && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setGuidedTab(undefined);
+                                      setActiveTab("dues");
+                                      close();
+                                    }}
+                                    className="w-full !h-auto !min-h-12 !px-3.5 !py-2.5 !justify-between !rounded-none !border-0 hover:!bg-sunken/60"
+                                  >
+                                    <span className="text-left">
+                                      <span className="block text-secondary font-medium text-bad">
+                                        Students with pending dues
+                                      </span>
+                                      <span className="block text-caption text-fg-3 tabular-nums">
+                                        {duesAccountsCount} {duesAccountsCount === 1 ? "account" : "accounts"}
+                                      </span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 shrink-0">
+                                      <span className="text-row font-semibold text-bad tabular-nums">
+                                        {formatPaise(totalDuePaise)}
+                                      </span>
+                                      <ChevronRight className="w-4 h-4 text-fg-3" aria-hidden="true" />
+                                    </span>
+                                  </Button>
+                                )}
+                              </div>
+                            </section>
+                          )}
+                        </div>
+                      );
+                    }
+              }
             />
 
             <div className="border-b border-line">

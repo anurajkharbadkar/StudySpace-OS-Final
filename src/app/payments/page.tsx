@@ -15,6 +15,7 @@ import {
   MessageCircle,
   ShieldCheck,
   Banknote,
+  ChevronRight,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -349,23 +350,303 @@ export default function PaymentsPage() {
           },
         ]}
         breakdownTitle="Collections Breakdown"
-        breakdownRows={[
-          {
-            label: "Total Collected",
-            value: isBlindMode ? "Blind Mode" : formatPaise(todayCollectionTotalPaise),
-          },
-          {
-            label: "Cash Drawer",
-            value: isBlindMode ? "Hidden until closing" : formatPaise(todayCashTotalPaise),
-          },
-          { label: "UPI / Bank", value: formatPaise(todayUpiTotalPaise) },
-          {
-            label: "Pending Dues",
-            value: formatPaise(duesOutstandingTotalPaise),
-            tone: duesOutstandingTotalPaise > 0 ? "bad" : "default",
-          },
-          { label: "Total Receipts", value: payments.length },
-        ]}
+        breakdownContent={
+          payments.length === 0 && studentDuesMap.size === 0
+            ? undefined
+            : (close) => {
+                let admissionsPaise = 0;
+                let admissionsCount = 0;
+                let renewalsPaise = 0;
+                let renewalsCount = 0;
+                let duesPaise = 0;
+                let duesCount = 0;
+                let refundsPaise = 0;
+                let refundsCount = 0;
+
+                const byMethod = {
+                  UPI: { paise: 0, count: 0 },
+                  CASH: { paise: 0, count: 0 },
+                  CARD: { paise: 0, count: 0 },
+                  BANK_TRANSFER: { paise: 0, count: 0 },
+                };
+
+                for (const p of payments) {
+                  const amt = p.amountPaise ?? rupeesToPaise(p.amount);
+                  const isRefund =
+                    p.transactionType === "REFUND" ||
+                    amt < 0 ||
+                    (p.planName || "").toLowerCase().includes("refund");
+
+                  if (isRefund) {
+                    refundsCount += 1;
+                    refundsPaise += Math.abs(amt);
+                  } else if (p.transactionType === "RENEWAL") {
+                    renewalsCount += 1;
+                    renewalsPaise += amt;
+                  } else if (
+                    p.transactionType === "DUES" ||
+                    /(dues|balance|partial)/i.test(p.notes || "")
+                  ) {
+                    duesCount += 1;
+                    duesPaise += amt;
+                  } else {
+                    admissionsCount += 1;
+                    admissionsPaise += amt;
+                  }
+
+                  if (p.method in byMethod) {
+                    byMethod[p.method as keyof typeof byMethod].count += 1;
+                    byMethod[p.method as keyof typeof byMethod].paise += amt;
+                  }
+                }
+
+                const channelItems: Array<{
+                  method: PaymentMethod;
+                  label: string;
+                  dotClass: string;
+                  paise: number;
+                  count: number;
+                  hidden?: boolean;
+                }> = [
+                  {
+                    method: "UPI",
+                    label: "UPI / QR",
+                    dotClass: "bg-accent",
+                    paise: byMethod.UPI.paise,
+                    count: byMethod.UPI.count,
+                  },
+                  {
+                    method: "CASH",
+                    label: "Cash Drawer",
+                    dotClass: "bg-ok-dot",
+                    paise: byMethod.CASH.paise,
+                    count: byMethod.CASH.count,
+                    hidden: isBlindMode,
+                  },
+                  {
+                    method: "CARD",
+                    label: "Card / POS",
+                    dotClass: "bg-warn-dot",
+                    paise: byMethod.CARD.paise,
+                    count: byMethod.CARD.count,
+                  },
+                  {
+                    method: "BANK_TRANSFER",
+                    label: "Bank Transfer",
+                    dotClass: "bg-info-dot",
+                    paise: byMethod.BANK_TRANSFER.paise,
+                    count: byMethod.BANK_TRANSFER.count,
+                  },
+                ];
+
+                const visibleChannels = channelItems.filter(
+                  (c) => !c.hidden && c.count > 0
+                );
+                const visibleTotalPaise = visibleChannels.reduce(
+                  (acc, c) => acc + Math.max(0, c.paise),
+                  0
+                );
+
+                return (
+                  <div className="space-y-4">
+                    {/* Channel Mix Stacked Bar + Filter Tiles */}
+                    {visibleChannels.length > 0 && (
+                      <section aria-label="Channel Mix" className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                            By Channel (Tap to filter)
+                          </h4>
+                          {isBlindMode && (
+                            <span className="text-caption text-fg-3">
+                              Cash hidden
+                            </span>
+                          )}
+                        </div>
+
+                        {visibleTotalPaise > 0 && (
+                          <div className="h-2.5 rounded-full bg-sunken overflow-hidden flex gap-0.5">
+                            {visibleChannels.map((c) => {
+                              const pct = Math.max(
+                                3,
+                                Math.round((Math.max(0, c.paise) / visibleTotalPaise) * 100)
+                              );
+                              return (
+                                <div
+                                  key={c.method}
+                                  className={`h-full ${c.dotClass}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-px bg-line border border-line rounded-card overflow-hidden">
+                          {visibleChannels.map((c, idx) => {
+                            const share =
+                              visibleTotalPaise > 0
+                                ? Math.round((Math.max(0, c.paise) / visibleTotalPaise) * 100)
+                                : 0;
+                            const spanFull =
+                              visibleChannels.length % 2 === 1 &&
+                              visibleChannels.length > 1 &&
+                              idx === visibleChannels.length - 1;
+                            return (
+                              <Button
+                                key={c.method}
+                                type="button"
+                                variant="ghost"
+                                onClick={() => {
+                                  setMethodFilter(c.method);
+                                  close();
+                                }}
+                                className={`!h-auto !min-h-14 !px-3.5 !py-2.5 !bg-surface hover:!bg-sunken/60 !rounded-none !border-0 !flex !flex-col !items-start !justify-start !text-left ${
+                                  spanFull ? "col-span-2" : ""
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 text-caption text-fg-3 font-medium">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-2 h-2 rounded-full shrink-0 ${c.dotClass}`}
+                                  />
+                                  <span>{c.label}</span>
+                                </span>
+                                <span className="mt-1 text-row font-semibold text-fg tabular-nums">
+                                  {formatPaise(c.paise)}
+                                </span>
+                                <span className="text-caption text-fg-3 tabular-nums">
+                                  {c.count} {c.count === 1 ? "receipt" : "receipts"} ({share}%)
+                                </span>
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* Transaction Type Accounting Ledger */}
+                    <section aria-label="Transaction Type Breakdown" className="space-y-2">
+                      <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                        By Transaction Type
+                      </h4>
+                      <dl className="rounded-card border border-line bg-surface divide-y divide-line overflow-hidden">
+                        {admissionsCount > 0 && (
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                            <div>
+                              <dt className="text-secondary font-medium text-ink-2">
+                                New Admissions
+                              </dt>
+                              <p className="text-caption text-fg-3 tabular-nums">
+                                {admissionsCount} {admissionsCount === 1 ? "receipt" : "receipts"}
+                              </p>
+                            </div>
+                            <dd className="text-row font-semibold text-ok tabular-nums">
+                              + {formatPaise(admissionsPaise)}
+                            </dd>
+                          </div>
+                        )}
+                        {renewalsCount > 0 && (
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                            <div>
+                              <dt className="text-secondary font-medium text-ink-2">
+                                Renewals
+                              </dt>
+                              <p className="text-caption text-fg-3 tabular-nums">
+                                {renewalsCount} {renewalsCount === 1 ? "receipt" : "receipts"}
+                              </p>
+                            </div>
+                            <dd className="text-row font-semibold text-fg tabular-nums">
+                              + {formatPaise(renewalsPaise)}
+                            </dd>
+                          </div>
+                        )}
+                        {duesCount > 0 && (
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                            <div>
+                              <dt className="text-secondary font-medium text-ink-2">
+                                Dues Recovery
+                              </dt>
+                              <p className="text-caption text-fg-3 tabular-nums">
+                                {duesCount} {duesCount === 1 ? "receipt" : "receipts"}
+                              </p>
+                            </div>
+                            <dd className="text-row font-semibold text-fg tabular-nums">
+                              + {formatPaise(duesPaise)}
+                            </dd>
+                          </div>
+                        )}
+                        {refundsCount > 0 && (
+                          <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                            <div>
+                              <dt className="text-secondary font-medium text-bad">
+                                Refunds Issued
+                              </dt>
+                              <p className="text-caption text-fg-3 tabular-nums">
+                                {refundsCount} {refundsCount === 1 ? "receipt" : "receipts"}
+                              </p>
+                            </div>
+                            <dd className="text-row font-semibold text-bad tabular-nums">
+                              - {formatPaise(refundsPaise)}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="px-3.5 py-2.5 bg-sunken/50 flex items-center justify-between gap-3">
+                          <dt className="text-secondary font-semibold text-fg">
+                            Net Receipts Recorded
+                          </dt>
+                          <dd className="text-row font-bold text-fg tabular-nums">
+                            {payments.length}
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+
+                    {/* Actionable Receivables & Closing Footer */}
+                    {studentDuesMap.size > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          close();
+                          router.push("/students?tab=dues");
+                        }}
+                        className="w-full !h-auto !px-3.5 !py-3 !bg-bad-bg !border !border-bad/25 !rounded-card !justify-between"
+                      >
+                        <span className="text-left">
+                          <span className="block text-secondary font-semibold text-bad">
+                            {studentDuesMap.size}{" "}
+                            {studentDuesMap.size === 1 ? "student" : "students"} with pending dues
+                          </span>
+                          <span className="block text-caption text-fg-2 tabular-nums">
+                            {formatPaise(duesOutstandingTotalPaise)} outstanding
+                          </span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-caption font-semibold text-bad shrink-0">
+                          <span>Collect</span>
+                          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </span>
+                      </Button>
+                    )}
+
+                    {!todayAlreadyClosed && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="lg"
+                        onClick={() => {
+                          close();
+                          handleOpenClosingModal();
+                        }}
+                        className="w-full"
+                      >
+                        <Lock className="w-4 h-4" aria-hidden="true" />
+                        <span>Close Today&apos;s Drawer</span>
+                      </Button>
+                    )}
+                  </div>
+                );
+              }
+        }
       />
 
       {/* Layer 3: Controls Row */}

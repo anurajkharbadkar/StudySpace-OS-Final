@@ -175,7 +175,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       },
       {
         id: "summary",
-        targetKey: "admissions-summary",
+        targetKey: "admissions-queue",
         title: { en: "Track pending approvals", hi: "लंबित आवेदन देखें", mr: "प्रलंबित अर्ज पहा" },
         body: {
           en: "Filter pending payment verifications from completed admissions so no walk-in is kept waiting.",
@@ -518,7 +518,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       },
       {
         id: "reminders",
-        targetKey: "notices-summary",
+        targetKey: "notices-audience",
         title: { en: "Respect quiet hours & consent", hi: "शांत समय और सहमति का ध्यान", mr: "शांत तास व संमतीचे पालन" },
         body: {
           en: "Track sent reminders and pending consents so alerts stay respectful and compliant.",
@@ -555,7 +555,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       },
       {
         id: "summary",
-        targetKey: "helpdesk-summary",
+        targetKey: "helpdesk-filters",
         title: { en: "Keep open tickets near zero", hi: "खुले टिकट प्राथमिकता से निपटाएं", mr: "प्रलंबित तक्रारी प्राधान्याने सोडवा" },
         body: {
           en: "Track Open vs Resolved counts so Wi-Fi, lighting, or noise issues are fixed quickly.",
@@ -591,7 +591,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       },
       {
         id: "summary",
-        targetKey: "requests-summary",
+        targetKey: "requests-queue",
         title: { en: "Clear pending student queue", hi: "लंबित अनुरोध देखें", mr: "प्रलंबित विनंत्या पहा" },
         body: {
           en: "Check Pending vs Approved requests so students get fast responses on their app.",

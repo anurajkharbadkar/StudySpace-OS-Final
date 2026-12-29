@@ -614,26 +614,6 @@ export default function SubscriptionPlansPage() {
             value: `${usage.activeBranchesCount} / ${usage.maxBranches}`,
           },
         ]}
-        breakdownTitle="Subscription Cost Breakdown"
-        breakdownRows={[
-          {
-            label: `${currentPlan.name} Plan`,
-            value: formatPaise(pricing.planCycleBasePaise),
-          },
-          {
-            label: "Monthly Add-ons",
-            value: formatPaise(
-              pricing.monthlyAddonsPaise *
-                (subscription.billingCycle === "ANNUAL" ? 12 : 1)
-            ),
-          },
-          { label: "Includes GST (18%)", value: formatPaise(pricing.gstPaise) },
-          {
-            label: "Cycle Payable",
-            value: formatPaise(pricing.cycleTotalWithGstPaise),
-            tone: "ok",
-          },
-        ]}
       />
       </div>
 

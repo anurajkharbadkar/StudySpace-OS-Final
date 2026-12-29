@@ -26,7 +26,6 @@ import { FilterChips, type FilterChipOption } from "@/components/ui/FilterChips"
 import { GuidingDot } from "@/components/ui/GuidingDot";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { BulkImportModal } from "@/components/students/BulkImportModal";
 import {
   AdmissionActionMenu,
@@ -395,39 +394,7 @@ export default function AdmissionsQueuePage() {
       />
       </div>
 
-      <div data-guide="admissions-summary">
-      <SummaryStrip
-        mainValue={pending.length}
-        mainLabel="Pending admissions"
-        secondary={[
-          {
-            label: "expiring <6h",
-            value: expiringSoonCount,
-            tone: expiringSoonCount > 0 ? "warn" : "default",
-          },
-          {
-            label: "UPI verify",
-            value: upiPendingCount,
-            tone: upiPendingCount > 0 ? "warn" : "default",
-          },
-        ]}
-        desktopItems={[
-          { label: "Pending Queue", value: pending.length },
-          {
-            label: "Expiring Within 6h",
-            value: expiringSoonCount,
-            tone: expiringSoonCount > 0 ? "warn" : "default",
-          },
-          {
-            label: "UPI Verification",
-            value: upiPendingCount,
-            tone: upiPendingCount > 0 ? "warn" : "default",
-          },
-        ]}
-      />
-      </div>
-
-      <div className="space-y-2.5">
+      <div data-guide="admissions-queue" className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-row sm:text-section font-semibold text-fg min-w-0">
             Pending approvals

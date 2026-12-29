@@ -259,14 +259,100 @@ export default function ExpensesPage() {
           })),
         ]}
         breakdownTitle="Expenses by Category"
-        breakdownSubtitle={`Total ${formatPaise(totalExpensePaise)}`}
-        breakdownRows={categoryBreakdown
-          .filter((c) => c.count > 0 || c.totalPaise > 0)
-          .map((c) => ({
-            label: c.label,
-            value: formatPaise(c.totalPaise),
-            note: `${c.count} ${c.count === 1 ? "entry" : "entries"}`,
-          }))}
+        breakdownContent={
+          nonZeroCategories.length <= 2 && expenses.length <= 2
+            ? undefined
+            : (close) => {
+                const largestExpense =
+                  expenses.length > 0
+                    ? [...expenses].sort(
+                        (a, b) =>
+                          (b.amountPaise ?? rupeesToPaise(b.amount)) -
+                          (a.amountPaise ?? rupeesToPaise(a.amount))
+                      )[0]
+                    : null;
+                const largestPaise = largestExpense
+                  ? largestExpense.amountPaise ?? rupeesToPaise(largestExpense.amount)
+                  : 0;
+
+                return (
+                  <div className="space-y-4">
+                    {largestExpense && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          setSelectedExpense(largestExpense);
+                          close();
+                        }}
+                        className="w-full !h-auto !p-3.5 !rounded-card !border !border-line !bg-sunken/50 hover:!bg-sunken !flex !items-center !justify-between !gap-3 !text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                            Largest Single Expense
+                          </span>
+                          <span className="mt-0.5 block text-row font-semibold text-fg truncate">
+                            {largestExpense.description}
+                          </span>
+                          <span className="block text-caption text-fg-3">
+                            {formatExpenseCategoryLabel(largestExpense.category)} ({formatShortDate(largestExpense.date)})
+                          </span>
+                        </span>
+                        <span className="text-price font-bold text-fg tabular-nums shrink-0">
+                          {formatPaise(largestPaise)}
+                        </span>
+                      </Button>
+                    )}
+
+                    <section aria-label="All Categories" className="space-y-2">
+                      <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                        All Categories (Tap to filter)
+                      </h4>
+                      <div className="rounded-card border border-line bg-surface divide-y divide-line overflow-hidden">
+                        {nonZeroCategories.map((c) => {
+                          const pct =
+                            totalExpensePaise > 0
+                              ? Math.round((c.totalPaise / totalExpensePaise) * 100)
+                              : 0;
+                          return (
+                            <Button
+                              key={c.category}
+                              type="button"
+                              variant="ghost"
+                              onClick={() => {
+                                setCategoryFilter(c.category);
+                                close();
+                              }}
+                              className="w-full !h-auto !px-3.5 !py-3 !rounded-none !border-0 hover:!bg-sunken/60 !block !text-left"
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <span className="min-w-0">
+                                  <span className="block text-secondary font-medium text-ink">
+                                    {c.label}
+                                  </span>
+                                  <span className="block text-caption text-fg-3 tabular-nums">
+                                    {c.count} {c.count === 1 ? "entry" : "entries"} ({pct}%)
+                                  </span>
+                                </span>
+                                <span className="text-row font-semibold text-fg tabular-nums shrink-0">
+                                  {formatPaise(c.totalPaise)}
+                                </span>
+                              </div>
+                              <div className="mt-2 h-1.5 rounded-full bg-sunken overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-accent"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  </div>
+                );
+              }
+        }
       />
 
       {/* Layer 3: Controls Row */}

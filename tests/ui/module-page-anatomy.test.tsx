@@ -59,8 +59,33 @@ describe("Module Page Anatomy Spec (SummaryStrip, ControlsRow, ResultLine, Whole
         ]}
         breakdownTitle="Collections Breakdown"
         breakdownRows={[
-          { label: "Total Collected", value: "₹13,700.00" },
-          { label: "Cash Drawer", value: "₹5,000.00" },
+          {
+            featured: true,
+            label: "Total Collected",
+            value: "₹13,700.00",
+            note: "12 receipts",
+          },
+          {
+            featured: true,
+            label: "Pending Dues",
+            value: "₹1,200.00",
+            tone: "bad",
+          },
+          {
+            group: "Payment Method Split",
+            label: "Cash Drawer",
+            value: "₹5,000.00",
+            note: "4 receipts",
+            meterPercent: 36,
+          },
+          {
+            group: "Payment Method Split",
+            label: "UPI / Bank",
+            value: "₹8,700.00",
+            tone: "ok",
+            meterPercent: 64,
+            emphasis: "total",
+          },
         ]}
       />
     );
@@ -74,8 +99,44 @@ describe("Module Page Anatomy Spec (SummaryStrip, ControlsRow, ResultLine, Whole
     fireEvent.click(
       screen.getByRole("button", { name: /Open Collections Breakdown breakdown/i })
     );
-    expect(screen.getByRole("dialog", { name: /Collections Breakdown/i })).toBeDefined();
+    const dialog = screen.getByRole("dialog", { name: /Collections Breakdown/i });
+    expect(dialog).toBeDefined();
     expect(screen.getByText("₹13,700.00")).toBeDefined();
+    expect(screen.getByText("12 receipts")).toBeDefined();
+    expect(screen.getByText("4 receipts")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Payment Method Split" })).toBeDefined();
+    expect(dialog.querySelector(".gap-px.bg-line")).not.toBeNull();
+  });
+
+  it("supports custom interactive breakdownContent drawers and closes via render callback", () => {
+    const onSelect = vi.fn();
+    render(
+      <SummaryStrip
+        mainLabel="Inside now"
+        mainValue={12}
+        desktopItems={[{ label: "Inside Now", value: 12 }]}
+        breakdownTitle="Live Room Occupancy"
+        breakdownContent={(close) => (
+          <button
+            type="button"
+            onClick={() => {
+              onSelect();
+              close();
+            }}
+          >
+            Filter Floor 1
+          </button>
+        )}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Open Live Room Occupancy breakdown/i })
+    );
+    expect(screen.getByRole("dialog", { name: /Live Room Occupancy/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Filter Floor 1/i }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: /Live Room Occupancy/i })).toBeNull();
   });
 
   it("renders ControlsRow, ResultLine, and PageHeader overflow menu cleanly", () => {

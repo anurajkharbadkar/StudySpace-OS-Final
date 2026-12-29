@@ -6,7 +6,6 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { Section } from "@/components/ui/Section";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { SelectDropdown } from "@/components/ui/Dropdown";
@@ -148,22 +147,6 @@ export default function HelpdeskPage() {
       />
       </div>
 
-      <div data-guide="helpdesk-summary">
-      <SummaryStrip
-        mainLabel="open tickets"
-        mainValue={counts.open}
-        secondary={[
-          { label: "Total", value: counts.all },
-          { label: "Resolved", value: counts.resolved, tone: "ok" },
-        ]}
-        desktopItems={[
-          { label: "Open / Active", value: counts.open, tone: counts.open > 0 ? "warn" : "default" },
-          { label: "Resolved", value: counts.resolved, tone: "ok" },
-          { label: "Total Tickets", value: counts.all },
-        ]}
-      />
-      </div>
-
       <Section variant="card">
         <form
           onSubmit={handleCreateTicket}
@@ -212,7 +195,7 @@ export default function HelpdeskPage() {
         </form>
       </Section>
 
-      <div className="flex flex-wrap items-center gap-2.5 justify-between">
+      <div data-guide="helpdesk-filters" className="flex flex-wrap items-center gap-2.5 justify-between">
         <FilterChips
           ariaLabel="Filter helpdesk tickets"
           value={statusFilter}

@@ -459,27 +459,138 @@ export default function AttendanceTerminalPage() {
           { label: "Free Seats", value: freeSeatsCount },
           { label: "Total Capacity", value: totalSeatsCount },
         ]}
-        breakdownTitle="Occupancy by Room & Shift"
-        breakdownRows={[
-          { label: "Inside Now", value: resolvedSessions.length },
-          {
-            label: "Overstaying",
-            value: overstayingSessions.length,
-            tone: overstayingSessions.length > 0 ? "bad" : "default",
-          },
-          { label: "Free Seats", value: freeSeatsCount, tone: "ok" },
-          { label: "Total Seats", value: totalSeatsCount },
-          ...floorNumbers.map((f) => ({
-            label: `Floor ${f} Inside`,
-            value: resolvedSessions.filter((s) => getSessionFloor(s) === f).length,
-          })),
-          ...(shiftsEnabled ? shifts.slice(0, 4) : []).map((sh) => ({
-            label: `${sh.name} Inside`,
-            value: resolvedSessions.filter(
-              (s) => s.shiftId === sh.id || s.shiftName === sh.name
-            ).length,
-          })),
-        ]}
+        breakdownTitle="Live Room Occupancy"
+        breakdownContent={
+          resolvedSessions.length === 0
+            ? undefined
+            : (close) => (
+                <div className="space-y-4">
+                  {/* Floor Occupancy Tiles (Tap to Filter) */}
+                  <section aria-label="Floor Occupancy" className="space-y-2">
+                    <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                      Floor Load (Tap to filter)
+                    </h4>
+                    <div
+                      className={`grid ${
+                        floorNumbers.length === 1 ? "grid-cols-1" : "grid-cols-2"
+                      } gap-2.5`}
+                    >
+                      {floorNumbers.map((f) => {
+                        const floorInside = resolvedSessions.filter(
+                          (s) => getSessionFloor(s) === f
+                        ).length;
+                        const floorCapacity = branchSeats.filter(
+                          (seat) => seat.floor === f && seat.isActive !== false
+                        ).length;
+                        const pct =
+                          floorCapacity > 0
+                            ? Math.round((floorInside / floorCapacity) * 100)
+                            : 0;
+                        return (
+                          <Button
+                            key={f}
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                              setAttendanceFilter(`FLOOR_${f}`);
+                              close();
+                            }}
+                            className="!h-auto !p-3 !rounded-card !border !border-line !bg-surface hover:!bg-sunken/60 !flex !flex-col !items-stretch !text-left"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                                Floor {f}
+                              </span>
+                              {floorCapacity > 0 && (
+                                <span className="text-caption font-semibold text-accent tabular-nums">
+                                  {pct}%
+                                </span>
+                              )}
+                            </div>
+                            <span className="mt-1 text-price font-bold text-fg tabular-nums">
+                              {floorInside}
+                              {floorCapacity > 0 && (
+                                <span className="text-caption font-normal text-fg-3">
+                                  {" "}
+                                  / {floorCapacity}
+                                </span>
+                              )}
+                            </span>
+                            {floorCapacity > 0 && (
+                              <div className="mt-2 h-1.5 rounded-full bg-sunken overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-accent"
+                                  style={{ width: `${Math.min(100, pct)}%` }}
+                                />
+                              </div>
+                            )}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Shift Mix Pills */}
+                  {shiftsEnabled && shifts.length > 0 && (
+                    <section aria-label="Active Shift Mix" className="space-y-2">
+                      <h4 className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                        Active Shift Mix
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {shifts.slice(0, 6).map((sh) => {
+                          const count = resolvedSessions.filter(
+                            (s) => s.shiftId === sh.id || s.shiftName === sh.name
+                          ).length;
+                          return (
+                            <span
+                              key={sh.id}
+                              className="inline-flex items-center gap-2 rounded-tag border border-line bg-surface px-3 py-1.5 text-caption"
+                            >
+                              <span className="font-medium text-ink-2">{sh.name}</span>
+                              <span className="font-bold text-fg tabular-nums">
+                                {count}
+                              </span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Overstay Alert */}
+                  {overstayingSessions.length > 0 ? (
+                    <div className="rounded-card border border-bad/25 bg-bad-bg p-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-row font-semibold text-bad">
+                          {overstayingSessions.length}{" "}
+                          {overstayingSessions.length === 1 ? "student" : "students"} overstaying
+                        </p>
+                        <p className="text-caption text-fg-2 tabular-nums">
+                          {criticalSessions.length > 0
+                            ? `${criticalSessions.length} critical (>30m past shift)`
+                            : `${resolvedSessions.length - overstayingSessions.length} currently on-time`}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() => {
+                          setAttendanceFilter("OVERSTAY");
+                          close();
+                        }}
+                      >
+                        Filter
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="rounded-card border border-line bg-ok-bg px-3.5 py-2.5 flex items-center justify-between gap-2 text-caption text-ok font-medium">
+                      <span>All {resolvedSessions.length} active check-ins are within shift hours.</span>
+                    </div>
+                  )}
+                </div>
+              )
+        }
       />
 
       {/* Layer 3: Controls Row (Search with Scan QR inside + Overstaying first chip + Floors + ResultLine) */}

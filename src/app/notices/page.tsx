@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { isModuleIncludedInSubscription } from "@/lib/domain/subscription-plans";
 import type { Notice } from "@/types";
 
@@ -292,38 +291,6 @@ export default function NoticesAndBroadcastsPage() {
         />
       </div>
 
-      <div data-guide="notices-summary">
-      <SummaryStrip
-        mainValue={notices.length}
-        mainLabel="Published notices"
-        secondary={[
-          {
-            label: "eligible",
-            value: preview ? preview.eligibleCount : "—",
-            tone: "ok",
-          },
-          {
-            label: "quiet hours",
-            value: preview?.inQuietHoursNow ? "Active" : "Open",
-            tone: preview?.inQuietHoursNow ? "warn" : "default",
-          },
-        ]}
-        desktopItems={[
-          { label: "Published Notices", value: notices.length },
-          {
-            label: "Matched Cohort",
-            value: preview ? `${preview.eligibleCount} eligible` : "Checking",
-            tone: "ok",
-          },
-          {
-            label: "Quiet Hours",
-            value: preview?.inQuietHoursNow ? "Active (WA paused)" : "Open window",
-            tone: preview?.inQuietHoursNow ? "warn" : "default",
-          },
-        ]}
-      />
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {canPublish && (
           <Section variant="card" className="lg:col-span-5 space-y-4">
@@ -493,7 +460,10 @@ export default function NoticesAndBroadcastsPage() {
               </div>
 
               {preview && (
-                <div className="p-3 rounded-control bg-sunken border border-line text-caption text-fg-2 space-y-1 tabular-nums">
+                <div
+                  data-guide="notices-audience"
+                  className="p-3 rounded-control bg-sunken border border-line text-caption text-fg-2 space-y-1 tabular-nums"
+                >
                   <p>
                     Matched: <strong className="text-fg">{preview.totalMatched}</strong> | Eligible:{" "}
                     <strong className="text-ok">{preview.eligibleCount}</strong> | Opted out:{" "}

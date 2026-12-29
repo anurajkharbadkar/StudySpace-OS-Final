@@ -28,7 +28,6 @@ import { SelectDropdown } from "@/components/ui/Dropdown";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import {
   diffCalendarDays,
@@ -340,11 +339,6 @@ export default function WaitlistPage() {
   const offeredCount = entries.filter((w) => w.status === "OFFERED").length;
   const convertedCount = entries.filter((w) => w.status === "CONVERTED").length;
   const cancelledCount = entries.filter((w) => w.status === "CANCELLED").length;
-  const openMatchesCount = entries.filter(
-    (w) =>
-      (w.status === "WAITING" || w.status === "OFFERED") &&
-      countMatchingFreeSeats(w) > 0
-  ).length;
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -507,29 +501,6 @@ export default function WaitlistPage() {
         }
       />
       </div>
-
-      <SummaryStrip
-        mainLabel="Waiting in queue"
-        mainValue={waitingCount}
-        secondary={[
-          { label: "offered", value: offeredCount },
-          {
-            label: "seat matches",
-            value: openMatchesCount,
-            tone: openMatchesCount > 0 ? "ok" : "default",
-          },
-        ]}
-        desktopItems={[
-          { label: "Waiting", value: waitingCount },
-          { label: "Offered", value: offeredCount },
-          {
-            label: "Matches Open Seats",
-            value: openMatchesCount,
-            tone: openMatchesCount > 0 ? "ok" : "default",
-          },
-          { label: "Converted", value: convertedCount },
-        ]}
-      />
 
       <ControlsRow
         dataGuide="waitlist-controls"

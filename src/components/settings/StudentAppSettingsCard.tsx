@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { SummaryBar } from "@/components/ui/SummaryBar";
 import { Switch } from "@/components/ui/Switch";
 import type { ErasureRequest, StudentAppFeatureToggles, StudentAppSettings } from "@/types";
 
@@ -36,14 +35,6 @@ interface SanitizedGateway {
 type StaffAppSettingsView = Omit<StudentAppSettings, "paymentGateway"> & {
   paymentGateway: SanitizedGateway;
 };
-
-interface AdoptionStats {
-  totalStudents: number;
-  activatedCount: number;
-  signedIn7dCount: number;
-  notActivatedCount: number;
-  pendingRequestsCount: number;
-}
 
 interface StudentAppSettingsCardProps {
   canConfigure: boolean;
@@ -71,7 +62,6 @@ export function StudentAppSettingsCard({
   showToast,
 }: StudentAppSettingsCardProps) {
   const [settings, setSettings] = useState<StaffAppSettingsView | null>(null);
-  const [adoption, setAdoption] = useState<AdoptionStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -94,14 +84,12 @@ export function StudentAppSettingsCard({
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         settings?: StaffAppSettingsView;
-        adoption?: AdoptionStats;
         error?: string;
       } | null;
       if (!res.ok || !json?.success || !json.settings) {
         throw new Error(json?.error || "Failed to load Student App settings.");
       }
       setSettings(json.settings);
-      setAdoption(json.adoption || null);
       setWifiInput((json.settings.allowedWifiSsids || []).join(", "));
 
       if (erRes.ok) {
@@ -248,36 +236,6 @@ export function StudentAppSettingsCard({
 
   return (
     <div className="space-y-5">
-      {adoption && (
-        <SummaryBar
-          items={[
-            {
-              label: "Activated",
-              value: `${adoption.activatedCount} / ${adoption.totalStudents}`,
-              subLabel: "Active members",
-            },
-            {
-              label: "Active (7d)",
-              value: adoption.signedIn7dCount,
-              tone: "ok",
-              subLabel: "Recent sign-ins",
-            },
-            {
-              label: "Pending Requests",
-              value: adoption.pendingRequestsCount,
-              tone: adoption.pendingRequestsCount > 0 ? "warn" : "default",
-              subLabel: adoption.pendingRequestsCount > 0 ? "Needs review" : "All caught up",
-              href: "/requests",
-            },
-            {
-              label: "Not Activated",
-              value: adoption.notActivatedCount,
-              subLabel: "Awaiting portal setup",
-            },
-          ]}
-        />
-      )}
-
       <div className="border-b border-line">
         <SegmentedControl
           variant="underline"

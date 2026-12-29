@@ -218,18 +218,6 @@ export function AttendanceLedgerTab({
             tone: summary.overstaysLogged > 0 ? "bad" : "default",
           },
         ]}
-        breakdownTitle="Attendance Ledger Summary"
-        breakdownRows={[
-          { label: "Total Recorded Events", value: summary.totalLogs },
-          { label: "Today Check-ins", value: summary.todayCheckIns },
-          { label: "Today Check-outs", value: summary.todayCheckOuts },
-          { label: "QR Scan Punches", value: summary.qrScans },
-          {
-            label: "Overstay Flags",
-            value: summary.overstaysLogged,
-            tone: summary.overstaysLogged > 0 ? "bad" : "default",
-          },
-        ]}
       />
 
       <ControlsRow<AttendanceLedgerEventFilter, AttendanceLedgerSortKey>
