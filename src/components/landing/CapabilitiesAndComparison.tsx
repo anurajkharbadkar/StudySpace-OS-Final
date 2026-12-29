@@ -22,32 +22,32 @@ const SOLUTIONS: ProblemSolutionCard[] = [
   {
     id: "shift-collisions",
     icon: LayoutGrid,
-    title: "Multi-Shift Seat Collisions",
+    title: "Double-Booked Seats Across Shifts",
     oldWay:
-      "Staff scan handwritten columns and accidentally sell Afternoon and Full-Day passes on the same cabin.",
+      "Staff scan handwritten columns and accidentally sell an Afternoon pass and a Full-Day pass on the same cabin.",
     newWay:
-      "Database overlap locks validate Morning, Afternoon, Night, and Full-Day slot combinations automatically before taking payment.",
-    outcome: "0% double-bookings",
+      "Morning, Afternoon, Night, and Full-Day timings are checked automatically before taking payment—so two students never clash on one desk.",
+    outcome: "Zero double-bookings",
   },
   {
     id: "cash-drift",
     icon: IndianRupee,
-    title: "Cash Drawer & Handover Drift",
+    title: "Cash Box Mismatches at Shift Change",
     oldWay:
-      "Cash boxes change hands without counting denominations, UPI transfers mix together, and old lines get quietly edited.",
+      "Cash boxes change hands without counting notes, UPI transfers mix together, and old lines get quietly edited.",
     newWay:
-      "Cashiers declare physical notes blind before seeing expected totals. Cash, UPI, and Card stay split, and voids require Owner PIN.",
-    outcome: "Paise-exact closings",
+      "Staff enter the notes they counted before seeing today's expected cash total. Cash, UPI, and Card stay separate, and refunds need your Owner PIN.",
+    outcome: "Exact cash handovers",
   },
   {
     id: "silent-expiry",
     icon: Clock,
-    title: "Silent Pass Expiry Leakage",
+    title: "Missed Renewals & Unpaid Dues",
     oldWay:
       "Nobody tracks 120 expiry dates daily, so expired seats stay occupied while paying waitlisted applicants leave.",
     newWay:
-      "Every morning starts with an actionable Dues & Expiring list, pro-rata pause rules, and 1-tap waitlist offers when seats free.",
-    outcome: "Faster fee recovery",
+      "Start every morning with one clear list of expiring passes and pending dues, handle temporary pauses, and message waitlisted students in one tap.",
+    outcome: "Faster fee collection",
   },
   {
     id: "invisible-seats",
@@ -56,8 +56,8 @@ const SOLUTIONS: ProblemSolutionCard[] = [
     oldWay:
       "Students standing outside call reception mid-rush asking about shift hours, Women-Only zones, and AC seat availability.",
     newWay:
-      "Your branded public showcase (/b/[slug]) displays real-time open seats per shift and accepts enquiries or 10-minute holds 24x7.",
-    outcome: "Always-on admissions",
+      "Your public library page shows empty seats by shift in real time and lets students enquire or pick a seat online anytime.",
+    outcome: "Round-the-clock enquiries",
   },
 ];
 
@@ -69,16 +69,12 @@ export function CapabilitiesAndComparison() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
         <div className="max-w-2xl space-y-3">
-          <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-            Why Libraries Switch
-          </p>
           <h2 className="font-display text-wizard sm:text-welcome font-bold tracking-tight text-fg leading-tight">
-            Built for shift-based reading halls, not generic retail billing.
+            Built for shift-based study rooms, not shop billing apps.
           </h2>
           <p className="text-base text-fg-2 leading-relaxed">
-            Paper registers and generic invoice apps miss the daily realities of
-            running study spaces. StudySpace OS closes all four revenue leaks on
-            Day 1.
+            Paper registers and shop billing apps miss how study libraries
+            actually run. StudySpace solves all four daily headaches from day one.
           </p>
         </div>
 
@@ -105,8 +101,8 @@ export function CapabilitiesAndComparison() {
                     {item.title}
                   </h3>
 
-                  <div className="space-y-3 pt-1">
-                    <div className="pl-3.5 border-l-2 border-line-strong">
+                  <div className="divide-y divide-line border-t border-line pt-1">
+                    <div className="py-3">
                       <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
                         Before (Registers &amp; Sheets)
                       </p>
@@ -115,7 +111,7 @@ export function CapabilitiesAndComparison() {
                       </p>
                     </div>
 
-                    <div className="pl-3.5 border-l-2 border-accent">
+                    <div className="pt-3">
                       <p className="text-overline uppercase tracking-wider font-semibold text-accent">
                         With StudySpace OS
                       </p>

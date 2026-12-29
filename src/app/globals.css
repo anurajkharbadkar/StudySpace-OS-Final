@@ -53,6 +53,11 @@
 
   --shadow-lift: 0 2px 6px rgba(13, 33, 55, 0.08), 0 14px 34px rgba(13, 33, 55, 0.14);
 
+  /* Motion design tokens (Emil Kowalski easing curves) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Sticky TopNavbar + reveal-on-scroll-up subheader offsets for nested group headers */
   --sticky-day-top: 56px;
 }
@@ -344,6 +349,87 @@ html {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Landing page compositor entrance & pointer-gated micro-interactions */
+@keyframes ss-hero-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ss-hero-stagger {
+  animation: ss-hero-enter 320ms var(--ease-out) both;
+}
+.ss-hero-stagger-2 {
+  animation: ss-hero-enter 320ms var(--ease-out) 50ms both;
+}
+.ss-hero-stagger-3 {
+  animation: ss-hero-enter 320ms var(--ease-out) 90ms both;
+}
+.ss-hero-stagger-4 {
+  animation: ss-hero-enter 320ms var(--ease-out) 120ms both;
+}
+
+.ss-nav-backdrop {
+  transition:
+    opacity 200ms var(--ease-out),
+    visibility 200ms step-end;
+}
+.ss-nav-backdrop[data-open="true"] {
+  transition:
+    opacity 220ms var(--ease-out),
+    visibility 0ms;
+}
+
+.ss-nav-sheet {
+  transform-origin: top center;
+  transition:
+    opacity 170ms var(--ease-out),
+    transform 170ms var(--ease-out),
+    visibility 170ms step-end;
+}
+.ss-nav-sheet[data-open="true"] {
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out),
+    visibility 0ms;
+}
+
+.ss-faq-panel {
+  transition:
+    height 200ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    visibility 200ms step-end;
+}
+.ss-faq-panel[data-open="true"] {
+  transition:
+    height 200ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    visibility 0ms;
+}
+
+.ss-faq-chevron {
+  transition: transform 200ms var(--ease-out);
+}
+
+.ss-clip-tabs {
+  transition: clip-path 220ms var(--ease-in-out);
+}
+
+.ss-cta-arrow {
+  transition: transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ss-cta:hover .ss-cta-arrow {
+    transform: translateX(3px);
+  }
 }
 
 /* Design Directive lift shadow (sheets, tour tip, toast, sticky footer under scroll) */

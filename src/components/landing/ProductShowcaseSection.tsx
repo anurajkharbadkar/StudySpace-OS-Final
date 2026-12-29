@@ -18,13 +18,13 @@ const BENTO_PILLARS = [
   {
     id: "seats",
     spanClass: "lg:col-span-7",
-    eyebrow: "Spatial Capacity Engine",
-    title: "Visual seat maps, lockers, and waitlist automation",
+    eyebrow: "Seats, Lockers & Waitlist",
+    title: "Visual seat maps, lockers, and waitlist alerts",
     description:
-      "Design floors, Silent Cabins, and Women-Only zones visually. Assign Morning, Afternoon, Night, or Full-Day shifts per seat with FIFO waitlist matching when desks open.",
+      "Design floors, Silent Cabins, and Women-Only zones visually. Assign Morning, Afternoon, Night, or Full-Day shifts per seat and message waitlisted students in order when desks open.",
     icon: LayoutGrid,
     points: [
-      "Prevent conflicting shift assignments automatically",
+      "Prevents two students booking overlapping shifts",
       "Track refundable book lockers separately from seats",
       "Match freed seats directly to waitlisted applicants",
     ],
@@ -32,43 +32,43 @@ const BENTO_PILLARS = [
   {
     id: "admissions",
     spanClass: "lg:col-span-5",
-    eyebrow: "2-Minute Desk Intake",
-    title: "Instant admissions, KYC links, and Digital ID cards",
+    eyebrow: "2-Minute Desk Admissions",
+    title: "Instant admissions, ID uploads, and Digital ID cards",
     description:
-      "Admit walk-ins or approve self-registrations in seconds. Every student automatically receives an itemized receipt and a QR-verified Digital Library ID Card.",
+      "Admit walk-ins or approve online registrations in seconds. Every student automatically receives a numbered fee receipt and a Digital Library ID Card.",
     icon: IdCard,
     points: [
-      "Pro-rata plan pricing and split registration fees",
-      "Google Drive links for photos and Aadhaar KYC",
-      "WhatsApp receipt and Digital ID card sharing",
+      "Flexible plan dates and split registration fees",
+      "Save student photos and Aadhaar/ID links neatly",
+      "Share fee receipts and Digital ID cards on WhatsApp",
     ],
   },
   {
     id: "finance",
     spanClass: "lg:col-span-5",
-    eyebrow: "Financial Integrity",
-    title: "Blind shift closings and integer-paise audit trail",
+    eyebrow: "Cash & Accounts",
+    title: "Honest cash closings and clean account books",
     description:
-      "Keep Cash, UPI, Card, and Bank drawers separate. Receptionists count notes blind before reconciliation, while Owner PIN guards refunds and ledger voids.",
+      "Keep Cash, UPI, Card, and Bank totals separate. Staff count cash notes before seeing expected drawer totals, while your Owner PIN guards refunds and edits.",
     icon: ReceiptIndianRupee,
     points: [
-      "6-denomination cash tallying with variance notes",
-      "Utility expense tracking for rent, power, and Wi-Fi",
-      "One-click CA/GST CSV exports per branch",
+      "Count 6 cash note values with variance notes",
+      "Track rent, electricity, Wi-Fi, and upkeep bills",
+      "One-click Excel/CSV reports for your accountant",
     ],
   },
   {
     id: "portals",
     spanClass: "lg:col-span-7",
-    eyebrow: "Connected Member Experience",
-    title: "Public branch showcase and Student App PWA (/student)",
+    eyebrow: "Student App & Web Page",
+    title: "Public library page and Student Mobile App",
     description:
-      "Publish a white-label page for local walk-ins while giving active students a mobile pass with 90s QR attendance, fee history, pause requests, and English/Hindi/Marathi toggles.",
+      "Publish a library web page for local walk-ins while giving active students a mobile pass with live QR check-in, fee history, pause requests, and English/Hindi/Marathi support.",
     icon: Smartphone,
     points: [
-      "Rotating QR gate pass stops screenshot proxy check-ins",
-      "Single-device lock with receptionist/owner reset controls",
-      "Parent and guardian payment links for minor students",
+      "Live QR gate pass stops screenshot proxy check-ins",
+      "1-device lock per student with easy staff reset",
+      "Parent and guardian payment links for younger students",
     ],
   },
 ];
@@ -79,23 +79,23 @@ const GO_LIVE_STEPS = [
     timing: "Minutes 1 to 5",
     title: "Build floors, shifts, and fee plans",
     detail:
-      "Choose your room layout, define Morning/Afternoon/Night shifts, and set monthly rates or security deposits.",
+      "Choose your room layout, set Morning/Afternoon/Night timings, and add monthly fees or security deposits.",
     icon: Building2,
   },
   {
     step: "02",
     timing: "Minutes 6 to 10",
-    title: "Import existing members in bulk",
+    title: "Bring in existing students in bulk",
     detail:
-      "Upload your Excel or CSV student roster cleanly—or onboard walk-ins directly through the guided admission wizard.",
+      "Upload your Excel or CSV student list cleanly—or add walk-in students directly through the guided admission form.",
     icon: FileSpreadsheet,
   },
   {
     step: "03",
     timing: "Minutes 11 to 15",
-    title: "Go live with QR gate & admissions page",
+    title: "Go live with desk QR & library page",
     detail:
-      "Print your reception QR standee, share your /b/[slug] branch link on Google Maps, and issue Digital ID cards immediately.",
+      "Print your reception QR stand, share your public library link on Google Maps, and issue Digital ID cards immediately.",
     icon: QrCode,
   },
 ];
@@ -105,7 +105,7 @@ const ROLE_VIEWS = [
     role: "Library Owner",
     icon: ShieldCheck,
     summary:
-      "Cross-branch occupancy, daily cash vs UPI reconciliation, expense margins, and PIN-locked sensitive approvals.",
+      "All-branch occupancy, daily Cash vs UPI totals, expense tracking, and PIN lock on sensitive approvals.",
   },
   {
     role: "Front-Desk Staff",
@@ -117,36 +117,32 @@ const ROLE_VIEWS = [
     role: "Accountant / CA",
     icon: ReceiptIndianRupee,
     summary:
-      "Immutable receipt sequences, GST breakdowns, refundable deposit liability logs, and clean CSV ledger exports.",
+      "Numbered receipts, GST tax splits, security deposit records, and clean Excel/CSV exports.",
   },
   {
     role: "Students & Parents",
     icon: IdCard,
     summary:
-      "Mobile Digital ID card, QR check-in attendance log, instant fee receipts, and optional parent/guardian view.",
+      "Mobile Digital ID card, QR attendance log, instant fee receipts, and optional parent view.",
   },
 ];
 
 export function ProductShowcaseSection() {
   return (
     <>
-      {/* Deep Navy Product Architecture Bento */}
+      {/* Deep Navy Product Showcase */}
       <section
         id="platform"
         className="scroll-mt-16 bg-night text-white py-16 sm:py-20 border-b border-night-2"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
           <div className="max-w-2xl space-y-3">
-            <p className="text-overline font-semibold uppercase tracking-wider text-brand">
-              Complete Platform Architecture
-            </p>
             <h2 className="font-display text-wizard sm:text-welcome font-bold tracking-tight text-white leading-tight">
-              Everything connected, from reception check-in to year-end CA audit.
+              Everything connected, from morning check-in to tax filing.
             </h2>
             <p className="text-base text-white/75 leading-relaxed">
-              Four tightly integrated modules share one source of truth—so seat
-              availability, fee receipts, Digital ID cards, and gate access never
-              drift out of sync.
+              Four tools work together automatically—so seat availability, fee
+              receipts, Digital ID cards, and gate entry always match.
             </p>
           </div>
 
@@ -194,10 +190,7 @@ export function ProductShowcaseSection() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
           {/* 3-Step Setup Timeline */}
           <div className="space-y-8">
-            <div className="max-w-2xl space-y-2.5">
-              <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-                Zero Downtime Migration
-              </p>
+            <div className="max-w-2xl">
               <h2 className="font-display text-wizard sm:text-welcome font-bold tracking-tight text-fg leading-tight">
                 Switch from notebooks to live operations in 15 minutes.
               </h2>
@@ -235,19 +228,16 @@ export function ProductShowcaseSection() {
           </div>
 
           {/* Role Clarity Grid */}
-          <div className="space-y-6 pt-2 border-t border-line">
+          <div className="space-y-6 pt-8 border-t border-line">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div className="space-y-1">
-                <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-                  Role-Based Access &amp; DPDP Trust
-                </p>
+              <div>
                 <h3 className="font-display text-page-title sm:text-wizard font-bold text-fg">
                   The right view for every person at your branch.
                 </h3>
               </div>
               <p className="text-caption text-fg-3 max-w-md">
-                Every student PII unmask, cash drawer override, and refund is
-                timestamped in an immutable audit trail.
+                Every time staff view a hidden phone number, adjust cash, or
+                issue a refund, it is saved in your owner log.
               </p>
             </div>
 

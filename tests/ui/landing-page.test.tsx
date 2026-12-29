@@ -26,9 +26,9 @@ describe("LandingPage", () => {
       })
     ).toBeDefined();
 
-    // Comparison & architecture sections present without noisy interactive switchers
-    expect(screen.getByText(/Multi-Shift Seat Collisions/i)).toBeDefined();
-    expect(screen.getByText(/Cash Drawer & Handover Drift/i)).toBeDefined();
+    // Comparison & showcase sections present cleanly in plain language
+    expect(screen.getByText(/Double-Booked Seats Across Shifts/i)).toBeDefined();
+    expect(screen.getByText(/Cash Box Mismatches at Shift Change/i)).toBeDefined();
     expect(
       screen.getByText(/Switch from notebooks to live operations in 15 minutes/i)
     ).toBeDefined();
@@ -54,7 +54,7 @@ describe("LandingPage", () => {
     });
     fireEvent.click(faqButton);
     expect(
-      screen.getByText(/Use the built-in CSV bulk importer to map active students/i)
+      screen.getByText(/Use the built-in Excel\/CSV importer to bring in your students/i)
     ).toBeDefined();
 
     // No middot, checkmark, bullet, or unicode arrow glyphs anywhere

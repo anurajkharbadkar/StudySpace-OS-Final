@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -49,17 +49,17 @@ const PRICING_TIERS: PricingTier[] = [
     seatQuota: "1 Branch, up to 100 seats",
     ctaLabel: "Choose Starter",
     features: [
-      "Visual floor and shift collision lock",
-      "Walk-in admission and pro-rata renewal dues",
+      "Floor map that stops shift double-bookings",
+      "Walk-in admissions and automatic renewal dues",
       "UPI, Card, and Cash receipt tracking",
       "Digital Student ID cards on every admission",
-      "Student contact masking for receptionists",
+      "Hide student phone numbers from front-desk staff",
     ],
   },
   {
     planCode: "GROWTH_999",
     name: "Growth",
-    target: "Growing library adding shifts, waitlist, and gate QR",
+    target: "Adding shifts, waitlist alerts, and QR gate",
     monthlyPrice: "₹999",
     annualPrice: "₹799",
     unitLabel: "/month",
@@ -68,10 +68,10 @@ const PRICING_TIERS: PricingTier[] = [
     ctaLabel: "Choose Growth",
     features: [
       "Everything in Starter, plus Locker deposits",
-      "Blind daily cash closing and Owner PIN lock",
-      "90-second anti-proxy QR gate check-in",
-      "Automated waitlist matching for freed seats",
-      "Live Public Branch Showcase (/b/[slug])",
+      "Daily cash note count with Owner PIN lock",
+      "Live QR gate check-in (stops screenshot sharing)",
+      "Automatic waitlist matching when seats open",
+      "Your own public library page for online enquiries",
     ],
   },
   {
@@ -85,10 +85,10 @@ const PRICING_TIERS: PricingTier[] = [
     ctaLabel: "Choose Scale",
     features: [
       "Everything in Growth across 5 branches",
-      "Unified owner cross-branch switcher",
-      "CA-ready GST invoices and deposit registers",
-      "Student PWA onboarding with device cap rules",
-      "Full immutable PII unmask and audit exports",
+      "Switch across all branches from one owner login",
+      "CA-ready GST bills and security deposit records",
+      "Student mobile app with 1-device-per-student lock",
+      "Complete owner activity log and audit reports",
     ],
   },
 ];
@@ -97,25 +97,25 @@ const ADDONS = [
   {
     name: "WhatsApp Automation Pack",
     price: "₹299/mo",
-    desc: "Automated dues reminders, expiry alerts, and official receipts over WhatsApp.",
+    desc: "Automatic dues reminders, expiry alerts, and fee receipts sent on WhatsApp.",
     icon: MessageSquare,
   },
   {
     name: "Biometric / eSSL Sync",
     price: "₹499/mo",
-    desc: "Connect turnstiles or biometric hardware so expired passes block entry.",
+    desc: "Connect door locks or biometric scanners so expired passes cannot enter.",
     icon: ShieldCheck,
   },
   {
     name: "Public Student Portal",
     price: "₹399/mo",
-    desc: "Self-serve passbook, digital receipts, pause requests, and library notices.",
+    desc: "Let students view passes, download receipts, request pauses, and read notices.",
     icon: QrCode,
   },
   {
     name: "Assisted Register Migration",
     price: "₹1,999 one-time",
-    desc: "Share spreadsheets or register photos; our team maps seats, shifts, and dues.",
+    desc: "Send us spreadsheets or register photos; we set up your seats, shifts, and dues.",
     icon: Database,
   },
 ];
@@ -123,43 +123,101 @@ const ADDONS = [
 const FAQS = [
   {
     q: "Can one seat be assigned to different students across Morning, Afternoon, and Night shifts?",
-    a: "Yes. Every desk tracks shift-level availability independently. You can book Seat S-01 to three separate shift students while blocking Full-Day overlaps automatically.",
+    a: "Yes. Every desk tracks shift timings separately. You can assign Seat S-01 to three different shift students while automatically stopping overlapping Full-Day bookings.",
   },
   {
     q: "How do I bring my existing students from notebooks or Excel without disrupting check-ins?",
-    a: "Use the built-in CSV bulk importer to map active students, seats, shift plans, and expiry dates in a few minutes—or add our one-time Assisted Register Migration so we import it for you.",
+    a: "Use the built-in Excel/CSV importer to bring in your students, seats, plans, and expiry dates in minutes—or pick Assisted Register Migration and our team will set it up for you.",
   },
   {
     q: "Do I need expensive biometric hardware on Day 1?",
-    a: "No. Receptionists can punch attendance from desktop or phone, and students can scan your 90-second rotating desk QR standee via /student to stop screenshot proxy check-ins. Biometric / eSSL sync is completely optional.",
+    a: "No. Receptionists can mark check-ins from desktop or mobile, and students can scan the rotating QR stand at your desk to block screenshot proxy check-ins. Biometric sync is optional.",
   },
   {
-    q: "How does StudySpace OS stop receptionists from pocketing cash or editing old entries?",
-    a: "Daily Closing runs in Blind Mode: staff must enter physical denomination counts first before seeing system totals. Refunds, voids, and cash drawer overrides require your private Owner PIN, and every mutation appends to a hash-chained audit log.",
+    q: "How does StudySpace stop receptionists from mishandling cash or editing old entries?",
+    a: "During Daily Closing, staff enter the cash notes they counted before seeing today's expected drawer total. Refunds and edits require your private Owner PIN, and every change stays saved in your owner log.",
   },
   {
     q: "Do student fees settle to our library's own UPI / Cash drawer directly?",
-    a: "Yes. You can collect directly via Cash, your own branch UPI QR, Card, or Bank Transfer and issue instant numbered receipts plus automatic Digital ID cards.",
+    a: "Yes. Collect fees directly via Cash, your library's own UPI QR, Card, or Bank Transfer and issue numbered receipts with Digital ID cards right away.",
   },
   {
     q: "Can front-desk staff view student phone numbers and uploaded ID proofs?",
-    a: "By default, staff see masked numbers (******4321) and need an explicit audited unmask action (or Owner permission) to view full personal details or Aadhaar links.",
+    a: "By default, staff only see the last 4 digits of student phone numbers (******4321). Viewing a full mobile number or ID proof requires permission and is recorded in your owner log.",
   },
   {
     q: "What happens if our reception Wi-Fi drops for a few minutes?",
-    a: "Active student rosters and profiles stay cached cleanly with offline status banners, preventing silent broken writes until connectivity resumes.",
+    a: "Saved student lists remain viewable even if your Wi-Fi drops, and the app lets you know when you are offline so no entry is silently lost.",
   },
   {
-    q: "Can parents check attendance or pay renewal dues for younger aspirants?",
-    a: "Yes. Under-18 admissions require guardian consent under DPDP rules, and you can generate read-only or payment-enabled parent access links inside the student's App Access tab.",
+    q: "Can parents check attendance or pay renewal dues for younger students?",
+    a: "Yes. Admissions for students under 18 include parent consent, and you can share a link letting parents check attendance or pay fees directly.",
   },
 ];
+
+function FaqAccordionPanel({
+  isOpen,
+  answer,
+}: {
+  isOpen: boolean;
+  answer: string;
+}) {
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState<number>(0);
+
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    setHeight(isOpen ? el.scrollHeight : 0);
+  }, [isOpen, answer]);
+
+  return (
+    <div
+      data-open={isOpen}
+      aria-hidden={!isOpen}
+      className={`ss-faq-panel overflow-hidden ${
+        isOpen ? "opacity-100 visible" : "opacity-0 invisible pointer-events-none"
+      }`}
+      style={{ height: isOpen ? (height || "auto") : 0 }}
+    >
+      <div
+        ref={contentRef}
+        className="px-5 sm:px-6 pb-5 pt-0.5 text-secondary text-fg-2 leading-relaxed"
+      >
+        {answer}
+      </div>
+    </div>
+  );
+}
 
 export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps) {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("annual");
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+  const monthlyBtnRef = useRef<HTMLButtonElement | null>(null);
+  const annualBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [clipInset, setClipInset] = useState<string>("inset(0 0 0 38% round 7px)");
   const theme = useOptionalTheme();
   const isDark = theme?.resolvedTheme === "dark";
+
+  useEffect(() => {
+    const updateClip = () => {
+      const overlay = overlayRef.current;
+      const activeBtn =
+        billingCycle === "monthly" ? monthlyBtnRef.current : annualBtnRef.current;
+      if (!overlay || !activeBtn || overlay.offsetWidth === 0) return;
+      const padOffset = monthlyBtnRef.current?.offsetLeft ?? 0;
+      const left = Math.max(0, activeBtn.offsetLeft - padOffset);
+      const right = Math.max(
+        0,
+        overlay.offsetWidth - (left + activeBtn.offsetWidth)
+      );
+      setClipInset(`inset(0 ${right}px 0 ${left}px round 7px)`);
+    };
+    updateClip();
+    window.addEventListener("resize", updateClip);
+    return () => window.removeEventListener("resize", updateClip);
+  }, [billingCycle]);
 
   return (
     <>
@@ -168,53 +226,63 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-2.5">
-              <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-                Simple Transparent Pricing
-              </p>
               <h2 className="font-display text-wizard sm:text-welcome font-bold tracking-tight text-fg leading-tight">
                 Pick the plan built for your reading room. Switch anytime.
               </h2>
               <p className="text-base text-fg-2">
                 No per-student charges, zero setup fee on self-serve plans, and
-                predictable monthly or annual billing in INR.
+                clear monthly or annual pricing in INR.
               </p>
             </div>
 
-            {/* Clean Monthly / Annual Billing Switch */}
+            {/* Clip-path Billing Switch (RECIPES.md synced active overlay) */}
             <div
               role="group"
               aria-label="Billing cycle"
-              className="inline-flex items-center p-1 rounded-control bg-sunken border border-line self-start md:self-auto"
+              className="relative inline-flex items-center p-1 rounded-control bg-sunken border border-line self-start md:self-auto"
             >
               <Button
+                ref={monthlyBtnRef}
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-pressed={billingCycle === "monthly"}
                 onClick={() => setBillingCycle("monthly")}
-                className={`!rounded-tag !min-h-9 !px-3.5 text-caption font-semibold ${
-                  billingCycle === "monthly"
-                    ? "!bg-surface !text-fg !border !border-line-strong"
-                    : "!text-fg-3 !border !border-transparent hover:!text-fg"
-                }`}
+                className="!rounded-tag !min-h-9 !px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent"
               >
                 Monthly
               </Button>
               <Button
+                ref={annualBtnRef}
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-pressed={billingCycle === "annual"}
                 onClick={() => setBillingCycle("annual")}
-                className={`!rounded-tag !min-h-9 !px-3.5 text-caption font-semibold ${
-                  billingCycle === "annual"
-                    ? "!bg-surface !text-fg !border !border-line-strong"
-                    : "!text-fg-3 !border !border-transparent hover:!text-fg"
-                }`}
+                className="!rounded-tag !min-h-9 !px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent"
               >
                 <span>Annual</span>
                 <span className="ml-1.5 text-overline font-semibold text-ok">
                   Save 20%
                 </span>
               </Button>
+
+              <div
+                ref={overlayRef}
+                aria-hidden="true"
+                className="ss-clip-tabs pointer-events-none absolute inset-1 flex items-center"
+                style={{ clipPath: clipInset }}
+              >
+                <span className="inline-flex items-center justify-center min-h-9 px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold">
+                  Monthly
+                </span>
+                <span className="inline-flex items-center justify-center min-h-9 px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold">
+                  <span>Annual</span>
+                  <span className="ml-1.5 text-overline font-semibold text-ok">
+                    Save 20%
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -233,14 +301,14 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                   }`}
                 >
                   <div className="space-y-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
+                    <div>
+                      <div className="min-h-7 flex items-center justify-between gap-2">
                         <h3 className="font-display text-section sm:text-price font-bold text-fg">
                           {tier.name}
                         </h3>
-                        <p className="text-caption text-fg-3 mt-1">{tier.target}</p>
+                        {tier.popular && <Badge variant="active">Most Popular</Badge>}
                       </div>
-                      {tier.popular && <Badge variant="active">Most Popular</Badge>}
+                      <p className="text-caption text-fg-3 mt-1">{tier.target}</p>
                     </div>
 
                     <div className="pb-5 border-b border-line space-y-1.5">
@@ -272,10 +340,10 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                     variant={tier.popular ? "primary" : "secondary"}
                     size="lg"
                     onClick={() => onSelectPlan(tier.planCode)}
-                    className="w-full justify-center min-h-11"
+                    className="ss-cta w-full justify-center min-h-11"
                   >
                     <span>{tier.ctaLabel}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="ss-cta-arrow w-4 h-4" />
                   </Button>
                 </article>
               );
@@ -295,8 +363,8 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 Operating a regional network or multi-city franchise brand?
               </h3>
               <p className="text-secondary text-fg-2">
-                Get unlimited branches, white-label portals, assisted multi-sheet
-                onboarding, and dedicated engineering support.
+                Get unlimited branches, your own custom branding, help moving your
+                spreadsheets, and priority support.
               </p>
             </div>
             <Button
@@ -354,9 +422,6 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
       <section id="faq" className="scroll-mt-16 bg-sunken/35 py-16 sm:py-20 border-b border-line">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="space-y-2 text-left sm:text-center">
-            <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-              Common Questions
-            </p>
             <h2 className="font-display text-wizard sm:text-welcome font-bold tracking-tight text-fg">
               Everything owners ask before making the switch
             </h2>
@@ -379,16 +444,12 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                       {item.q}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-fg-3 shrink-0 transition-transform duration-200 ${
+                      className={`ss-faq-chevron w-4 h-4 text-fg-3 shrink-0 ${
                         isOpen ? "rotate-180 text-accent" : ""
                       }`}
                     />
                   </Button>
-                  {isOpen && (
-                    <div className="px-5 sm:px-6 pb-5 pt-0.5 text-secondary text-fg-2 leading-relaxed">
-                      {item.a}
-                    </div>
-                  )}
+                  <FaqAccordionPanel isOpen={isOpen} answer={item.a} />
                 </div>
               );
             })}
@@ -396,19 +457,16 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
         </div>
       </section>
 
-      {/* Final Conversion Strip */}
+      {/* Final CTA Strip */}
       <section className="bg-page py-14 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-night text-white rounded-card p-7 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
-              <p className="text-overline font-semibold uppercase tracking-wider text-brand">
-                Ready In 15 Minutes
-              </p>
               <h2 className="font-display text-wizard sm:text-welcome font-bold text-white leading-tight">
                 Retire the paper register before next month&apos;s renewals begin.
               </h2>
               <p className="text-base text-white/75">
-                Launch your live workspace in 15 minutes or book a live walkthrough with your floor plan.
+                Start your workspace in 15 minutes or book a live walkthrough with your floor plan.
               </p>
             </div>
 
@@ -418,10 +476,10 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 variant="primary"
                 size="lg"
                 onClick={() => onSelectPlan("GROWTH_999")}
-                className="justify-center min-h-12 px-6"
+                className="ss-cta justify-center min-h-12 px-6"
               >
                 <span>Get Started</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="ss-cta-arrow w-4 h-4" />
               </Button>
               <Link
                 href="/request-demo"
@@ -451,9 +509,9 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 </span>
               </Link>
               <p className="text-caption text-fg-2 max-w-sm leading-relaxed">
-                Commercial reading-room &amp; study-library operating system for
-                shift seat locking, paise-exact accounting, Digital ID cards,
-                and student admissions.
+                Built for Indian reading rooms and study libraries to manage
+                seats, shifts, daily cash, Digital ID cards, and online
+                admissions.
               </p>
             </div>
 
@@ -469,12 +527,12 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 </li>
                 <li>
                   <a href="#platform" className="hover:text-fg transition-colors">
-                    Platform Capabilities
+                    Features
                   </a>
                 </li>
                 <li>
                   <a href="#setup" className="hover:text-fg transition-colors">
-                    15-Minute Setup
+                    How It Works
                   </a>
                 </li>
                 <li>
@@ -492,17 +550,17 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
 
             <div className="md:col-span-4 space-y-2.5">
               <p className="text-overline font-semibold uppercase tracking-wider text-fg-3">
-                Portals &amp; Trust
+                Portals &amp; Policies
               </p>
               <ul className="space-y-2 text-caption text-fg-2">
                 <li>
                   <Link href="/login" className="hover:text-fg transition-colors">
-                    Operator Sign In
+                    Staff Sign In
                   </Link>
                 </li>
                 <li>
                   <Link href="/student/login" className="hover:text-fg transition-colors">
-                    Student App Portal (/student)
+                    Student Login
                   </Link>
                 </li>
                 <li>
@@ -512,7 +570,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 </li>
                 <li>
                   <Link href="/privacy" className="hover:text-fg transition-colors">
-                    Privacy &amp; DPDP Notice
+                    Privacy Policy
                   </Link>
                 </li>
                 <li>

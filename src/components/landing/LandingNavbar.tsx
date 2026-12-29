@@ -12,8 +12,8 @@ interface LandingNavbarProps {
 
 const NAV_LINKS = [
   { href: "#why-switch", label: "Why Switch" },
-  { href: "#platform", label: "Platform" },
-  { href: "#setup", label: "15-Min Setup" },
+  { href: "#platform", label: "Features" },
+  { href: "#setup", label: "How It Works" },
   { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -37,13 +37,16 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
 
   return (
     <>
-      {mobileMenuOpen && (
-        <div
-          aria-hidden="true"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-30 bg-night/75 backdrop-blur-xs sm:hidden"
-        />
-      )}
+      <div
+        aria-hidden="true"
+        data-open={mobileMenuOpen}
+        onClick={() => setMobileMenuOpen(false)}
+        className={`ss-nav-backdrop fixed inset-0 z-30 bg-night/75 backdrop-blur-xs sm:hidden ${
+          mobileMenuOpen
+            ? "opacity-100 visible"
+            : "opacity-0 invisible pointer-events-none"
+        }`}
+      />
       <header className="sticky top-0 z-40 h-16 bg-surface/95 backdrop-blur-md border-b border-line">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
         <Link
@@ -61,7 +64,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
             <a
               key={item.href}
               href={item.href}
-              className="px-3.5 py-2 rounded-control text-secondary font-medium text-fg-2 hover:text-fg hover:bg-sunken/70 transition-colors whitespace-nowrap"
+              className="px-3.5 py-2 rounded-control text-secondary font-medium text-fg-2 hover:text-fg hover:bg-sunken/70 transition-[background-color,color] duration-[150ms] ease-out whitespace-nowrap"
             >
               {item.label}
             </a>
@@ -71,7 +74,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
         <div className="hidden sm:flex items-center gap-2.5 shrink-0">
           <Link
             href="/student/login"
-            className="hidden md:inline-flex items-center px-3 py-2 text-secondary font-medium text-fg-2 hover:text-fg transition-colors whitespace-nowrap"
+            className="hidden md:inline-flex items-center px-3 py-2 text-secondary font-medium text-fg-2 hover:text-fg transition-colors duration-[150ms] whitespace-nowrap"
           >
             Student Portal
           </Link>
@@ -109,60 +112,70 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
         </Button>
       </div>
 
-      {mobileMenuOpen && (
-        <div className="relative z-40 sm:hidden border-b border-line-strong bg-surface px-4 pb-5 pt-3 space-y-4 shadow-lift">
-          <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-1.5">
-            {NAV_LINKS.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-11 px-3 rounded-control flex items-center text-sm font-medium text-fg-2 hover:text-fg hover:bg-sunken"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="pt-3 border-t border-line grid grid-cols-2 gap-2">
-            <Link
-              href="/login"
+      <div
+        data-open={mobileMenuOpen}
+        aria-hidden={!mobileMenuOpen}
+        className={`ss-nav-sheet absolute left-0 right-0 top-full z-40 sm:hidden border-b border-line-strong bg-surface px-4 pb-5 pt-3 space-y-4 shadow-lift ${
+          mobileMenuOpen
+            ? "opacity-100 translate-y-0 scale-100 visible"
+            : "opacity-0 -translate-y-2 scale-[0.98] invisible pointer-events-none"
+        }`}
+      >
+        <nav aria-label="Mobile Navigation" className="grid grid-cols-2 gap-1.5">
+          {NAV_LINKS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              tabIndex={mobileMenuOpen ? undefined : -1}
               onClick={() => setMobileMenuOpen(false)}
-              className={buttonClasses({
-                variant: "secondary",
-                size: "lg",
-                className: "w-full justify-center min-h-11",
-              })}
+              className="min-h-11 px-3 rounded-control flex items-center text-sm font-medium text-fg-2 hover:text-fg hover:bg-sunken"
             >
-              Sign In
-            </Link>
-            <Link
-              href="/student/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className={buttonClasses({
-                variant: "secondary",
-                size: "lg",
-                className: "w-full justify-center min-h-11",
-              })}
-            >
-              Student Portal
-            </Link>
-          </div>
+              {item.label}
+            </a>
+          ))}
+        </nav>
 
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenLeadModal();
-            }}
-            className="w-full justify-center min-h-11"
+        <div className="pt-3 border-t border-line grid grid-cols-2 gap-2">
+          <Link
+            href="/login"
+            tabIndex={mobileMenuOpen ? undefined : -1}
+            onClick={() => setMobileMenuOpen(false)}
+            className={buttonClasses({
+              variant: "secondary",
+              size: "lg",
+              className: "w-full justify-center min-h-11",
+            })}
           >
-            Get Started
-          </Button>
+            Sign In
+          </Link>
+          <Link
+            href="/student/login"
+            tabIndex={mobileMenuOpen ? undefined : -1}
+            onClick={() => setMobileMenuOpen(false)}
+            className={buttonClasses({
+              variant: "secondary",
+              size: "lg",
+              className: "w-full justify-center min-h-11",
+            })}
+          >
+            Student Portal
+          </Link>
         </div>
-      )}
+
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          tabIndex={mobileMenuOpen ? undefined : -1}
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onOpenLeadModal();
+          }}
+          className="w-full justify-center min-h-11"
+        >
+          Get Started
+        </Button>
+      </div>
       </header>
     </>
   );
