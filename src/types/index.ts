@@ -1,5 +1,5 @@
 export type SeatStatus = 'AVAILABLE' | 'OCCUPIED' | 'EXPIRING' | 'BLOCKED';
-export type SeatingType = 'DEDICATED' | 'FLEXIBLE';
+export type SeatingType = 'RESERVED' | 'ROTATIONAL';
 export type SeatZone = string;
 export type LayoutCellType =
   | 'SEAT'

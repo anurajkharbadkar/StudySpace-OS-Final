@@ -1284,7 +1284,7 @@ function SetupWizardContent() {
                     onSkipStep={() => goToStep(step + 1)}
                     onPreviewSeatClick={(seat) => {
                       showToast(
-                        `${seat.seatCode} (${seat.type === "FLEXIBLE" ? "Floating" : "Dedicated"}) — Use Edit Map or Reconfigure to edit.`,
+                        `${seat.seatCode} (${seat.type === "ROTATIONAL" ? "Rotational" : "Reserved"}) — Use Edit Map or Reconfigure to edit.`,
                         "info"
                       );
                     }}

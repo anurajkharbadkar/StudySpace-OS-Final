@@ -67,7 +67,7 @@ export function getSeatZoneAndAmenities(
 
   if (num >= 65) {
     return {
-      zoneName: "Dedicated Aspirant Pod",
+      zoneName: "Reserved Study Pod",
       zoneCode: "POD",
       hasPowerSocket: true,
       hasDeskLamp: true,
@@ -94,7 +94,7 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
   const isOccupied = seat.status === "OCCUPIED";
   const isExpiring = seat.status === "EXPIRING";
   const isBlocked = seat.status === "BLOCKED";
-  const isFlexible = seat.type === "FLEXIBLE";
+  const isFlexible = seat.type === "ROTATIONAL";
 
   const { zoneName } = getSeatZoneAndAmenities(
     seat.seatCode,

@@ -78,7 +78,7 @@ describe("Workspace Module Toggles (Attendance & Optional Modules)", () => {
       branchId: branch.id,
       seatCode: "S-01",
       floor: 1,
-      type: "DEDICATED",
+      type: "RESERVED",
       status: "OCCUPIED",
     });
     db.plans.push({

@@ -64,7 +64,7 @@ const PLANS: MembershipPlan[] = [
     depositPaise: 30000,
     registrationFeePaise: 15000,
     maxPauseDays: 5,
-    seatType: "DEDICATED",
+    seatType: "RESERVED",
     shiftId: "shift-morn",
     shiftName: "Morning",
     billingMode: "CALENDAR_MONTH",
@@ -80,7 +80,7 @@ const PLANS: MembershipPlan[] = [
     basePrice: 800,
     basePricePaise: 80000,
     maxPauseDays: 0,
-    seatType: "FLEXIBLE",
+    seatType: "ROTATIONAL",
     billingMode: "FIXED_DAYS",
     isActive: true,
   },
@@ -198,8 +198,8 @@ describe("Shifts & Plans Management & Admissions Guardrails", () => {
     expect(screen.getByTestId("computed-end-date").textContent).toBe("2026-10-31");
 
     const seats: Seat[] = [
-      { id: "s1", seatCode: "S-001", floor: 1, type: "DEDICATED", zone: "AC_SILENT", status: "AVAILABLE" },
-      { id: "s2", seatCode: "S-002", floor: 1, type: "FLEXIBLE", zone: "GENERAL_NON_AC", status: "AVAILABLE" },
+      { id: "s1", seatCode: "S-001", floor: 1, type: "RESERVED", zone: "AC_SILENT", status: "AVAILABLE" },
+      { id: "s2", seatCode: "S-002", floor: 1, type: "ROTATIONAL", zone: "GENERAL_NON_AC", status: "AVAILABLE" },
     ];
 
     render(
@@ -210,7 +210,7 @@ describe("Shifts & Plans Management & Admissions Guardrails", () => {
         onSelectFloor={vi.fn()}
         selectedSeatId=""
         onSelectSeat={vi.fn()}
-        requiredSeatType="DEDICATED"
+        requiredSeatType="RESERVED"
       />
     );
 

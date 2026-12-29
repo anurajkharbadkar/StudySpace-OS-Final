@@ -24,7 +24,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
       seatsPerRow: 6,
       aisleAfterCols: [3],
       zone: "AC_SILENT",
-      seatingType: "DEDICATED",
+      seatingType: "RESERVED",
     });
 
     expect(res.seats.length).toBe(24);
@@ -87,7 +87,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
           seatsPerRow: 6,
           aisleAfterCols: [3],
           zone: "WOMEN_ONLY",
-          seatingType: "DEDICATED",
+          seatingType: "RESERVED",
           codePrefix: "F3-",
         }),
       })
@@ -216,7 +216,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
             {
               name: "Silent Hall",
               zone: "AC_SILENT",
-              seatingType: "DEDICATED",
+              seatingType: "RESERVED",
               sizingMode: "COUNT",
               targetSeatCount: 15,
               aislePreset: "CENTER",
@@ -226,7 +226,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
             {
               name: "Floating Wing",
               zone: "NON_AC",
-              seatingType: "FLEXIBLE",
+              seatingType: "ROTATIONAL",
               sizingMode: "DIMENSIONS",
               rows: 2,
               cols: 4,
@@ -240,7 +240,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
             {
               name: "Upper Pods",
               zone: "PREMIUM_CUBICLE",
-              seatingType: "DEDICATED",
+              seatingType: "RESERVED",
               sizingMode: "COUNT",
               targetSeatCount: 10,
               aislePreset: "NONE",
@@ -277,7 +277,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
             {
               name: "Hall A",
               zone: "AC_SILENT",
-              seatingType: "DEDICATED",
+              seatingType: "RESERVED",
               sizingMode: "COUNT",
               targetSeatCount: 12,
             },
@@ -306,7 +306,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
               roomId: rowColPlan.layouts[0].id,
               name: "Silent Hall",
               zone: "AC_SILENT",
-              seatingType: "DEDICATED",
+              seatingType: "RESERVED",
               sizingMode: "COUNT",
               targetSeatCount: 20,
               preserveExisting: false,
@@ -336,7 +336,7 @@ describe("Configurable BookMyShow-Style Seat Map & Layout Designer", () => {
                 roomId: rowColPlan.layouts[0].id,
                 name: "Silent Hall",
                 zone: "AC_SILENT",
-                seatingType: "DEDICATED",
+                seatingType: "RESERVED",
                 sizingMode: "COUNT",
                 targetSeatCount: 5,
                 preserveExisting: false,

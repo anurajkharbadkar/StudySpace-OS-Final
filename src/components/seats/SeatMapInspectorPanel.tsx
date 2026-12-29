@@ -49,8 +49,8 @@ export interface SeatMapInspectorPanelProps {
 const TOOL_HINTS: Partial<Record<SeatEditBrush, string>> = {
   INSPECT: "Tap any seat to inspect, rename type, or mark for move. Tap a Door to rotate.",
   MOVE: "Tap a seat, door, or desk, then tap where to move or swap it (drag also works on desktop).",
-  SET_DEDICATED: "Tap any seat on the grid to mark it Dedicated (solid border).",
-  SET_FLEXIBLE: "Tap any seat on the grid to mark it Floating (dashed border).",
+  SET_RESERVED: "Tap any seat on the grid to mark it Reserved (solid border).",
+  SET_ROTATIONAL: "Tap any seat on the grid to mark it Rotational (dashed border).",
   SEAT: "Tap any empty slot on the grid to add a new seat.",
   DOOR: "Tap an empty slot to place a Door, or tap an existing Door to rotate it.",
   RECEPTION: "Tap an empty slot on the grid to place a front desk marker.",

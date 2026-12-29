@@ -114,7 +114,7 @@ export function ShiftsAndPlansCard({
   const [planRegFee, setPlanRegFee] = useState("0");
   const [planMaxPause, setPlanMaxPause] = useState("30");
   const [planShiftIds, setPlanShiftIds] = useState<string[]>([]);
-  const [planSeatType, setPlanSeatType] = useState<SeatingType>("DEDICATED");
+  const [planSeatType, setPlanSeatType] = useState<SeatingType>("RESERVED");
   const [planBranchId, setPlanBranchId] = useState("");
   const [planBillingMode, setPlanBillingMode] = useState<"FIXED_DAYS" | "CALENDAR_MONTH">("FIXED_DAYS");
   const [planProRata, setPlanProRata] = useState(false);
@@ -321,7 +321,7 @@ export function ShiftsAndPlansCard({
     setPlanRegFee("0");
     setPlanMaxPause("30");
     setPlanShiftIds(defaultShiftId ? [defaultShiftId] : []);
-    setPlanSeatType("DEDICATED");
+    setPlanSeatType("RESERVED");
     setPlanBranchId("");
     setPlanBillingMode("FIXED_DAYS");
     setPlanProRata(false);
@@ -350,7 +350,7 @@ export function ShiftsAndPlansCard({
         ? [pl.shiftId]
         : []
     );
-    setPlanSeatType(pl.seatType || "DEDICATED");
+    setPlanSeatType(pl.seatType || "RESERVED");
     setPlanBranchId(pl.branchId || "");
     setPlanBillingMode(pl.billingMode || "FIXED_DAYS");
     setPlanProRata(Boolean(pl.proRataFirstMonth));
@@ -815,7 +815,7 @@ export function ShiftsAndPlansCard({
                                 <span className="font-medium text-warn">No shift</span>
                               )}
                               <span>{pl.durationDays} Days</span>
-                              <span>{pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
+                              <span>{pl.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"}</span>
                               <span>
                                 {pl.billingMode === "CALENDAR_MONTH"
                                   ? pl.proRataFirstMonth
@@ -911,7 +911,7 @@ export function ShiftsAndPlansCard({
                               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 tabular-nums">
                                 <span className="whitespace-nowrap">{pl.durationDays}d</span>
                                 <span className="whitespace-nowrap">
-                                  {pl.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}
+                                  {pl.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"}
                                 </span>
                                 <span className="whitespace-nowrap">
                                   {pl.billingMode === "CALENDAR_MONTH"
@@ -1274,8 +1274,8 @@ export function ShiftsAndPlansCard({
                 value={planSeatType}
                 onChange={(val) => setPlanSeatType(val)}
                 options={[
-                  { value: "DEDICATED" as SeatingType, label: "Dedicated" },
-                  { value: "FLEXIBLE" as SeatingType, label: "Floating" },
+                  { value: "RESERVED" as SeatingType, label: "Reserved" },
+                  { value: "ROTATIONAL" as SeatingType, label: "Rotational" },
                 ]}
               />
             </div>

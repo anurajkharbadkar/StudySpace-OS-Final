@@ -251,7 +251,7 @@ describe("Student Leads Module — Security, Playbooks, Enquire & Conversion", (
     // 2. Create lead referencing an existing student as referrer
     const db0 = await getDatabase();
     const referrerId = db0.students[0]?.id || "stu-1";
-    const freeSeat = db0.seats.find((s) => s.status === "AVAILABLE" && s.type === "DEDICATED") || db0.seats[0];
+    const freeSeat = db0.seats.find((s) => s.status === "AVAILABLE" && s.type === "RESERVED") || db0.seats[0];
     const shift = db0.shifts[0];
     const plan = db0.plans[0];
 

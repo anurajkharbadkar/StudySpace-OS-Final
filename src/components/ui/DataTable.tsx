@@ -3,6 +3,7 @@
 import React from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { Button } from "./Button";
+import { GuidingDot, type GuidingDotTone } from "./GuidingDot";
 
 function deriveInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -69,17 +70,16 @@ export function TableActionPill({
   onClick,
   tone = "link",
   showChevron = false,
+  dotTone,
+  dotPulse = false,
 }: {
   label: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   tone?: "soft" | "primary" | "outline" | "link";
   showChevron?: boolean;
+  dotTone?: GuidingDotTone;
+  dotPulse?: boolean;
 }) {
-  const toneClass =
-    tone === "outline"
-      ? "bg-surface border border-line-strong text-fg hover:bg-sunken px-3 py-1.5 rounded-control text-caption font-semibold"
-      : "text-accent hover:text-accent-hover hover:underline text-secondary font-semibold px-1 py-1 rounded-tag";
-
   return (
     <Button
       type="button"
@@ -92,6 +92,15 @@ export function TableActionPill({
           : "!min-h-8 !text-secondary !font-semibold !px-1.5 whitespace-nowrap"
       }
     >
+      {dotTone && (
+        <GuidingDot
+          tone={dotTone}
+          size="xs"
+          placement="top-right"
+          ringSurface="surface"
+          pulse={dotPulse}
+        />
+      )}
       <span>{label}</span>
       {showChevron && <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
     </Button>

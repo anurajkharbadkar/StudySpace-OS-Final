@@ -96,8 +96,8 @@ type ToolOption = {
 const ACTION_TOOLS: ToolOption[] = [
   { id: "MOVE", label: "Move", icon: Move },
   { id: "CLEAR", label: "Delete", icon: Trash2 },
-  { id: "SET_DEDICATED", label: "Dedicated", icon: CheckSquare },
-  { id: "SET_FLEXIBLE", label: "Floating", icon: Layers },
+  { id: "SET_RESERVED", label: "Reserved", icon: CheckSquare },
+  { id: "SET_ROTATIONAL", label: "Rotational", icon: Layers },
 ];
 
 const PLACE_TOOLS: ToolOption[] = [
@@ -203,13 +203,13 @@ export function SeatMapCustomizer({
   const [editingSeatMeta, setEditingSeatMeta] = useState<Seat | null>(null);
   const [metaSeatCode, setMetaSeatCode] = useState("");
   const [metaZone, setMetaZone] = useState<SeatZone>("AC_SILENT");
-  const [metaType, setMetaType] = useState<SeatingType>("DEDICATED");
+  const [metaType, setMetaType] = useState<SeatingType>("RESERVED");
 
   const [showQuickGen, setShowQuickGen] = useState(false);
   const [genRows, setGenRows] = useState(5);
   const [genCols, setGenCols] = useState(8);
   const [genAisleAfter, setGenAisleAfter] = useState("4");
-  const [genType, setGenType] = useState<SeatingType>("DEDICATED");
+  const [genType, setGenType] = useState<SeatingType>("RESERVED");
   const [genZone, setGenZone] = useState<SeatZone>("General");
   const [genTargetRoomId, setGenTargetRoomId] = useState<string>("");
 
@@ -579,8 +579,8 @@ export function SeatMapCustomizer({
     if (
       activeBrush === "INSPECT" ||
       activeBrush === "MOVE" ||
-      activeBrush === "SET_DEDICATED" ||
-      activeBrush === "SET_FLEXIBLE"
+      activeBrush === "SET_RESERVED" ||
+      activeBrush === "SET_ROTATIONAL"
     ) {
       return;
     }
@@ -1726,8 +1726,8 @@ export function SeatMapCustomizer({
               onChange={(e) => setGenType(e.target.value as SeatingType)}
               aria-label="Generated seat type"
             >
-              <option value="DEDICATED">DEDICATED</option>
-              <option value="FLEXIBLE">FLEXIBLE</option>
+              <option value="RESERVED">Reserved</option>
+              <option value="ROTATIONAL">Rotational</option>
             </SelectDropdown>
           </div>
 
@@ -1850,8 +1850,8 @@ export function SeatMapCustomizer({
               onChange={(e) => setMetaType(e.target.value as SeatingType)}
               aria-label="Select seat type"
             >
-              <option value="DEDICATED">Dedicated</option>
-              <option value="FLEXIBLE">Floating</option>
+              <option value="RESERVED">Reserved</option>
+              <option value="ROTATIONAL">Rotational</option>
             </SelectDropdown>
           </div>
 

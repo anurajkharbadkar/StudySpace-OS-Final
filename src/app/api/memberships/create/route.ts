@@ -237,7 +237,7 @@ export async function POST(request: Request) {
         );
       }
 
-      if (seat.type === "FLEXIBLE") {
+      if (seat.type === "ROTATIONAL") {
         const tenantStudents = db.students.filter(
           (s) => (s.tenantId || "tenant-apex") === effectiveTenantId
         );
@@ -251,7 +251,7 @@ export async function POST(request: Request) {
           return NextResponse.json(
             {
               success: false,
-              error: `Floating pool capacity reached for ${shift.name} (${floating.activeFloatingMembers}/${floating.totalFlexibleSeats} flexible desks in use).`,
+              error: `Rotational pool capacity reached for ${shift.name} (${floating.activeFloatingMembers}/${floating.totalFlexibleSeats} rotational desks in use).`,
             },
             { status: 409 }
           );

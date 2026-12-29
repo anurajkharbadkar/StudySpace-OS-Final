@@ -69,7 +69,7 @@ const MapSeatTile = React.memo(function MapSeatTile({
   studentFacing = false,
   onSelect,
 }: MapSeatTileProps) {
-  const isFlexible = seat.type === "FLEXIBLE";
+  const isFlexible = seat.type === "ROTATIONAL";
   const isOccupied = seat.status === "OCCUPIED" || seat.status === "EXPIRING";
   const isHeld = seat.status === "HELD";
   const isBlocked = seat.status === "BLOCKED";
@@ -86,7 +86,7 @@ const MapSeatTile = React.memo(function MapSeatTile({
     statusTitle = "Selected";
   } else if (!matchesPlanType) {
     tileClasses = "!bg-sunken !border-line !text-fg-3 opacity-50";
-    statusTitle = `Requires ${isFlexible ? "Floating" : "Dedicated"} plan`;
+    statusTitle = `Requires ${isFlexible ? "Rotational" : "Reserved"} plan`;
   } else if (isBlocked) {
     tileClasses =
       "!bg-surface !border-line-strong !text-fg-3 opacity-65 seat-blocked-pattern";
@@ -110,7 +110,7 @@ const MapSeatTile = React.memo(function MapSeatTile({
       data-seat-id={seat.id}
       disabled={disabled || !isSelectable}
       onClick={() => isSelectable && !disabled && onSelect(seat.id)}
-      title={`${seat.seatCode} | ${seat.type === "FLEXIBLE" ? "Floating" : "Dedicated"} | ${statusTitle}`}
+      title={`${seat.seatCode} | ${seat.type === "ROTATIONAL" ? "Rotational" : "Reserved"} | ${statusTitle}`}
       aria-label={`Seat ${seat.seatCode}, ${statusTitle}`}
       className={`relative !min-w-8 !min-h-8 !w-8 !h-8 !p-0 !rounded-seat border-[1.5px] ${borderStyle} !text-caption !font-mono !font-semibold tabular-nums after:content-[""] after:absolute after:-inset-1 lg:after:hidden ${tileClasses}`}
     >
@@ -232,7 +232,7 @@ export function VisualSeatMapPicker({
       matchesPlanType &&
       s.status !== "BLOCKED" &&
       s.status !== "HELD" &&
-      (s.status === "AVAILABLE" || s.type === "FLEXIBLE")
+      (s.status === "AVAILABLE" || s.type === "ROTATIONAL")
     );
   };
 
@@ -248,7 +248,7 @@ export function VisualSeatMapPicker({
     for (const sid of roomSeatIds) {
       const seat = seatMap.get(sid);
       if (!seat) continue;
-      if (seat.status !== "BLOCKED" && (seat.status === "AVAILABLE" || seat.type === "FLEXIBLE")) {
+      if (seat.status !== "BLOCKED" && (seat.status === "AVAILABLE" || seat.type === "ROTATIONAL")) {
         available += 1;
       } else {
         occupied += 1;

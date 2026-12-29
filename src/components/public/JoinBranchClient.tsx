@@ -277,9 +277,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
         if (cell.cellType !== "SEAT" || !cell.seatId) continue;
         const cat = catalogMap.get(cell.seatId);
         const sType: SeatingType =
-          (cell.seatType || cat?.seatType || "DEDICATED") === "FLEXIBLE"
-            ? "FLEXIBLE"
-            : "DEDICATED";
+          (cell.seatType || cat?.seatType || "RESERVED") === "ROTATIONAL"
+            ? "ROTATIONAL"
+            : "RESERVED";
         const isHeldHere = heldSeat?.seatId === cell.seatId;
         const isFreeForShift = shiftFreeSet
           ? shiftFreeSet.has(cell.seatId)
@@ -312,7 +312,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
         seatEntries.set(s.id, {
           id: s.id,
           seatCode: s.seatCode,
-          type: s.seatType === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED",
+          type: s.seatType === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED",
           status: heldSeat?.seatId === s.id ? "AVAILABLE" : isFreeForShift ? "AVAILABLE" : "OCCUPIED",
         });
         cells.push({
@@ -847,15 +847,15 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                         <h2 className="text-base font-semibold text-fg flex items-center gap-2">
                           <Grid3X3 className="w-5 h-5 text-accent" />
                           <span>
-                            {selectedPlan?.seatType === "FLEXIBLE"
-                              ? "Open Seating Pass"
+                            {selectedPlan?.seatType === "ROTATIONAL"
+                              ? "Rotational Seating Pass"
                               : shiftsEnabled && selectedShift?.name
                               ? `Choose Your Seat (${selectedShift.name})`
                               : "Choose Your Seat"}
                           </span>
                         </h2>
                         <p className="text-caption text-fg-3 mt-0.5">
-                          {selectedPlan?.seatType === "FLEXIBLE"
+                          {selectedPlan?.seatType === "ROTATIONAL"
                             ? "No seat assignment needed for this plan."
                             : "Tap an available seat on the floor map, or skip to choose one at the library."}
                         </p>
@@ -880,9 +880,9 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
 
                     {holdError && <p className="text-caption text-bad">{holdError}</p>}
 
-                    {selectedPlan?.seatType === "FLEXIBLE" ? (
+                    {selectedPlan?.seatType === "ROTATIONAL" ? (
                       <div className="p-4 rounded-control bg-sunken border border-line text-caption text-fg-2">
-                        This plan includes flexible open-seating access — no fixed seat selection is needed.
+                        This plan includes rotational seating access — no fixed seat selection is needed.
                       </div>
                     ) : (
                       <>
@@ -927,8 +927,8 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                           <div className="p-4 rounded-control bg-warn-bg border border-warn/30 space-y-2">
                             <p className="text-caption text-warn font-medium">
                               {shiftsEnabled
-                                ? "No dedicated desks are free in this shift right now."
-                                : "No dedicated desks are free right now."}
+                                ? "No reserved desks are free in this shift right now."
+                                : "No reserved desks are free right now."}
                             </p>
                             {waitlistMsg ? (
                               <p className="text-caption text-ok font-semibold">{waitlistMsg}</p>
@@ -1074,7 +1074,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                         if (
                           currentStep === 3 &&
                           !heldSeat &&
-                          selectedPlan?.seatType !== "FLEXIBLE"
+                          selectedPlan?.seatType !== "ROTATIONAL"
                         ) {
                           handleSkipSeatSelection();
                           return;
@@ -1086,7 +1086,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                       <span>
                         {currentStep === 3 &&
                         !heldSeat &&
-                        selectedPlan?.seatType !== "FLEXIBLE"
+                        selectedPlan?.seatType !== "ROTATIONAL"
                           ? "Skip & Continue"
                           : "Continue"}
                       </span>
@@ -1148,8 +1148,8 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                     <span className="font-semibold text-accent text-sm font-mono">
                       {heldSeat
                         ? `Seat ${heldSeat.seatCode}`
-                        : selectedPlan?.seatType === "FLEXIBLE"
-                        ? "Floating Pool"
+                        : selectedPlan?.seatType === "ROTATIONAL"
+                        ? "Rotational Pool"
                         : "Select at library"}
                     </span>
                   </div>

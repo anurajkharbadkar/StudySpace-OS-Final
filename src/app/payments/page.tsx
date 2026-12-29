@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -25,15 +25,14 @@ import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import {
   DailyClosingDrawer,
   getIstTodayDate,
 } from "@/components/payments/DailyClosingDrawer";
-import { PaymentsDuesTab } from "@/components/payments/PaymentsDuesTab";
 import { useModuleSort } from "@/hooks/useModuleSort";
 import { sortPayments, type PaymentSortKey } from "@/lib/domain/sorting";
 import { PaymentMethod } from "@/types";
@@ -58,7 +57,9 @@ export default function PaymentsPage() {
     isAuthReady,
     hydrationError,
     retryHydration,
+    dailyClosings,
     dailyClosingMeta,
+    refreshDailyClosing,
     todayCollectionTotalPaise,
     todayCashTotalPaise,
     todayUpiTotalPaise,
@@ -73,27 +74,43 @@ export default function PaymentsPage() {
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [showClosingModal, setShowClosingModal] = useState(false);
   const [targetDate, setTargetDate] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"ledger" | "dues">("ledger");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "dues") {
-      setActiveTab("dues");
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    const guide = params.get("guide");
+    if (tab === "dues" || guide === "dues") {
+      router.replace(
+        guide === "dues" ? "/students?tab=dues&guide=dues" : "/students?tab=dues"
+      );
+      return;
     }
-  }, []);
+    if (params.get("action") === "close") {
+      setTargetDate((prev) => prev || getIstTodayDate());
+      setShowClosingModal(true);
+    }
+  }, [router]);
 
   useEffect(() => {
+    const today = getIstTodayDate();
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
-        setTargetDate(getIstTodayDate());
+        setTargetDate(today);
+        void refreshDailyClosing(today);
       }
     });
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const todayAlreadyClosed = Boolean(
+    dailyClosingMeta?.alreadyClosed ||
+      (targetDate && dailyClosings.some((dc) => dc.date === targetDate))
+  );
 
   const isBlindOperator = !hasUserPermission("DAILY_CASH_TOTAL_VIEW");
   const isBlindMode =
@@ -120,35 +137,46 @@ export default function PaymentsPage() {
     userId: sessionUser?.id || currentTenantId,
   });
 
-  const studentDuesMap = new Map<string, number>();
-  for (const s of students) {
-    const due =
-      s.activeMembership?.balanceDuePaise ??
-      rupeesToPaise(s.activeMembership?.balanceDue || 0);
-    if (due > 0) studentDuesMap.set(s.id, due);
-  }
+  const studentDuesMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of students) {
+      const due =
+        s.activeMembership?.balanceDuePaise ??
+        rupeesToPaise(s.activeMembership?.balanceDue || 0);
+      if (due > 0) map.set(s.id, due);
+    }
+    return map;
+  }, [students]);
 
   useEffect(() => {
     setVisibleLimit(25);
   }, [searchQuery, methodFilter, sortKey]);
 
-  const sortedPayments = stabilizeOrder(
-    sortPayments(payments, sortKey, studentDuesMap),
-    (p) => p.id
+  const sortedPayments = useMemo(
+    () =>
+      stabilizeOrder(
+        sortPayments(payments, sortKey, studentDuesMap),
+        (p) => p.id
+      ),
+    [stabilizeOrder, payments, sortKey, studentDuesMap]
   );
 
   // Filter payments
-  const filteredPayments = sortedPayments.filter((p) => {
-    const matchesSearch = matchesSearchQuery(
-      searchQuery,
-      [p.receiptNo, p.studentName],
-      [p.studentPhone]
-    );
+  const filteredPayments = useMemo(
+    () =>
+      sortedPayments.filter((p) => {
+        const matchesSearch = matchesSearchQuery(
+          searchQuery,
+          [p.receiptNo, p.studentName],
+          [p.studentPhone]
+        );
 
-    const matchesMethod = methodFilter === "ALL" || p.method === methodFilter;
+        const matchesMethod = methodFilter === "ALL" || p.method === methodFilter;
 
-    return matchesSearch && matchesMethod;
-  });
+        return matchesSearch && matchesMethod;
+      }),
+    [sortedPayments, searchQuery, methodFilter]
+  );
 
   const canExportCsv = hasUserPermission("CSV_EXPORT");
   const authReady = isAuthReady !== false;
@@ -248,6 +276,14 @@ export default function PaymentsPage() {
           overflowItems={desktopOverflowItems}
           actions={
             <Button onClick={handleOpenClosingModal}>
+              {Boolean(targetDate) && !todayAlreadyClosed && (
+                <GuidingDot
+                  tone="amber"
+                  size="xs"
+                  placement="top-right"
+                  ringSurface="page"
+                />
+              )}
               <Lock className="w-3.5 h-3.5" />
               <span>Close Day</span>
             </Button>
@@ -332,30 +368,6 @@ export default function PaymentsPage() {
         ]}
       />
 
-      {/* Module Tabs: Payments Ledger vs Dues & Reminders */}
-      <div className="border-b border-line">
-        <SegmentedControl<"ledger" | "dues">
-          variant="underline"
-          ariaLabel="Payments sections"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={[
-            { value: "ledger", label: "Payments Ledger" },
-            {
-              value: "dues",
-              label:
-                studentDuesMap.size > 0
-                  ? `Dues & Reminders (${studentDuesMap.size})`
-                  : "Dues & Reminders",
-            },
-          ]}
-        />
-      </div>
-
-      {activeTab === "dues" ? (
-        <PaymentsDuesTab />
-      ) : (
-        <>
       {/* Layer 3: Controls Row */}
       <ControlsRow
         dataGuide="payments-controls"
@@ -699,8 +711,6 @@ export default function PaymentsPage() {
             </div>
           </Section>
         </div>
-      )}
-        </>
       )}
 
       <DailyClosingDrawer

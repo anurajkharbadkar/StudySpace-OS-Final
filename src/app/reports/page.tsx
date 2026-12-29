@@ -142,7 +142,7 @@ export default function ReportsPage() {
               ? `Dues & Reminders (${duesAgeing.items.length})`
               : "Dues & Reminders",
           icon: MessageCircle,
-          onClick: () => router.push("/payments?tab=dues"),
+          onClick: () => router.push("/students?tab=dues"),
         },
       ],
     },
@@ -336,7 +336,7 @@ export default function ReportsPage() {
           ? `Dues & Reminders (${duesAgeing.items.length})`
           : "Dues & Reminders",
       icon: MessageCircle,
-      onClick: () => router.push("/payments?tab=dues"),
+      onClick: () => router.push("/students?tab=dues"),
     },
   ];
 
@@ -350,7 +350,7 @@ export default function ReportsPage() {
           overflowItems={desktopOverflowItems}
           actions={
             <Link
-              href="/payments?tab=dues"
+              href="/students?tab=dues"
               className={buttonClasses({ variant: "secondary" })}
             >
               <MessageCircle className="w-4 h-4" />

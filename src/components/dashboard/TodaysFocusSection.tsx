@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { Section } from "@/components/ui/Section";
 import type { FocusItem } from "@/lib/domain/dashboard-engine";
 import type { FocusPriority, FocusRuleId } from "@/types";
@@ -154,22 +155,17 @@ export function FocusRow({
     };
   }, [isMenuOpen, updateMenuPosition]);
 
-  const handleRowKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onRunAction(item);
-    }
-  };
-
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={() => onRunAction(item)}
-      onKeyDown={handleRowKeyDown}
-      className={`group ${rowPaddingClassName} flex items-center justify-between gap-2.5 sm:gap-3 bg-surface hover:bg-sunken/50 transition-colors duration-[120ms] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:first:rounded-t-card sm:last:rounded-b-card`}
+      className={`group ${rowPaddingClassName} flex items-center justify-between gap-2.5 sm:gap-3 bg-surface hover:bg-sunken/50 transition-colors duration-[120ms] sm:first:rounded-t-card sm:last:rounded-b-card`}
     >
-      <div className="flex items-start gap-3 min-w-0 flex-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => onRunAction(item)}
+        className="!h-auto !min-h-0 !p-0 !border-0 !bg-transparent hover:!bg-transparent !font-normal !justify-start !items-start !gap-3 min-w-0 flex-1 !text-left !rounded-tag"
+      >
         <div
           aria-hidden="true"
           className={`w-9 h-9 rounded-tag flex items-center justify-center shrink-0 mt-0.5 ${priorityMeta.iconTone}`}
@@ -190,13 +186,9 @@ export function FocusRow({
             </span>
           </div>
         </div>
-      </div>
+      </Button>
 
-      <div
-        className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-      >
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
         {item.dismissible && (
           <div className="relative">
             <Button
@@ -207,7 +199,7 @@ export function FocusRow({
               aria-label={`Options for ${item.title}`}
               aria-expanded={isMenuOpen}
               onClick={() => onToggleMenu(item.rule)}
-              className="!w-9 !h-9 !rounded-tag !border-transparent hover:!bg-sunken"
+              className="!w-11 !h-11 lg:!w-9 lg:!h-9 !rounded-tag !border-transparent hover:!bg-sunken"
             >
               <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
             </Button>
@@ -266,12 +258,21 @@ export function FocusRow({
           size="sm"
           variant={isPrimary ? "primary" : "secondary"}
           onClick={() => onRunAction(item)}
-          className={`!rounded-tag !min-h-9 ${
+          className={`!rounded-tag !min-h-11 lg:!min-h-9 ${
             isPrimary
               ? "px-3.5"
               : "!bg-transparent hover:!bg-sunken !text-fg px-2.5"
           }`}
         >
+          {item.priority !== "low" && (
+            <GuidingDot
+              tone={item.priority === "high" ? "red" : "amber"}
+              size="xs"
+              placement="top-right"
+              ringSurface="surface"
+              pulse={isPrimary}
+            />
+          )}
           <span>{item.actionLabel}</span>
           {!isPrimary && (
             <ChevronRight

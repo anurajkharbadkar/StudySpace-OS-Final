@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -23,16 +24,35 @@ import type {
 } from "@/types";
 import { SeatStatusFilterType } from "@/components/seats/SeatFilterBar";
 import { SeatGrid, SeatMapSkeleton } from "@/components/seats/SeatGrid";
-import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
-import {
-  SeatMapCustomizer,
-  type SeatMapCustomizerActions,
-  type SeatMapCustomizerState,
+import type {
+  SeatMapCustomizerActions,
+  SeatMapCustomizerState,
 } from "@/components/seats/SeatMapCustomizer";
 import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
-import { SeatDetailModal } from "@/components/seats/SeatDetailModal";
-import { SeatReassignModal } from "@/components/seats/SeatReassignModal";
-import { SeatMaintenanceModal } from "@/components/seats/SeatMaintenanceModal";
+
+const SeatMapBuilder = dynamic(
+  () => import("@/components/seats/SeatMapBuilder").then((m) => m.SeatMapBuilder),
+  { ssr: false }
+);
+const SeatMapCustomizer = dynamic(
+  () => import("@/components/seats/SeatMapCustomizer").then((m) => m.SeatMapCustomizer),
+  { ssr: false }
+);
+const SeatDetailModal = dynamic(
+  () => import("@/components/seats/SeatDetailModal").then((m) => m.SeatDetailModal),
+  { ssr: false }
+);
+const SeatReassignModal = dynamic(
+  () => import("@/components/seats/SeatReassignModal").then((m) => m.SeatReassignModal),
+  { ssr: false }
+);
+const SeatMaintenanceModal = dynamic(
+  () =>
+    import("@/components/seats/SeatMaintenanceModal").then(
+      (m) => m.SeatMaintenanceModal
+    ),
+  { ssr: false }
+);
 import { Section } from "@/components/ui/Section";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -47,8 +67,8 @@ import {
 
 type QuickChipId =
   | "ALL"
-  | "DEDICATED"
-  | "FLEXIBLE"
+  | "RESERVED"
+  | "ROTATIONAL"
   | "AVAILABLE"
   | "OCCUPIED"
   | "EXPIRING"
@@ -329,8 +349,8 @@ function SeatMapContent() {
         : roomAndZoneSeats.filter((s) => s.type === typeFilter);
     return {
       total: roomAndZoneSeats.length,
-      dedicated: seatsForTypeChips.filter((s) => s.type === "DEDICATED").length,
-      flexible: seatsForTypeChips.filter((s) => s.type === "FLEXIBLE").length,
+      dedicated: seatsForTypeChips.filter((s) => s.type === "RESERVED").length,
+      flexible: seatsForTypeChips.filter((s) => s.type === "ROTATIONAL").length,
       available: seatsForStatusChips.filter((s) => s.status === "AVAILABLE").length,
       occupied: seatsForStatusChips.filter((s) => s.status === "OCCUPIED").length,
       expiring: seatsForStatusChips.filter((s) => s.status === "EXPIRING").length,
@@ -354,7 +374,7 @@ function SeatMapContent() {
       setStatusFilter("ALL");
       return;
     }
-    if (chip === "DEDICATED" || chip === "FLEXIBLE") {
+    if (chip === "RESERVED" || chip === "ROTATIONAL") {
       setTypeFilter((prev) => (prev === chip ? "ALL" : chip));
       return;
     }
@@ -636,7 +656,7 @@ function SeatMapContent() {
         /* Unified Seat Map Header */
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-4 min-w-0 flex-1">
-            <h1 className="font-display text-price font-bold lg:font-sans lg:text-xl lg:leading-7 lg:font-semibold tracking-tight text-ink lg:text-fg truncate lg:shrink-0">
+            <h1 className="font-display text-price sm:text-page-title font-bold tracking-tight text-ink truncate lg:shrink-0">
               Seat Map
             </h1>
             <div className="hidden lg:flex items-center gap-2">
@@ -791,8 +811,8 @@ function SeatMapContent() {
                 containerClassName="shrink-0"
               >
                 <option value="ALL">All Types</option>
-                <option value="DEDICATED">Dedicated</option>
-                <option value="FLEXIBLE">Floating</option>
+                <option value="RESERVED">Reserved</option>
+                <option value="ROTATIONAL">Rotational</option>
               </SelectDropdown>
 
               <SelectDropdown
@@ -823,8 +843,8 @@ function SeatMapContent() {
           onChange={handleQuickChipChange}
           options={[
             { value: "ALL", label: "All", count: counts.total },
-            { value: "DEDICATED", label: "Dedicated", count: counts.dedicated },
-            { value: "FLEXIBLE", label: "Floating", count: counts.flexible },
+            { value: "RESERVED", label: "Reserved", count: counts.dedicated },
+            { value: "ROTATIONAL", label: "Rotational", count: counts.flexible },
             { value: "AVAILABLE", label: "Vacant", count: counts.available },
             { value: "OCCUPIED", label: "Occupied", count: counts.occupied },
             { value: "EXPIRING", label: "Expiring", count: counts.expiring },
@@ -1114,11 +1134,11 @@ function SeatMapContent() {
               <>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-line-strong bg-surface inline-block" />
-                  Dedicated
+                  Reserved
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line-strong bg-surface inline-block" />
-                  Floating
+                  Rotational
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-sm border border-dashed border-line bg-sunken inline-block" />
@@ -1151,7 +1171,7 @@ function SeatMapContent() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-dashed border-line-strong bg-surface inline-block" />
-                  Floating
+                  Rotational
                 </span>
               </>
             )}

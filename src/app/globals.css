@@ -54,22 +54,22 @@
   --shadow-lift: 0 2px 6px rgba(13, 33, 55, 0.08), 0 14px 34px rgba(13, 33, 55, 0.14);
 
   /* Sticky TopNavbar + reveal-on-scroll-up subheader offsets for nested group headers */
-  --sticky-day-top: 48px;
+  --sticky-day-top: 56px;
 }
 
 @media (min-width: 640px) {
   :root {
-    --sticky-day-top: 56px;
+    --sticky-day-top: 64px;
   }
 }
 
 [data-sticky-rail-open="true"] {
-  --sticky-day-top: 90px;
+  --sticky-day-top: 109px;
 }
 
 @media (min-width: 640px) {
   [data-sticky-rail-open="true"] {
-    --sticky-day-top: 100px;
+    --sticky-day-top: 117px;
   }
 }
 
@@ -204,20 +204,31 @@
   --text-overline--line-height: 13.2px;
 }
 
-html,
-body {
-  background-color: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
+@layer base {
+  html,
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
 
-h1,
-h2,
-h3,
-.font-display {
-  font-family: var(--font-display);
-  text-wrap: balance;
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
 }
 
 /* Devanagari (Hindi & Marathi): 1.1x looser line-height per Design Directive 3.1 */

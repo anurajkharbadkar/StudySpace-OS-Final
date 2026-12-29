@@ -21,8 +21,8 @@ enum SeatStatus {
 }
 
 enum SeatType {
-  DEDICATED
-  FLEXIBLE
+  RESERVED
+  ROTATIONAL
 }
 
 enum ShiftCode {
@@ -170,7 +170,7 @@ model Seat {
   rowIndex            Int?
   colIndex            Int?
   rowLabel            String?
-  type                SeatType   @default(DEDICATED)
+  type                SeatType   @default(RESERVED)
   status              SeatStatus @default(AVAILABLE)
   currentStudentId    String?
   currentStudentName  String?

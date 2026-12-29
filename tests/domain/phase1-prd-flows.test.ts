@@ -44,7 +44,7 @@ describe("Phase 1 PRD Domain & Business Rules Regression Suite", () => {
       tenantId: "tenant-apex",
       seatCode: "A-01",
       floor: 1,
-      type: "DEDICATED",
+      type: "RESERVED",
       status: "OCCUPIED",
       balanceDue: 0,
     },

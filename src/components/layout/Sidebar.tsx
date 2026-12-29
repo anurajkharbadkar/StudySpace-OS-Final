@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,6 +24,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const pathname = usePathname();
   const {
     expiringMembershipsCount,
+    studentsNeedsActionCount = 0,
     currentlyInsideCount,
     duesOutstandingCount,
     currentTenantId,
@@ -39,6 +40,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     hasUserPermission,
     totalSeatsCount,
     leadsDueCount: contextLeadsDueCount = 0,
+    pendingAdmissionsCount = 0,
+    waitingWaitlistCount = 0,
+    overstaysCount = 0,
+    pendingRequestsCount = 0,
+    openHelpdeskCount = 0,
     showToast,
   } = useStudySpace();
   const { locale, t } = useLanguage();
@@ -110,17 +116,43 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     sessionUser?.branchAccessMode === "LOCKED" &&
     Boolean(sessionUser?.defaultBranchId);
 
-  const navItems = getAppNavItems({
-    isPlatformAdmin,
-    locale,
-    labels: t.nav,
-    hasPermission: hasUserPermission,
-    modules,
-    expiringMembershipsCount,
-    leadsDueCount,
-    currentlyInsideCount,
-    duesOutstandingCount,
-  });
+  const navItems = useMemo(
+    () =>
+      getAppNavItems({
+        isPlatformAdmin,
+        locale,
+        labels: t.nav,
+        hasPermission: hasUserPermission,
+        modules,
+        expiringMembershipsCount,
+        studentsNeedsActionCount,
+        leadsDueCount,
+        currentlyInsideCount,
+        duesOutstandingCount,
+        pendingAdmissionsCount,
+        waitingWaitlistCount,
+        overstaysCount,
+        pendingRequestsCount,
+        openHelpdeskCount,
+      }),
+    [
+      isPlatformAdmin,
+      locale,
+      t.nav,
+      hasUserPermission,
+      modules,
+      expiringMembershipsCount,
+      studentsNeedsActionCount,
+      leadsDueCount,
+      currentlyInsideCount,
+      duesOutstandingCount,
+      pendingAdmissionsCount,
+      waitingWaitlistCount,
+      overstaysCount,
+      pendingRequestsCount,
+      openHelpdeskCount,
+    ]
+  );
 
   const offModuleItems = getDisabledModuleNavItems({
     isPlatformAdmin,
@@ -196,7 +228,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 {!isPlatformAdmin &&
                   tenantMeta?.logoUrl &&
                   logoLoadErrorUrl !== tenantMeta.logoUrl && (
@@ -208,7 +240,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                       className="w-8 h-8 rounded-control object-cover border border-white/15 shrink-0"
                     />
                   )}
-                <div className="truncate">
+                <div className="min-w-0 flex-1">
                   <p className="text-caption font-semibold text-white truncate">
                     {tenantName}
                   </p>
@@ -382,13 +414,26 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                           ? "nav-payments"
                           : undefined;
 
+                  const hasAttentionDot =
+                    item.dotVariant === "amber" || item.dotVariant === "red";
+                  const dotColorClass =
+                    item.dotVariant === "red"
+                      ? "bg-bad-dot"
+                      : item.dotVariant === "amber"
+                      ? "bg-warn-dot"
+                      : "";
+                  const tooltipTitle =
+                    hasAttentionDot && item.dotLabel
+                      ? `${item.name} — ${item.dotLabel}`
+                      : item.name;
+
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       data-guide={guideAttr}
                       onClick={onClose}
-                      title={item.name}
+                      title={tooltipTitle}
                       aria-label={item.name}
                       aria-current={isActive ? "page" : undefined}
                       className={`relative flex items-center lg:justify-center xl:justify-start px-3.5 lg:px-0 xl:px-3.5 min-h-11 rounded-control text-sm transition-colors duration-[120ms] group ${
@@ -403,17 +448,32 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                           className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-brand"
                         />
                       )}
-                      <div className="flex items-center gap-3">
-                        <span className="relative inline-flex items-center justify-center shrink-0">
-                          <Icon
-                            className={`w-5 h-5 ${
-                              isActive ? "text-white" : "text-white/70"
-                            }`}
+                      <div className="flex items-center justify-between lg:justify-center xl:justify-between gap-2 w-full lg:w-auto xl:w-full min-w-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="relative inline-flex items-center justify-center shrink-0">
+                            <Icon
+                              className={`w-5 h-5 ${
+                                isActive ? "text-white" : "text-white/70"
+                              }`}
+                            />
+                            {hasAttentionDot && (
+                              <span
+                                aria-hidden="true"
+                                className={`hidden lg:block xl:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-night ${dotColorClass}`}
+                              />
+                            )}
+                          </span>
+                          <span className="relative inline-flex items-center truncate lg:hidden xl:inline-flex">
+                            <span className="truncate">{item.name}</span>
+                          </span>
+                        </div>
+                        {hasAttentionDot && (
+                          <span
+                            aria-hidden="true"
+                            data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                            className={`block lg:hidden xl:block w-2 h-2 rounded-full shrink-0 ${dotColorClass}`}
                           />
-                        </span>
-                        <span className="relative inline-flex items-center lg:hidden xl:inline-flex">
-                          <span>{item.name}</span>
-                        </span>
+                        )}
                       </div>
                     </Link>
                   );

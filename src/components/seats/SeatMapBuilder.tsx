@@ -122,7 +122,7 @@ function makeRoomDraft(params: {
     draftKey: `fl-${floorNumber}-rm-${index}-${Math.random().toString(36).slice(2, 6)}`,
     name: template?.name || defaultName,
     zone: template?.zone || "AC_SILENT",
-    seatingType: template?.seatingType || "DEDICATED",
+    seatingType: template?.seatingType || "RESERVED",
     sizingMode: template?.sizingMode || "COUNT",
     targetSeatCount: template?.targetSeatCount ?? 24,
     rows: template?.rows ?? 4,
@@ -176,7 +176,7 @@ function buildInitialFloorDrafts(
           const firstSeat = roomSeats[0];
           const detectedZone = layout.zone || firstSeat?.zone || "AC_SILENT";
           const detectedType: SeatingType =
-            firstSeat?.type === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED";
+            firstSeat?.type === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED";
 
           return {
             draftKey: layout.id,
@@ -507,7 +507,7 @@ export function SeatMapBuilder({
           template: {
             name: "Main Study Hall",
             zone: "AC_SILENT",
-            seatingType: "DEDICATED",
+            seatingType: "RESERVED",
             sizingMode: "COUNT",
             targetSeatCount: 20,
             aislePreset: "CENTER",
@@ -604,7 +604,7 @@ export function SeatMapBuilder({
   const totalRoomsCount = floorsDraft.reduce((sum, f) => sum + f.rooms.length, 0);
   const totalSeatsPlanned = compiledPreview.ok ? compiledPreview.seats.length : 0;
   const dedicatedCount = compiledPreview.ok
-    ? compiledPreview.seats.filter((s) => s.type === "DEDICATED").length
+    ? compiledPreview.seats.filter((s) => s.type === "RESERVED").length
     : 0;
   const floatingCount = Math.max(0, totalSeatsPlanned - dedicatedCount);
   const existingActiveSeatsCount = useMemo(
@@ -829,7 +829,7 @@ export function SeatMapBuilder({
                         const seat = cell.seatId
                           ? previewSeatsById.get(cell.seatId)
                           : undefined;
-                        const isFloating = seat?.type === "FLEXIBLE";
+                        const isFloating = seat?.type === "ROTATIONAL";
                         const exactOccupied = Boolean(
                           seat &&
                             (seat.status === "OCCUPIED" ||
@@ -1560,8 +1560,8 @@ export function SeatMapBuilder({
                         }))
                       }
                       options={[
-                        { value: "DEDICATED", label: "Dedicated" },
-                        { value: "FLEXIBLE", label: "Floating" },
+                        { value: "RESERVED", label: "Reserved" },
+                        { value: "ROTATIONAL", label: "Rotational" },
                       ]}
                     />
                   </div>
@@ -1754,7 +1754,7 @@ export function SeatMapBuilder({
                 </div>
                 <div className="bg-surface px-3 py-2.5">
                   <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
-                    Dedicated
+                    Reserved
                   </p>
                   <p className="font-display text-section font-bold text-fg tabular-nums mt-0.5">
                     {dedicatedCount}
@@ -1762,7 +1762,7 @@ export function SeatMapBuilder({
                 </div>
                 <div className="bg-surface px-3 py-2.5">
                   <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
-                    Floating
+                    Rotational
                   </p>
                   <p className="font-display text-section font-bold text-fg tabular-nums mt-0.5">
                     {floatingCount}

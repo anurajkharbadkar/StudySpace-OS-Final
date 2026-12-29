@@ -506,14 +506,14 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
         id: 'seat-1',
         seatCode: 'S-001',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'AVAILABLE',
       },
       {
         id: 'seat-2',
         seatCode: 'S-002',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'OCCUPIED',
         currentStudentName: 'Devika Nair',
       },
@@ -521,7 +521,7 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
         id: 'seat-f2-1',
         seatCode: 'S-041',
         floor: 2,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'AVAILABLE',
       },
     ];
@@ -628,7 +628,7 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
       id: 'seat-10',
       seatCode: 'S-010',
       floor: 1,
-      type: 'DEDICATED',
+      type: 'RESERVED',
       status: 'AVAILABLE',
     };
 

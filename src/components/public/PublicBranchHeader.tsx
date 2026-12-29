@@ -85,6 +85,16 @@ export interface PublicBranchHeaderProps {
   locale: PublicPageLocale;
   onLocaleChange: (loc: PublicPageLocale) => void;
   showDirectory?: boolean;
+  startingFeeLabel?: string | null;
+  primaryCta?: {
+    label: string;
+    href?: string;
+    onClick?: () => void;
+  } | null;
+  secondaryCta?: {
+    label: string;
+    onClick: () => void;
+  } | null;
 }
 
 export function PublicBranchHeader({
@@ -92,6 +102,9 @@ export function PublicBranchHeader({
   locale,
   onLocaleChange,
   showDirectory = true,
+  startingFeeLabel,
+  primaryCta,
+  secondaryCta,
 }: PublicBranchHeaderProps) {
   const t = HEADER_COPY[locale];
   const { branch, libraryName, tenantVerified, isOpenNow, branchDirectory } =
@@ -309,30 +322,72 @@ export function PublicBranchHeader({
           )}
 
           {branch.publicBio && (
-            <p className="text-secondary text-white/80 leading-relaxed">
+            <p className="text-secondary text-white/85 leading-relaxed max-w-2xl">
               {branch.publicBio}
             </p>
+          )}
+
+          {(startingFeeLabel || primaryCta || secondaryCta) && (
+            <div className="pt-1 flex flex-wrap items-center gap-2.5">
+              {primaryCta &&
+                (primaryCta.href ? (
+                  <Link
+                    href={primaryCta.href}
+                    className="inline-flex items-center justify-center min-h-11 px-4 rounded-control bg-accent hover:bg-accent-hover text-on-accent text-secondary font-semibold transition-colors"
+                  >
+                    {primaryCta.label}
+                  </Link>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={primaryCta.onClick}
+                  >
+                    {primaryCta.label}
+                  </Button>
+                ))}
+              {secondaryCta && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  onClick={secondaryCta.onClick}
+                  className="!bg-white/10 hover:!bg-white/18 !text-white !border !border-white/20"
+                >
+                  {secondaryCta.label}
+                </Button>
+              )}
+              {startingFeeLabel && (
+                <a
+                  href="#plans"
+                  className="text-caption font-semibold text-lamp hover:underline tabular-nums px-1"
+                >
+                  {startingFeeLabel}
+                </a>
+              )}
+            </div>
           )}
         </div>
       </header>
 
-      {/* 3-Tile 1-Tap Contact Strip (Call / WhatsApp / Directions) */}
+      {/* Compact 1-Row Contact Strip (Call / WhatsApp / Directions) */}
       {hasContactTiles && (
         <nav
           aria-label="Contact library"
-          className="grid grid-cols-3 gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8 py-3.5 border-b border-line bg-surface"
+          className="grid grid-cols-3 divide-x divide-line border-b border-line bg-surface"
         >
           {branch.phone ? (
             <a
               href={`tel:${branch.phone.replace(/\s+/g, "")}`}
-              className="min-h-16 px-2 py-2 rounded-card bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
+              className="min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2 transition-colors"
             >
-              <Phone className="w-5 h-5 text-accent" strokeWidth={1.75} />
+              <Phone className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
               <span>{t.callDesk}</span>
             </a>
           ) : (
-            <span className="min-h-16 px-2 py-2 rounded-card bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
-              <Phone className="w-5 h-5" strokeWidth={1.75} />
+            <span className="min-h-12 px-3 py-2.5 text-fg-3 text-caption font-medium flex items-center justify-center gap-2 opacity-60">
+              <Phone className="w-4 h-4 shrink-0" strokeWidth={1.75} />
               <span>{t.callDesk}</span>
             </span>
           )}
@@ -342,17 +397,17 @@ export function PublicBranchHeader({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-16 px-2 py-2 rounded-card bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
+              className="min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <MessageCircle
-                className="w-5 h-5 text-accent"
+                className="w-4 h-4 text-accent shrink-0"
                 strokeWidth={1.75}
               />
               <span>{t.whatsapp}</span>
             </a>
           ) : (
-            <span className="min-h-16 px-2 py-2 rounded-card bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
-              <MessageCircle className="w-5 h-5" strokeWidth={1.75} />
+            <span className="min-h-12 px-3 py-2.5 text-fg-3 text-caption font-medium flex items-center justify-center gap-2 opacity-60">
+              <MessageCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
               <span>{t.whatsapp}</span>
             </span>
           )}
@@ -362,14 +417,14 @@ export function PublicBranchHeader({
               href={branch.mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-16 px-2 py-2 rounded-card bg-sunken hover:bg-surface border border-line hover:border-line-strong text-fg text-caption font-semibold flex flex-col items-center justify-center gap-1 transition-colors"
+              className="min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2 transition-colors"
             >
-              <MapPin className="w-5 h-5 text-accent" strokeWidth={1.75} />
+              <MapPin className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
               <span>{t.openMaps}</span>
             </a>
           ) : (
-            <span className="min-h-16 px-2 py-2 rounded-card bg-sunken/50 border border-line text-fg-3 text-caption font-medium flex flex-col items-center justify-center gap-1 opacity-60">
-              <MapPin className="w-5 h-5" strokeWidth={1.75} />
+            <span className="min-h-12 px-3 py-2.5 text-fg-3 text-caption font-medium flex items-center justify-center gap-2 opacity-60">
+              <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} />
               <span>{t.openMaps}</span>
             </span>
           )}

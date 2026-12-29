@@ -15,6 +15,7 @@ import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
 import {
@@ -158,7 +159,7 @@ export default function DailyCashClosingsPage() {
                 id: "dues-reminders",
                 label: "Dues & Reminders",
                 icon: MessageCircle,
-                onClick: () => router.push("/payments?tab=dues"),
+                onClick: () => router.push("/students?tab=dues"),
               },
               {
                 id: "finance-controls",
@@ -226,7 +227,7 @@ export default function DailyCashClosingsPage() {
       id: "dues-reminders",
       label: "Dues & Reminders",
       icon: MessageCircle,
-      onClick: () => router.push("/payments?tab=dues"),
+      onClick: () => router.push("/students?tab=dues"),
     },
     {
       id: "finance-controls",
@@ -255,6 +256,15 @@ export default function DailyCashClosingsPage() {
         overflowItems={desktopOverflowItems}
         actions={
           <Button onClick={handleOpenDrawer}>
+            {!todayAlreadyClosed && (
+              <GuidingDot
+                tone="amber"
+                size="xs"
+                placement="top-right"
+                ringSurface="page"
+                pulse
+              />
+            )}
             <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Close Day</span>
           </Button>

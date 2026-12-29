@@ -22,7 +22,7 @@ const mockStudySpaceState = {
       shiftId: "sh-1",
       durationDays: 30,
       basePrice: 1200,
-      seatingType: "DEDICATED",
+      seatingType: "RESERVED",
     },
   ] as unknown[],
   students: [] as unknown[],
@@ -496,7 +496,7 @@ describe("SetupWizardPage (/setup)", () => {
       rowIndex: 0,
       colIndex: 0,
       zone: "AC_SILENT" as const,
-      type: "DEDICATED" as const,
+      type: "RESERVED" as const,
       status: "AVAILABLE" as const,
       isActive: true,
     };
@@ -686,7 +686,7 @@ describe("SetupWizardPage (/setup)", () => {
       rowIndex: 0,
       colIndex: 0,
       zone: "AC_SILENT" as const,
-      type: "DEDICATED" as const,
+      type: "RESERVED" as const,
       status: "AVAILABLE" as const,
       isActive: true,
     };

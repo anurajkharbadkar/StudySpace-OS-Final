@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,10 +16,13 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useOptionalTopbarActions } from "@/context/TopbarActionsContext";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { OfflineSyncChip } from "@/components/ui/OfflineSyncChip";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
+import { getAppNavItems, getHighestNavAttentionDot } from "@/lib/domain/app-nav";
 import { ProfileMenu } from "./ProfileMenu";
 
 const TOPBAR_MENU_WIDTH = 224;
@@ -43,9 +46,22 @@ export default function TopNavbar({
     setCurrentBranchId,
     sessionUser,
     currentRole,
+    modules,
+    hasUserPermission,
+    expiringMembershipsCount,
+    studentsNeedsActionCount,
+    leadsDueCount,
+    currentlyInsideCount,
+    duesOutstandingCount,
+    pendingAdmissionsCount,
+    waitingWaitlistCount,
+    overstaysCount,
+    pendingRequestsCount,
+    openHelpdeskCount,
     logout,
     showToast,
   } = useStudySpace();
+  const { locale, t } = useLanguage();
   const { resolvedTheme, setTheme } = useTheme();
   const topbarActions = useOptionalTopbarActions();
   const mobileMenuItems = topbarActions?.config.menuItems ?? [];
@@ -157,6 +173,48 @@ export default function TopNavbar({
     ? `All Branches (${activeBranches.length})`
     : selectedBranch?.name || "";
 
+  const menuAttentionDot = useMemo(
+    () =>
+      getHighestNavAttentionDot(
+        getAppNavItems({
+          isPlatformAdmin:
+            authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN",
+          locale,
+          labels: t.nav,
+          hasPermission: hasUserPermission,
+          modules,
+          expiringMembershipsCount,
+          studentsNeedsActionCount,
+          leadsDueCount: leadsDueCount ?? 0,
+          currentlyInsideCount,
+          duesOutstandingCount,
+          pendingAdmissionsCount,
+          waitingWaitlistCount,
+          overstaysCount,
+          pendingRequestsCount,
+          openHelpdeskCount,
+        })
+      ),
+    [
+      authReady,
+      sessionUser?.canonicalRole,
+      locale,
+      t.nav,
+      hasUserPermission,
+      modules,
+      expiringMembershipsCount,
+      studentsNeedsActionCount,
+      leadsDueCount,
+      currentlyInsideCount,
+      duesOutstandingCount,
+      pendingAdmissionsCount,
+      waitingWaitlistCount,
+      overstaysCount,
+      pendingRequestsCount,
+      openHelpdeskCount,
+    ]
+  );
+
   return (
     <header className="min-h-14 sm:min-h-16 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 sm:py-3 bg-surface border-b border-line px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
       {/* Left section: mobile hamburger + persistent workspace identity + branch selector */}
@@ -170,6 +228,14 @@ export default function TopNavbar({
           aria-label="Toggle navigation menu"
         >
           <Menu className="w-5 h-5" strokeWidth={1.75} />
+          {menuAttentionDot && (
+            <GuidingDot
+              tone={menuAttentionDot}
+              size="xs"
+              placement="inset-top-right"
+              ringSurface="surface"
+            />
+          )}
         </Button>
 
         {/* Persistent Workspace Identity (acts as branch switcher dropdown when multi-branch) */}

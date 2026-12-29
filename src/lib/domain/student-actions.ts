@@ -9,11 +9,12 @@ export interface StudentActionPermissions {
   canTransferSeat: boolean;
 }
 
-export type StudentRowActionKind = "RESUME" | "REMIND" | "RENEW";
+export type StudentRowActionKind = "RESUME" | "REMIND" | "START_PLAN" | "RENEW";
 export type StudentSheetFocusedKind =
   | "VIEW_DETAILS"
   | "RESUME"
   | "REMIND"
+  | "START_PLAN"
   | "RENEW"
   | "WHATSAPP";
 
@@ -22,14 +23,25 @@ export interface StudentRecordDerivedState {
   hasDues: boolean;
   isArchived: boolean;
   isPaused: boolean;
+  needsFirstPlan: boolean;
   needsRenewal: boolean;
   relEnd: ReturnType<typeof formatRelativeMembershipEnd>;
   statusTone: RecordRowTone;
-  statusLabel: "Archived" | "Paused" | "Pending" | "Overdue" | "Expiring" | "Active";
+  statusLabel:
+    | "Left"
+    | "Archived"
+    | "Paused"
+    | "Pending"
+    | "Overdue"
+    | "Expired"
+    | "Expiring"
+    | "No plan"
+    | "Active";
   rowAction: { kind: StudentRowActionKind; label: string } | null;
   sheetFocusedAction: { kind: StudentSheetFocusedKind; label: string };
   menuFlags: {
     showCollect: boolean;
+    showStartPlan: boolean;
     showRenew: boolean;
     showEdit: boolean;
     showChangeSeat: boolean;
@@ -57,6 +69,8 @@ export function deriveStudentRecordState(
     todayIso
   );
 
+  const hasMembership = Boolean(student.activeMembership);
+  const hasExplicitEndDate = Boolean(student.activeMembership?.endDate);
   const isArchived =
     student.status === "INACTIVE" || student.status === "EXITED";
   const isPaused =
@@ -64,41 +78,62 @@ export function deriveStudentRecordState(
     (student.status === "FROZEN" ||
       student.activeMembership?.status === "PAUSED");
   const isPending = !isArchived && !isPaused && student.status === "PENDING";
+  const isExpiredPass =
+    !isArchived &&
+    !isPaused &&
+    !isPending &&
+    hasMembership &&
+    (hasExplicitEndDate
+      ? relEnd.isExpired
+      : student.status === "EXPIRED" ||
+        student.status === "OVERDUE" ||
+        student.activeMembership?.status === "EXPIRED");
   const isOverdueOrExpired =
     !isArchived &&
     !isPaused &&
     !isPending &&
-    (student.status === "OVERDUE" ||
-      student.status === "EXPIRED" ||
-      relEnd.isExpired);
+    (hasDues || isExpiredPass);
   const isExpiring =
     !isArchived &&
     !isPaused &&
     !isPending &&
-    !isOverdueOrExpired &&
-    (student.status === "EXPIRING" || relEnd.isExpiringSoon);
+    !isExpiredPass &&
+    (hasExplicitEndDate
+      ? relEnd.isExpiringSoon
+      : student.status === "EXPIRING");
+  const needsFirstPlan =
+    !isArchived && !isPaused && !isPending && !hasMembership;
   const needsRenewal =
     !isArchived &&
     !isPaused &&
     !isPending &&
-    (isOverdueOrExpired || isExpiring || !student.activeMembership);
+    hasMembership &&
+    (isExpiredPass || isExpiring);
 
-  const statusTone: RecordRowTone = isArchived || isPaused
-    ? "neutral"
-    : isOverdueOrExpired
-    ? "bad"
-    : isPending || isExpiring
-    ? "warn"
-    : "ok";
+  const statusTone: RecordRowTone =
+    isArchived || isPaused || needsFirstPlan
+      ? "neutral"
+      : isOverdueOrExpired
+      ? "bad"
+      : isPending || isExpiring
+      ? "warn"
+      : "ok";
 
-  const statusLabel: StudentRecordDerivedState["statusLabel"] = isArchived
-    ? "Archived"
-    : isPaused
+  const statusLabel: StudentRecordDerivedState["statusLabel"] =
+    student.status === "EXITED"
+      ? "Left"
+      : isArchived
+      ? "Archived"
+      : isPaused
     ? "Paused"
     : isPending
     ? "Pending"
-    : isOverdueOrExpired
+    : needsFirstPlan
+    ? "No plan"
+    : hasDues
     ? "Overdue"
+    : isExpiredPass
+    ? "Expired"
     : isExpiring
     ? "Expiring"
     : "Active";
@@ -111,6 +146,8 @@ export function deriveStudentRecordState(
       : null
     : hasDues
     ? { kind: "REMIND", label: "Remind" }
+    : needsFirstPlan && perms.canAdmit
+    ? { kind: "START_PLAN", label: "Start plan" }
     : needsRenewal && perms.canAdmit
     ? { kind: "RENEW", label: "Renew" }
     : null;
@@ -120,21 +157,22 @@ export function deriveStudentRecordState(
       ? { kind: "VIEW_DETAILS", label: "View student details" }
       : isPaused
       ? perms.canAdmit
-        ? { kind: "RESUME", label: "Resume membership" }
+        ? { kind: "RESUME", label: "Resume plan" }
         : { kind: "WHATSAPP", label: "Message on WhatsApp" }
       : hasDues
       ? { kind: "REMIND", label: "Send WhatsApp reminder" }
+      : needsFirstPlan && perms.canAdmit
+      ? { kind: "START_PLAN", label: "Start a plan" }
       : needsRenewal && perms.canAdmit
-      ? { kind: "RENEW", label: "Renew pass" }
+      ? { kind: "RENEW", label: "Renew plan" }
       : { kind: "WHATSAPP", label: "Message on WhatsApp" };
-
-  const hasMembership = Boolean(student.activeMembership);
 
   return {
     balancePaise,
     hasDues,
     isArchived,
     isPaused,
+    needsFirstPlan,
     needsRenewal,
     relEnd,
     statusTone,
@@ -143,6 +181,11 @@ export function deriveStudentRecordState(
     sheetFocusedAction,
     menuFlags: {
       showCollect: !isArchived && hasDues && perms.canCollectPayments,
+      showStartPlan:
+        !isArchived &&
+        needsFirstPlan &&
+        perms.canAdmit &&
+        sheetFocusedAction.kind !== "START_PLAN",
       showRenew:
         !isArchived &&
         !isPaused &&

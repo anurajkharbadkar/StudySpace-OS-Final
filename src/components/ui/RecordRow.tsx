@@ -3,6 +3,7 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "./Button";
+import { GuidingDot, type GuidingDotTone } from "./GuidingDot";
 
 export type RecordRowTone = "ok" | "warn" | "bad" | "neutral" | "teal" | "violet";
 
@@ -30,6 +31,7 @@ export interface RecordRowProps {
   keyTone?: "default" | "ok" | "warn" | "bad";
   subNote?: string;
   primaryAction?: RecordRowAction | null;
+  actionDotTone?: GuidingDotTone;
   onPress?: () => void;
   pressAriaLabel?: string;
   showDivider?: boolean;
@@ -71,6 +73,7 @@ export function RecordRow({
   keyTone = "default",
   subNote,
   primaryAction,
+  actionDotTone,
   onPress,
   pressAriaLabel,
   showDivider = true,
@@ -132,7 +135,7 @@ export function RecordRow({
 
       <div className="min-w-0 flex flex-col gap-1 sm:gap-1.5">
         <p
-          className={`font-semibold text-secondary sm:text-row leading-snug text-ink ${
+          className={`font-semibold text-row sm:text-input leading-snug text-ink ${
             twoLineTitle ? "line-clamp-2" : "truncate"
           }`}
         >
@@ -211,6 +214,14 @@ export function RecordRow({
                 : `relative !font-semibold !text-caption sm:!text-secondary whitespace-nowrap !gap-0.5 after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
             }
           >
+            {actionDotTone && (
+              <GuidingDot
+                tone={actionDotTone}
+                size="xs"
+                placement="top-right"
+                ringSurface="surface"
+              />
+            )}
             <span>{primaryAction.label}</span>
             {primaryAction.tone !== "outline" && (
               <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 opacity-80 shrink-0" strokeWidth={2} />
@@ -221,7 +232,17 @@ export function RecordRow({
             {subNote}
           </span>
         ) : (keyMetric === "" || keyMetric === null || keyMetric === undefined) && onPress ? (
-          <ChevronRight aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
+          <span className="relative inline-flex items-center">
+            {actionDotTone && (
+              <GuidingDot
+                tone={actionDotTone}
+                size="xs"
+                placement="top-right"
+                ringSurface="surface"
+              />
+            )}
+            <ChevronRight aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
+          </span>
         ) : null}
       </div>
     </article>

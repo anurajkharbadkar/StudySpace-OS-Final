@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import Sidebar from "@/components/layout/Sidebar";
+import { LanguageProvider } from "@/context/LanguageContext";
 import { getAppNavItems, getDisabledModuleNavItems } from "@/lib/domain/app-nav";
 
 const mockUseStudySpace = vi.fn(() => ({
@@ -96,7 +98,6 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
       "/attendance",
       "/students",
       "/admissions",
-      "/memberships",
       "/leads",
       "/waitlist",
       "/lockers",
@@ -188,5 +189,83 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
         modules: { leads: false },
       })
     ).toEqual([]);
+  });
+
+  it("assigns amber/red attention dots to actionable modules and renders them cleanly in Sidebar", () => {
+    const items = getAppNavItems({
+      isPlatformAdmin: false,
+      locale: "en",
+      labels: {
+        home: "Home",
+        members: "Students",
+        seats: "Seats",
+        attendance: "Attendance",
+        money: "Payments",
+        reports: "Reports",
+        settings: "Settings",
+      },
+      hasPermission: () => true,
+      expiringMembershipsCount: 2,
+      leadsDueCount: 1,
+      currentlyInsideCount: 4,
+      duesOutstandingCount: 3,
+      pendingAdmissionsCount: 1,
+      waitingWaitlistCount: 2,
+      overstaysCount: 1,
+      pendingRequestsCount: 2,
+      openHelpdeskCount: 1,
+    });
+    const byHref = new Map(items.map((item) => [item.href, item]));
+    expect(byHref.get("/attendance")?.dotVariant).toBe("red");
+    expect(byHref.get("/students")?.dotVariant).toBe("amber");
+    expect(byHref.get("/admissions")?.dotVariant).toBe("amber");
+    expect(byHref.get("/leads")?.dotVariant).toBe("amber");
+    expect(byHref.get("/waitlist")?.dotVariant).toBe("amber");
+    expect(byHref.get("/payments")?.dotVariant).toBe("red");
+    expect(byHref.get("/requests")?.dotVariant).toBe("amber");
+    expect(byHref.get("/helpdesk")?.dotVariant).toBe("amber");
+    expect(byHref.get("/dashboard")?.dotVariant).toBeUndefined();
+
+    (mockUseStudySpace as ReturnType<typeof vi.fn>).mockReturnValue({
+      expiringMembershipsCount: 2,
+      currentlyInsideCount: 4,
+      duesOutstandingCount: 3,
+      leadsDueCount: 1,
+      pendingAdmissionsCount: 2,
+      waitingWaitlistCount: 1,
+      overstaysCount: 0,
+      pendingRequestsCount: 1,
+      openHelpdeskCount: 1,
+      currentTenantId: "tenant-apex",
+      tenantMeta: { id: "tenant-apex", name: "Apex Library" },
+      modules: {},
+      isHydrating: false,
+      isAuthReady: true,
+      branches: [],
+      currentBranchId: "ALL",
+      setCurrentBranchId: vi.fn(),
+      sessionUser: { canonicalRole: "LIBRARY_OWNER", fullName: "Owner" },
+      currentRole: "OWNER",
+      hasUserPermission: () => true,
+      totalSeatsCount: 50,
+      showToast: vi.fn(),
+    });
+
+    render(
+      <LanguageProvider>
+        <Sidebar />
+      </LanguageProvider>
+    );
+
+    expect(screen.getByTestId("nav-dot-students")).toBeDefined();
+    expect(screen.getByTestId("nav-dot-admissions")).toBeDefined();
+    expect(screen.getByTestId("nav-dot-leads")).toBeDefined();
+    expect(screen.getByTestId("nav-dot-waitlist")).toBeDefined();
+    expect(screen.getByTestId("nav-dot-payments")).toBeDefined();
+    expect(screen.getByTestId("nav-dot-requests")).toBeDefined();
+    expect(screen.getByTestId("nav-dot-helpdesk")).toBeDefined();
+    // Gate Check-In has active check-ins (teal) but zero overstays, so no attention dot
+    expect(screen.queryByTestId("nav-dot-attendance")).toBeNull();
+    expect(screen.queryByTestId("nav-dot-dashboard")).toBeNull();
   });
 });

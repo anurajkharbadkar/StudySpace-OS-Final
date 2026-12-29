@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { Section } from "@/components/ui/Section";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { FocusRow } from "@/components/dashboard/TodaysFocusSection";
@@ -193,6 +194,7 @@ export function ActionInboxSection({
               variant="link"
               size="sm"
               onClick={onOpenSeeAll}
+              className="!min-h-11 lg:!min-h-9"
             >
               <span>See all</span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -270,9 +272,10 @@ export function ActionInboxSection({
               <div className="flex items-start gap-3 min-w-0 flex-1">
                 <div
                   aria-hidden="true"
-                  className="w-9 h-9 rounded-tag bg-warn-bg border border-warn/20 text-warn flex items-center justify-center shrink-0 mt-0.5"
+                  className="relative w-9 h-9 rounded-tag bg-warn-bg border border-warn/20 text-warn flex items-center justify-center shrink-0 mt-0.5"
                 >
                   <ClipboardCheck className="w-4 h-4" strokeWidth={1.75} />
+                  <GuidingDot tone="amber" size="xs" placement="top-right" ringSurface="surface" pulse />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-secondary sm:text-row font-semibold text-fg tabular-nums leading-snug">
@@ -306,9 +309,10 @@ export function ActionInboxSection({
               <div className="flex items-start gap-3 min-w-0 flex-1">
                 <div
                   aria-hidden="true"
-                  className="w-9 h-9 rounded-tag bg-sunken border border-line text-fg-2 flex items-center justify-center shrink-0 mt-0.5"
+                  className="relative w-9 h-9 rounded-tag bg-sunken border border-line text-fg-2 flex items-center justify-center shrink-0 mt-0.5"
                 >
                   <Smartphone className="w-4 h-4" strokeWidth={1.75} />
+                  <GuidingDot tone="amber" size="xs" placement="top-right" ringSurface="surface" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-secondary sm:text-row font-semibold text-fg tabular-nums leading-snug">

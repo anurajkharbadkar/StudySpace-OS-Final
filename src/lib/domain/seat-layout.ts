@@ -706,7 +706,7 @@ export function buildBranchBlueprint(params: {
               colIndex: c,
               rowLabel,
               isActive: true,
-              type: roomInput.seatingType || "DEDICATED",
+              type: roomInput.seatingType || "RESERVED",
               status: "AVAILABLE",
             });
             nextCells.push({
@@ -752,7 +752,7 @@ export function buildBranchBlueprint(params: {
               colIndex: c,
               rowLabel,
               isActive: true,
-              type: roomInput.seatingType || "DEDICATED",
+              type: roomInput.seatingType || "RESERVED",
               status: "AVAILABLE",
             });
             nextCells.push({
@@ -840,7 +840,7 @@ export function buildBranchBlueprint(params: {
               colIndex: cellCol,
               rowLabel,
               isActive: true,
-              type: roomInput.seatingType || "DEDICATED",
+              type: roomInput.seatingType || "RESERVED",
               status: "AVAILABLE",
             });
             cells.push({

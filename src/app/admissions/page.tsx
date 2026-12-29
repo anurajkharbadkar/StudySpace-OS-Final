@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { FilterChips, type FilterChipOption } from "@/components/ui/FilterChips";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
@@ -32,6 +33,7 @@ import {
   AdmissionOptionsSheet,
 } from "@/components/admissions/AdmissionActionMenu";
 import { SelfAdmissionShareDrawer } from "@/components/admissions/SelfAdmissionShareDrawer";
+import { useActionGuide } from "@/lib/hooks/useActionGuide";
 import { formatPaise, paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type { PaymentMethod } from "@/types";
 
@@ -66,7 +68,7 @@ interface PendingAdmissionItem {
   branchId: string | null;
   planId?: string;
   planName: string;
-  planSeatType?: "DEDICATED" | "FLEXIBLE" | string;
+  planSeatType?: "RESERVED" | "ROTATIONAL" | string;
   shiftId?: string;
   shiftName: string;
   seatId?: string;
@@ -167,9 +169,31 @@ export default function AdmissionsQueuePage() {
     }
   }, [canAdmit, currentBranchId]);
 
+  const reviewNeedsSeatGuide = Boolean(
+    reviewItem &&
+      reviewItem.planSeatType !== "ROTATIONAL" &&
+      reviewItem.seatCode !== "FLEX" &&
+      (!reviewItem.seatCode || reviewItem.seatCode === "TBD") &&
+      !assignedSeatIdByStudent[reviewItem.studentId]
+  );
+
+  const seatPickerGuide = useActionGuide<HTMLDivElement>({
+    active: reviewNeedsSeatGuide,
+    autoFocus: true,
+    delayMs: 180,
+  });
+
   useEffect(() => {
     void fetchPending();
   }, [fetchPending]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const f = (new URLSearchParams(window.location.search).get("filter") || "").toUpperCase();
+    if (f === "EXPIRING" || f === "UPI") {
+      setQueueFilter(f);
+    }
+  }, []);
 
   if (isPlatformAdmin) {
     return (
@@ -258,7 +282,7 @@ export default function AdmissionsQueuePage() {
 
   const getAvailableSeatsForPending = (item: PendingAdmissionItem) => {
     const planType =
-      item.planSeatType === "FLEXIBLE" || item.planSeatType === "DEDICATED"
+      item.planSeatType === "ROTATIONAL" || item.planSeatType === "RESERVED"
         ? item.planSeatType
         : undefined;
     return seats
@@ -492,7 +516,7 @@ export default function AdmissionsQueuePage() {
                 : `${item.remainingMinutes}m left`;
 
             const isFloatingPlan =
-              item.planSeatType === "FLEXIBLE" || item.seatCode === "FLEX";
+              item.planSeatType === "ROTATIONAL" || item.seatCode === "FLEX";
             const needsSeatAssignment =
               !isFloatingPlan && (!item.seatCode || item.seatCode === "TBD");
             const availableSeatOptions = needsSeatAssignment
@@ -868,8 +892,8 @@ export default function AdmissionsQueuePage() {
               <div className="flex justify-between">
                 <span className="text-fg-3">Selected Seat</span>
                 <span className="font-mono font-semibold text-accent">
-                  {reviewItem.planSeatType === "FLEXIBLE" || reviewItem.seatCode === "FLEX"
-                    ? "Open Seating (Floating)"
+                  {reviewItem.planSeatType === "ROTATIONAL" || reviewItem.seatCode === "FLEX"
+                    ? "Open Seating (Rotational)"
                     : !reviewItem.seatCode || reviewItem.seatCode === "TBD"
                     ? "Not selected (select at desk)"
                     : `Seat ${reviewItem.seatCode}`}
@@ -945,9 +969,19 @@ export default function AdmissionsQueuePage() {
                   />
                 </div>
               </div>
-              {reviewItem.planSeatType !== "FLEXIBLE" &&
+              {reviewItem.planSeatType !== "ROTATIONAL" &&
                 reviewItem.seatCode !== "FLEX" && (
-                  <div>
+                  <div
+                    ref={seatPickerGuide.ref}
+                    className={`relative ${
+                      reviewNeedsSeatGuide || seatPickerGuide.highlighted
+                        ? "p-2.5 -mx-1 rounded-control bg-warn-bg/45 ring-2 ring-warn/50 transition-all"
+                        : ""
+                    }`}
+                  >
+                    {reviewNeedsSeatGuide && (
+                      <GuidingDot tone="amber" size="xs" placement="top-right" ringSurface="surface" pulse />
+                    )}
                     <label className="block text-overline text-fg-3 font-medium mb-1">
                       {!reviewItem.seatCode || reviewItem.seatCode === "TBD"
                         ? "Assign Seat (while approving)"
@@ -959,12 +993,13 @@ export default function AdmissionsQueuePage() {
                       ariaLabel={`Assign seat in review for ${reviewItem.fullName}`}
                       fullWidth
                       value={assignedSeatIdByStudent[reviewItem.studentId] ?? ""}
-                      onChange={(nextSeatId) =>
+                      onChange={(nextSeatId) => {
+                        seatPickerGuide.dismissGuide();
                         setAssignedSeatIdByStudent((prev) => ({
                           ...prev,
                           [reviewItem.studentId]: nextSeatId,
-                        }))
-                      }
+                        }));
+                      }}
                       options={[
                         {
                           value: "",

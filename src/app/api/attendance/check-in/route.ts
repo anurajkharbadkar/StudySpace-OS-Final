@@ -155,7 +155,7 @@ export async function POST(request: Request) {
 
       const membershipSeat = db.seats.find((s) => s.id === membership.seatId);
       let assignedSeatCode = membership.seatCode;
-      if (membershipSeat?.type === "FLEXIBLE") {
+      if (membershipSeat?.type === "ROTATIONAL") {
         const occupiedCodes = new Set(
           (db.activeSessions || [])
             .filter((s) => (s.tenantId || "tenant-apex") === effectiveTenantId)
@@ -164,7 +164,7 @@ export async function POST(request: Request) {
         const openFlexibleSeat = db.seats.find(
           (s) =>
             (s.tenantId || "tenant-apex") === effectiveTenantId &&
-            s.type === "FLEXIBLE" &&
+            s.type === "ROTATIONAL" &&
             s.isActive !== false &&
             s.status !== "BLOCKED" &&
             !occupiedCodes.has(s.seatCode)

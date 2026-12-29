@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,10 +16,15 @@ import {
   CreditCard,
   Pencil,
   Armchair,
-  Pause,
+  PauseCircle,
+  PlayCircle,
+  ArrowLeftRight,
+  Trash2,
   Inbox,
   Megaphone,
   ClipboardCheck,
+  Sparkles,
+  UserX,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import {
@@ -27,32 +33,93 @@ import {
 } from "@/context/TopbarActionsContext";
 import { Badge } from "@/components/ui/Badge";
 import { EntityCell, SeatPill, TableActionPill } from "@/components/ui/DataTable";
-import { MobileDetailSheet } from "@/components/ui/MobileDetailSheet";
+import {
+  MobileDetailSheet,
+  type DetailSheetAction,
+} from "@/components/ui/MobileDetailSheet";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DismissibleBanner } from "@/components/ui/DismissibleBanner";
 import { Button, buttonClasses } from "@/components/ui/Button";
-import { BulkImportModal } from "@/components/students/BulkImportModal";
-import {
-  AdmissionActionMenu,
-  AdmissionOptionsSheet,
-} from "@/components/admissions/AdmissionActionMenu";
-import { SelfAdmissionShareDrawer } from "@/components/admissions/SelfAdmissionShareDrawer";
+import { StudentDuesTab } from "@/components/students/StudentDuesTab";
+import { AdmissionActionMenu } from "@/components/admissions/AdmissionActionMenu";
+
+const BulkImportModal = dynamic(
+  () => import("@/components/students/BulkImportModal").then((m) => m.BulkImportModal),
+  { ssr: false }
+);
+const CollectDuesModal = dynamic(
+  () => import("@/components/students/StudentActionModals").then((m) => m.CollectDuesModal),
+  { ssr: false }
+);
+const EditStudentModal = dynamic(
+  () => import("@/components/students/StudentActionModals").then((m) => m.EditStudentModal),
+  { ssr: false }
+);
+const RenewPlanModal = dynamic(
+  () => import("@/components/students/StudentActionModals").then((m) => m.RenewPlanModal),
+  { ssr: false }
+);
+const TransferSeatModal = dynamic(
+  () => import("@/components/students/StudentActionModals").then((m) => m.TransferSeatModal),
+  { ssr: false }
+);
+const CreatePassSheet = dynamic(
+  () => import("@/components/memberships/PassActionModals").then((m) => m.CreatePassSheet),
+  { ssr: false }
+);
+const ChangePlanSheet = dynamic(
+  () => import("@/components/memberships/PassActionModals").then((m) => m.ChangePlanSheet),
+  { ssr: false }
+);
+const CancelPassSheet = dynamic(
+  () => import("@/components/memberships/PassActionModals").then((m) => m.CancelPassSheet),
+  { ssr: false }
+);
+const PausePlanDrawer = dynamic(
+  () => import("@/components/memberships/PassActionModals").then((m) => m.PausePlanDrawer),
+  { ssr: false }
+);
+const AdmissionOptionsSheet = dynamic(
+  () =>
+    import("@/components/admissions/AdmissionActionMenu").then(
+      (m) => m.AdmissionOptionsSheet
+    ),
+  { ssr: false }
+);
+const SelfAdmissionShareDrawer = dynamic(
+  () =>
+    import("@/components/admissions/SelfAdmissionShareDrawer").then(
+      (m) => m.SelfAdmissionShareDrawer
+    ),
+  { ssr: false }
+);
 import { Student } from "@/types";
 import {
+  diffCalendarDays,
+  extractIsoDatePart,
   formatRelativeMembershipEnd,
+  formatShortDate,
   getTodayIstDateString,
   matchesSearchQuery,
 } from "@/lib/domain/formatters";
 import { deriveStudentRecordState } from "@/lib/domain/student-actions";
-import { isStudentProfileNeedsCompletion } from "@/lib/domain/profile-completeness";
 import {
+  getMissingStudentDetails,
+  isStudentProfileNeedsCompletion,
+} from "@/lib/domain/profile-completeness";
+import {
+  getStudentBalancePaise,
   getStudentFilterBucket,
+  getStudentMajorStatusGroup,
+  isStudentPassExpired,
   sortStudents,
+  type StudentMajorStatusKey,
   type StudentSortKey,
 } from "@/lib/domain/sorting";
 import { useModuleSort } from "@/hooks/useModuleSort";
@@ -63,6 +130,9 @@ export default function StudentsDirectoryPage() {
   const router = useRouter();
   const {
     students,
+    plans,
+    shifts,
+    seats,
     currentTenantId,
     tenantMeta,
     shiftsEnabled,
@@ -71,16 +141,27 @@ export default function StudentsDirectoryPage() {
     isHydrating,
     hydrationError,
     retryHydration,
+    recordPayment,
+    renewMembership,
+    reassignSeat,
+    setActiveReceipt,
     exportCsv,
     hasUserPermission,
+    pendingRequestsCount = 0,
     showToast,
   } = useStudySpace();
 
   const canCollectPayments = hasUserPermission("PAYMENT_COLLECT");
   const canTransferSeat = hasUserPermission("SEAT_ALLOCATE");
+  const canOverridePrice = hasUserPermission("PRICE_OVERRIDE");
+  const canCancelRefund = hasUserPermission("REFUND_ISSUE");
   const isOwnerOrAdmin =
     sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
-    sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+    sessionUser?.canonicalRole === "PLATFORM_ADMIN" ||
+    currentRole === "OWNER";
+  const isFrontDesk =
+    sessionUser?.canonicalRole === "FRONT_DESK_OPERATOR" ||
+    currentRole === "RECEPTIONIST";
 
   const handleLoadSampleFromEmpty = async () => {
     try {
@@ -106,46 +187,82 @@ export default function StudentsDirectoryPage() {
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showAdmissionSheet, setShowAdmissionSheet] = useState(false);
   const [showShareLinkDrawer, setShowShareLinkDrawer] = useState(false);
-  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const canViewAppRequests = hasUserPermission("STUDENT_APP_VIEW");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
-    "ALL" | "NEEDS_ACTION" | "PENDING" | "ACTIVE" | "ENDED"
+    | "ALL"
+    | "NEEDS_ACTION"
+    | "PENDING"
+    | "ACTIVE"
+    | "PAUSED"
+    | "EXPIRED"
+    | "LEFT"
+    | "EXPIRING"
+    | "DUES"
   >("ALL");
-  const [mobileActionStudent, setMobileActionStudent] = useState<Student | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [startPlanStudentId, setStartPlanStudentId] = useState<string | null>(null);
+  const [collectTarget, setCollectTarget] = useState<Student | null>(null);
+  const [renewTarget, setRenewTarget] = useState<Student | null>(null);
+  const [transferTarget, setTransferTarget] = useState<Student | null>(null);
+  const [changePlanTarget, setChangePlanTarget] = useState<Student | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Student | null>(null);
+  const [pauseTarget, setPauseTarget] = useState<Student | null>(null);
+  const [editTarget, setEditTarget] = useState<{
+    student: Student;
+    guideMissing?: boolean;
+  } | null>(null);
+  const [activeTab, setActiveTab] = useState<"directory" | "dues">("directory");
+  const [guidedTab, setGuidedTab] = useState<"directory" | "dues" | undefined>(undefined);
+  const [guidedFilter, setGuidedFilter] = useState<
+    | "ALL"
+    | "NEEDS_ACTION"
+    | "PENDING"
+    | "ACTIVE"
+    | "PAUSED"
+    | "EXPIRED"
+    | "LEFT"
+    | "EXPIRING"
+    | "DUES"
+    | undefined
+  >(undefined);
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [todayIso, setTodayIso] = useState("");
 
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active) {
-        setTodayIso(getTodayIstDateString());
+      if (!active) return;
+      setTodayIso(getTodayIstDateString());
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const tab = (params.get("tab") || "").toLowerCase();
+        const f = (params.get("filter") || "").toLowerCase();
+        const g = (params.get("guide") || "").toLowerCase();
+        if (tab === "dues" || f === "dues" || g === "dues") {
+          setActiveTab("dues");
+          if (g === "dues") setGuidedTab("dues");
+        }
+        if (f === "needs_action") setStatusFilter("NEEDS_ACTION");
+        else if (f === "pending") setStatusFilter("PENDING");
+        else if (f === "active") setStatusFilter("ACTIVE");
+        else if (f === "paused") setStatusFilter("PAUSED");
+        else if (f === "expired") setStatusFilter("EXPIRED");
+        else if (f === "left" || f === "ended") setStatusFilter("LEFT");
+        else if (f === "expiring") setStatusFilter("EXPIRING");
+
+        const guideTarget = g || f;
+        if (guideTarget === "needs_action") setGuidedFilter("NEEDS_ACTION");
+        else if (guideTarget === "pending") setGuidedFilter("PENDING");
+        else if (guideTarget === "expired") setGuidedFilter("EXPIRED");
+        else if (guideTarget === "expiring") setGuidedFilter("EXPIRING");
       }
     });
     return () => {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!canViewAppRequests) return;
-    let cancelled = false;
-    fetch("/api/student-requests", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { success?: boolean; requests?: Array<{ status: string }> } | null) => {
-        if (!cancelled && json?.success && Array.isArray(json.requests)) {
-          setPendingRequestsCount(
-            json.requests.filter((r) => r.status === "SENT" || r.status === "SEEN").length
-          );
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [canViewAppRequests]);
 
   const handleResumeMembership = async (student: Student) => {
     try {
@@ -169,30 +286,46 @@ export default function StudentsDirectoryPage() {
     }
   };
 
-  const handlePauseMembership = async (student: Student) => {
+  const handleMarkLeft = async (student: Student) => {
     try {
-      const res = await fetch("/api/memberships/pause", {
-        method: "POST",
+      const res = await fetch(`/api/students/${encodeURIComponent(student.id)}`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: student.id,
-          reason: "Paused from student directory",
-        }),
+        body: JSON.stringify({ markLeft: true, leftReason: "Marked as left" }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        showToast(data?.error || "Failed to freeze membership.", "error");
+        showToast(data?.error || "Could not mark student as left.", "error");
         return;
       }
       await retryHydration();
-      showToast(`Membership frozen for ${student.fullName}.`, "success", {
+      showToast(`${student.fullName} marked as left.`, "success", {
         label: "Undo",
         onClick: () => {
-          void handleResumeMembership(student);
+          void handleRestoreStudent(student);
         },
       });
     } catch {
-      showToast("Network error while freezing membership.", "error");
+      showToast("Network error while updating student.", "error");
+    }
+  };
+
+  const handleRestoreStudent = async (student: Student) => {
+    try {
+      const res = await fetch(`/api/students/${encodeURIComponent(student.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restore: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        showToast(data?.error || "Could not restore student.", "error");
+        return;
+      }
+      await retryHydration();
+      showToast(`${student.fullName} restored to directory.`, "success");
+    } catch {
+      showToast("Network error while restoring student.", "error");
     }
   };
 
@@ -212,32 +345,149 @@ export default function StudentsDirectoryPage() {
     setVisibleLimit(25);
   }, [searchQuery, statusFilter, sortKey]);
 
-  const sortedStudents = stabilizeOrder(
-    sortStudents(students, sortKey, todayIso),
-    (s) => s.id
+  const effectiveTodayIso = todayIso || getTodayIstDateString();
+  const sortedStudents = useMemo(
+    () =>
+      stabilizeOrder(
+        sortStudents(students, sortKey, effectiveTodayIso),
+        (s) => s.id
+      ),
+    [stabilizeOrder, students, sortKey, effectiveTodayIso]
   );
-  const filteredStudents = sortedStudents.filter((s) => {
-    const matchesSearch = matchesSearchQuery(
-      searchQuery,
-      [s.fullName, s.studentCode, s.activeMembership?.seatCode],
-      [s.phone]
-    );
+  const filteredStudents = useMemo(
+    () =>
+      sortedStudents.filter((s) => {
+        const matchesSearch = matchesSearchQuery(
+          searchQuery,
+          [s.fullName, s.studentCode, s.activeMembership?.seatCode],
+          [s.phone]
+        );
 
-    const bucket = getStudentFilterBucket(s);
-    const matchesStatus =
-      statusFilter === "ALL" ? true : bucket === statusFilter;
+        const bucket = getStudentFilterBucket(s, todayIso);
+        const balPaise = getStudentBalancePaise(s);
+        const matchesStatus = (() => {
+          if (statusFilter === "ALL") return true;
+          if (statusFilter === "EXPIRING") {
+            if (
+              !s.activeMembership ||
+              s.status === "FROZEN" ||
+              s.activeMembership.status === "PAUSED"
+            ) {
+              return false;
+            }
+            const endIso = extractIsoDatePart(s.activeMembership.endDate);
+            if (!endIso) return s.status === "EXPIRING";
+            const daysLeft = diffCalendarDays(
+              endIso,
+              todayIso || getTodayIstDateString()
+            );
+            return daysLeft >= 0 && daysLeft <= 7;
+          }
+          if (statusFilter === "EXPIRED") {
+            return isStudentPassExpired(s, todayIso);
+          }
+          if (statusFilter === "DUES") {
+            return balPaise > 0;
+          }
+          return bucket === statusFilter;
+        })();
 
-    return matchesSearch && matchesStatus;
-  });
+        return matchesSearch && matchesStatus;
+      }),
+    [sortedStudents, searchQuery, todayIso, statusFilter]
+  );
+
+  const directoryStats = useMemo(() => {
+    const resolvedToday = todayIso || getTodayIstDateString();
+    let activeClearCount = 0;
+    let pausedCount = 0;
+    let expiredCount = 0;
+    let leftCount = 0;
+    let pendingCount = 0;
+    let needsActionCount = 0;
+    let expiringCount = 0;
+    let duesAccountsCount = 0;
+    let totalDuePaise = 0;
+
+    for (const s of students) {
+      const bucket = getStudentFilterBucket(s, todayIso);
+      if (bucket === "ACTIVE") activeClearCount += 1;
+      else if (bucket === "PAUSED") pausedCount += 1;
+      else if (bucket === "LEFT") leftCount += 1;
+      else if (bucket === "PENDING") pendingCount += 1;
+      else if (bucket === "NEEDS_ACTION") needsActionCount += 1;
+
+      if (isStudentPassExpired(s, todayIso)) expiredCount += 1;
+
+      if (
+        s.status !== "FROZEN" &&
+        s.status !== "EXITED" &&
+        s.status !== "INACTIVE" &&
+        s.status !== "PENDING" &&
+        s.activeMembership &&
+        s.activeMembership.status !== "PAUSED"
+      ) {
+        const endIso = extractIsoDatePart(s.activeMembership.endDate);
+        if (!endIso) {
+          if (s.status === "EXPIRING") expiringCount += 1;
+        } else {
+          const daysLeft = diffCalendarDays(endIso, resolvedToday);
+          if (daysLeft >= 0 && daysLeft <= 7) expiringCount += 1;
+        }
+      }
+
+      const bal = getStudentBalancePaise(s);
+      if (bal > 0) {
+        duesAccountsCount += 1;
+        totalDuePaise += bal;
+      }
+    }
+
+    return {
+      activeClearCount,
+      pausedCount,
+      expiredCount,
+      leftCount,
+      pendingCount,
+      needsActionCount,
+      expiringCount,
+      activeRunningCount: activeClearCount + expiringCount,
+      duesAccountsCount,
+      totalDuePaise,
+    };
+  }, [students, todayIso]);
+
+  const {
+    activeClearCount,
+    pausedCount,
+    expiredCount,
+    leftCount,
+    pendingCount,
+    needsActionCount,
+    expiringCount,
+    activeRunningCount,
+    duesAccountsCount,
+    totalDuePaise,
+  } = directoryStats;
+
+  const showStatusGroups = sortKey === "default";
+  const statusGroupCounts = useMemo(() => {
+    const counts = new Map<StudentMajorStatusKey, number>();
+    if (showStatusGroups) {
+      for (const s of filteredStudents) {
+        const g = getStudentMajorStatusGroup(s, todayIso);
+        counts.set(g.key, (counts.get(g.key) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [showStatusGroups, filteredStudents, todayIso]);
 
   const libraryName =
     tenantMeta?.name ||
     (currentTenantId === "tenant-zenith" ? "Zenith Reading Hall" : "Study Library");
 
-  const handleSendWhatsAppReminder = (student: Student) => {
-    const balanceDuePaise =
-      student.activeMembership?.balanceDuePaise ??
-      rupeesToPaise(student.activeMembership?.balanceDue || 0);
+  const handleSendWhatsAppReminder = async (student: Student) => {
+    const balanceDuePaise = getStudentBalancePaise(student);
     const waUrl = buildDuesReminderWhatsAppLink({
       phone: student.phone,
       studentName: student.fullName,
@@ -252,6 +502,52 @@ export default function StudentsDirectoryPage() {
       return;
     }
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    await fetch("/api/reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        entries: [
+          {
+            studentId: student.id,
+            studentName: student.fullName,
+            membershipId: student.activeMembership?.id,
+            kind: balanceDuePaise > 0 ? "DUES" : "EXPIRY",
+          },
+        ],
+      }),
+    }).catch(() => {});
+  };
+
+  const needsActionList = students.filter(
+    (s) => getStudentFilterBucket(s, todayIso) === "NEEDS_ACTION"
+  );
+
+  const handleBulkRemind = async () => {
+    if (needsActionList.length === 0) {
+      showToast("No students need reminders right now.", "info");
+      return;
+    }
+    const res = await fetch("/api/reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        entries: needsActionList.map((s) => ({
+          studentId: s.id,
+          studentName: s.fullName,
+          membershipId: s.activeMembership?.id,
+          kind: getStudentBalancePaise(s) > 0 ? "DUES" : "EXPIRY",
+        })),
+      }),
+    });
+    if (res.ok) {
+      showToast(
+        `Logged WhatsApp reminders for ${needsActionList.length} student(s).`,
+        "success"
+      );
+      void handleSendWhatsAppReminder(needsActionList[0]);
+    } else {
+      showToast("Could not log bulk reminders.", "error");
+    }
   };
 
   const canAdmit = hasUserPermission("ADMISSION_CREATE");
@@ -300,6 +596,14 @@ export default function StudentsDirectoryPage() {
       onClick: () => router.push("/notices"),
     });
   }
+  if (needsActionList.length > 0) {
+    mobileMenuItems.push({
+      id: "bulk-remind",
+      label: `Bulk Remind (${needsActionList.length})`,
+      icon: MessageCircle,
+      onClick: () => void handleBulkRemind(),
+    });
+  }
   if (canExportCsv && canAdmit) {
     mobileMenuItems.push({
       id: "import-csv",
@@ -315,7 +619,28 @@ export default function StudentsDirectoryPage() {
       icon: Download,
       onClick: () => exportCsv("students"),
     });
+    mobileMenuItems.push({
+      id: "export-memberships-csv",
+      label: "Export Passes CSV",
+      icon: Download,
+      onClick: () =>
+        window.open("/api/reports/memberships/export", "_blank", "noopener,noreferrer"),
+    });
   }
+
+  const anySheetOpen = Boolean(
+    showBulkImport ||
+      showAdmissionSheet ||
+      showShareLinkDrawer ||
+      selectedStudent ||
+      startPlanStudentId ||
+      collectTarget ||
+      renewTarget ||
+      transferTarget ||
+      changePlanTarget ||
+      cancelTarget ||
+      pauseTarget
+  );
 
   useRegisterMobileActions(
     {
@@ -325,11 +650,7 @@ export default function StudentsDirectoryPage() {
         ? {
             label: "Admit",
             onClick: () => setShowAdmissionSheet(true),
-            hidden:
-              showBulkImport ||
-              showAdmissionSheet ||
-              showShareLinkDrawer ||
-              Boolean(mobileActionStudent),
+            hidden: anySheetOpen,
           }
         : null,
     },
@@ -339,10 +660,8 @@ export default function StudentsDirectoryPage() {
       canExportCsv,
       pendingAdmissionsCount,
       pendingRequestsCount,
-      showBulkImport,
-      showAdmissionSheet,
-      showShareLinkDrawer,
-      Boolean(mobileActionStudent),
+      needsActionList.length,
+      anySheetOpen,
     ]
   );
 
@@ -375,6 +694,14 @@ export default function StudentsDirectoryPage() {
       onClick: () => router.push("/notices"),
     });
   }
+  if (needsActionList.length > 0) {
+    desktopOverflowItems.push({
+      id: "bulk-remind",
+      label: `Bulk Remind (${needsActionList.length})`,
+      icon: MessageCircle,
+      onClick: () => void handleBulkRemind(),
+    });
+  }
   if (canExportCsv && canAdmit) {
     desktopOverflowItems.push({
       id: "import-csv",
@@ -389,6 +716,13 @@ export default function StudentsDirectoryPage() {
       label: "Export Students CSV",
       icon: Download,
       onClick: () => exportCsv("students"),
+    });
+    desktopOverflowItems.push({
+      id: "export-memberships-csv",
+      label: "Export Passes CSV",
+      icon: Download,
+      onClick: () =>
+        window.open("/api/reports/memberships/export", "_blank", "noopener,noreferrer"),
     });
   }
 
@@ -479,32 +813,6 @@ export default function StudentsDirectoryPage() {
       )}
 
       {/* Unified Summary Strip + Controls Row */}
-      {(() => {
-        const activeRunningCount = students.filter(
-          (s) => s.status === "ACTIVE" || s.status === "EXPIRING"
-        ).length;
-        const expiringCount = students.filter((s) => s.status === "EXPIRING").length;
-        const pendingCount = students.filter(
-          (s) => getStudentFilterBucket(s) === "PENDING"
-        ).length;
-        const needsActionCount = students.filter(
-          (s) => getStudentFilterBucket(s) === "NEEDS_ACTION"
-        ).length;
-        const activeClearCount = students.filter(
-          (s) => getStudentFilterBucket(s) === "ACTIVE"
-        ).length;
-        const endedCount = students.filter(
-          (s) => getStudentFilterBucket(s) === "ENDED"
-        ).length;
-        const totalDuePaise = students.reduce((acc, s) => {
-          const bal =
-            s.activeMembership?.balanceDuePaise ??
-            rupeesToPaise(s.activeMembership?.balanceDue || 0);
-          return acc + (bal > 0 ? bal : 0);
-        }, 0);
-
-        return (
-          <>
             <SummaryStrip
               mainLabel="Active members"
               mainValue={activeRunningCount}
@@ -531,7 +839,8 @@ export default function StudentsDirectoryPage() {
                 { label: "Needs Action", value: needsActionCount, tone: needsActionCount > 0 ? "bad" : "default" },
                 { label: "Expiring", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },
                 { label: "Active (No Issues)", value: activeClearCount, tone: "ok" },
-                { label: "Ended", value: endedCount },
+                { label: "Paused", value: pausedCount },
+                { label: "Left", value: leftCount },
                 {
                   label: "Total Dues",
                   value: formatPaise(totalDuePaise),
@@ -540,15 +849,51 @@ export default function StudentsDirectoryPage() {
               ]}
             />
 
+            <div className="border-b border-line">
+              <SegmentedControl<"directory" | "dues">
+                variant="underline"
+                ariaLabel="Students sections"
+                value={activeTab}
+                onChange={(next) => {
+                  setGuidedTab(undefined);
+                  setActiveTab(next);
+                }}
+                options={[
+                  { value: "directory", label: "Students" },
+                  {
+                    value: "dues",
+                    label:
+                      duesAccountsCount > 0
+                        ? `Dues & Reminders (${duesAccountsCount})`
+                        : "Dues & Reminders",
+                    dotTone: duesAccountsCount > 0 ? "red" : undefined,
+                    dotPulse: guidedTab === "dues" && duesAccountsCount > 0,
+                  },
+                ]}
+              />
+            </div>
+
+            {activeTab === "directory" && (
             <ControlsRow
               dataGuide="students-controls"
               searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                searchPlaceholder="Search name, mobile, ID, seat..."
-                filterAriaLabel="Filter members"
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search name, mobile, ID, seat..."
+              filterAriaLabel="Filter students"
               filterValue={statusFilter}
+              guidedFilterValue={guidedFilter}
               onFilterChange={(next) => {
-                const typedNext = next as "ALL" | "NEEDS_ACTION" | "PENDING" | "ACTIVE" | "ENDED";
+                setGuidedFilter(undefined);
+                const typedNext = next as
+                  | "ALL"
+                  | "NEEDS_ACTION"
+                  | "PENDING"
+                  | "ACTIVE"
+                  | "PAUSED"
+                  | "EXPIRED"
+                  | "LEFT"
+                  | "EXPIRING"
+                  | "DUES";
                 setStatusFilter((prev) =>
                   typedNext === "ALL" ? "ALL" : prev === typedNext ? "ALL" : typedNext
                 );
@@ -568,15 +913,46 @@ export default function StudentsDirectoryPage() {
                 {
                   value: "NEEDS_ACTION",
                   label: "Needs action",
-                  count: needsActionCount !== expiringCount ? needsActionCount : undefined,
+                  count: needsActionCount,
                   dotTone: needsActionCount > 0 ? "red" : undefined,
+                  dotPulse: guidedFilter === "NEEDS_ACTION",
                 },
                 {
                   value: "ACTIVE",
                   label: "Active",
-                  count: activeClearCount !== activeRunningCount ? activeClearCount : undefined,
+                  count: activeClearCount,
                 },
-                { value: "ENDED", label: "Ended", count: endedCount },
+                { value: "PAUSED", label: "Paused", count: pausedCount },
+                {
+                  value: "EXPIRED",
+                  label: "Expired",
+                  count: expiredCount,
+                  dotTone: guidedFilter === "EXPIRED" && expiredCount > 0 ? "red" : undefined,
+                  dotPulse: guidedFilter === "EXPIRED" && expiredCount > 0,
+                },
+                { value: "LEFT", label: "Left", count: leftCount },
+                ...(statusFilter === "EXPIRING"
+                  ? [
+                      {
+                        value: "EXPIRING",
+                        label: "Expiring 7d",
+                        count: filteredStudents.length,
+                        dotTone: "amber" as const,
+                        dotPulse: guidedFilter === "EXPIRING",
+                      },
+                    ]
+                  : []),
+                ...(statusFilter === "DUES"
+                  ? [
+                      {
+                        value: "DUES",
+                        label: "With Dues",
+                        count: filteredStudents.length,
+                        dotTone: "red" as const,
+                        dotPulse: guidedFilter === "DUES",
+                      },
+                    ]
+                  : []),
               ]}
               resultCount={filteredStudents.length}
               resultNoun={filteredStudents.length === 1 ? "student" : "students"}
@@ -590,12 +966,20 @@ export default function StudentsDirectoryPage() {
                 { key: "newest_joined", label: "Newest joined" },
                 { key: "highest_dues", label: "Highest dues" },
                 { key: "seat_number", label: "Seat number" },
+                { key: "plan", label: "Plan" },
+                { key: "shift", label: "Shift" },
               ]}
             />
-          </>
-        );
-      })()}
+            )}
 
+      {activeTab === "dues" ? (
+        <StudentDuesTab
+          canCollect={canCollectPayments}
+          onCollect={(student) => setCollectTarget(student)}
+          onSelectStudent={(student) => setSelectedStudent(student)}
+        />
+      ) : (
+        <>
       {/* Students Data Table or Loading Skeleton */}
       {isHydrating ? (
         <div
@@ -672,74 +1056,116 @@ export default function StudentsDirectoryPage() {
               }
             />
           ) : (
+            (() => {
+              const sliced = filteredStudents.slice(0, visibleLimit);
+              const mobileGroups: Array<{
+                key: string;
+                label?: string;
+                count?: number;
+                items: Student[];
+              }> = [];
+              if (showStatusGroups) {
+                for (const student of sliced) {
+                  const meta = getStudentMajorStatusGroup(student, todayIso);
+                  const last = mobileGroups[mobileGroups.length - 1];
+                  if (last && last.key === meta.key) {
+                    last.items.push(student);
+                  } else {
+                    mobileGroups.push({
+                      key: meta.key,
+                      label: meta.label,
+                      count: statusGroupCounts.get(meta.key) ?? 0,
+                      items: [student],
+                    });
+                  }
+                }
+              } else {
+                mobileGroups.push({ key: "ALL", items: sliced });
+              }
+
+              return (
             <>
-              {filteredStudents.slice(0, visibleLimit).map((student, idx) => {
-                const derived = deriveStudentRecordState(student, todayIso, {
-                  canAdmit,
-                  canCollectPayments,
-                  canTransferSeat,
-                });
-                const { balancePaise, hasDues, relEnd, statusTone, statusLabel } =
-                  derived;
+              {mobileGroups.map((group, groupIdx) => (
+                <div key={`${group.key}-${groupIdx}`}>
+                  {group.label && (
+                    <div className="sticky top-[var(--sticky-day-top)] lg:top-0 z-[5] transition-[top] duration-200 ease-out bg-page px-4 py-1.5 text-overline font-semibold uppercase tracking-[0.06em] text-fg-3 border-y border-line first:border-t-0">
+                      {group.label} ({group.count ?? 0})
+                    </div>
+                  )}
+                  {group.items.map((student, itemIdx) => {
+                    const derived = deriveStudentRecordState(student, todayIso, {
+                      canAdmit,
+                      canCollectPayments,
+                      canTransferSeat,
+                    });
+                    const { balancePaise, hasDues, relEnd, statusTone, statusLabel } =
+                      derived;
 
-                const isUrgentTimeline =
-                  (statusLabel === "Overdue" || statusLabel === "Expiring") &&
-                  Boolean(student.activeMembership?.endDate);
-                const displayStatusLabel = isUrgentTimeline
-                  ? relEnd.compactLabel
-                  : statusLabel;
-                const endContextLabel =
-                  derived.isPaused && student.activeMembership?.endDate
-                    ? relEnd.compactLabel.replace(/^Ends\s+/i, "Until ")
-                    : !isUrgentTimeline &&
-                      !derived.isArchived &&
-                      statusLabel !== "Pending" &&
-                      student.activeMembership?.endDate
-                    ? relEnd.compactLabel
-                    : null;
+                    const isUrgentTimeline =
+                      (statusLabel === "Overdue" || statusLabel === "Expiring") &&
+                      Boolean(student.activeMembership?.endDate);
+                    const displayStatusLabel = isUrgentTimeline
+                      ? relEnd.compactLabel
+                      : statusLabel;
+                    const endContextLabel =
+                      derived.isPaused && student.activeMembership?.endDate
+                        ? relEnd.compactLabel.replace(/^Ends\s+/i, "Until ")
+                        : !isUrgentTimeline &&
+                          !derived.isArchived &&
+                          statusLabel !== "Pending" &&
+                          student.activeMembership?.endDate
+                        ? relEnd.compactLabel
+                        : null;
 
-                const primaryAction =
-                  !hasDues && derived.rowAction
-                    ? {
-                        label: derived.rowAction.label,
-                        tone: "link" as const,
-                        onClick: () => {
-                          if (derived.rowAction?.kind === "RESUME") {
-                            void handleResumeMembership(student);
-                          } else {
-                            router.push(
-                              `/students/${encodeURIComponent(student.id)}?action=renew`
-                            );
+                    const primaryAction =
+                      !hasDues && derived.rowAction
+                        ? {
+                            label: derived.rowAction.label,
+                            tone: "link" as const,
+                            onClick: () => {
+                              if (derived.rowAction?.kind === "RESUME") {
+                                void handleResumeMembership(student);
+                              } else if (derived.rowAction?.kind === "START_PLAN") {
+                                setStartPlanStudentId(student.id);
+                              } else {
+                                setRenewTarget(student);
+                              }
+                            },
+                            ariaLabel: `${derived.rowAction.label} ${student.fullName}`,
                           }
-                        },
-                        ariaLabel: `${derived.rowAction.label} ${student.fullName}`,
-                      }
-                    : null;
+                        : null;
 
-                return (
-                  <RecordRow
-                    key={student.id}
-                    showDivider={idx > 0}
-                    avatarText=""
-                    title={student.fullName}
-                    status={{ tone: statusTone, label: displayStatusLabel }}
-                    context={[
-                      endContextLabel,
-                      student.activeMembership?.planName || "No active plan",
-                      isStudentProfileNeedsCompletion(student)
-                        ? "Complete details"
-                        : null,
-                    ]}
-                    keyMetric={hasDues ? formatWholeRupees(balancePaise) : ""}
-                    keyUnit={hasDues ? "due" : undefined}
-                    keyTone={hasDues ? "bad" : "default"}
-                    onPress={() => {
-                      setMobileActionStudent(student);
-                    }}
-                    primaryAction={primaryAction}
-                  />
-                );
-              })}
+                    return (
+                      <RecordRow
+                        key={student.id}
+                        showDivider={itemIdx > 0}
+                        avatarText=""
+                        title={student.fullName}
+                        status={{ tone: statusTone, label: displayStatusLabel }}
+                        context={[
+                          endContextLabel,
+                          student.activeMembership?.planName || "No plan yet",
+                        ]}
+                        actionDotTone={
+                          statusTone === "bad"
+                            ? "red"
+                            : statusTone === "warn" ||
+                                isStudentProfileNeedsCompletion(student)
+                              ? "amber"
+                              : undefined
+                        }
+                        keyMetric={hasDues ? formatWholeRupees(balancePaise) : ""}
+                        keyUnit={hasDues ? "due" : undefined}
+                        keyTone={hasDues ? "bad" : "default"}
+                        onPress={() => {
+                          setSelectedStudent(student);
+                        }}
+                        primaryAction={primaryAction}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
               {filteredStudents.length > visibleLimit && (
                 <div className="p-3 text-center border-t border-line">
                   <Button
@@ -753,6 +1179,8 @@ export default function StudentsDirectoryPage() {
                 </div>
               )}
             </>
+              );
+            })()
           )}
         </div>
 
@@ -833,13 +1261,21 @@ export default function StudentsDirectoryPage() {
                   </td>
                 </tr>
               ) : (
-                filteredStudents.slice(0, visibleLimit).map((student) => {
+                (() => {
+                  let prevGroupKey = "";
+                  return filteredStudents.slice(0, visibleLimit).map((student) => {
                   const derived = deriveStudentRecordState(student, todayIso, {
                     canAdmit,
                     canCollectPayments,
                     canTransferSeat,
                   });
                   const { balancePaise, relEnd, statusTone, statusLabel } = derived;
+                  const groupMeta = showStatusGroups
+                    ? getStudentMajorStatusGroup(student, todayIso)
+                    : null;
+                  const isNewGroup =
+                    Boolean(groupMeta) && groupMeta!.key !== prevGroupKey;
+                  if (groupMeta) prevGroupKey = groupMeta.key;
                   const badgeVariant =
                     statusTone === "bad"
                       ? "overdue"
@@ -849,10 +1285,20 @@ export default function StudentsDirectoryPage() {
                       ? "neutral"
                       : "active";
                   return (
+                    <React.Fragment key={student.id}>
+                    {isNewGroup && groupMeta && (
+                      <tr className="bg-page border-b border-line">
+                        <td
+                          colSpan={7}
+                          className="py-2 px-4 text-overline font-semibold uppercase tracking-[0.06em] text-fg-3"
+                        >
+                          {groupMeta.label} ({statusGroupCounts.get(groupMeta.key) ?? 0})
+                        </td>
+                      </tr>
+                    )}
                     <tr
-                      key={student.id}
                       onClick={() => {
-                        router.push(`/students/${encodeURIComponent(student.id)}`);
+                        setSelectedStudent(student);
                       }}
                       className="h-[52px] border-b border-line hover:bg-sunken transition-colors duration-[120ms] cursor-pointer group"
                     >
@@ -871,7 +1317,7 @@ export default function StudentsDirectoryPage() {
 
                       <td className="py-2 px-4">
                         <p className="text-sm font-medium text-fg">
-                          {student.activeMembership?.planName || "No active plan"}
+                          {student.activeMembership?.planName || "No plan yet"}
                         </p>
                         {shiftsEnabled && (
                           <p className="text-caption text-fg-3">
@@ -881,12 +1327,7 @@ export default function StudentsDirectoryPage() {
                       </td>
 
                       <td className="py-2 px-4">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant={badgeVariant} dot>{statusLabel}</Badge>
-                          {isStudentProfileNeedsCompletion(student) && (
-                            <Badge variant="neutral">Complete details</Badge>
-                          )}
-                        </div>
+                        <Badge variant={badgeVariant} dot>{statusLabel}</Badge>
                       </td>
 
                       <td className="py-2 px-4 text-secondary tabular-nums text-fg-2">
@@ -903,17 +1344,27 @@ export default function StudentsDirectoryPage() {
 
                       <td className="py-2 px-4 text-right">
                         <TableActionPill
-                          label="View"
+                          label="Manage"
                           showChevron
+                          dotTone={
+                            statusTone === "bad"
+                              ? "red"
+                              : statusTone === "warn" ||
+                                  isStudentProfileNeedsCompletion(student)
+                                ? "amber"
+                                : undefined
+                          }
                           onClick={(e) => {
                             e.stopPropagation();
-                            router.push(`/students/${encodeURIComponent(student.id)}`);
+                            setSelectedStudent(student);
                           }}
                         />
                       </td>
                     </tr>
+                    </React.Fragment>
                   );
-                })
+                });
+                })()
               )}
             </tbody>
           </table>
@@ -937,187 +1388,311 @@ export default function StudentsDirectoryPage() {
       </Section>
       </div>
       )}
+        </>
+      )}
 
-      {/* Mobile Row Action Sheet (menu + focused action + View Student Details CTA) */}
+      {/* Unified Fast Side Drawer (Desktop) / Bottom Sheet (Mobile) */}
       {(() => {
-        if (!mobileActionStudent) return null;
-        const derived = deriveStudentRecordState(mobileActionStudent, todayIso, {
+        if (!selectedStudent) return null;
+        const derived = deriveStudentRecordState(selectedStudent, todayIso, {
           canAdmit,
           canCollectPayments,
           canTransferSeat,
         });
         const {
-          balancePaise: mBalancePaise,
-          hasDues: mHasDues,
-          relEnd: mRelEnd,
-          sheetFocusedAction,
-          menuFlags,
+          balancePaise,
+          hasDues,
+          isArchived,
+          isPaused,
+          needsFirstPlan,
+          needsRenewal,
+          relEnd,
         } = derived;
-
-        const openDetails = (action?: "collect" | "renew" | "edit" | "transfer") => {
-          const id = mobileActionStudent.id;
-          setMobileActionStudent(null);
-          const suffix = action ? `?action=${action}` : "";
-          router.push(`/students/${encodeURIComponent(id)}${suffix}`);
+        const m = selectedStudent.activeMembership;
+        const missingDetails = isArchived
+          ? []
+          : getMissingStudentDetails(selectedStudent);
+        const profileHref = `/students/${encodeURIComponent(selectedStudent.id)}`;
+        const openProfileEdit = () => {
+          const target = selectedStudent;
+          setSelectedStudent(null);
+          setEditTarget({
+            student: target,
+            guideMissing: missingDetails.length > 0,
+          });
         };
 
-        const handleFocusedClick = () => {
-          if (sheetFocusedAction.kind === "RESUME") {
-            const target = mobileActionStudent;
-            setMobileActionStudent(null);
-            void handleResumeMembership(target);
-          } else if (
-            sheetFocusedAction.kind === "REMIND" ||
-            sheetFocusedAction.kind === "WHATSAPP"
-          ) {
-            const target = mobileActionStudent;
-            setMobileActionStudent(null);
-            handleSendWhatsAppReminder(target);
-          } else if (sheetFocusedAction.kind === "RENEW") {
-            openDetails("renew");
-          } else {
-            openDetails();
-          }
-        };
+        const primaryAction =
+          hasDues && canCollectPayments
+            ? {
+                label: `Collect ${formatPaise(balancePaise)}`,
+                dotTone: "red" as const,
+                dotPulse: true,
+                onClick: () => {
+                  const target = selectedStudent;
+                  setSelectedStudent(null);
+                  setCollectTarget(target);
+                },
+              }
+            : isPaused && canAdmit
+            ? {
+                label: "Resume Plan",
+                dotTone: "amber" as const,
+                onClick: () => {
+                  const target = selectedStudent;
+                  setSelectedStudent(null);
+                  void handleResumeMembership(target);
+                },
+              }
+            : needsFirstPlan && canAdmit
+            ? {
+                label: "Start a Plan",
+                dotTone: "amber" as const,
+                dotPulse: true,
+                onClick: () => {
+                  const id = selectedStudent.id;
+                  setSelectedStudent(null);
+                  setStartPlanStudentId(id);
+                },
+              }
+            : needsRenewal && canAdmit
+            ? {
+                label: "Renew Plan",
+                dotTone: (derived.statusLabel === "Expired" ? "red" : "amber") as "red" | "amber",
+                dotPulse: true,
+                onClick: () => {
+                  const target = selectedStudent;
+                  setSelectedStudent(null);
+                  setRenewTarget(target);
+                },
+              }
+            : selectedStudent.status === "PENDING" && canAdmit
+            ? {
+                label: "Review in Admissions",
+                dotTone: "amber" as const,
+                onClick: () => {
+                  setSelectedStudent(null);
+                  router.push("/admissions");
+                },
+              }
+            : null;
 
-        const subtitleParts = [
-          mobileActionStudent.activeMembership?.seatCode || "FLEX",
-          mRelEnd.keyValue ? `${mRelEnd.keyValue} ${mRelEnd.keyUnit || ""}`.trim() : null,
-          mHasDues ? `${formatPaise(mBalancePaise)} due` : null,
-        ].filter(Boolean);
+        const secondaryActions: DetailSheetAction[] = [];
+        if (needsFirstPlan && canAdmit && primaryAction?.label !== "Start a Plan") {
+          secondaryActions.push({
+            id: "start-plan",
+            label: "Start a plan",
+            icon: Sparkles,
+            onClick: () => {
+              const id = selectedStudent.id;
+              setSelectedStudent(null);
+              setStartPlanStudentId(id);
+            },
+          });
+        }
+        if (m && !isPaused && !isArchived && canAdmit && primaryAction?.label !== "Renew Plan") {
+          secondaryActions.push({
+            id: "renew-plan",
+            label: "Renew plan",
+            icon: RefreshCw,
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              setRenewTarget(target);
+            },
+          });
+        }
+        if (m && !isPaused && !isArchived && canAdmit) {
+          secondaryActions.push({
+            id: "change-plan",
+            label: "Change plan / shift",
+            icon: ArrowLeftRight,
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              setChangePlanTarget(target);
+            },
+          });
+        }
+        if (m && !isArchived && canTransferSeat) {
+          secondaryActions.push({
+            id: "transfer-seat",
+            label: "Change seat",
+            icon: Armchair,
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              setTransferTarget(target);
+            },
+          });
+        }
+        if (m && !isPaused && !isArchived && canAdmit && !relEnd.isExpired) {
+          secondaryActions.push({
+            id: "pause-plan",
+            label: isFrontDesk && !isOwnerOrAdmin ? "Request pause / freeze" : "Pause / freeze plan",
+            icon: PauseCircle,
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              setPauseTarget(target);
+            },
+          });
+        }
+        if (isPaused && canAdmit && primaryAction?.label !== "Resume Plan") {
+          secondaryActions.push({
+            id: "resume-plan",
+            label: "Resume plan",
+            icon: PlayCircle,
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              void handleResumeMembership(target);
+            },
+          });
+        }
+        secondaryActions.push({
+          id: "whatsapp",
+          label: hasDues ? "Send WhatsApp reminder" : "Message on WhatsApp",
+          icon: MessageCircle,
+          onClick: () => {
+            const target = selectedStudent;
+            setSelectedStudent(null);
+            void handleSendWhatsAppReminder(target);
+          },
+        });
+        secondaryActions.push({
+          id: "call",
+          label: `Call ${selectedStudent.phone}`,
+          icon: Phone,
+          onClick: () => {
+            window.location.href = `tel:${selectedStudent.phone}`;
+          },
+        });
+        if (!isArchived && canAdmit) {
+          secondaryActions.push({
+            id: "edit-details",
+            label: "Edit student details",
+            icon: Pencil,
+            dotTone: missingDetails.length > 0 ? "amber" : undefined,
+            dotPulse: missingDetails.length > 0,
+            onClick: openProfileEdit,
+          });
+        }
+        if (m && !isArchived && canCancelRefund) {
+          secondaryActions.push({
+            id: "cancel-plan",
+            label: "Cancel plan & refund",
+            icon: Trash2,
+            danger: true,
+            confirmTitle: `Cancel plan for ${selectedStudent.fullName}?`,
+            confirmDescription:
+              "This opens the cancellation form to choose a reason and optional refund.",
+            confirmLabel: "Continue to Cancel",
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              setCancelTarget(target);
+            },
+          });
+        }
+        if (!isArchived && canAdmit) {
+          secondaryActions.push({
+            id: "mark-left",
+            label: "Mark as left",
+            icon: UserX,
+            danger: true,
+            confirmTitle: `Mark ${selectedStudent.fullName} as left?`,
+            confirmDescription:
+              "Releases any assigned seat and locker while keeping payment receipts and history.",
+            confirmLabel: "Mark as left",
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              void handleMarkLeft(target);
+            },
+          });
+        }
+        if (isArchived && canAdmit) {
+          secondaryActions.push({
+            id: "restore-student",
+            label: "Restore student",
+            icon: RefreshCw,
+            onClick: () => {
+              const target = selectedStudent;
+              setSelectedStudent(null);
+              void handleRestoreStudent(target);
+            },
+          });
+        }
+
+        const subtitleText = m
+          ? shiftsEnabled && m.shiftName
+            ? `${m.planName} (${m.shiftName})`
+            : m.planName
+          : `${selectedStudent.studentCode} — No plan yet`;
 
         return (
           <MobileDetailSheet
-            isOpen={Boolean(mobileActionStudent)}
-            onClose={() => setMobileActionStudent(null)}
-            title={mobileActionStudent.fullName}
-            subtitle={subtitleParts.join(" | ")}
-            fields={[]}
-            primaryAction={null}
+            isOpen={Boolean(selectedStudent)}
+            onClose={() => setSelectedStudent(null)}
+            title={selectedStudent.fullName}
+            subtitle={subtitleText}
+            topLink={{
+              label: "Open Full Profile",
+              href: profileHref,
+            }}
+            fields={[
+              {
+                label: "Seat",
+                value: m?.seatCode || "No seat",
+                mono: Boolean(m?.seatCode),
+              },
+              {
+                label: m?.endDate ? "Validity" : "Status",
+                value: m?.endDate
+                  ? isPaused
+                    ? `Paused (${formatShortDate(m.endDate)})`
+                    : formatShortDate(m.endDate)
+                  : derived.statusLabel,
+              },
+              {
+                label: "Paid",
+                value: m
+                  ? formatPaise(m.paidAmountPaise ?? rupeesToPaise(m.paidAmount))
+                  : "—",
+              },
+              {
+                label: "Dues",
+                value: hasDues ? formatPaise(balancePaise) : "Settled",
+              },
+            ]}
+            primaryAction={primaryAction}
+            secondaryActions={secondaryActions}
           >
-            <div className="space-y-3 pt-1">
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                onClick={handleFocusedClick}
-                className="w-full"
-              >
-                {sheetFocusedAction.label}
-              </Button>
-
-              <div className="divide-y divide-line">
-                {menuFlags.showCollect && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    icon={CreditCard}
-                    onClick={() => openDetails("collect")}
-                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-                  >
-                    Collect {formatPaise(mBalancePaise)}
-                  </Button>
-                )}
-
-                {menuFlags.showRenew && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    icon={RefreshCw}
-                    onClick={() => openDetails("renew")}
-                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-                  >
-                    Renew pass
-                  </Button>
-                )}
-
-                {menuFlags.showEdit && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    icon={Pencil}
-                    onClick={() => openDetails("edit")}
-                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-                  >
-                    Edit details
-                  </Button>
-                )}
-
-                {menuFlags.showChangeSeat && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    icon={Armchair}
-                    onClick={() => openDetails("transfer")}
-                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-                  >
-                    Change seat
-                  </Button>
-                )}
-
-                {menuFlags.showPause && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    icon={Pause}
-                    onClick={() => {
-                      const target = mobileActionStudent;
-                      setMobileActionStudent(null);
-                      void handlePauseMembership(target);
-                    }}
-                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-                  >
-                    Freeze membership
-                  </Button>
-                )}
-
-                {menuFlags.showWhatsApp && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    icon={MessageCircle}
-                    onClick={() => {
-                      const target = mobileActionStudent;
-                      setMobileActionStudent(null);
-                      handleSendWhatsAppReminder(target);
-                    }}
-                    className="w-full !min-h-12 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-                  >
-                    {mHasDues ? "Send WhatsApp reminder" : "Message on WhatsApp"}
-                  </Button>
-                )}
-
-                <a
-                  href={`tel:${mobileActionStudent.phone}`}
-                  className="w-full min-h-12 px-2 flex items-center gap-3 text-left text-row font-semibold text-ink hover:bg-sunken transition-colors"
-                >
-                  <Phone className="w-4 h-4 shrink-0 text-ink-3" strokeWidth={1.75} />
-                  <span>Call {mobileActionStudent.phone}</span>
-                </a>
-              </div>
-
-              {sheetFocusedAction.kind !== "VIEW_DETAILS" && (
+            {missingDetails.length > 0 && canAdmit && (
+              <div className="px-3.5 py-2.5 rounded-control bg-warn-bg/50 border border-warn/25 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-caption font-semibold text-fg">
+                    Profile incomplete
+                  </p>
+                  <p className="text-caption text-fg-2 truncate">
+                    Missing {missingDetails.map((d) => d.label.toLowerCase()).join(", ")}
+                  </p>
+                </div>
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => openDetails()}
-                  className="w-full"
+                  variant="link"
+                  size="sm"
+                  onClick={openProfileEdit}
+                  className="shrink-0 !font-semibold"
                 >
-                  View student details
+                  Complete
                 </Button>
-              )}
-            </div>
+              </div>
+            )}
           </MobileDetailSheet>
         );
       })()}
-
 
       <BulkImportModal
         isOpen={showBulkImport}
@@ -1140,6 +1715,164 @@ export default function StudentsDirectoryPage() {
         isOpen={showShareLinkDrawer}
         onClose={() => setShowShareLinkDrawer(false)}
       />
+
+      <CreatePassSheet
+        isOpen={Boolean(startPlanStudentId)}
+        onClose={() => setStartPlanStudentId(null)}
+        students={students}
+        preselectedStudentId={startPlanStudentId || undefined}
+        plans={plans}
+        shifts={shifts}
+        shiftsEnabled={shiftsEnabled}
+        seats={seats}
+        canOverridePrice={canOverridePrice}
+        canCollect={canCollectPayments}
+        isOwner={isOwnerOrAdmin}
+        onNotify={showToast}
+        onSuccess={async (receipt) => {
+          await retryHydration();
+          if (receipt) setActiveReceipt(receipt);
+        }}
+      />
+
+      {collectTarget && (
+        <CollectDuesModal
+          isOpen={Boolean(collectTarget)}
+          onClose={() => setCollectTarget(null)}
+          student={collectTarget}
+          onSubmit={async (amt, method, refId) => {
+            const res = await recordPayment(
+              collectTarget.id,
+              amt,
+              method,
+              refId,
+              "Dues collected from Students"
+            );
+            showToast(
+              res.message || "Payment recorded.",
+              res.success ? "success" : "error"
+            );
+            if (res.receipt) setActiveReceipt(res.receipt);
+            await retryHydration();
+          }}
+        />
+      )}
+
+      {renewTarget && (
+        <RenewPlanModal
+          isOpen={Boolean(renewTarget)}
+          onClose={() => setRenewTarget(null)}
+          student={renewTarget}
+          students={students}
+          plans={plans}
+          shifts={shifts}
+          shiftsEnabled={shiftsEnabled}
+          seats={seats}
+          onSubmit={async (planId, shiftId, seatId, paidAmount, method, refId) => {
+            const res = await renewMembership(
+              renewTarget.id,
+              planId,
+              shiftId,
+              seatId,
+              paidAmount,
+              method,
+              refId
+            );
+            showToast(
+              res.message || "Plan renewed.",
+              res.success ? "success" : "error"
+            );
+            if (res.receipt) setActiveReceipt(res.receipt);
+            await retryHydration();
+          }}
+        />
+      )}
+
+      {transferTarget && (
+        <TransferSeatModal
+          isOpen={Boolean(transferTarget)}
+          onClose={() => setTransferTarget(null)}
+          student={transferTarget}
+          students={students}
+          seats={seats}
+          onSubmit={async (newSeatId) => {
+            const res = await reassignSeat(transferTarget.id, newSeatId);
+            showToast(
+              res.message || "Seat changed.",
+              res.success ? "success" : "error"
+            );
+            await retryHydration();
+          }}
+        />
+      )}
+
+      {changePlanTarget && (
+        <ChangePlanSheet
+          isOpen={Boolean(changePlanTarget)}
+          onClose={() => setChangePlanTarget(null)}
+          student={changePlanTarget}
+          students={students}
+          plans={plans}
+          shifts={shifts}
+          shiftsEnabled={shiftsEnabled}
+          seats={seats}
+          canCollect={canCollectPayments}
+          onNotify={showToast}
+          onSuccess={async (receipt) => {
+            await retryHydration();
+            if (receipt) setActiveReceipt(receipt);
+          }}
+        />
+      )}
+
+      {cancelTarget && (
+        <CancelPassSheet
+          isOpen={Boolean(cancelTarget)}
+          onClose={() => setCancelTarget(null)}
+          student={cancelTarget}
+          onNotify={showToast}
+          onSuccess={async () => {
+            await retryHydration();
+          }}
+        />
+      )}
+
+      <PausePlanDrawer
+        isOpen={Boolean(pauseTarget)}
+        onClose={() => setPauseTarget(null)}
+        student={pauseTarget}
+        requestOnly={isFrontDesk && !isOwnerOrAdmin}
+        onNotify={showToast}
+        onSuccess={async () => {
+          await retryHydration();
+        }}
+      />
+
+      {editTarget && (
+        <EditStudentModal
+          isOpen={Boolean(editTarget)}
+          onClose={() => setEditTarget(null)}
+          student={editTarget.student}
+          guideMissing={Boolean(editTarget.guideMissing)}
+          onSubmit={async (payload) => {
+            const res = await fetch(
+              `/api/students/${encodeURIComponent(editTarget.student.id)}`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+              }
+            );
+            const data = await res.json().catch(() => null);
+            if (!res.ok) {
+              showToast(data?.error || "Update failed.", "error");
+              return;
+            }
+            await retryHydration();
+            showToast("Student details updated.", "success");
+          }}
+        />
+      )}
 
     </div>
   );

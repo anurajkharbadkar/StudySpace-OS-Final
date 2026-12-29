@@ -239,7 +239,7 @@ async function main() {
             rowIndex: se.rowIndex ?? null,
             colIndex: se.colIndex ?? null,
             rowLabel: se.rowLabel ?? null,
-            type: se.type === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED",
+            type: se.type === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED",
             status: normalizeSeatStatus(se.status),
             currentStudentId: se.currentStudentId ?? null,
             currentStudentName: se.currentStudentName ?? null,

@@ -161,7 +161,7 @@ describe('Milestone 1 Empirical Adversarial Stress Test Suite', () => {
           id: `seat-${s + 1}`,
           seatCode: `S-${String(s + 1).padStart(3, "0")}`,
           floor: 1,
-          type: 'DEDICATED',
+          type: 'RESERVED',
           status: (s % 2 === 0 ? 'AVAILABLE' : 'OCCUPIED') as SeatStatus,
           blockedReason: `Cycle-${i}`,
         })),

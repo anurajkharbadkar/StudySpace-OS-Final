@@ -84,7 +84,7 @@ describe("Tenant Shift Functionality Toggle (shiftsEnabled)", () => {
         seatCode: "A1",
         floor: 1,
         zone: "General",
-        type: "DEDICATED",
+        type: "RESERVED",
         status: "AVAILABLE",
         isActive: true,
       },
@@ -95,7 +95,7 @@ describe("Tenant Shift Functionality Toggle (shiftsEnabled)", () => {
         seatCode: "A2",
         floor: 1,
         zone: "General",
-        type: "DEDICATED",
+        type: "RESERVED",
         status: "AVAILABLE",
         isActive: true,
       }

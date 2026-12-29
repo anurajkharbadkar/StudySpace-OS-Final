@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   Student,
   Seat,
@@ -19,6 +19,7 @@ import {
   CanonicalUserRole,
   Branch,
   BranchAccessMode,
+  WaitlistEntry,
 } from "@/types";
 import {
   type PermissionAction,
@@ -30,6 +31,7 @@ import {
   sortShiftsChronologically,
 } from "@/lib/domain/shift-collision";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
+import { getStudentFilterBucket } from "@/lib/domain/sorting";
 interface StudySpaceTestSeed {
   SHIFTS: Shift[];
   PLANS: MembershipPlan[];
@@ -266,10 +268,16 @@ export interface StudySpaceContextType {
   todayCashTotal: number;
   todayUpiTotal: number;
   expiringMembershipsCount: number;
+  studentsNeedsActionCount?: number;
   duesOutstandingCount: number;
   duesOutstandingTotal: number;
   currentlyInsideCount: number;
   leadsDueCount?: number;
+  pendingAdmissionsCount?: number;
+  waitingWaitlistCount?: number;
+  overstaysCount?: number;
+  pendingRequestsCount?: number;
+  openHelpdeskCount?: number;
 }
 
 const StudySpaceContext = createContext<StudySpaceContextType | undefined>(undefined);
@@ -340,6 +348,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const [sessionUser, setSessionUser] = useState<StudySpaceContextType["sessionUser"]>(null);
   const [ownerPinConfigured, setOwnerPinConfigured] = useState<boolean>(false);
   const [leadsDueCount, setLeadsDueCount] = useState<number>(0);
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
+  const [openHelpdeskCount, setOpenHelpdeskCount] = useState<number>(0);
 
   const securityStateRef = useRef({
     currentTenantId,
@@ -642,6 +653,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       if (typeof payload.leadsDueCount === "number") {
         setLeadsDueCount(payload.leadsDueCount);
       }
+      if (typeof payload.pendingRequestsCount === "number") {
+        setPendingRequestsCount(payload.pendingRequestsCount);
+      }
+      if (typeof payload.openHelpdeskCount === "number") {
+        setOpenHelpdeskCount(payload.openHelpdeskCount);
+      }
       if (payload.tenantMeta) {
         setTenantMeta(payload.tenantMeta);
       }
@@ -701,6 +718,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       if (Array.isArray(payload.expenses)) {
         setExpenses(payload.expenses.filter(matchesTenant));
       }
+      if (Array.isArray(payload.waitlist)) {
+        setWaitlist(payload.waitlist.filter(matchesTenant));
+      }
       if (payload.overstaySummary) {
         setOverstaySummary(payload.overstaySummary);
       } else {
@@ -743,7 +763,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       return seat;
     }
 
-    if (seat.type === "FLEXIBLE") {
+    if (seat.type === "ROTATIONAL") {
       const liveSession = activeSessions.find(
         (sess) =>
           sess.seatCode === seat.seatCode &&
@@ -2149,48 +2169,117 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   };
 
   // Branch-scoped projection (records without explicit branchId map to the default branch)
-  const defaultBranchId =
-    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
-  const isBranchFiltered =
-    currentBranchId !== "ALL" && branches.some((b) => b.id === currentBranchId);
-  const matchesBranch = (item: object) => {
-    if (!isBranchFiltered) return true;
-    const bid =
-      "branchId" in item && typeof (item as { branchId?: unknown }).branchId === "string"
-        ? (item as { branchId: string }).branchId
-        : undefined;
-    return (bid || defaultBranchId) === currentBranchId;
-  };
+  const defaultBranchId = useMemo(
+    () => branches.find((b) => b.isDefault)?.id || branches[0]?.id || "",
+    [branches]
+  );
+  const isBranchFiltered = useMemo(
+    () =>
+      currentBranchId !== "ALL" &&
+      branches.some((b) => b.id === currentBranchId),
+    [currentBranchId, branches]
+  );
+  const matchesBranch = useCallback(
+    (item: object) => {
+      if (!isBranchFiltered) return true;
+      const bid =
+        "branchId" in item &&
+        typeof (item as { branchId?: unknown }).branchId === "string"
+          ? (item as { branchId: string }).branchId
+          : undefined;
+      return (bid || defaultBranchId) === currentBranchId;
+    },
+    [isBranchFiltered, defaultBranchId, currentBranchId]
+  );
 
-  const scopedStudents = students.filter(matchesBranch);
-  const scopedSeats = seats.filter(matchesBranch);
-  const scopedAttendance = attendance.filter(matchesBranch);
-  const scopedActiveSessions = activeSessions.filter(matchesBranch);
-  const scopedPayments = payments.filter(matchesBranch);
-  const scopedDailyClosings = dailyClosings.filter(matchesBranch);
-  const scopedExpenses = expenses.filter(matchesBranch);
+  const scopedStudents = useMemo(
+    () => students.filter(matchesBranch),
+    [students, matchesBranch]
+  );
+  const scopedSeats = useMemo(
+    () => seats.filter(matchesBranch),
+    [seats, matchesBranch]
+  );
+  const scopedAttendance = useMemo(
+    () => attendance.filter(matchesBranch),
+    [attendance, matchesBranch]
+  );
+  const scopedActiveSessions = useMemo(
+    () => activeSessions.filter(matchesBranch),
+    [activeSessions, matchesBranch]
+  );
+  const scopedPayments = useMemo(
+    () => payments.filter(matchesBranch),
+    [payments, matchesBranch]
+  );
+  const scopedDailyClosings = useMemo(
+    () => dailyClosings.filter(matchesBranch),
+    [dailyClosings, matchesBranch]
+  );
+  const scopedExpenses = useMemo(
+    () => expenses.filter(matchesBranch),
+    [expenses, matchesBranch]
+  );
 
   // Computed Financial Metrics in Integer Paise
-  const todayCollectionTotalPaise = scopedPayments.reduce(
-    (acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)),
-    0
-  );
-  const todayCashTotalPaise = scopedPayments
-    .filter((p) => p.method === "CASH")
-    .reduce((acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
-  const todayUpiTotalPaise = scopedPayments
-    .filter((p) => p.method === "UPI" || p.method === "BANK_TRANSFER")
-    .reduce((acc, p) => acc + (p.amountPaise ?? rupeesToPaise(p.amount)), 0);
+  const {
+    todayCollectionTotalPaise,
+    todayCashTotalPaise,
+    todayUpiTotalPaise,
+  } = useMemo(() => {
+    let total = 0;
+    let cash = 0;
+    let upi = 0;
+    for (const p of scopedPayments) {
+      const amt = p.amountPaise ?? rupeesToPaise(p.amount);
+      total += amt;
+      if (p.method === "CASH") cash += amt;
+      else if (p.method === "UPI" || p.method === "BANK_TRANSFER") upi += amt;
+    }
+    return {
+      todayCollectionTotalPaise: total,
+      todayCashTotalPaise: cash,
+      todayUpiTotalPaise: upi,
+    };
+  }, [scopedPayments]);
 
-  const duesStudents = scopedStudents.filter(
-    (s) => (s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0)) > 0
-  );
-  const duesOutstandingCount = duesStudents.length;
-  const duesOutstandingTotalPaise = duesStudents.reduce(
-    (acc, s) =>
-      acc + (s.activeMembership?.balanceDuePaise ?? rupeesToPaise(s.activeMembership?.balanceDue || 0)),
-    0
-  );
+  const {
+    duesOutstandingCount,
+    duesOutstandingTotalPaise,
+    expiringMembershipsCount,
+    studentsNeedsActionCount,
+    pendingAdmissionsCount,
+  } = useMemo(() => {
+    const todayIst = new Date(Date.now() + IST_OFFSET_MINUTES * 60_000)
+      .toISOString()
+      .slice(0, 10);
+    let duesCount = 0;
+    let duesTotal = 0;
+    let expiringCount = 0;
+    let needsActionCount = 0;
+    let pendingCount = 0;
+    for (const s of scopedStudents) {
+      const bal =
+        s.activeMembership?.balanceDuePaise ??
+        rupeesToPaise(s.activeMembership?.balanceDue || 0);
+      if (bal > 0) {
+        duesCount += 1;
+        duesTotal += bal;
+      }
+      if (s.status === "EXPIRING") expiringCount += 1;
+      if (s.status === "PENDING") pendingCount += 1;
+      if (getStudentFilterBucket(s, todayIst) === "NEEDS_ACTION") {
+        needsActionCount += 1;
+      }
+    }
+    return {
+      duesOutstandingCount: duesCount,
+      duesOutstandingTotalPaise: duesTotal,
+      expiringMembershipsCount: expiringCount,
+      studentsNeedsActionCount: needsActionCount,
+      pendingAdmissionsCount: pendingCount,
+    };
+  }, [scopedStudents]);
 
   // Backward-compatible Rupee totals
   const todayCollectionTotal = paiseToRupees(todayCollectionTotalPaise);
@@ -2198,13 +2287,28 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   const todayUpiTotal = paiseToRupees(todayUpiTotalPaise);
   const duesOutstandingTotal = paiseToRupees(duesOutstandingTotalPaise);
 
-  const activeScopedSeats = scopedSeats.filter((s) => s.isActive !== false);
-  const occupiedSeatsCount = activeScopedSeats.filter((s) => {
-    const shiftView = selectedShiftId ? getSeatForShift(s, selectedShiftId) : s;
-    return shiftView.status === "OCCUPIED" || shiftView.status === "EXPIRING";
-  }).length;
-  const totalSeatsCount = activeScopedSeats.length;
-  const expiringMembershipsCount = scopedStudents.filter((s) => s.status === "EXPIRING").length;
+  const { occupiedSeatsCount, totalSeatsCount } = useMemo(() => {
+    let total = 0;
+    let occupied = 0;
+    for (const s of scopedSeats) {
+      if (s.isActive === false) continue;
+      total += 1;
+      const shiftView = selectedShiftId ? getSeatForShift(s, selectedShiftId) : s;
+      if (shiftView.status === "OCCUPIED" || shiftView.status === "EXPIRING") {
+        occupied += 1;
+      }
+    }
+    return { occupiedSeatsCount: occupied, totalSeatsCount: total };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopedSeats, selectedShiftId]);
+
+  const waitingWaitlistCount = useMemo(
+    () =>
+      waitlist.filter((w) => matchesBranch(w) && w.status === "WAITING").length,
+    [waitlist, matchesBranch]
+  );
+  const overstaysCount =
+    (overstaySummary?.overstayCount ?? 0) + (overstaySummary?.criticalCount ?? 0);
   const currentlyInsideCount = scopedActiveSessions.length;
 
   const addExpense = (expenseData: {
@@ -2374,6 +2478,23 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       });
   };
 
+  const modules = useMemo(
+    () => ({
+      shifts: tenantMeta?.modules?.shifts ?? (tenantMeta?.shiftsEnabled !== false),
+      attendance: tenantMeta?.modules?.attendance !== false,
+      leads: tenantMeta?.modules?.leads !== false,
+      waitlist: tenantMeta?.modules?.waitlist !== false,
+      lockers: tenantMeta?.modules?.lockers !== false,
+      expenses: tenantMeta?.modules?.expenses !== false,
+      financeControls: tenantMeta?.modules?.financeControls !== false,
+      helpdesk: tenantMeta?.modules?.helpdesk !== false,
+      notices: tenantMeta?.modules?.notices !== false,
+      publicPage: tenantMeta?.modules?.publicPage !== false,
+      studentApp: tenantMeta?.modules?.studentApp !== false,
+    }),
+    [tenantMeta?.modules, tenantMeta?.shiftsEnabled]
+  );
+
   return (
     <StudySpaceContext.Provider
       value={{
@@ -2401,19 +2522,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         setCurrentTenantId: handleTenantSwitch,
         tenantMeta,
         shiftsEnabled: tenantMeta?.shiftsEnabled !== false,
-        modules: {
-          shifts: tenantMeta?.modules?.shifts ?? (tenantMeta?.shiftsEnabled !== false),
-          attendance: tenantMeta?.modules?.attendance !== false,
-          leads: tenantMeta?.modules?.leads !== false,
-          waitlist: tenantMeta?.modules?.waitlist !== false,
-          lockers: tenantMeta?.modules?.lockers !== false,
-          expenses: tenantMeta?.modules?.expenses !== false,
-          financeControls: tenantMeta?.modules?.financeControls !== false,
-          helpdesk: tenantMeta?.modules?.helpdesk !== false,
-          notices: tenantMeta?.modules?.notices !== false,
-          publicPage: tenantMeta?.modules?.publicPage !== false,
-          studentApp: tenantMeta?.modules?.studentApp !== false,
-        },
+        modules,
         branches,
         currentBranchId,
         setCurrentBranchId,
@@ -2471,10 +2580,16 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         todayCashTotal,
         todayUpiTotal,
         expiringMembershipsCount,
+        studentsNeedsActionCount,
         duesOutstandingCount,
         duesOutstandingTotal,
         currentlyInsideCount,
         leadsDueCount,
+        pendingAdmissionsCount,
+        waitingWaitlistCount,
+        overstaysCount,
+        pendingRequestsCount,
+        openHelpdeskCount,
       }}
     >
       {children}

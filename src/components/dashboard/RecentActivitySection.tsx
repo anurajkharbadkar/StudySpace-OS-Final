@@ -148,7 +148,7 @@ export function RecentActivitySection({
         </div>
         <Link
           href="/payments"
-          className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+          className="min-h-11 lg:min-h-9 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
         >
           <span>Full log</span>
           <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -178,7 +178,7 @@ export function RecentActivitySection({
                   <Icon className="w-4 h-4" strokeWidth={1.75} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-secondary sm:text-row font-semibold text-fg leading-snug truncate">
+                  <p className="text-secondary sm:text-row font-semibold text-fg leading-snug line-clamp-2">
                     {act.title}
                   </p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-fg-3">

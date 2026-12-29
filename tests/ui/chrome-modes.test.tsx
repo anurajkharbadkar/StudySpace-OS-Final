@@ -340,7 +340,7 @@ describe("AppShell chromeMode behavior", () => {
       toast: {
         id: "toast-long-1",
         type: "info",
-        message: "B-05 (Dedicated) — Use Edit Map or Reconfigure to move or delete this seat.",
+        message: "B-05 (Reserved) — Use Edit Map or Reconfigure to move or delete this seat.",
       } as unknown as typeof baseContext.toast,
     });
 
@@ -352,7 +352,7 @@ describe("AppShell chromeMode behavior", () => {
 
     const expandBtn = await screen.findByRole("button", { name: /View full message/i });
     expect(expandBtn.getAttribute("aria-expanded")).toBe("false");
-    const msgSpan = screen.getByText(/B-05 \(Dedicated\)/i);
+    const msgSpan = screen.getByText(/B-05 \(Reserved\)/i);
     expect(msgSpan.className).toContain("truncate");
 
     fireEvent.click(expandBtn);

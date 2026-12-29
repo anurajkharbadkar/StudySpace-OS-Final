@@ -15,12 +15,12 @@ import { LanguageProvider } from "@/context/LanguageContext";
 import { StudySpaceProvider, useStudySpace } from "@/context/StudySpaceContext";
 import { TopbarActionsProvider } from "@/context/TopbarActionsContext";
 import { matchesSearchQuery, normalizePhoneDigits } from "@/lib/domain/formatters";
-import { getStudentFilterBucket } from "@/lib/domain/sorting";
+import { getStudentFilterBucket, isStudentPassExpired } from "@/lib/domain/sorting";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { SeatGrid } from "@/components/seats/SeatGrid";
 import AttendanceTerminalPage from "@/app/attendance/page";
 import LeadsPage from "@/app/leads/page";
-import { PaymentsDuesTab } from "@/components/payments/PaymentsDuesTab";
+import { StudentDuesTab } from "@/components/students/StudentDuesTab";
 import PlatformAdminPage from "@/app/admin/page";
 import { getDatabase, resetDatabase, saveDatabase } from "@/lib/db";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
@@ -84,7 +84,7 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
     });
 
     expect(getStudentFilterBucket(baseStudent({ status: "PENDING" }))).toBe("PENDING");
-    // Exited/Frozen stay in ENDED even if residual balance exists (no double-counting)
+    // Left/Archived stay in LEFT even if residual balance exists (no double-counting)
     expect(
       getStudentFilterBucket(
         baseStudent({
@@ -107,8 +107,33 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
           },
         })
       )
-    ).toBe("ENDED");
-    expect(getStudentFilterBucket(baseStudent({ status: "FROZEN" }))).toBe("ENDED");
+    ).toBe("LEFT");
+    expect(getStudentFilterBucket(baseStudent({ status: "FROZEN" }))).toBe("PAUSED");
+    expect(isStudentPassExpired(baseStudent({ status: "EXPIRED" }), "2026-12-29")).toBe(true);
+    expect(isStudentPassExpired(baseStudent({ status: "EXITED" }), "2026-12-29")).toBe(false);
+    expect(
+      isStudentPassExpired(
+        baseStudent({
+          status: "ACTIVE",
+          activeMembership: {
+            id: "m-exp",
+            planId: "p1",
+            planName: "Monthly",
+            shiftId: "sh1",
+            shiftName: "Morning",
+            seatId: "seat-1",
+            seatCode: "S-001",
+            startDate: "2026-10-01",
+            endDate: "2026-10-31",
+            fee: 1000,
+            paidAmount: 1000,
+            balanceDue: 0,
+            status: "ACTIVE",
+          },
+        }),
+        "2026-12-29"
+      )
+    ).toBe(true);
     expect(getStudentFilterBucket(baseStudent({ status: "EXPIRING" }))).toBe("NEEDS_ACTION");
     expect(
       getStudentFilterBucket(
@@ -133,7 +158,55 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
         })
       )
     ).toBe("NEEDS_ACTION");
-    expect(getStudentFilterBucket(baseStudent({ status: "ACTIVE" }))).toBe("ACTIVE");
+    expect(
+      getStudentFilterBucket(
+        baseStudent({
+          status: "ACTIVE",
+          activeMembership: {
+            id: "m3",
+            planId: "p1",
+            planName: "Monthly",
+            shiftId: "sh1",
+            shiftName: "Morning",
+            seatId: "seat-1",
+            seatCode: "S-001",
+            startDate: "2026-10-01",
+            endDate: "2026-12-31",
+            fee: 1000,
+            paidAmount: 1000,
+            balanceDue: 0,
+            balanceDuePaise: 0,
+            status: "ACTIVE",
+          },
+        }),
+        "2026-10-15"
+      )
+    ).toBe("ACTIVE");
+    // Expired date puts stale ACTIVE students into NEEDS_ACTION instead of ACTIVE
+    expect(
+      getStudentFilterBucket(
+        baseStudent({
+          status: "ACTIVE",
+          activeMembership: {
+            id: "m4",
+            planId: "p1",
+            planName: "Monthly",
+            shiftId: "sh1",
+            shiftName: "Morning",
+            seatId: "seat-1",
+            seatCode: "S-001",
+            startDate: "2020-01-01",
+            endDate: "2020-02-01",
+            fee: 1000,
+            paidAmount: 1000,
+            balanceDue: 0,
+            balanceDuePaise: 0,
+            status: "ACTIVE",
+          },
+        }),
+        "2026-10-15"
+      )
+    ).toBe("NEEDS_ACTION");
   });
 
   it("AttendanceTerminalPage filters live Inside Now rows by searchQuery (name & spaced phone) and Clear filters resets search", async () => {
@@ -198,19 +271,19 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
     render(
       <FilterChips
         ariaLabel="Quick seat selectors"
-        value="DEDICATED"
-        activeValues={["DEDICATED", "AVAILABLE"]}
+        value="RESERVED"
+        activeValues={["RESERVED", "AVAILABLE"]}
         onChange={vi.fn()}
         options={[
           { value: "ALL", label: "All", count: 10 },
-          { value: "DEDICATED", label: "Dedicated", count: 6 },
+          { value: "RESERVED", label: "Reserved", count: 6 },
           { value: "AVAILABLE", label: "Vacant", count: 4 },
         ]}
       />
     );
 
     expect(
-      screen.getByRole("button", { name: /Dedicated/i }).getAttribute("aria-pressed")
+      screen.getByRole("button", { name: /Reserved/i }).getAttribute("aria-pressed")
     ).toBe("true");
     expect(
       screen.getByRole("button", { name: /Vacant/i }).getAttribute("aria-pressed")
@@ -225,7 +298,7 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
       id: "seat-1",
       seatCode: "S-001",
       floor: 1,
-      type: "DEDICATED",
+      type: "RESERVED",
       status: "AVAILABLE",
     };
     const roomLayout: RoomLayout = {
@@ -260,7 +333,7 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
         seats={[seatInRoom]}
         layouts={[roomLayout]}
         statusFilter="ALL"
-        typeFilter="FLEXIBLE"
+        typeFilter="ROTATIONAL"
         zoneFilter="AC_SILENT"
         onSelectSeat={vi.fn()}
       />
@@ -354,10 +427,10 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
     expect(screen.queryByText("Already Joined Visitor")).toBeNull();
   });
 
-  it("PaymentsDuesTab provides search and ageing bucket filter chips", async () => {
+  it("StudentDuesTab provides search and ageing bucket filter chips", async () => {
     render(
       <Wrapper>
-        <PaymentsDuesTab />
+        <StudentDuesTab />
       </Wrapper>
     );
 

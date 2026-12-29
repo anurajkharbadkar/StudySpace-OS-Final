@@ -106,43 +106,43 @@ const LABELS: Record<
   }
 > = {
   en: {
-    liveShiftsTitle: "Live Shift-Wise Seat Availability",
-    liveShiftsSub: "Free seats for the date you start. No student names or personal details are shown here.",
+    liveShiftsTitle: "Seats by shift",
+    liveShiftsSub: "Pick a start date to check open desks.",
     checkDateLabel: "Starting date",
     seatsLeft: (n, tot) => (n === 0 ? "Waitlist" : `${n} of ${tot} free`),
     waitlistLabel: "Join waitlist",
-    plansTitle: "Study Plans & Transparent Pricing",
-    plansSub: "Tap a plan below to inspect the exact admission total.",
+    plansTitle: "Study plans",
+    plansSub: "Select a plan to view the full admission total.",
     allShifts: "All Shifts",
     allSeatTypes: "All Seat Types",
-    dedicated: "Dedicated Desk",
-    floating: "Floating Seat",
+    dedicated: "Reserved Desk",
+    floating: "Rotational Seat",
     bookVisitBtn: "Book Visit / Enquire",
     joinBtn: "Join & Pick Seat",
     joinWaitlistBtn: "Join Shift Waitlist",
     photosTitle: "Inside the library",
-    photosSub: "Reading spaces, lockers, and common utilities.",
-    amenitiesTitle: "Amenities & Facilities",
-    safetyTitle: "Safety & Parental Trust",
-    safetySub: "Each item shows its verification level. Only StudySpace-verified items are marked checked.",
+    photosSub: "Study halls, desks, and lockers.",
+    amenitiesTitle: "Amenities",
+    safetyTitle: "Safety & verification",
+    safetySub: "Verification status for each facility item.",
     acousticTitle: "Study Zones & Acoustics",
-    rulesTitle: "Library Rules, Grace & Deposit Policy",
-    rulesSub: "Clear terms to read before you pay.",
+    rulesTitle: "Rules & deposit policy",
+    rulesSub: "Terms to read before enrolling.",
     houseRulesLabel: "House rules",
     pausePolicyLabel: "Pause & holidays",
     graceLabel: "Grace & hold policy",
     refundLabel: "Deposit refund policy",
     gettingHereTitle: "Getting here",
-    gettingHereSub: "Exact gate location and local access details.",
+    gettingHereSub: "Address, hours, and directions.",
     reviewsTitle: "Student reviews",
-    reviewsSub: "Only students with a pass at this branch can post a review. Star averages appear after 10 verified reviews.",
+    reviewsSub: "Verified pass holders can leave a review. Ratings appear after 10 reviews.",
     faqTitle: "Common questions",
     otherBranchesTitle: "Other branches",
     gstNote: "GST-registered library (tax invoices issued on receipt).",
-    enquiryTitle: "Book a Free Visit or Enquire",
+    enquiryTitle: "Book a Visit or Enquire",
     waitlistTitle: "Join Shift Waitlist",
     submittedDone: "Request Submitted",
-    totalAtAdmission: "Total to pay at admission",
+    totalAtAdmission: "Total at admission",
   },
   hi: {
     liveShiftsTitle: "शिफ्ट-वार लाइव सीट उपलब्धता",
@@ -154,8 +154,8 @@ const LABELS: Record<
     plansSub: "कुल शुल्क देखने के लिए नीचे किसी प्लान पर टैप करें।",
     allShifts: "सभी शिफ्ट",
     allSeatTypes: "सभी सीट प्रकार",
-    dedicated: "फिक्स्ड सीट",
-    floating: "फ्लोटिंग सीट",
+    dedicated: "रिज़र्व्ड सीट",
+    floating: "रोटेशनल सीट",
     bookVisitBtn: "विज़िट बुक / पूछताछ",
     joinBtn: "एडमिशन और सीट चुनें",
     joinWaitlistBtn: "वेटलिस्ट में जुड़ें",
@@ -193,8 +193,8 @@ const LABELS: Record<
     plansSub: "एकूण शुल्क पाहण्यासाठी खालील योजना निवडा.",
     allShifts: "सर्व शिफ्ट",
     allSeatTypes: "सर्व सीट प्रकार",
-    dedicated: "निश्चित डेस्क",
-    floating: "फ्लोटिंग सीट",
+    dedicated: "रिझर्व्हड डेस्क",
+    floating: "रोटेशनल सीट",
     bookVisitBtn: "भेट / चौकशी नोंदवा",
     joinBtn: "प्रवेश घ्या व सीट निवडा",
     joinWaitlistBtn: "प्रतीक्षा यादीत नाव नोंदवा",
@@ -332,7 +332,7 @@ export function PublicBranchShowcaseClient({
   const [selectedShiftId, setSelectedShiftId] = useState<string>(
     initialShowcase?.shiftAvailability[0]?.shiftId || "ALL"
   );
-  const [seatTypeFilter, setSeatTypeFilter] = useState<"ALL" | "DEDICATED" | "FLEXIBLE">("ALL");
+  const [seatTypeFilter, setSeatTypeFilter] = useState<"ALL" | "RESERVED" | "ROTATIONAL">("ALL");
   const [selectedPlanId, setSelectedPlanId] = useState<string>(
     initialShowcase?.plans[0]?.id || ""
   );
@@ -662,8 +662,8 @@ export function PublicBranchShowcaseClient({
     (max, p) => (p.maxPauseDays > max ? p.maxPauseDays : max),
     0
   );
-  const hasDedicatedPlans = showcase.plans.some((p) => p.seatType === "DEDICATED");
-  const hasFloatingPlans = showcase.plans.some((p) => p.seatType === "FLEXIBLE");
+  const hasDedicatedPlans = showcase.plans.some((p) => p.seatType === "RESERVED");
+  const hasFloatingPlans = showcase.plans.some((p) => p.seatType === "ROTATIONAL");
   const otherBranches = showcase.branchDirectory.filter(
     (b) => b.slug !== branch.slug
   );
@@ -724,10 +724,10 @@ export function PublicBranchShowcaseClient({
       q: "Do I get a fixed seat?",
       a:
         hasDedicatedPlans && hasFloatingPlans
-          ? "Dedicated plans include your chosen numbered desk across your shift. Floating plans allow any free seat in your shift."
+          ? "Reserved plans include your chosen numbered desk across your shift. Rotational plans allow any free seat in your shift."
           : hasDedicatedPlans
-          ? "Active plans at this branch assign you a dedicated numbered desk for your shift."
-          : "Flexible passes let you use any vacant desk available during your shift hours.",
+          ? "Active plans at this branch assign you a reserved numbered desk for your shift."
+          : "Rotational passes let you use any vacant desk available during your shift hours.",
     },
     {
       id: "parent-pay",
@@ -740,15 +740,73 @@ export function PublicBranchShowcaseClient({
     },
   ];
 
+  const lowestPlanFeePaise =
+    plans.length > 0
+      ? plans.reduce((min, p) => (p.feePaise < min ? p.feePaise : min), plans[0].feePaise)
+      : null;
+  const startingFeeLabel =
+    lowestPlanFeePaise !== null
+      ? `Plans from ${formatWholeRupees(lowestPlanFeePaise)}`
+      : null;
+
+  const planJoinHref = activePlan
+    ? `/b/${encodeURIComponent(branch.slug)}/join?planId=${encodeURIComponent(
+        activePlan.id
+      )}${
+        activePlan.shiftId || activeShiftObj?.shiftId
+          ? `&shiftId=${encodeURIComponent(
+              activePlan.shiftId || activeShiftObj!.shiftId
+            )}`
+          : ""
+      }&source=${encodeURIComponent(sourceParam)}`
+    : `/b/${encodeURIComponent(branch.slug)}/join?source=${encodeURIComponent(
+        sourceParam
+      )}`;
+
+  const heroPrimaryCta =
+    branch.publicStatus === "PAUSED" || activePlanShiftFull
+      ? {
+          label: t.joinWaitlistBtn,
+          onClick: () =>
+            openSheet(
+              "WAITLIST",
+              activePlan?.shiftId || activePlanMatchingShift?.shiftId
+            ),
+        }
+      : canSelfJoin && activePlan
+      ? {
+          label: t.joinBtn,
+          href: planJoinHref,
+        }
+      : {
+          label: t.bookVisitBtn,
+          onClick: () => openSheet("ENQUIRY", activePlan?.shiftId || undefined),
+        };
+
+  const heroSecondaryCta =
+    branch.publicStatus !== "PAUSED" && !activePlanShiftFull && canSelfJoin
+      ? {
+          label: t.bookVisitBtn,
+          onClick: () =>
+            openSheet("ENQUIRY", activePlan?.shiftId || undefined, "VISIT"),
+        }
+      : null;
+
   return (
-    <div className="min-h-screen bg-page pb-24 lg:pb-12">
-      <div className="max-w-5xl mx-auto lg:my-6 bg-surface min-h-screen lg:min-h-0 lg:rounded-container border-x lg:border border-line overflow-hidden">
+    <div className="min-h-screen bg-page pb-32 lg:pb-12">
+      <div className="max-w-6xl mx-auto lg:my-6 bg-surface min-h-screen lg:min-h-0 lg:rounded-container border-x lg:border border-line overflow-x-clip">
         <PublicBranchHeader
           showcase={showcase}
           locale={locale}
           onLocaleChange={setLocale}
           showDirectory={false}
+          startingFeeLabel={startingFeeLabel}
+          primaryCta={heroPrimaryCta}
+          secondaryCta={heroSecondaryCta}
         />
+
+        <div className="lg:grid lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-7 lg:border-r lg:border-line min-w-0">
 
         {/* Section 1: Seats by Shift (5-Day Pills + 20-Segment Meter + Expandable Zones) */}
         <section id="avail" className="px-4 sm:px-6 lg:px-8 pt-6 pb-4 border-b border-line space-y-3.5">
@@ -1018,12 +1076,12 @@ export function PublicBranchShowcaseClient({
                 triggerVariant="field"
                 value={seatTypeFilter}
                 onChange={(v) =>
-                  setSeatTypeFilter(v as "ALL" | "DEDICATED" | "FLEXIBLE")
+                  setSeatTypeFilter(v as "ALL" | "RESERVED" | "ROTATIONAL")
                 }
                 options={[
                   { value: "ALL", label: t.allSeatTypes },
-                  { value: "DEDICATED", label: t.dedicated },
-                  { value: "FLEXIBLE", label: t.floating },
+                  { value: "RESERVED", label: t.dedicated },
+                  { value: "ROTATIONAL", label: t.floating },
                 ]}
               />
             </div>
@@ -1099,7 +1157,7 @@ export function PublicBranchShowcaseClient({
                       <p className="text-row font-semibold text-fg">{plan.name}</p>
                       <p className="text-caption text-fg-3 tabular-nums">
                         {plan.durationDays} days |{" "}
-                        {plan.seatType === "FLEXIBLE" ? t.floating : t.dedicated}
+                        {plan.seatType === "ROTATIONAL" ? t.floating : t.dedicated}
                         {plan.shiftName ? ` | ${plan.shiftName}` : ""} | Up to{" "}
                         {plan.maxPauseDays}d pause
                       </p>
@@ -1113,12 +1171,12 @@ export function PublicBranchShowcaseClient({
             </div>
           )}
 
-          {/* Transparent Fee Breakdown Summary Card for Selected Plan */}
+          {/* Transparent Fee Breakdown Summary Card for Selected Plan (Mobile/Tablet inline; Desktop uses sticky rail) */}
           {activePlan && (
-            <div className="p-4 rounded-card bg-sunken border border-line space-y-2 text-secondary">
+            <div className="lg:hidden p-4 rounded-card bg-sunken border border-line space-y-2 text-secondary">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-fg-2">
-                  {activePlan.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"} plan ({activePlan.durationDays} days)
+                  {activePlan.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"} plan ({activePlan.durationDays} days)
                 </span>
                 <span className="font-medium text-fg tabular-nums">
                   {formatPaise(activePlan.feePaise)}
@@ -1160,8 +1218,8 @@ export function PublicBranchShowcaseClient({
             </div>
           )}
 
-          {/* Action Row for Selected Plan */}
-          <div className="flex flex-wrap gap-2.5">
+          {/* Action Row for Selected Plan (Mobile/Tablet inline; Desktop uses sticky rail) */}
+          <div className="lg:hidden flex flex-wrap gap-2.5">
             {branch.publicStatus === "PAUSED" || activePlanShiftFull ? (
               <Button
                 variant="primary"
@@ -1755,8 +1813,177 @@ export function PublicBranchShowcaseClient({
           </section>
         )}
 
+          </div>
+
+          {/* Desktop Sticky Booking & Fee Summary Rail */}
+          <aside
+            aria-label="Plan summary and admission"
+            className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6 lg:p-6 space-y-4"
+          >
+            <div className="p-5 rounded-card bg-surface border border-line space-y-4">
+              {activePlan ? (
+                <>
+                  <div>
+                    <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                      Selected plan
+                    </p>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <h3 className="font-display text-section font-bold text-fg">
+                        {activePlan.name}
+                      </h3>
+                      <span className="font-display text-price font-bold text-fg tabular-nums">
+                        {formatWholeRupees(activePlan.feePaise)}
+                      </span>
+                    </div>
+                    <p className="text-caption text-fg-3 mt-0.5 tabular-nums">
+                      {activePlan.durationDays} days |{" "}
+                      {activePlan.seatType === "ROTATIONAL"
+                        ? t.floating
+                        : t.dedicated}
+                      {activePlan.shiftName ? ` | ${activePlan.shiftName}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2 text-secondary">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-fg-2">
+                        {activePlan.seatType === "ROTATIONAL"
+                          ? "Rotational"
+                          : "Reserved"}{" "}
+                        plan ({activePlan.durationDays} days)
+                      </span>
+                      <span className="font-medium text-fg tabular-nums">
+                        {formatPaise(activePlan.feePaise)}
+                      </span>
+                    </div>
+                    {activePlan.registrationFeePaise > 0 && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-fg-2">Registration, one time</span>
+                        <span className="font-medium text-fg tabular-nums">
+                          {formatPaise(activePlan.registrationFeePaise)}
+                        </span>
+                      </div>
+                    )}
+                    {activePlan.depositPaise > 0 && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-fg-2">Refundable deposit</span>
+                        <span className="font-medium text-fg tabular-nums">
+                          {formatPaise(activePlan.depositPaise)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="pt-2 border-t border-line flex items-baseline justify-between gap-2 font-semibold text-fg">
+                      <span>{t.totalAtAdmission}</span>
+                      <span className="text-section text-accent tabular-nums">
+                        {formatPaise(activePlan.totalIntakePaise)}
+                      </span>
+                    </div>
+                    {branch.gstin && (
+                      <p className="text-overline text-fg-3">
+                        {t.gstNote} GSTIN:{" "}
+                        <span className="font-mono text-fg-2">{branch.gstin}</span>
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-1">
+                  <h3 className="font-display text-section font-bold text-fg">
+                    Visit or enquire
+                  </h3>
+                  <p className="text-caption text-fg-3">
+                    Ask the desk for current shift availability and seat options.
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {branch.publicStatus === "PAUSED" || activePlanShiftFull ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className="w-full justify-center"
+                    onClick={() =>
+                      openSheet(
+                        "WAITLIST",
+                        activePlan?.shiftId || activePlanMatchingShift?.shiftId
+                      )
+                    }
+                  >
+                    {t.joinWaitlistBtn}
+                  </Button>
+                ) : canSelfJoin && activePlan ? (
+                  <>
+                    <Link
+                      href={planJoinHref}
+                      className={buttonClasses({
+                        variant: "primary",
+                        size: "lg",
+                        className: "w-full justify-center",
+                      })}
+                    >
+                      {t.joinBtn}
+                    </Link>
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      className="w-full justify-center"
+                      onClick={() =>
+                        openSheet(
+                          "ENQUIRY",
+                          activePlan.shiftId || undefined,
+                          "VISIT"
+                        )
+                      }
+                    >
+                      {t.bookVisitBtn}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className="w-full justify-center"
+                    onClick={() =>
+                      openSheet("ENQUIRY", activePlan?.shiftId || undefined)
+                    }
+                  >
+                    {t.bookVisitBtn}
+                  </Button>
+                )}
+              </div>
+
+              {(branch.phone || waStickyHref) && (
+                <div className="pt-2 border-t border-line flex items-center justify-between gap-3 text-caption text-fg-3">
+                  <span>Questions before joining?</span>
+                  <div className="flex items-center gap-3 font-semibold text-accent">
+                    {branch.phone && (
+                      <a
+                        href={`tel:${branch.phone.replace(/\s+/g, "")}`}
+                        className="hover:underline"
+                      >
+                        Call
+                      </a>
+                    )}
+                    {waStickyHref && (
+                      <a
+                        href={waStickyHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline"
+                      >
+                        WhatsApp
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+
         {/* Public Page Footer */}
-        <footer className="px-4 sm:px-6 lg:px-8 py-6 text-caption text-fg-3 space-y-2">
+        <footer className="px-4 sm:px-6 lg:px-8 py-6 border-t border-line text-caption text-fg-3 space-y-2">
           <p className="font-semibold text-fg-2">
             {showcase.libraryName} ({branch.name})
           </p>
@@ -1836,9 +2063,7 @@ export function PublicBranchShowcaseClient({
             </Button>
           ) : canSelfJoin && (shiftAvailability.length > 0 || showcase.shiftsEnabled === false) ? (
             <Link
-              href={`/b/${encodeURIComponent(
-                branch.slug
-              )}/join?${activeShiftObj?.shiftId ? `shiftId=${encodeURIComponent(activeShiftObj.shiftId)}&` : ""}source=${encodeURIComponent(sourceParam)}`}
+              href={planJoinHref}
               className={buttonClasses({
                 variant: "primary",
                 size: "lg",

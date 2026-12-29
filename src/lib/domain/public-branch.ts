@@ -69,7 +69,7 @@ export interface PublicPlanSummary {
   name: string;
   durationDays: number;
   billingMode: "FIXED_DAYS" | "CALENDAR_MONTH";
-  seatType: "DEDICATED" | "FLEXIBLE";
+  seatType: "RESERVED" | "ROTATIONAL";
   shiftId: string | null;
   shiftName: string | null;
   feePaise: number;
@@ -489,9 +489,9 @@ export function resolvePublicBranchShowcase(params: {
         billingMode: (p.billingMode === "CALENDAR_MONTH" ? "CALENDAR_MONTH" : "FIXED_DAYS") as
           | "CALENDAR_MONTH"
           | "FIXED_DAYS",
-        seatType: (p.seatType === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED") as
-          | "FLEXIBLE"
-          | "DEDICATED",
+        seatType: (p.seatType === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED") as
+          | "ROTATIONAL"
+          | "RESERVED",
         shiftId: shiftsEnabled ? p.shiftId || null : null,
         shiftName: shiftsEnabled ? p.shiftName || null : null,
         feePaise: charge.feePaise,
@@ -800,7 +800,7 @@ export function resolvePublicBranchShowcase(params: {
               id: s.id,
               seatCode: s.seatCode,
               zone: (s.zone || "General Study Hall").trim(),
-              seatType: s.type || "DEDICATED",
+              seatType: s.type || "RESERVED",
             })),
           }
         : {}),

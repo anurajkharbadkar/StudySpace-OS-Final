@@ -154,7 +154,7 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
         id: "s-101",
         seatCode: "A-01",
         floor: 1,
-        type: "DEDICATED",
+        type: "RESERVED",
         status: "AVAILABLE",
       },
       {
@@ -163,7 +163,7 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
         seatCode: "F3-A-01",
         floor: 3,
         zone: "WOMEN_ONLY",
-        type: "DEDICATED",
+        type: "RESERVED",
         status: "AVAILABLE",
       },
       {
@@ -172,7 +172,7 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
         seatCode: "F3-A-02",
         floor: 3,
         zone: "WOMEN_ONLY",
-        type: "DEDICATED",
+        type: "RESERVED",
         status: "OCCUPIED",
       },
     ];

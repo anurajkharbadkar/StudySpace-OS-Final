@@ -20,6 +20,7 @@ export interface ControlsRowProps<
   searchEndAdornmentMobileOnly?: boolean;
   chips: Array<FilterChipOption<F>>;
   filterValue: F;
+  guidedFilterValue?: F;
   onFilterChange: (value: F) => void;
   filterAriaLabel?: string;
   extraControl?: React.ReactNode;
@@ -55,6 +56,7 @@ export function ControlsRow<
   searchEndAdornmentMobileOnly = false,
   chips,
   filterValue,
+  guidedFilterValue,
   onFilterChange,
   filterAriaLabel,
   extraControl,
@@ -110,6 +112,7 @@ export function ControlsRow<
               <FilterChips
                 ariaLabel={filterAriaLabel}
                 value={filterValue}
+                guidedValue={guidedFilterValue}
                 onChange={onFilterChange}
                 options={chips}
                 className="flex-1 min-w-0"
@@ -136,6 +139,7 @@ export function ControlsRow<
             <FilterChips
               ariaLabel={filterAriaLabel}
               value={filterValue}
+              guidedValue={guidedFilterValue}
               onChange={onFilterChange}
               options={chips}
               className="w-full lg:w-auto lg:flex-1 min-w-0"

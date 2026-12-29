@@ -2,11 +2,14 @@
 
 import React from "react";
 import { Button } from "./Button";
+import { GuidingDot, type GuidingDotTone } from "./GuidingDot";
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
   label: string;
   count?: number;
+  dotTone?: GuidingDotTone;
+  dotPulse?: boolean;
 }
 
 interface SegmentedControlProps<T extends string | number> {
@@ -64,6 +67,15 @@ export function SegmentedControl<T extends string | number>({
                   {opt.count}
                 </span>
               )}
+              {opt.dotTone && (
+                <GuidingDot
+                  tone={opt.dotTone}
+                  size="xs"
+                  placement="top-right"
+                  ringSurface="surface"
+                  pulse={opt.dotPulse}
+                />
+              )}
               {isActive && (
                 <span
                   aria-hidden="true"
@@ -112,6 +124,15 @@ export function SegmentedControl<T extends string | number>({
               <span className="tabular-nums text-caption opacity-80">
                 {opt.count}
               </span>
+            )}
+            {opt.dotTone && (
+              <GuidingDot
+                tone={opt.dotTone}
+                size="xs"
+                placement="top-right"
+                ringSurface="surface"
+                pulse={opt.dotPulse}
+              />
             )}
           </Button>
         );

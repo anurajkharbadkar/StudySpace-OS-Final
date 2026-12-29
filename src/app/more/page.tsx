@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
@@ -33,8 +33,15 @@ import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
 export default function MoreNavigationPage() {
   const {
     expiringMembershipsCount,
+    studentsNeedsActionCount = 0,
+    leadsDueCount = 0,
     currentlyInsideCount,
     duesOutstandingCount,
+    pendingAdmissionsCount = 0,
+    waitingWaitlistCount = 0,
+    overstaysCount = 0,
+    pendingRequestsCount = 0,
+    openHelpdeskCount = 0,
     currentTenantId,
     tenantMeta,
     modules,
@@ -60,24 +67,7 @@ export default function MoreNavigationPage() {
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
   const canViewLeads = authReady && !isPlatformAdmin && hasUserPermission("LEAD_VIEW");
-  const [leadsDueCount, setLeadsDueCount] = useState(0);
   const [isOffModulesOpen, setIsOffModulesOpen] = useState(false);
-
-  useEffect(() => {
-    if (!canViewLeads || modules?.leads === false) return;
-    let cancelled = false;
-    fetch("/api/student-leads?limit=25")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.summary?.dueNow) {
-          setLeadsDueCount(Number(d.summary.dueNow) || 0);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [canViewLeads, modules?.leads]);
 
   const sortedShifts = sortShiftsChronologically(shifts);
   const activeShift =
@@ -105,9 +95,15 @@ export default function MoreNavigationPage() {
         hasPermission: hasUserPermission,
         modules,
         expiringMembershipsCount,
+        studentsNeedsActionCount,
         leadsDueCount,
         currentlyInsideCount,
         duesOutstandingCount,
+        pendingAdmissionsCount,
+        waitingWaitlistCount,
+        overstaysCount,
+        pendingRequestsCount,
+        openHelpdeskCount,
       })
     : [];
 

@@ -85,7 +85,7 @@ const MOCK_SHOWCASE: PublicBranchShowcase = {
       name: "Monthly Morning",
       durationDays: 30,
       billingMode: "FIXED_DAYS",
-      seatType: "DEDICATED",
+      seatType: "RESERVED",
       shiftId: "sh-morn",
       shiftName: "Morning Shift",
       feePaise: 150000,
@@ -122,8 +122,8 @@ const MOCK_SHOWCASE: PublicBranchShowcase = {
       rows: 1,
       cols: 2,
       cells: [
-        { row: 0, col: 0, cellType: "SEAT", seatId: "seat-1", seatCode: "A-01", zone: "Silent Cabin", seatType: "DEDICATED", state: "FREE" },
-        { row: 0, col: 1, cellType: "SEAT", seatId: "seat-x", seatCode: "A-02", zone: "Silent Cabin", seatType: "DEDICATED", state: "OCCUPIED" },
+        { row: 0, col: 0, cellType: "SEAT", seatId: "seat-1", seatCode: "A-01", zone: "Silent Cabin", seatType: "RESERVED", state: "FREE" },
+        { row: 0, col: 1, cellType: "SEAT", seatId: "seat-x", seatCode: "A-02", zone: "Silent Cabin", seatType: "RESERVED", state: "OCCUPIED" },
       ],
     },
   ],
@@ -152,7 +152,7 @@ describe("Public Branch Showcase UI (/b/[slug])", () => {
     expect(screen.getByText(/Verified Library/i)).toBeDefined();
     expect(screen.getByText(/Women-only zone or timings/i)).toBeDefined();
     expect(screen.getByText(/StudySpace checked/i)).toBeDefined();
-    expect(screen.getByText(/Monthly Morning/i)).toBeDefined();
+    expect(screen.getAllByText(/Monthly Morning/i).length).toBeGreaterThanOrEqual(1);
     // Seat floor map must NOT appear on public showcase (PP-V04)
     expect(screen.queryByRole("button", { name: /Preview Seat Floor Map/i })).toBeNull();
 

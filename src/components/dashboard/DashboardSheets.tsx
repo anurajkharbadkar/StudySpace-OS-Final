@@ -682,7 +682,7 @@ export function CollectDueSheet({
                   {submitting ? "Recording..." : "Collect & Generate Receipt"}
                 </Button>
                 <Link
-                  href="/memberships?filter=dues"
+                  href="/students?filter=dues"
                   className={buttonClasses({ variant: "secondary" })}
                 >
                   Open list

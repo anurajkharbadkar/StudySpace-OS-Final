@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     const maxPauseDays =
       typeof body.maxPauseDays === "number" ? Math.max(0, Math.round(body.maxPauseDays)) : 30;
     const seatType: SeatingType =
-      body.seatType === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED";
+      body.seatType === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED";
 
     if (!name || durationDays <= 0 || basePricePaise < 0) {
       return NextResponse.json(
@@ -222,7 +222,7 @@ export async function PATCH(request: Request) {
       basePricePaise: nextPricePaise,
       basePrice: paiseToRupees(nextPricePaise),
       seatType:
-        body?.seatType === "FLEXIBLE" || body?.seatType === "DEDICATED"
+        body?.seatType === "ROTATIONAL" || body?.seatType === "RESERVED"
           ? body.seatType
           : before.seatType,
       branchId:

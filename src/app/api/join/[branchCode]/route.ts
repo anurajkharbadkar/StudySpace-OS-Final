@@ -289,10 +289,10 @@ export async function POST(
       safeKycDocUrl = normalizedDoc;
     }
 
-    // Optional Dedicated seat validation + hold check
+    // Optional Reserved seat validation + hold check
     let assignedSeatId = "";
-    let assignedSeatCode = plan.seatType === "FLEXIBLE" ? "FLEX" : "TBD";
-    if (body.seatId && plan.seatType !== "FLEXIBLE") {
+    let assignedSeatCode = plan.seatType === "ROTATIONAL" ? "FLEX" : "TBD";
+    if (body.seatId && plan.seatType !== "ROTATIONAL") {
       const seat = (db.seats || []).find(
         (s) =>
           s.id === body.seatId &&

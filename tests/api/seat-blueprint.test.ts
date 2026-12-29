@@ -75,7 +75,7 @@ describe("Blueprint Seat Map Builder API & Branch Isolation", () => {
                 {
                   name: "Hall A",
                   zone: "AC_SILENT",
-                  seatingType: "DEDICATED",
+                  seatingType: "RESERVED",
                   sizingMode: "COUNT",
                   targetSeatCount: 12,
                 },
@@ -107,7 +107,7 @@ describe("Blueprint Seat Map Builder API & Branch Isolation", () => {
                 {
                   name: "Silent Hall",
                   zone: "AC_SILENT",
-                  seatingType: "DEDICATED",
+                  seatingType: "RESERVED",
                   sizingMode: "COUNT",
                   targetSeatCount: 16,
                   aislePreset: "CENTER",
@@ -116,7 +116,7 @@ describe("Blueprint Seat Map Builder API & Branch Isolation", () => {
                 {
                   name: "Floating Lounge",
                   zone: "NON_AC",
-                  seatingType: "FLEXIBLE",
+                  seatingType: "ROTATIONAL",
                   sizingMode: "DIMENSIONS",
                   rows: 2,
                   cols: 4,
@@ -129,7 +129,7 @@ describe("Blueprint Seat Map Builder API & Branch Isolation", () => {
                 {
                   name: "Reading Room 2",
                   zone: "PREMIUM_CUBICLE",
-                  seatingType: "DEDICATED",
+                  seatingType: "RESERVED",
                   sizingMode: "COUNT",
                   targetSeatCount: 10,
                 },
@@ -196,7 +196,7 @@ describe("Blueprint Seat Map Builder API & Branch Isolation", () => {
                 {
                   name: "Brand New Room",
                   zone: "AC_SILENT",
-                  seatingType: "DEDICATED",
+                  seatingType: "RESERVED",
                   sizingMode: "COUNT",
                   targetSeatCount: 10,
                 },

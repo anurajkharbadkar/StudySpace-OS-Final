@@ -124,7 +124,7 @@ describe("ElasticSeatCanvas & Multi-Room SeatGrid", () => {
       colIndex: 0,
       rowLabel: "A",
       isActive: true,
-      type: "DEDICATED" as const,
+      type: "RESERVED" as const,
       status: "AVAILABLE" as const,
     };
 

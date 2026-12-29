@@ -4,6 +4,7 @@ import {
   compareNames,
   getDayGroupLabel,
   getPassGroup,
+  getStudentMajorStatusGroup,
   sortAttendance,
   sortDuesAgeing,
   sortExpenses,
@@ -104,7 +105,10 @@ describe("sorting domain helpers", () => {
       "default",
       TODAY
     );
-    expect(sorted.map((s) => s.id)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(sorted.map((s) => s.id)).toEqual(["1", "3", "2", "4", "5"]);
+    expect(
+      sorted.map((s) => getStudentMajorStatusGroup(s, TODAY).key)
+    ).toEqual(["EXPIRED", "EXPIRING", "ACTIVE", "ACTIVE", "NO_PLAN"]);
   });
 
   it("sorts Passes inside groups (Needs action, Active, Ended earlier)", () => {

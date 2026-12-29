@@ -82,7 +82,7 @@ export async function GET(request: Request) {
         branchId: s.branchId || null,
         planId: m?.planId || "",
         planName: m?.planName || "Plan",
-        planSeatType: plan?.seatType || "DEDICATED",
+        planSeatType: plan?.seatType || "RESERVED",
         shiftId: m?.shiftId || "",
         shiftName: shiftsEnabled ? m?.shiftName || "Shift" : "",
         seatId: m?.seatId || "",

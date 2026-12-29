@@ -155,6 +155,9 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     expect(waUrl.startsWith("https://wa.me/919876543210?text=")).toBe(true);
     expect(FORBIDDEN_GLYPHS_REGEX.test(decodeURIComponent(waUrl))).toBe(false);
 
+    // Overstaying desktop rows also expose direct Check out action alongside Notify Overstay
+    expect(screen.getAllByRole("button", { name: /Check out/i }).length).toBeGreaterThanOrEqual(2);
+
     fireEvent.click(screen.getByRole("button", { name: /More actions/i }));
     expect(screen.getByRole("menuitem", { name: /Export Attendance CSV/i })).toBeTruthy();
     expect(FORBIDDEN_GLYPHS_REGEX.test(container.textContent || "")).toBe(false);
@@ -237,10 +240,19 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     expect(screen.getByRole("menuitem", { name: /Pending Admissions/i })).toBeTruthy();
     fireEvent.click(stuMoreBtn);
 
-    const viewButtons = await waitFor(() =>
-      screen.getAllByRole("button", { name: /^View$/i })
+    const manageButtons = await waitFor(() =>
+      screen.getAllByRole("button", { name: /^Manage$/i })
     );
-    expect(viewButtons.length).toBeGreaterThan(0);
+    expect(manageButtons.length).toBeGreaterThan(0);
+
+    // Row / Manage click opens fast side drawer with "Open Full Profile" link at the top + "Mark as left"
+    fireEvent.click(manageButtons[0]);
+    const fullProfileLink = await waitFor(() =>
+      screen.getByRole("link", { name: /Open Full Profile/i })
+    );
+    expect(fullProfileLink.getAttribute("href")).toMatch(/^\/students\//);
+    expect(screen.getAllByRole("button", { name: /Mark as left/i }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(FORBIDDEN_GLYPHS_REGEX.test(stuContainer.textContent || "")).toBe(false);
     cleanup();
 

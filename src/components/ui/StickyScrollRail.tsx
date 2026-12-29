@@ -92,38 +92,56 @@ export function StickyScrollRail({
       typeof window.matchMedia === "function"
         ? window.matchMedia("(min-width: 1024px)")
         : null;
-    const getHeaderH = () => (window.innerWidth >= 640 ? 56 : 48);
+    const getHeaderH = () => (window.innerWidth >= 640 ? 64 : 56);
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (desktopQuery?.matches) {
-          setIsStuck(false);
-          return;
-        }
-        const entry = entries[0];
-        if (!entry) return;
-        const headerH = getHeaderH();
-        setIsStuck(!entry.isIntersecting && entry.boundingClientRect.top < headerH);
-      },
-      {
-        rootMargin: `-${getHeaderH()}px 0px 0px 0px`,
-        threshold: 0,
+    const syncFromScroll = () => {
+      if (desktopQuery?.matches) {
+        setIsStuck(false);
+        return;
       }
-    );
-
-    const handleBreakpointChange = () => {
-      if (desktopQuery?.matches) setIsStuck(false);
+      if (window.scrollY <= 0) {
+        setIsStuck(false);
+        return;
+      }
+      const headerH = getHeaderH();
+      setIsStuck(sentinelEl.getBoundingClientRect().top < headerH);
     };
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              if (desktopQuery?.matches) {
+                setIsStuck(false);
+                return;
+              }
+              const entry = entries[0];
+              if (!entry) return;
+              const headerH = getHeaderH();
+              setIsStuck(
+                !entry.isIntersecting && entry.boundingClientRect.top < headerH
+              );
+            },
+            {
+              rootMargin: `-${getHeaderH()}px 0px 0px 0px`,
+              threshold: 0,
+            }
+          )
+        : null;
 
     if (desktopQuery?.matches) {
       setIsStuck(false);
     }
-    desktopQuery?.addEventListener("change", handleBreakpointChange);
-    observer.observe(sentinelEl);
+    desktopQuery?.addEventListener("change", syncFromScroll);
+    window.addEventListener("scroll", syncFromScroll, { passive: true });
+    window.addEventListener("resize", syncFromScroll, { passive: true });
+    observer?.observe(sentinelEl);
 
     return () => {
-      desktopQuery?.removeEventListener("change", handleBreakpointChange);
-      observer.disconnect();
+      desktopQuery?.removeEventListener("change", syncFromScroll);
+      window.removeEventListener("scroll", syncFromScroll);
+      window.removeEventListener("resize", syncFromScroll);
+      observer?.disconnect();
     };
   }, [enabled, sentinelEl]);
 
@@ -160,10 +178,10 @@ export function StickyScrollRail({
       <div
         data-guide={dataGuide}
         data-sticky-rail={isStuck ? "stuck" : "inline"}
-        className={`sticky top-12 sm:top-14 z-10 lg:static -mx-3.5 px-3.5 py-1.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:py-0 transition-[background-color,box-shadow,border-color] duration-150 ease-out motion-reduce:transition-none ${
+        className={`sticky top-14 sm:top-16 z-20 lg:static -mx-3.5 px-3.5 py-1.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:py-0 transition-[background-color,border-color] duration-150 ease-out motion-reduce:transition-none ${
           isStuck
-            ? "bg-surface/95 backdrop-blur-md border-b border-line shadow-lift lg:bg-transparent lg:backdrop-blur-none lg:border-b-0 lg:shadow-none"
-            : "border-b border-transparent"
+            ? "bg-surface border-b border-line lg:bg-transparent lg:border-b-0"
+            : "bg-page border-b border-transparent lg:bg-transparent"
         } ${className}`}
       >
         {typeof children === "function" ? children({ isStuck }) : children}

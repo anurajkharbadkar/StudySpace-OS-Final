@@ -151,7 +151,7 @@ describe("Phase 3: Student Self-Service PWA & Public Branch Self-Registration", 
     expect(branch).toBeDefined();
     const tenantId = branch!.tenantId;
     const dedicatedPlan = (db.plans || []).find(
-      (p) => (!p.tenantId || p.tenantId === tenantId) && p.seatType !== "FLEXIBLE"
+      (p) => (!p.tenantId || p.tenantId === tenantId) && p.seatType !== "ROTATIONAL"
     );
     const freeSeat = (db.seats || []).find(
       (s) =>
@@ -159,7 +159,7 @@ describe("Phase 3: Student Self-Service PWA & Public Branch Self-Registration", 
         (!s.branchId || s.branchId === branch!.id) &&
         s.isActive !== false &&
         s.status === "AVAILABLE" &&
-        s.type === (dedicatedPlan?.seatType || "DEDICATED")
+        s.type === (dedicatedPlan?.seatType || "RESERVED")
     );
     expect(dedicatedPlan).toBeDefined();
     expect(freeSeat).toBeDefined();

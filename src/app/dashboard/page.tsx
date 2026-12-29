@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -26,15 +27,46 @@ import { ActionInboxSection } from "@/components/dashboard/ActionInboxSection";
 import { LiveNowSection } from "@/components/dashboard/LiveNowSection";
 import { TodayRegisterCard } from "@/components/dashboard/TodayRegisterCard";
 import { RecentActivitySection } from "@/components/dashboard/RecentActivitySection";
-import {
-  CollectDueSheet,
-  CustomizeTilesDrawer,
-  FocusAllDrawer,
-  OverstayCheckOutSheet,
-  QuickActionsSheet,
-} from "@/components/dashboard/DashboardSheets";
 import { AdmissionActionMenu } from "@/components/admissions/AdmissionActionMenu";
-import { SelfAdmissionShareDrawer } from "@/components/admissions/SelfAdmissionShareDrawer";
+
+const CollectDueSheet = dynamic(
+  () =>
+    import("@/components/dashboard/DashboardSheets").then((m) => m.CollectDueSheet),
+  { ssr: false }
+);
+const CustomizeTilesDrawer = dynamic(
+  () =>
+    import("@/components/dashboard/DashboardSheets").then(
+      (m) => m.CustomizeTilesDrawer
+    ),
+  { ssr: false }
+);
+const FocusAllDrawer = dynamic(
+  () =>
+    import("@/components/dashboard/DashboardSheets").then((m) => m.FocusAllDrawer),
+  { ssr: false }
+);
+const OverstayCheckOutSheet = dynamic(
+  () =>
+    import("@/components/dashboard/DashboardSheets").then(
+      (m) => m.OverstayCheckOutSheet
+    ),
+  { ssr: false }
+);
+const QuickActionsSheet = dynamic(
+  () =>
+    import("@/components/dashboard/DashboardSheets").then(
+      (m) => m.QuickActionsSheet
+    ),
+  { ssr: false }
+);
+const SelfAdmissionShareDrawer = dynamic(
+  () =>
+    import("@/components/admissions/SelfAdmissionShareDrawer").then(
+      (m) => m.SelfAdmissionShareDrawer
+    ),
+  { ssr: false }
+);
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import type {
   DashboardRange,
@@ -667,7 +699,7 @@ export default function DashboardPage() {
                     size="sm"
                     onClick={() => setShowCustomizeTiles(true)}
                     aria-label="Customize key numbers tiles"
-                    className="!rounded-tag shrink-0"
+                    className="!rounded-tag !min-h-11 lg:!min-h-9 shrink-0"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5 text-fg-2" strokeWidth={1.75} />
                     <span>Edit</span>
@@ -726,7 +758,7 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* Right Supporting Rail: Trend Chart + Today's Register (Owner) + Student Portal */}
+        {/* Right Supporting Rail: Trend Chart + Today's Register (Owner) */}
         <div className="lg:col-span-5 space-y-6 sm:space-y-7 lg:space-y-8">
           {displayedTrend && (
             <DashboardTrendChart
@@ -745,135 +777,147 @@ export default function DashboardPage() {
               isRegisterClosed={dashboard.todaySummary.isRegisterClosed}
             />
           )}
-
-          {dashboard.modules?.studentApp !== false && hasAppSummary && appSummary && (
-            <section
-              aria-labelledby="student-app-overview-heading"
-              className="space-y-3.5 sm:space-y-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2
-                  id="student-app-overview-heading"
-                  className="font-display text-section font-bold text-fg tracking-tight flex items-center gap-2"
-                >
-                  <Smartphone className="w-4 h-4 text-accent" strokeWidth={1.75} />
-                  <span>Student portal</span>
-                </h2>
-                <Link
-                  href="/student-app"
-                  className="min-h-10 inline-flex items-center text-caption font-semibold text-accent hover:underline"
-                >
-                  Configure
-                </Link>
-              </div>
-
-              <Section variant="bleed" className="sm:shadow-sm">
-                <div className="grid grid-cols-2 gap-px bg-line border-b border-line">
-                  <div className="bg-surface px-4 py-3">
-                    <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
-                      Activated
-                    </p>
-                    <p className="text-price font-bold tabular-nums text-fg mt-0.5">
-                      {appSummary.activatedCount}
-                      <span className="text-sm font-normal text-fg-3 ml-1">
-                        / {appSummary.totalStudents}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="bg-surface px-4 py-3">
-                    <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
-                      Active 7d
-                    </p>
-                    <p className="text-price font-bold tabular-nums text-fg mt-0.5">
-                      {appSummary.signedIn7dCount}
-                    </p>
-                  </div>
-                </div>
-
-                <Link
-                  href="/requests"
-                  className="px-4 py-3 bg-surface hover:bg-sunken/70 transition-colors flex items-center justify-between gap-3 text-caption"
-                >
-                  <span className="font-semibold text-fg">
-                    {appSummary.pendingRequestsCount > 0
-                      ? "Pending student requests"
-                      : "Review student requests"}
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {appSummary.pendingRequestsCount > 0 && (
-                      <Badge variant="expiring">
-                        <span className="tabular-nums">
-                          {appSummary.pendingRequestsCount} pending
-                        </span>
-                      </Badge>
-                    )}
-                    <ArrowRight className="w-4 h-4 text-fg-3" strokeWidth={1.75} />
-                  </div>
-                </Link>
-              </Section>
-            </section>
-          )}
         </div>
       </div>
 
       {/* Tier 4: Balanced Bottom Operational Pair */}
-      {(hasMonthEndAgeing || hasActivity) && (
+      {(hasMonthEndAgeing || hasActivity || (dashboard.modules?.studentApp !== false && hasAppSummary && appSummary)) && (
         <div
           className={`grid grid-cols-1 ${
-            hasMonthEndAgeing && hasActivity ? "lg:grid-cols-2" : ""
+            hasActivity && (hasMonthEndAgeing || (dashboard.modules?.studentApp !== false && hasAppSummary && appSummary))
+              ? "lg:grid-cols-12"
+              : ""
           } gap-6 sm:gap-7 lg:gap-8 items-start`}
         >
           {hasActivity && dashboard.activity && (
-            <RecentActivitySection
-              items={dashboard.activity}
-              referenceNowMs={clockMs}
-            />
+            <div className={hasMonthEndAgeing || (dashboard.modules?.studentApp !== false && hasAppSummary && appSummary) ? "lg:col-span-7" : ""}>
+              <RecentActivitySection
+                items={dashboard.activity}
+                referenceNowMs={clockMs}
+              />
+            </div>
           )}
 
-          {hasMonthEndAgeing && dashboard.monthEndSummary && (
-            <section aria-labelledby="ageing-heading" className="space-y-3.5 sm:space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2
-                  id="ageing-heading"
-                  className="font-display text-section font-bold text-fg tracking-tight min-w-0 truncate"
-                >
-                  Dues ageing ({dashboard.monthEndSummary.monthLabel})
-                </h2>
-                <Link
-                  href="/memberships?filter=needs_action"
-                  className="min-h-10 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline whitespace-nowrap shrink-0"
-                >
-                  <span>Collect dues</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                </Link>
-              </div>
+          {(hasMonthEndAgeing || (dashboard.modules?.studentApp !== false && hasAppSummary && appSummary)) && (
+            <div
+              className={`${
+                hasActivity ? "lg:col-span-5" : ""
+              } space-y-6 sm:space-y-7 lg:space-y-8`}
+            >
+              {hasMonthEndAgeing && dashboard.monthEndSummary && (
+                <section aria-labelledby="ageing-heading" className="space-y-3.5 sm:space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2
+                      id="ageing-heading"
+                      className="font-display text-section font-bold text-fg tracking-tight min-w-0 truncate"
+                    >
+                      Dues ageing ({dashboard.monthEndSummary.monthLabel})
+                    </h2>
+                    <Link
+                      href="/students?filter=needs_action"
+                      className="min-h-11 lg:min-h-9 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline whitespace-nowrap shrink-0"
+                    >
+                      <span>Collect dues</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                    </Link>
+                  </div>
 
-              <Section variant="bleed" className="sm:shadow-sm">
-                <div className="px-4 py-3 bg-sunken/35 border-b border-line flex flex-wrap items-center justify-between gap-2 text-caption">
-                  <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
-                    Monthly collection vs ageing
-                  </span>
-                  <span className="tabular-nums font-semibold text-ok">
-                    Collected{" "}
-                    {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line">
-                  {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
-                    <div key={b} className="bg-surface px-4 py-3 min-w-0">
-                      <p className="text-overline uppercase font-semibold text-fg-3">
-                        {b}
-                      </p>
-                      <p className="text-sm font-semibold tabular-nums text-fg mt-0.5 truncate">
-                        {formatPaise(
-                          dashboard.monthEndSummary!.standardBuckets[b].totalPaise
-                        )}
-                      </p>
+                  <Section variant="bleed" className="sm:shadow-sm">
+                    <div className="px-4 py-3 bg-sunken/35 border-b border-line flex flex-wrap items-center justify-between gap-2 text-caption">
+                      <span className="font-semibold uppercase tracking-[0.06em] text-overline text-fg-3">
+                        Monthly collection vs ageing
+                      </span>
+                      <span className="tabular-nums font-semibold text-ok">
+                        Collected{" "}
+                        {formatPaise(dashboard.monthEndSummary.monthlyCollectionPaise)}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              </Section>
-            </section>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-px bg-line">
+                      {(["0-30d", "31-60d", "61-90d", "90+d"] as const).map((b) => (
+                        <div key={b} className="bg-surface px-4 py-3 min-w-0">
+                          <p className="text-overline uppercase font-semibold text-fg-3">
+                            {b}
+                          </p>
+                          <p className="text-sm font-semibold tabular-nums text-fg mt-0.5 truncate">
+                            {formatPaise(
+                              dashboard.monthEndSummary!.standardBuckets[b].totalPaise
+                            )}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </Section>
+                </section>
+              )}
+
+              {dashboard.modules?.studentApp !== false && hasAppSummary && appSummary && (
+                <section
+                  aria-labelledby="student-app-overview-heading"
+                  className="space-y-3.5 sm:space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      id="student-app-overview-heading"
+                      className="font-display text-section font-bold text-fg tracking-tight flex items-center gap-2"
+                    >
+                      <Smartphone className="w-4 h-4 text-accent" strokeWidth={1.75} />
+                      <span>Student portal</span>
+                    </h2>
+                    <Link
+                      href="/student-app"
+                      className="min-h-11 lg:min-h-9 inline-flex items-center text-caption font-semibold text-accent hover:underline"
+                    >
+                      Configure
+                    </Link>
+                  </div>
+
+                  <Section variant="bleed" className="sm:shadow-sm">
+                    <div className="grid grid-cols-2 gap-px bg-line border-b border-line">
+                      <div className="bg-surface px-4 py-3">
+                        <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                          Activated
+                        </p>
+                        <p className="text-price font-bold tabular-nums text-fg mt-0.5">
+                          {appSummary.activatedCount}
+                          <span className="text-sm font-normal text-fg-3 ml-1">
+                            / {appSummary.totalStudents}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="bg-surface px-4 py-3">
+                        <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                          Active 7d
+                        </p>
+                        <p className="text-price font-bold tabular-nums text-fg mt-0.5">
+                          {appSummary.signedIn7dCount}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Link
+                      href="/requests"
+                      className="min-h-11 px-4 py-3 bg-surface hover:bg-sunken/70 transition-colors flex items-center justify-between gap-3 text-caption"
+                    >
+                      <span className="font-semibold text-fg">
+                        {appSummary.pendingRequestsCount > 0
+                          ? "Pending student requests"
+                          : "Review student requests"}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {appSummary.pendingRequestsCount > 0 && (
+                          <Badge variant="expiring">
+                            <span className="tabular-nums">
+                              {appSummary.pendingRequestsCount} pending
+                            </span>
+                          </Badge>
+                        )}
+                        <ArrowRight className="w-4 h-4 text-fg-3" strokeWidth={1.75} />
+                      </div>
+                    </Link>
+                  </Section>
+                </section>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -92,7 +92,7 @@ export function Step5ReviewEnact({
               Seat {seat.seatCode} (Floor {seat.floor})
             </p>
             <p className="text-fg-3">
-              {seat.type === "FLEXIBLE" ? "Floating Pool" : "Dedicated Desk"}
+              {seat.type === "ROTATIONAL" ? "Rotational Pool" : "Reserved Desk"}
             </p>
           </div>
 

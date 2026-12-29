@@ -57,11 +57,11 @@ const KIT_LOCALE_TEXT: Record<
 };
 
 const KIT_SEATS: Seat[] = [
-  { id: "kit-s1", tenantId: "kit", seatCode: "S-001", floor: 1, type: "DEDICATED", status: "AVAILABLE" },
-  { id: "kit-s2", tenantId: "kit", seatCode: "S-002", floor: 1, type: "DEDICATED", status: "OCCUPIED", currentStudentName: "Aarav Joshi" },
-  { id: "kit-s3", tenantId: "kit", seatCode: "S-003", floor: 1, type: "DEDICATED", status: "EXPIRING", currentStudentName: "Meera Kale" },
-  { id: "kit-s4", tenantId: "kit", seatCode: "S-004", floor: 1, type: "FLEXIBLE", status: "AVAILABLE" },
-  { id: "kit-s5", tenantId: "kit", seatCode: "S-005", floor: 1, type: "DEDICATED", status: "BLOCKED", blockedReason: "Socket repair" },
+  { id: "kit-s1", tenantId: "kit", seatCode: "S-001", floor: 1, type: "RESERVED", status: "AVAILABLE" },
+  { id: "kit-s2", tenantId: "kit", seatCode: "S-002", floor: 1, type: "RESERVED", status: "OCCUPIED", currentStudentName: "Aarav Joshi" },
+  { id: "kit-s3", tenantId: "kit", seatCode: "S-003", floor: 1, type: "RESERVED", status: "EXPIRING", currentStudentName: "Meera Kale" },
+  { id: "kit-s4", tenantId: "kit", seatCode: "S-004", floor: 1, type: "ROTATIONAL", status: "AVAILABLE" },
+  { id: "kit-s5", tenantId: "kit", seatCode: "S-005", floor: 1, type: "RESERVED", status: "BLOCKED", blockedReason: "Socket repair" },
 ];
 
 export default function DesignKitPage() {

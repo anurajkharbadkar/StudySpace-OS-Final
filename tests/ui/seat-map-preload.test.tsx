@@ -20,7 +20,7 @@ function makeSeat(id: string, seatCode: string): Seat {
     floor: 1,
     zone: "SILENT_AC",
     rowLabel: seatCode.split("-")[0] || "A",
-    type: "DEDICATED",
+    type: "RESERVED",
     status: "AVAILABLE",
     isActive: true,
   };

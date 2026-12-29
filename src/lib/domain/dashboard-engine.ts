@@ -1031,7 +1031,7 @@ export function computeDashboardPayload(params: {
         actionLabel: "Collect",
         secondaryActionLabel: "Remind",
         actionKind: "collect_dues",
-        link: "/memberships?filter=needs_action",
+        link: "/students?tab=dues&guide=dues",
         dismissible: false,
         oldestTimestampMs: Number.isFinite(oldestMs) ? oldestMs : now.getTime(),
       });
@@ -1062,7 +1062,7 @@ export function computeDashboardPayload(params: {
       actionLabel: "Renew",
       secondaryActionLabel: "Remind",
       actionKind: "renew_pass",
-      link: "/memberships?filter=expiring",
+      link: "/students?filter=expiring&guide=expiring",
       dismissible: false,
       oldestTimestampMs: Number.isFinite(oldestMs) ? oldestMs : now.getTime(),
     });
@@ -1078,7 +1078,7 @@ export function computeDashboardPayload(params: {
       message: `${overstaySessions.length} ${overstaySessions.length === 1 ? "student still" : "students still"} inside past ${isAfterClosing ? "closing" : "shift"}`,
       actionLabel: "Check out",
       actionKind: "check_out",
-      link: "/attendance",
+      link: "/attendance?filter=overstay&guide=overstay",
       dismissible: false,
       oldestTimestampMs: now.getTime(),
     });
@@ -1157,7 +1157,7 @@ export function computeDashboardPayload(params: {
           message: `${totalFreeMatching} free ${totalFreeMatching === 1 ? "seat" : "seats"}, ${waitingEntries.length} waiting`,
           actionLabel: "Assign",
           actionKind: "navigate",
-          link: "/waitlist",
+          link: "/waitlist?filter=WAITING&guide=WAITING",
           dismissible: true,
           oldestTimestampMs: Math.min(
             ...waitingEntries.map((w) => Date.parse(w.createdAt) || now.getTime())
@@ -1194,7 +1194,7 @@ export function computeDashboardPayload(params: {
           message: `${endedUnrenewed.length} ${endedUnrenewed.length === 1 ? "student" : "students"} ended without renewal`,
           actionLabel: "Review",
           actionKind: "navigate",
-          link: "/memberships?filter=ended",
+          link: "/students?filter=needs_action&guide=needs_action",
           dismissible: true,
           oldestTimestampMs: Math.min(
             ...endedUnrenewed.map((s) =>
@@ -1289,7 +1289,7 @@ export function computeDashboardPayload(params: {
         message: `${dueLeads.length} ${dueLeads.length === 1 ? "enquiry needs" : "enquiries need"} callback today`,
         actionLabel: "Open leads",
         actionKind: "navigate",
-        link: "/leads?filter=due_now",
+        link: "/leads?filter=due_now&guide=due_now",
         dismissible: false,
         oldestTimestampMs: Math.min(
           ...dueLeads.map((l) => Date.parse(l.nextActionAt || l.createdAt) || now.getTime())
@@ -1466,7 +1466,7 @@ export function computeDashboardPayload(params: {
           subLabel: `${duesAgeing.items.length} ${duesAgeing.items.length === 1 ? "account" : "accounts"}`,
           kind: "money",
           value: duesAgeing.totalDuesPaise,
-          link: "/memberships?filter=needs_action",
+          link: "/students?tab=dues&guide=dues",
           tone: duesAgeing.totalDuesPaise > 0 ? "bad" : "default",
         }
       : null,
@@ -1503,7 +1503,7 @@ export function computeDashboardPayload(params: {
       subLabel: `Within ${expiringWindowDays} days`,
       kind: "count",
       value: expiringStudents.length,
-      link: "/memberships?filter=expiring",
+      link: "/students?filter=expiring&guide=expiring",
       tone: expiringStudents.length > 0 ? "warn" : "default",
     },
     renewal_rate: {
@@ -1758,7 +1758,7 @@ export function computeDashboardPayload(params: {
               ? "/payments"
               : log.entityType === "ATTENDANCE"
                 ? "/attendance"
-                : "/memberships",
+                : "/students",
     });
   }
 

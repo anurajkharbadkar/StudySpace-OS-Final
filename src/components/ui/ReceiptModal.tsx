@@ -433,7 +433,7 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
               <div className="flex items-start justify-between gap-3">
                 <ul className="list-disc pl-5 space-y-1 text-left text-overline leading-4">
                   <li>
-                    Dedicated seat reserved strictly for the valid plan period.
+                    Reserved seat allocated strictly for the valid plan period.
                   </li>
                   <li>
                     Keep silence in study zones. Keep mobile phones on silent.

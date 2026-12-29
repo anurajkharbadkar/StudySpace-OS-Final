@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { Badge } from "@/components/ui/Badge";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -440,13 +441,12 @@ export function LeadInspectorDrawer({
       ) : !lead ? (
         <div className="py-12 text-center text-secondary text-fg-3">Lead could not be loaded.</div>
       ) : (
-        <div className="space-y-4 text-sm">
-          {/* Top Identity & Focused Action Strip */}
-          <div className="p-3.5 rounded-container bg-sunken border border-line space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono text-caption text-fg-3">{lead.leadCode}</span>
-                <Badge variant={badgeVariant}>{stageCfg?.label || lead.stage}</Badge>
+        <div className="space-y-5 text-sm">
+          {/* Top Link & Status Strip */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Badge variant={badgeVariant} dot>{stageCfg?.label || lead.stage}</Badge>
                 {lead.outcome === "OPEN" && isLeadCold(lead, config) && (
                   <Badge variant="expiring">Cold</Badge>
                 )}
@@ -454,43 +454,80 @@ export function LeadInspectorDrawer({
               <Link
                 href={`/leads/${encodeURIComponent(lead.id)}`}
                 onClick={onClose}
-                className="text-caption font-medium text-accent inline-flex items-center gap-1 hover:underline"
+                className="min-h-9 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline shrink-0"
               >
-                <span>Full view</span>
+                <span>Open Full Profile</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-fg-3 shrink-0" />
-                {lead.phoneMasked && !unmaskedPhone ? (
-                  <div className="flex items-center gap-2">
-                    <span className="tabular-nums font-semibold text-fg">{lead.phone}</span>
-                    <Button variant="secondary" size="sm" onClick={() => void handleUnmask()} disabled={busy}>
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Reveal</span>
-                    </Button>
-                  </div>
-                ) : (
-                  <a
-                    href={`tel:${displayPhone}`}
-                    className="tabular-nums font-semibold text-fg hover:text-accent"
-                  >
-                    {displayPhone}
-                  </a>
-                )}
+            {/* 2-Column Facts Grid (matches MobileDetailSheet) */}
+            <dl className="grid grid-cols-2 gap-2.5">
+              <div className="bg-sunken rounded-control px-3 py-2.5 min-w-0">
+                <dt className="text-caption text-fg-3">Phone</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums truncate">
+                  {lead.phoneMasked && !unmaskedPhone ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{lead.phone}</span>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => void handleUnmask()}
+                        disabled={busy}
+                        className="!min-h-0 !h-auto !p-0 !text-caption"
+                      >
+                        Reveal
+                      </Button>
+                    </span>
+                  ) : (
+                    <a
+                      href={`tel:${displayPhone}`}
+                      className="hover:text-accent transition-colors"
+                    >
+                      {displayPhone}
+                    </a>
+                  )}
+                </dd>
               </div>
-              {lead.examGoal && (
-                <span className="text-caption text-fg-2 font-medium">{lead.examGoal}</span>
-              )}
-            </div>
 
-            {/* Next Step Banner or Won/Lost Banner */}
+              <div className="bg-sunken rounded-control px-3 py-2.5 min-w-0">
+                <dt className="text-caption text-fg-3">Goal &amp; Shift</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-fg truncate">
+                  {lead.examGoal || lead.preferredShiftName || "Flexible"}
+                </dd>
+              </div>
+
+              <div className="bg-sunken rounded-control px-3 py-2.5 min-w-0">
+                <dt className="text-caption text-fg-3">Next follow-up</dt>
+                <dd
+                  className={`mt-0.5 text-sm font-semibold tabular-nums truncate ${
+                    isLeadOverdue(lead) ? "text-bad" : "text-fg"
+                  }`}
+                >
+                  {lead.nextActionAt
+                    ? new Date(lead.nextActionAt).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Not scheduled"}
+                </dd>
+              </div>
+
+              <div className="bg-sunken rounded-control px-3 py-2.5 min-w-0">
+                <dt className="text-caption text-fg-3">Lead score</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums">
+                  {lead.score} / 100
+                </dd>
+              </div>
+            </dl>
+
+            {/* Primary Outcome / Conversion CTA */}
             {lead.outcome === "WON" && lead.convertedStudentId ? (
-              <div className="pt-2 border-t border-line flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 rounded-control bg-ok-bg border border-ok/20 flex items-center justify-between gap-2">
                 <span className="text-caption font-semibold text-ok flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   Joined as student
                 </span>
                 <Link
@@ -498,12 +535,12 @@ export function LeadInspectorDrawer({
                   onClick={onClose}
                   className="text-caption font-semibold text-accent inline-flex items-center gap-1 hover:underline"
                 >
-                  <span>Open Student Profile</span>
+                  <span>Open profile</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             ) : lead.outcome === "LOST" ? (
-              <div className="pt-2 border-t border-line flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 rounded-control bg-bad-bg border border-bad/20 flex items-center justify-between gap-2">
                 <span className="text-caption text-bad font-medium truncate">
                   Lost: {lead.lostReason || "Not specified"}
                 </span>
@@ -518,60 +555,45 @@ export function LeadInspectorDrawer({
                   </Button>
                 )}
               </div>
-            ) : (
-              <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2">
-                <div className="text-caption text-fg-2 flex items-center gap-1.5 min-w-0">
-                  <Clock className={`w-3.5 h-3.5 shrink-0 ${isLeadOverdue(lead) ? "text-bad" : "text-fg-3"}`} />
-                  <span className={`truncate tabular-nums ${isLeadOverdue(lead) ? "text-bad font-semibold" : ""}`}>
-                    {lead.nextActionAt
-                      ? `Next: ${new Date(lead.nextActionAt).toLocaleString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}`
-                      : "No next step scheduled"}
-                  </span>
-                </div>
-                {canConvert && (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      onClose();
-                      router.push(`/admissions/new?leadId=${encodeURIComponent(lead.id)}`);
-                    }}
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Convert</span>
-                  </Button>
-                )}
-              </div>
-            )}
+            ) : canConvert ? (
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  onClose();
+                  router.push(`/admissions/new?leadId=${encodeURIComponent(lead.id)}`);
+                }}
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Convert to Student</span>
+              </Button>
+            ) : null}
           </div>
 
-          <SegmentedControl
-            fullWidthOnMobile
-            ariaLabel="Lead inspector views"
-            value={tab}
-            onChange={(v) => setTab(v)}
-            options={[
-              { value: "overview", label: "Desk" },
-              { value: "activity", label: "History", count: activities.length },
-              { value: "tasks", label: "Tasks", count: tasks.filter((t) => t.status === "OPEN").length },
-              { value: "whatsapp", label: "WhatsApp" },
-            ]}
-          />
+          <div className="border-b border-line -mx-4 sm:-mx-6 px-4 sm:px-6">
+            <SegmentedControl
+              variant="underline"
+              fullWidthOnMobile
+              ariaLabel="Lead inspector views"
+              value={tab}
+              onChange={(v) => setTab(v)}
+              options={[
+                { value: "overview", label: "Desk" },
+                { value: "activity", label: "History", count: activities.length },
+                { value: "tasks", label: "Tasks", count: tasks.filter((t) => t.status === "OPEN").length },
+                { value: "whatsapp", label: "WhatsApp" },
+              ]}
+            />
+          </div>
 
           {tab === "overview" && (
-            <div className="space-y-4">
-              {/* Log Call & Next Step */}
+            <div className="space-y-5">
+              {/* Log Call & Next Step (flat on canvas, no nested card) */}
               {canEdit && lead.outcome === "OPEN" && (
-                <div className="p-3.5 rounded-container border border-line bg-surface space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-overline uppercase tracking-wider font-semibold text-fg-3">
-                      Log Call &amp; Schedule Next
-                    </span>
-                  </div>
+                <div className="space-y-3">
+                  <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                    Log call &amp; next step
+                  </p>
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
@@ -581,31 +603,34 @@ export function LeadInspectorDrawer({
                         { id: "NOT_INTERESTED", label: "Not Interested" },
                         { id: "WRONG_NUMBER", label: "Wrong No." },
                       ] as const
-                    ).map((o) => (
-                      <Button
-                        key={o.id}
-                        type="button"
-                        variant={callOutcome === o.id ? "primary" : "secondary"}
-                        size="sm"
-                        onClick={() => setCallOutcome(o.id)}
-                        className={`!min-h-8 !px-2.5 !rounded-pill !text-caption !font-medium ${
-                          callOutcome === o.id
-                            ? "!bg-accent !text-on-accent !border-accent"
-                            : "!bg-surface !text-fg-2 !border-line hover:!bg-sunken"
-                        }`}
-                      >
-                        {o.label}
-                      </Button>
-                    ))}
+                    ).map((o) => {
+                      const active = callOutcome === o.id;
+                      return (
+                        <Button
+                          key={o.id}
+                          type="button"
+                          variant={active ? "primary" : "secondary"}
+                          size="sm"
+                          onClick={() => setCallOutcome(o.id)}
+                          className={`!min-h-8 !px-3 !rounded-pill !text-caption !font-semibold ${
+                            active
+                              ? "!bg-accent !text-on-accent !border-accent"
+                              : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
+                          }`}
+                        >
+                          {o.label}
+                        </Button>
+                      );
+                    })}
                   </div>
                   <input
                     type="text"
-                    placeholder="Optional call note (e.g. Wants morning seat next week)"
+                    placeholder="Call note (optional, e.g. Wants morning seat)"
                     value={callSummary}
                     onChange={(e) => setCallSummary(e.target.value)}
-                    className="w-full min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
+                    className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
                   />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {(
                         [
@@ -614,37 +639,58 @@ export function LeadInspectorDrawer({
                           { id: "NEXT_MORNING", label: "Tomorrow" },
                           { id: "NONE", label: "No task" },
                         ] as const
-                      ).map((p) => (
-                        <Button
-                          key={p.id}
-                          type="button"
-                          variant={nextFollowUpPreset === p.id ? "primary" : "secondary"}
-                          size="sm"
-                          onClick={() => setNextFollowUpPreset(p.id)}
-                          className={`!min-h-8 !px-2 !rounded-tag !text-caption !font-medium ${
-                            nextFollowUpPreset === p.id
-                              ? "!bg-accent-soft !text-accent !border-accent"
-                              : "!bg-sunken !text-fg-2 !border-line"
-                          }`}
-                        >
-                          {p.label}
-                        </Button>
-                      ))}
+                      ).map((p) => {
+                        const active = nextFollowUpPreset === p.id;
+                        return (
+                          <Button
+                            key={p.id}
+                            type="button"
+                            variant={active ? "secondary" : "ghost"}
+                            size="sm"
+                            onClick={() => setNextFollowUpPreset(p.id)}
+                            className={`!min-h-8 !px-2.5 !rounded-tag !text-caption !font-semibold ${
+                              active
+                                ? "!bg-accent-soft !text-accent !border-accent/40"
+                                : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
+                            }`}
+                          >
+                            {p.label}
+                          </Button>
+                        );
+                      })}
                     </div>
-                    <Button size="sm" disabled={busy} onClick={() => void handleLogCall()}>
-                      <Check className="w-3.5 h-3.5" />
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      disabled={busy}
+                      onClick={() => void handleLogCall()}
+                      className="shrink-0"
+                    >
+                      {lead.outcome === "OPEN" &&
+                        (isLeadOverdue(lead) ||
+                          isLeadCold(lead, config) ||
+                          (lead.stage === "new" && !lead.lastContactedAt)) && (
+                          <GuidingDot
+                            tone={isLeadOverdue(lead) ? "red" : "amber"}
+                            size="xs"
+                            placement="top-right"
+                            ringSurface="surface"
+                            pulse
+                          />
+                        )}
+                      <Check className="w-3.5 h-3.5 text-accent" />
                       <span>Log Call</span>
                     </Button>
                   </div>
                 </div>
               )}
 
-              {/* Stage, Owner, Visit & Seat Hold Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-caption">
+              {/* Stage & Assigned Staff */}
+              <div className="pt-4 border-t border-line grid grid-cols-2 gap-3 text-caption">
                 <div>
-                  <label className="block font-medium text-fg-2 mb-1">Stage</label>
+                  <label className="block font-medium text-fg-2 mb-1.5">Stage</label>
                   <SelectDropdown
-                    className="w-full"
+                    fullWidth
                     disabled={!canEdit || busy}
                     value={lead.stage}
                     onChange={(e) => {
@@ -667,9 +713,9 @@ export function LeadInspectorDrawer({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-fg-2 mb-1">Assigned Staff</label>
+                  <label className="block font-medium text-fg-2 mb-1.5">Assigned Staff</label>
                   <SelectDropdown
-                    className="w-full"
+                    fullWidth
                     disabled={!canAssign || busy}
                     value={lead.assignedStaffId || ""}
                     onChange={(e) =>
@@ -715,7 +761,10 @@ export function LeadInspectorDrawer({
 
               {/* Visit & Seat Actions */}
               {canEdit && lead.outcome === "OPEN" && (
-                <div className="space-y-2.5 pt-2 border-t border-line text-caption">
+                <div className="space-y-3 pt-4 border-t border-line text-caption">
+                  <p className="text-overline uppercase tracking-[0.06em] font-semibold text-fg-3">
+                    Seat &amp; visit actions
+                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="secondary"
@@ -750,18 +799,18 @@ export function LeadInspectorDrawer({
                   </div>
 
                   {showSeatHoldBox && (
-                    <div className="p-3 rounded-control bg-sunken border border-line space-y-2">
+                    <div className="p-3 rounded-control bg-sunken border border-line space-y-2.5">
                       <div className={`grid grid-cols-1 ${shifts.length > 0 ? "sm:grid-cols-2" : ""} gap-2`}>
                         {shifts.length > 0 && (
                           <SelectDropdown
-                            className="w-full"
+                            fullWidth
                             value={holdShiftId}
                             onChange={(e) => setHoldShiftId(e.target.value)}
                             options={shifts.map((s) => ({ value: s.id, label: s.name }))}
                           />
                         )}
                         <SelectDropdown
-                          className="w-full"
+                          fullWidth
                           value={holdSeatId}
                           onChange={(e) => setHoldSeatId(e.target.value)}
                           options={[
@@ -783,22 +832,23 @@ export function LeadInspectorDrawer({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-fg-3 shrink-0" />
                     <input
                       type="datetime-local"
                       value={visitDateTime}
                       onChange={(e) => setVisitDateTime(e.target.value)}
-                      className="flex-1 min-w-[180px] min-h-10 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums"
+                      className="flex-1 min-w-0 min-h-11 lg:min-h-10 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums"
                     />
                     <Button
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       disabled={!visitDateTime || busy}
                       onClick={() => {
                         const iso = new Date(visitDateTime).toISOString();
                         void handlePatch({ visitScheduledAt: iso }, "Visit booked.");
                       }}
+                      className="shrink-0"
                     >
                       Book Visit
                     </Button>
@@ -807,24 +857,24 @@ export function LeadInspectorDrawer({
               )}
 
               {/* Lead Profile Details */}
-              <div className="pt-2 border-t border-line space-y-2 text-caption">
-                <div className="flex justify-between gap-2">
-                  <span className="text-fg-3">Preferred Shift</span>
-                  <span className="font-medium text-fg">{lead.preferredShiftName || "Flexible"}</span>
+              {(lead.notes || lead.preferredShiftName) && (
+                <div className="pt-4 border-t border-line space-y-2 text-caption">
+                  {lead.preferredShiftName && (
+                    <div className="flex justify-between gap-2">
+                      <span className="text-fg-3">Preferred Shift</span>
+                      <span className="font-medium text-fg">{lead.preferredShiftName}</span>
+                    </div>
+                  )}
+                  {lead.notes && (
+                    <div>
+                      <span className="text-fg-3 block mb-1">Notes</span>
+                      <p className="text-fg-2 whitespace-pre-wrap bg-sunken p-3 rounded-control">
+                        {lead.notes}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-fg-3">Lead Score</span>
-                  <span className="font-semibold tabular-nums text-fg">{lead.score}/100</span>
-                </div>
-                {lead.notes && (
-                  <div className="pt-1">
-                    <span className="text-fg-3 block mb-0.5">Notes</span>
-                    <p className="text-fg-2 whitespace-pre-wrap bg-sunken p-2.5 rounded-control border border-line">
-                      {lead.notes}
-                    </p>
-                  </div>
-                )}
-              </div>
+              )}
 
               {canDelete && !lead.isArchived && (
                 <div className="pt-3 border-t border-line flex justify-end">

@@ -343,7 +343,7 @@ export function validateSeatShiftAvailability(
         conflictReason: `Seat ${seatObj.seatCode || seatId} is blocked for maintenance: ${seatObj.blockedReason || "Scheduled maintenance"}`,
       };
     }
-    if (seatObj && seatObj.type === "FLEXIBLE") {
+    if (seatObj && seatObj.type === "ROTATIONAL") {
       return { available: true };
     }
   }

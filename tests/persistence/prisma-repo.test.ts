@@ -176,7 +176,7 @@ describe("prisma-repo normalized PostgreSQL persistence", () => {
           rowIndex: 0,
           colIndex: 0,
           rowLabel: "A",
-          type: "DEDICATED",
+          type: "RESERVED",
           status: "OCCUPIED",
           currentStudentId: "stu-1",
           currentStudentName: "Aarav",

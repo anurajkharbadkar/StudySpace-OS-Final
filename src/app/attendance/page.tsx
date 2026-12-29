@@ -153,6 +153,11 @@ export default function AttendanceTerminalPage() {
         if (params.get("tab") === "ledger") {
           setActiveTab("ledger");
         }
+        const f = (params.get("filter") || "").toUpperCase();
+        const g = (params.get("guide") || "").toUpperCase();
+        if (f === "OVERSTAY" || g === "OVERSTAY") {
+          setAttendanceFilter("OVERSTAY");
+        }
       }
     });
     return () => {
@@ -696,6 +701,13 @@ export default function AttendanceTerminalPage() {
                       context={[session.seatCode, `In ${session.checkInTime}`]}
                       keyMetric={elapsedDisplay}
                       keyTone={keyTone}
+                      actionDotTone={
+                        session.isOverstaying
+                          ? session.overstayStatus === "CRITICAL_OVERSTAY"
+                            ? "red"
+                            : "amber"
+                          : undefined
+                      }
                       onPress={() => setSelectedSession(session)}
                       primaryAction={
                         canPunchAttendance
@@ -824,29 +836,40 @@ export default function AttendanceTerminalPage() {
                           </Badge>
                         </td>
                         <td className="py-2 px-4 text-right">
-                          {isOverstaying ? (
-                            <Button
-                              type="button"
-                              variant="link"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleNotifyOverstay(session);
-                              }}
-                              className="!text-bad hover:!text-bad"
-                            >
-                              Notify Overstay
-                            </Button>
-                          ) : canPunchAttendance ? (
-                            <TableActionPill
-                              label="Check out"
-                              showChevron
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCheckOut(session.studentId);
-                              }}
-                            />
-                          ) : null}
+                          <div className="inline-flex items-center justify-end gap-2.5 whitespace-nowrap">
+                            {isOverstaying && (
+                              <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleNotifyOverstay(session);
+                                }}
+                                className="!text-bad hover:!text-bad whitespace-nowrap"
+                              >
+                                Notify Overstay
+                              </Button>
+                            )}
+                            {canPunchAttendance && (
+                              <TableActionPill
+                                label="Check out"
+                                showChevron
+                                dotTone={
+                                  isOverstaying
+                                    ? session.overstayStatus === "CRITICAL_OVERSTAY"
+                                      ? "red"
+                                      : "amber"
+                                    : undefined
+                                }
+                                dotPulse={isOverstaying}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCheckOut(session.studentId);
+                                }}
+                              />
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

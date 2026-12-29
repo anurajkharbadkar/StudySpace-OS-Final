@@ -171,7 +171,7 @@ export function Step2PlanShift({
                 </div>
                 <p className="text-caption text-fg-3 mt-1 flex flex-wrap items-center gap-x-2">
                   <span>{p.durationDays} days</span>
-                  <span>{p.seatType === "FLEXIBLE" ? "Floating" : "Dedicated"}</span>
+                  <span>{p.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"}</span>
                   {p.billingMode === "CALENDAR_MONTH" && <span>Calendar month</span>}
                   {planShiftLabels && <span>{planShiftLabels}</span>}
                 </p>

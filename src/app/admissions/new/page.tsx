@@ -383,11 +383,11 @@ function NewAdmissionContent() {
       return "Please select an available seat from the floor grid.";
     }
     const seatObj = shiftAwareSeats.find((s) => s.id === selectedSeatId);
-    if (!seatObj || (seatObj.status !== "AVAILABLE" && seatObj.type !== "FLEXIBLE") || seatObj.status === "BLOCKED") {
+    if (!seatObj || (seatObj.status !== "AVAILABLE" && seatObj.type !== "ROTATIONAL") || seatObj.status === "BLOCKED") {
       return `Seat ${seatObj?.seatCode || selectedSeatId} is not available. Please choose an open station.`;
     }
     if (plan?.seatType && seatObj.type !== plan.seatType) {
-      return `Seat ${seatObj.seatCode} is ${seatObj.type === "FLEXIBLE" ? "Floating Pool" : "Dedicated"}, which does not match ${plan.name}.`;
+      return `Seat ${seatObj.seatCode} is ${seatObj.type === "ROTATIONAL" ? "Rotational Pool" : "Reserved"}, which does not match ${plan.name}.`;
     }
     return null;
   };

@@ -115,7 +115,7 @@ export function LiveNowSection({
           {attendanceEnabled && (
             <Link
               href="/attendance"
-              className="min-h-8 sm:min-h-10 inline-flex items-center gap-1 font-semibold text-accent hover:underline"
+              className="min-h-11 lg:min-h-9 inline-flex items-center gap-1 font-semibold text-accent hover:underline"
             >
               <span>Attendance</span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -123,7 +123,7 @@ export function LiveNowSection({
           )}
           <Link
             href="/seats"
-            className="min-h-8 sm:min-h-10 inline-flex items-center gap-0.5 font-semibold text-fg-2 hover:text-fg hover:underline"
+            className="min-h-11 lg:min-h-9 inline-flex items-center gap-0.5 font-semibold text-fg-2 hover:text-fg hover:underline"
           >
             <span>Seat matrix</span>
             <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -271,7 +271,7 @@ export function LiveNowSection({
               variant="secondary"
               size="sm"
               onClick={onOpenOverstay}
-              className="!min-h-8 !px-3 !py-1 !rounded-pill !bg-warn-bg hover:!bg-warn-bg/80 !border !border-warn/25 !text-warn !text-caption !font-semibold shrink-0"
+              className="!min-h-11 lg:!min-h-8 !px-3 !py-1 !rounded-pill !bg-warn-bg hover:!bg-warn-bg/80 !border !border-warn/25 !text-warn !text-caption !font-semibold shrink-0"
             >
               <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
               <span className="tabular-nums">{overstay} overstay</span>
@@ -280,7 +280,7 @@ export function LiveNowSection({
         </div>
 
         {/* Interactive Shift Explorer (Single Tabbed Shift + 2x12 Micro Desk Grid) */}
-        {live.shifts.length > 0 && activeShift && (
+        {live.shifts.length > 0 && activeShift ? (
           <div className="border-t border-line px-4 sm:px-5 pt-2.5 pb-4 space-y-3.5">
             <div className="flex items-center justify-between gap-3">
               <SegmentedControl
@@ -342,7 +342,50 @@ export function LiveNowSection({
               </div>
             </div>
           </div>
-        )}
+        ) : live.capacity > 0 ? (
+          <div className="border-t border-line px-4 sm:px-5 py-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-caption tabular-nums">
+              <span className="text-secondary font-semibold text-fg">
+                All-day seating: {inside} / {live.capacity} desks in use
+              </span>
+              <Link
+                href="/seats"
+                className="min-h-11 lg:min-h-8 inline-flex items-center gap-0.5 font-semibold text-accent hover:underline"
+              >
+                <span>Open grid</span>
+                <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </Link>
+            </div>
+            <div
+              role="img"
+              aria-label={`All-day seating: ${inside} of ${live.capacity} desks in use`}
+              className="grid grid-cols-12 gap-1.5"
+            >
+              {Array.from({ length: SEAT_MATRIX_CELLS }, (_, idx) => {
+                const litCells =
+                  inside > 0
+                    ? Math.max(
+                        1,
+                        Math.min(
+                          SEAT_MATRIX_CELLS,
+                          Math.round((inside / safeCap) * SEAT_MATRIX_CELLS)
+                        )
+                      )
+                    : 0;
+                const isOccupied = idx < litCells;
+                return (
+                  <span
+                    key={idx}
+                    aria-hidden="true"
+                    className={`h-3.5 sm:h-4 rounded-seat-sm transition-colors duration-150 ${
+                      isOccupied ? "bg-accent" : "bg-sunken border border-line"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         {/* Footer Sync Meta */}
         <div className="px-4 sm:px-5 py-2 bg-sunken/50 border-t border-line flex items-center justify-between text-caption text-fg-3">

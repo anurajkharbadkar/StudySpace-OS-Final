@@ -490,7 +490,7 @@ export function LeadsSetupCard({
                     placeholder={`Add ${blk.title.toLowerCase()}...`}
                     value={blk.val}
                     onChange={(e) => blk.setVal(e.target.value)}
-                    className="flex-1 min-w-0 min-h-9 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-xs"
+                    className="flex-1 min-w-0 min-h-9 px-2.5 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm"
                   />
                   <Button
                     type="button"
@@ -633,7 +633,7 @@ export function LeadsSetupCard({
                         ),
                       }))
                     }
-                    className="w-full px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-xs"
+                    className="w-full px-3 py-2 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm"
                   />
                 </div>
               ))}

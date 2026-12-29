@@ -24,7 +24,7 @@ describe("Foundation Hardening (F1, F6, F7, F8)", () => {
   });
 
   it("derives seat occupancy per shift from memberships rather than static seat.status", () => {
-    const seat = { id: "seat-1", status: "AVAILABLE" as const, type: "DEDICATED" as const };
+    const seat = { id: "seat-1", status: "AVAILABLE" as const, type: "RESERVED" as const };
     const students = [
       {
         id: "stu-1",

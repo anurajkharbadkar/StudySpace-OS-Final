@@ -6,6 +6,7 @@ import { CreditCard, MessageCircle } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { RecordRow } from "@/components/ui/RecordRow";
 import { Section } from "@/components/ui/Section";
@@ -25,8 +26,19 @@ import {
   type DuesReportSortKey,
 } from "@/lib/domain/sorting";
 import { formatPaise } from "@/lib/money";
+import type { Student } from "@/types";
 
-export function PaymentsDuesTab() {
+export interface StudentDuesTabProps {
+  canCollect?: boolean;
+  onCollect?: (student: Student) => void;
+  onSelectStudent?: (student: Student) => void;
+}
+
+export function StudentDuesTab({
+  canCollect = true,
+  onCollect,
+  onSelectStudent,
+}: StudentDuesTabProps = {}) {
   const {
     students,
     currentTenantId,
@@ -54,6 +66,11 @@ export function PaymentsDuesTab() {
     moduleKey: "reports_dues",
     userId: sessionUser?.id || currentTenantId,
   });
+
+  const studentById = new Map<string, Student>();
+  for (const s of students) {
+    studentById.set(s.id, s);
+  }
 
   const duesAgeing = computeDuesAgeing(students, todayIso);
   const sortedDuesItems = stabilizeDuesOrder(
@@ -213,29 +230,53 @@ export function PaymentsDuesTab() {
       ) : (
         <Section variant="list">
           <div className="lg:hidden">
-            {filteredDuesItems.map((item, idx) => (
-              <RecordRow
-                key={item.studentId}
-                title={item.studentName}
-                avatarText=""
-                status={{ tone: "bad", label: `Overdue ${item.bucket}` }}
-                context={[item.seatCode]}
-                keyMetric={formatPaise(item.balanceDuePaise)}
-                keyUnit="due"
-                keyTone="bad"
-                primaryAction={{
-                  label: `Remind (${locale.toUpperCase()})`,
-                  tone: "soft",
-                  onClick: () =>
-                    window.open(
-                      buildDuesReminderWhatsAppUrl(item, locale),
-                      "_blank",
-                      "noopener,noreferrer"
-                    ),
-                }}
-                showDivider={idx > 0}
-              />
-            ))}
+            {filteredDuesItems.map((item, idx) => {
+              const matchedStudent = studentById.get(item.studentId);
+              const inlineCollect = Boolean(onCollect && canCollect && matchedStudent);
+
+              return (
+                <RecordRow
+                  key={item.studentId}
+                  title={item.studentName}
+                  avatarText=""
+                  status={{ tone: "bad", label: `Overdue ${item.bucket}` }}
+                  context={[item.seatCode]}
+                  keyMetric={formatPaise(item.balanceDuePaise)}
+                  keyUnit="due"
+                  keyTone="bad"
+                  actionDotTone="red"
+                  onPress={
+                    onSelectStudent && matchedStudent
+                      ? () => onSelectStudent(matchedStudent)
+                      : undefined
+                  }
+                  pressAriaLabel={
+                    onSelectStudent && matchedStudent
+                      ? `Open ${item.studentName}`
+                      : undefined
+                  }
+                  primaryAction={
+                    inlineCollect && matchedStudent
+                      ? {
+                          label: "Collect",
+                          tone: "soft",
+                          onClick: () => onCollect?.(matchedStudent),
+                        }
+                      : {
+                          label: `Remind (${locale.toUpperCase()})`,
+                          tone: "soft",
+                          onClick: () =>
+                            window.open(
+                              buildDuesReminderWhatsAppUrl(item, locale),
+                              "_blank",
+                              "noopener,noreferrer"
+                            ),
+                        }
+                  }
+                  showDivider={idx > 0}
+                />
+              );
+            })}
           </div>
 
           <div className="hidden lg:block overflow-x-auto">
@@ -250,51 +291,94 @@ export function PaymentsDuesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredDuesItems.map((item) => (
-                  <tr key={item.studentId} className="h-[52px] hover:bg-sunken transition-colors">
-                    <td className="py-2 px-4 font-semibold text-fg">
-                      <Link
-                        href={`/students/${encodeURIComponent(item.studentId)}`}
-                        className="hover:text-accent hover:underline"
-                      >
-                        {item.studentName}
-                      </Link>
-                    </td>
-                    <td className="py-2 px-4 font-mono text-caption text-fg-3">
-                      {item.seatCode}
-                    </td>
-                    <td className="py-2 px-4 text-caption font-semibold text-bad">
-                      Overdue {item.bucket}
-                    </td>
-                    <td className="py-2 px-4 text-right tabular-nums font-semibold text-bad">
-                      {formatPaise(item.balanceDuePaise)}
-                    </td>
-                    <td className="py-2 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
+                {filteredDuesItems.map((item) => {
+                  const matchedStudent = studentById.get(item.studentId);
+                  const inlineCollect = Boolean(onCollect && canCollect && matchedStudent);
+
+                  return (
+                    <tr
+                      key={item.studentId}
+                      onClick={
+                        onSelectStudent && matchedStudent
+                          ? () => onSelectStudent(matchedStudent)
+                          : undefined
+                      }
+                      className={`h-[52px] hover:bg-sunken transition-colors ${
+                        onSelectStudent && matchedStudent ? "cursor-pointer" : ""
+                      }`}
+                    >
+                      <td className="py-2 px-4 font-semibold text-fg">
                         <Link
-                          href={`/students/${encodeURIComponent(item.studentId)}?action=collect`}
-                          className={buttonClasses({ variant: "secondary", size: "sm" })}
+                          href={`/students/${encodeURIComponent(item.studentId)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="hover:text-accent hover:underline"
                         >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          <span>Collect</span>
+                          {item.studentName}
                         </Link>
-                        <a
-                          href={buildDuesReminderWhatsAppUrl(item, locale)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={buttonClasses({
-                            variant: "secondary",
-                            size: "sm",
-                            className: "bg-ok-tint text-ok border-transparent hover:brightness-95",
-                          })}
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          <span>Remind ({locale.toUpperCase()})</span>
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-2 px-4 font-mono text-caption text-fg-3">
+                        {item.seatCode}
+                      </td>
+                      <td className="py-2 px-4 text-caption font-semibold text-bad">
+                        Overdue {item.bucket}
+                      </td>
+                      <td className="py-2 px-4 text-right tabular-nums font-semibold text-bad">
+                        {formatPaise(item.balanceDuePaise)}
+                      </td>
+                      <td
+                        className="py-2 px-4 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-2">
+                          {inlineCollect && matchedStudent ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => onCollect?.(matchedStudent)}
+                            >
+                              <GuidingDot
+                                tone="red"
+                                size="xs"
+                                placement="top-right"
+                                ringSurface="surface"
+                              />
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>Collect</span>
+                            </Button>
+                          ) : (
+                            <Link
+                              href={`/students/${encodeURIComponent(item.studentId)}?action=collect`}
+                              className={buttonClasses({ variant: "secondary", size: "sm" })}
+                            >
+                              <GuidingDot
+                                tone="red"
+                                size="xs"
+                                placement="top-right"
+                                ringSurface="surface"
+                              />
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>Collect</span>
+                            </Link>
+                          )}
+                          <a
+                            href={buildDuesReminderWhatsAppUrl(item, locale)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={buttonClasses({
+                              variant: "secondary",
+                              size: "sm",
+                              className:
+                                "bg-ok-tint text-ok border-transparent hover:brightness-95",
+                            })}
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Remind ({locale.toUpperCase()})</span>
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

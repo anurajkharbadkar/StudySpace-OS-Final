@@ -132,14 +132,14 @@ export function SeatDetailModal({
       .sort((a, b) => {
         const aFloat =
           !a.activeMembership?.seatId ||
-          a.activeMembership.seatId === "FLEXIBLE" ||
-          a.activeMembership.seatCode === "FLEXIBLE"
+          a.activeMembership.seatId === "ROTATIONAL" ||
+          a.activeMembership.seatCode === "ROTATIONAL"
             ? 0
             : 1;
         const bFloat =
           !b.activeMembership?.seatId ||
-          b.activeMembership.seatId === "FLEXIBLE" ||
-          b.activeMembership.seatCode === "FLEXIBLE"
+          b.activeMembership.seatId === "ROTATIONAL" ||
+          b.activeMembership.seatCode === "ROTATIONAL"
             ? 0
             : 1;
         if (aFloat !== bFloat) return aFloat - bFloat;
@@ -546,9 +546,9 @@ export function SeatDetailModal({
                   {eligibleMembers.map((st) => {
                     const seatHint =
                       !st.activeMembership?.seatId ||
-                      st.activeMembership.seatId === "FLEXIBLE" ||
-                      st.activeMembership.seatCode === "FLEXIBLE"
-                        ? "Floating"
+                      st.activeMembership.seatId === "ROTATIONAL" ||
+                      st.activeMembership.seatCode === "ROTATIONAL"
+                        ? "Rotational"
                         : st.activeMembership.seatCode;
                     return (
                       <option key={st.id} value={st.id}>

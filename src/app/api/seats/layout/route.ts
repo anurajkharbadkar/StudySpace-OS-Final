@@ -506,7 +506,7 @@ export async function POST(request: Request) {
           ...(r.roomId ? { roomId: r.roomId.trim() } : {}),
           name: r.name.trim(),
           zone: (r.zone || "AC_SILENT").trim(),
-          seatingType: r.seatingType === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED",
+          seatingType: r.seatingType === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED",
           sizingMode: r.sizingMode === "DIMENSIONS" ? "DIMENSIONS" : "COUNT",
           ...(r.targetSeatCount !== undefined
             ? { targetSeatCount: Number(r.targetSeatCount) }
@@ -986,7 +986,7 @@ export async function POST(request: Request) {
         seatsPerRow: Number(body.seatsPerRow ?? 10),
         aisleAfterCols: body.aisleAfterCols ?? [5],
         zone: body.zone || "AC_SILENT",
-        seatingType: body.seatingType || "DEDICATED",
+        seatingType: body.seatingType || "RESERVED",
         codePrefix: body.codePrefix || "",
       });
 

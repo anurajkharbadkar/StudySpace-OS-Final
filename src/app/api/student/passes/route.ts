@@ -59,7 +59,7 @@ export async function GET(request: Request) {
       name: p.name,
       durationDays: p.durationDays,
       basePricePaise: p.basePricePaise ?? 0,
-      seatType: p.seatType || "DEDICATED",
+      seatType: p.seatType || "RESERVED",
       shiftId: shiftsEnabled ? p.shiftId || null : null,
       shiftName: shiftsEnabled ? p.shiftName || null : null,
     }));

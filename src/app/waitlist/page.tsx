@@ -138,6 +138,12 @@ export default function WaitlistPage() {
   const [todayIso, setTodayIso] = useState("2026-12-02");
   useEffect(() => {
     setTodayIso(getTodayIstDateString());
+    if (typeof window !== "undefined") {
+      const f = (new URLSearchParams(window.location.search).get("filter") || "").toUpperCase();
+      if (f === "WAITING" || f === "OFFERED" || f === "CONVERTED" || f === "CANCELLED") {
+        setStatusFilter(f as WaitlistChip);
+      }
+    }
   }, []);
 
   const {
@@ -540,9 +546,19 @@ export default function WaitlistPage() {
         }
         chips={[
           { value: "ALL", label: "All", count: entries.length },
-          { value: "WAITING", label: "Waiting", count: waitingCount, dotTone: "red" },
-          { value: "OFFERED", label: "Offered", count: offeredCount, dotTone: "amber" },
-          { value: "CONVERTED", label: "Converted", count: convertedCount, dotTone: "teal" },
+          {
+            value: "WAITING",
+            label: "Waiting",
+            count: waitingCount,
+            dotTone: waitingCount > 0 ? "red" : undefined,
+          },
+          {
+            value: "OFFERED",
+            label: "Offered",
+            count: offeredCount,
+            dotTone: offeredCount > 0 ? "amber" : undefined,
+          },
+          { value: "CONVERTED", label: "Converted", count: convertedCount },
           ...(cancelledCount > 0
             ? [{ value: "CANCELLED", label: "Cancelled", count: cancelledCount }]
             : []),
@@ -643,6 +659,11 @@ export default function WaitlistPage() {
                     context={contextParts}
                     keyMetric={formatWaitDuration(entry.createdAt, todayIso)}
                     keyUnit="wait"
+                    actionDotTone={
+                      entry.status === "WAITING" && freeCount > 0
+                        ? "amber"
+                        : undefined
+                    }
                     onPress={() => setSelectedEntry(entry)}
                     primaryAction={
                       entry.status === "WAITING" && canManageWaitlist
@@ -775,6 +796,8 @@ export default function WaitlistPage() {
                             {entry.status === "WAITING" && canManageWaitlist && (
                               <TableActionPill
                                 label="Offer"
+                                dotTone={freeCount > 0 ? "amber" : undefined}
+                                dotPulse={freeCount > 0}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   void handlePatchEntry(

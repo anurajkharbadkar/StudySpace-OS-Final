@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
+import { GuidingDot, type GuidingDotTone } from "@/components/ui/GuidingDot";
 import { Section } from "@/components/ui/Section";
 import { useLanguage } from "@/context/LanguageContext";
 import { useStudySpace } from "@/context/StudySpaceContext";
@@ -39,8 +40,21 @@ export function MobileBottomNav({
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const { sessionUser, isAuthReady, modules, hasUserPermission } =
-    useStudySpace();
+  const {
+    sessionUser,
+    isAuthReady,
+    modules,
+    hasUserPermission,
+    studentsNeedsActionCount = 0,
+    expiringMembershipsCount = 0,
+    duesOutstandingCount = 0,
+    pendingAdmissionsCount = 0,
+    overstaysCount = 0,
+    leadsDueCount = 0,
+    waitingWaitlistCount = 0,
+    pendingRequestsCount = 0,
+    openHelpdeskCount = 0,
+  } = useStudySpace();
   const authReady = isAuthReady !== false;
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
 
@@ -69,7 +83,7 @@ export function MobileBottomNav({
         id: "collect_dues",
         label: "Collect Dues",
         description: "Record fee payments and settle pending dues",
-        href: "/payments?tab=dues",
+        href: "/students?tab=dues",
         icon: CreditCard,
       });
     }
@@ -110,6 +124,28 @@ export function MobileBottomNav({
     return list;
   }, [isPlatformAdmin, modules, hasUserPermission]);
 
+  const studentsTabDotTone: GuidingDotTone | undefined =
+    studentsNeedsActionCount > 0
+      ? "red"
+      : expiringMembershipsCount > 0
+        ? "amber"
+        : undefined;
+
+  const moreHasRed = overstaysCount > 0 || duesOutstandingCount > 0;
+  const moreHasAmber =
+    pendingAdmissionsCount > 0 ||
+    leadsDueCount > 0 ||
+    waitingWaitlistCount > 0 ||
+    pendingRequestsCount > 0 ||
+    openHelpdeskCount > 0;
+  const moreTabDotTone: GuidingDotTone | undefined = !isPlatformAdmin
+    ? moreHasRed
+      ? "red"
+      : moreHasAmber
+        ? "amber"
+        : undefined
+    : undefined;
+
   const leftTabs = isPlatformAdmin
     ? [
         { label: "Console", href: "/admin", icon: ShieldCheck },
@@ -117,7 +153,12 @@ export function MobileBottomNav({
       ]
     : [
         { label: t.nav.home, href: "/dashboard", icon: LayoutDashboard },
-        { label: t.nav.members, href: "/students", icon: Users },
+        {
+          label: t.nav.members,
+          href: "/students",
+          icon: Users,
+          dotTone: studentsTabDotTone,
+        },
       ];
 
   const rightTabs = isPlatformAdmin
@@ -133,6 +174,7 @@ export function MobileBottomNav({
     label: string;
     href: string;
     icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    dotTone?: GuidingDotTone;
   }) => {
     const Icon = tab.icon;
     const isActive = pathname.startsWith(tab.href);
@@ -157,6 +199,15 @@ export function MobileBottomNav({
       >
         <span className="relative inline-flex">
           <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+          {tab.dotTone && (
+            <GuidingDot
+              tone={tab.dotTone}
+              size="xs"
+              placement="top-right"
+              ringSurface="surface"
+              className="-right-1"
+            />
+          )}
         </span>
         <span className="truncate max-w-full">{tab.label}</span>
       </Link>
@@ -221,7 +272,18 @@ export function MobileBottomNav({
             isMoreActive ? "bg-accent-soft text-accent" : "text-ink-3 hover:text-ink"
           }`}
         >
-          <Menu className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+          <span className="relative inline-flex">
+            <Menu className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+            {moreTabDotTone && (
+              <GuidingDot
+                tone={moreTabDotTone}
+                size="xs"
+                placement="top-right"
+                ringSurface="surface"
+                className="-right-1"
+              />
+            )}
+          </span>
           <span className="truncate max-w-full">{t.nav.more}</span>
         </Link>
       </nav>

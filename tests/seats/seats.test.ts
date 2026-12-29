@@ -239,21 +239,21 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
         id: 'seat-1',
         seatCode: 'S-001',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'AVAILABLE',
       },
       {
         id: 'seat-2',
         seatCode: 'S-002',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'OCCUPIED',
       },
       {
         id: 'seat-3',
         seatCode: 'S-003',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'BLOCKED',
         blockedReason: 'Lamp wire faulty',
       },
@@ -291,14 +291,14 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
     expect(getSeatZoneAndAmenities('S-028', 1).zoneName).toBe('Premium Cubicle');
     expect(getSeatZoneAndAmenities('S-038', 1).zoneName).toBe('Group Discussion');
     expect(getSeatZoneAndAmenities('S-050', 2).zoneName).toBe('Reading Room');
-    expect(getSeatZoneAndAmenities('S-072', 2).zoneName).toBe('Dedicated Aspirant Pod');
+    expect(getSeatZoneAndAmenities('S-072', 2).zoneName).toBe('Reserved Study Pod');
 
     const handleClick = vi.fn();
     const mockSeat: Seat = {
       id: 'seat-12',
       seatCode: 'S-012',
       floor: 1,
-      type: 'DEDICATED',
+      type: 'RESERVED',
       status: 'AVAILABLE',
     };
 
@@ -326,14 +326,14 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
         id: 's-1',
         seatCode: 'S-001',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'AVAILABLE',
       },
       {
         id: 's-2',
         seatCode: 'S-002',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'OCCUPIED',
       },
     ];
@@ -392,7 +392,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       id: 'seat-5',
       seatCode: 'S-005',
       floor: 1,
-      type: 'DEDICATED',
+      type: 'RESERVED',
       status: 'OCCUPIED',
       currentStudentId: 'stu-5',
       currentStudentName: 'Kunal Deshmukh',
@@ -455,7 +455,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       id: 'seat-1',
       seatCode: 'S-001',
       floor: 1,
-      type: 'DEDICATED',
+      type: 'RESERVED',
       status: 'OCCUPIED',
       currentStudentId: 'stu-1',
       currentStudentName: 'Arjun Kumar',
@@ -466,7 +466,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
         id: 'seat-10',
         seatCode: 'S-010',
         floor: 1,
-        type: 'DEDICATED',
+        type: 'RESERVED',
         status: 'AVAILABLE',
       },
     ];
@@ -500,7 +500,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       id: 'seat-4',
       seatCode: 'S-004',
       floor: 1,
-      type: 'DEDICATED',
+      type: 'RESERVED',
       status: 'AVAILABLE',
     };
 
@@ -557,7 +557,7 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
       id: 'seat-15',
       seatCode: 'S-015',
       floor: 1,
-      type: 'DEDICATED',
+      type: 'RESERVED',
       status: 'AVAILABLE',
     };
     const morningShift: Shift = {
@@ -583,8 +583,8 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
         planName: 'Monthly Pass',
         shiftId: 'shift-morning',
         shiftName: 'Morning Shift',
-        seatId: 'FLEXIBLE',
-        seatCode: 'FLEXIBLE',
+        seatId: 'ROTATIONAL',
+        seatCode: 'ROTATIONAL',
         startDate: '2026-12-01',
         endDate: '2026-12-31',
         fee: 1200,

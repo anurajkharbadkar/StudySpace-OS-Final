@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { X, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { X, ChevronRight, ArrowUpRight } from "lucide-react";
 import { Button } from "./Button";
+import { GuidingDot, type GuidingDotTone } from "./GuidingDot";
 import { useSheetDragToDismiss } from "./useSheetDragToDismiss";
 
 export interface DetailField {
@@ -17,6 +19,8 @@ export interface DetailSheetAction {
   icon?: React.ComponentType<{ className?: string }>;
   onClick: () => void;
   danger?: boolean;
+  dotTone?: GuidingDotTone;
+  dotPulse?: boolean;
   confirmTitle?: string;
   confirmDescription?: string;
   confirmLabel?: string;
@@ -32,8 +36,15 @@ export interface MobileDetailSheetProps {
     label: string;
     onClick: () => void;
     tone?: "primary" | "soft";
+    dotTone?: GuidingDotTone;
+    dotPulse?: boolean;
   } | null;
   secondaryActions?: DetailSheetAction[];
+  topLink?: {
+    label: string;
+    href: string;
+    onClick?: () => void;
+  };
   children?: React.ReactNode;
 }
 
@@ -45,6 +56,7 @@ export function MobileDetailSheet({
   fields,
   primaryAction,
   secondaryActions = [],
+  topLink,
   children,
 }: MobileDetailSheetProps) {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -237,6 +249,14 @@ export function MobileDetailSheet({
                         )}
                         <span>{act.label}</span>
                       </span>
+                      {act.dotTone && (
+                        <GuidingDot
+                          tone={act.dotTone}
+                          size="xs"
+                          placement="inset-top-right"
+                          pulse={Boolean(act.dotPulse)}
+                        />
+                      )}
                       <ChevronRight
                         className="w-4 h-4 opacity-50 shrink-0"
                         aria-hidden="true"
@@ -257,6 +277,22 @@ export function MobileDetailSheet({
             </div>
           ) : (
             <div className="space-y-4">
+              {topLink && (
+                <div className="flex justify-end">
+                  <Link
+                    href={topLink.href}
+                    onClick={() => {
+                      topLink.onClick?.();
+                      onClose();
+                    }}
+                    className="min-h-9 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline"
+                  >
+                    <span>{topLink.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
+
               {fields.length > 0 && (
                 <dl className="grid grid-cols-2 gap-2.5">
                   {fields.map((field) => (
@@ -291,7 +327,16 @@ export function MobileDetailSheet({
                       onClick={primaryAction.onClick}
                       className="w-full"
                     >
-                      {primaryAction.label}
+                      {primaryAction.dotTone && (
+                        <GuidingDot
+                          tone={primaryAction.dotTone}
+                          size="sm"
+                          placement="top-right"
+                          ringSurface="surface"
+                          pulse={Boolean(primaryAction.dotPulse)}
+                        />
+                      )}
+                      <span>{primaryAction.label}</span>
                     </Button>
                   )}
 
@@ -338,6 +383,14 @@ export function MobileDetailSheet({
                                   )}
                                   <span>{act.label}</span>
                                 </span>
+                                {act.dotTone && (
+                                  <GuidingDot
+                                    tone={act.dotTone}
+                                    size="xs"
+                                    placement="inset-top-right"
+                                    pulse={Boolean(act.dotPulse)}
+                                  />
+                                )}
                                 <ChevronRight
                                   className="w-4 h-4 opacity-50 shrink-0"
                                   aria-hidden="true"

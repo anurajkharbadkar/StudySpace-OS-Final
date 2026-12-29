@@ -164,7 +164,7 @@ export function Step3SeatPicker({
       <div className="border-b border-line pb-3">
         <h2 className="text-base font-semibold text-fg flex items-center gap-2">
           <Grid3X3 className="w-5 h-5 text-accent" />
-          Select {requiredSeatType === "FLEXIBLE" ? "Floating Pool" : "Dedicated Desk"}
+          Select {requiredSeatType === "ROTATIONAL" ? "Rotational Pool" : "Reserved Desk"}
           {shift?.name ? ` (${shift.name})` : ""}
         </h2>
         <p className="text-caption text-fg-3 mt-0.5">

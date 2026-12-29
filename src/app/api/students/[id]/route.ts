@@ -8,7 +8,9 @@ import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
 import { normalizeImageInputUrl } from "@/lib/domain/public-branch-catalog";
-import type { AuditLog, Student } from "@/types";
+import { getTodayIstDateString } from "@/lib/domain/formatters";
+import { rupeesToPaise } from "@/lib/money";
+import type { AuditLog, PastMembership, Student } from "@/types";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -185,6 +187,8 @@ export async function PATCH(
       avatarUrl?: string;
       kycDocUrl?: string;
       restore?: boolean;
+      markLeft?: boolean;
+      leftReason?: string;
       blockMember?: boolean;
       blockReason?: string;
     } | null;
@@ -262,12 +266,75 @@ export async function PATCH(
     }
 
     const before = { ...db.students[idx] };
-    const nextMembership =
+    const todayIso = getTodayIstDateString();
+    let releasedMembership = false;
+    let nextMembership =
       body.blockMember && before.activeMembership
         ? { ...before.activeMembership, status: "BLOCKED" as const }
         : body.restore && before.activeMembership && before.activeMembership.status === "BLOCKED"
           ? { ...before.activeMembership, status: "ACTIVE" as const }
           : before.activeMembership;
+    let nextPastMemberships = before.pastMemberships;
+
+    if (body.markLeft) {
+      if (before.activeMembership) {
+        const m = before.activeMembership;
+        const pastEntry: PastMembership = {
+          id: m.id,
+          planName: m.planName,
+          shiftName: m.shiftName,
+          seatCode: m.seatCode,
+          period: `${m.startDate} – ${todayIso}`,
+          fee: m.fee,
+          feePaise: m.feePaise ?? rupeesToPaise(m.fee || 0),
+          status: "CANCELLED",
+        };
+        nextPastMemberships = [...(before.pastMemberships ?? []), pastEntry];
+        db.memberships = (db.memberships ?? []).filter((mem) => mem.id !== m.id);
+        nextMembership = undefined;
+        releasedMembership = true;
+      }
+      for (let i = 0; i < db.seats.length; i++) {
+        const seat = db.seats[i];
+        if (
+          (seat.tenantId || "tenant-apex") === sec.tenantId &&
+          seat.currentStudentId === before.id
+        ) {
+          db.seats[i] = {
+            ...seat,
+            status: seat.status === "BLOCKED" ? "BLOCKED" : "AVAILABLE",
+            currentStudentId: undefined,
+            currentStudentName: undefined,
+            currentStudentPhone: undefined,
+            currentShiftId: undefined,
+            expiryDate: undefined,
+            balanceDue: 0,
+            balanceDuePaise: 0,
+          };
+        }
+      }
+      db.lockers = (db.lockers ?? []).map((l) => {
+        if (l.tenantId === sec.tenantId && l.assignedStudentId === before.id) {
+          return {
+            ...l,
+            status: "AVAILABLE" as const,
+            keyStatus: "AT_DESK" as const,
+            assignedStudentId: undefined,
+            assignedStudentName: undefined,
+            assignedAt: undefined,
+          };
+        }
+        return l;
+      });
+      db.activeSessions = (db.activeSessions ?? []).filter(
+        (s) =>
+          !(
+            s.studentId === before.id &&
+            (s.tenantId || "tenant-apex") === sec.tenantId
+          )
+      );
+    }
+
     const updated: Student = {
       ...before,
       fullName:
@@ -301,9 +368,11 @@ export async function PATCH(
         body.gender !== undefined ? body.gender.trim() || undefined : before.gender,
       notes: body.blockMember
         ? `${before.notes ? `${before.notes} | ` : ""}[Blocked: ${body.blockReason!.trim()}]`
-        : body.notes !== undefined
-          ? body.notes.trim()
-          : before.notes,
+        : body.markLeft && body.leftReason?.trim()
+          ? `${before.notes ? `${before.notes} | ` : ""}[Left: ${body.leftReason.trim()}]`
+          : body.notes !== undefined
+            ? body.notes.trim()
+            : before.notes,
       guardianName:
         body.guardianName !== undefined
           ? body.guardianName.trim()
@@ -338,23 +407,32 @@ export async function PATCH(
           : (before.documents ?? []).filter((d) => d.kind !== "ID_PROOF")
         : before.documents,
       activeMembership: nextMembership,
-      status: body.blockMember
-        ? "BLOCKED"
-        : body.restore
-          ? nextMembership
+      pastMemberships: nextPastMemberships,
+      status: body.markLeft
+        ? "EXITED"
+        : body.blockMember
+          ? "BLOCKED"
+          : body.restore
             ? "ACTIVE"
-            : "PENDING"
-          : before.status,
+            : before.status,
     };
 
     db.students[idx] = updated;
-    if (body.blockMember || (body.phone !== undefined && body.phone.trim() && body.phone.trim() !== before.phone)) {
+    if (
+      body.markLeft ||
+      body.blockMember ||
+      (body.phone !== undefined && body.phone.trim() && body.phone.trim() !== before.phone)
+    ) {
       revokeAllStudentSessionsInDb(db, updated.id, {
         revokedBy: sec.userId,
-        reason: body.blockMember ? "STAFF_BLOCKED_MEMBER" : "STAFF_CHANGED_PHONE",
+        reason: body.markLeft
+          ? "STAFF_MARKED_LEFT"
+          : body.blockMember
+            ? "STAFF_BLOCKED_MEMBER"
+            : "STAFF_CHANGED_PHONE",
       });
     }
-    if (nextMembership) {
+    if (nextMembership && !releasedMembership) {
       db.memberships = db.memberships.map((m) =>
         m.id === nextMembership.id ? nextMembership : m
       );
@@ -369,12 +447,20 @@ export async function PATCH(
       action: "SETTINGS_UPDATE",
       entityType: "STUDENT",
       entityId: updated.id,
-      reason: body.blockMember ? body.blockReason?.trim() : undefined,
-      details: body.blockMember
-        ? `Blocked student ${updated.studentCode}: ${body.blockReason!.trim()}`
-        : body.restore
-          ? `Restored / unblocked student ${updated.studentCode}`
-          : `Updated profile details for ${updated.studentCode}`,
+      reason: body.blockMember
+        ? body.blockReason?.trim()
+        : body.markLeft
+          ? body.leftReason?.trim()
+          : undefined,
+      details: body.markLeft
+        ? `Marked student ${updated.studentCode} as left${
+            body.leftReason?.trim() ? `: ${body.leftReason.trim()}` : ""
+          }`
+        : body.blockMember
+          ? `Blocked student ${updated.studentCode}: ${body.blockReason!.trim()}`
+          : body.restore
+            ? `Restored / unblocked student ${updated.studentCode}`
+            : `Updated profile details for ${updated.studentCode}`,
       beforeState: {
         fullName: before.fullName,
         notes: before.notes,

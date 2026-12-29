@@ -393,7 +393,7 @@ export function transitionStudentRequestInDb(params: {
           oldSeat.currentStudentName = undefined;
           oldSeat.currentStudentPhone = undefined;
         }
-        if (targetSeat.type !== "FLEXIBLE") {
+        if (targetSeat.type !== "ROTATIONAL") {
           targetSeat.status = "OCCUPIED";
           targetSeat.currentStudentId = stu.id;
           targetSeat.currentStudentName = stu.fullName;

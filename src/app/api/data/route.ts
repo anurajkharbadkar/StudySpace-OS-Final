@@ -8,7 +8,11 @@ import {
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { resolveEffectivePermissions } from "@/lib/auth/permissions";
 import { maskLeadPhone } from "@/lib/domain/student-leads";
-import { getTenantModules, getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
+import {
+  getTenantExtensionMeta,
+  getTenantModules,
+  getTenantSubscriptionState,
+} from "@/lib/domain/tenant-meta";
 import {
   computeEnrichedAttendanceState,
   summarizeOverstayStatuses,
@@ -139,6 +143,29 @@ export async function GET(request: Request) {
               l.nextActionAt! <= nowIso
           ).length
         : 0;
+    const pendingStudentRequests =
+      modules.studentApp !== false && contextHasPermission(sec, "STUDENT_APP_VIEW")
+        ? (tenantDb.studentRequests ?? []).filter(
+            (r) => r.status === "SENT" || r.status === "SEEN"
+          ).length
+        : 0;
+    const pendingErasureRequests =
+      modules.studentApp !== false &&
+      (contextHasPermission(sec, "SETTINGS_MODIFY") ||
+        contextHasPermission(sec, "STUDENT_APP_SETTINGS"))
+        ? (tenantDb.erasureRequests ?? []).filter((r) => r.status === "PENDING").length
+        : 0;
+    const pendingRequestsCount = pendingStudentRequests + pendingErasureRequests;
+    const tenantExtMeta =
+      modules.helpdesk !== false
+        ? getTenantExtensionMeta(fullDb, sec.tenantId)
+        : null;
+    const openHelpdeskCount =
+      modules.helpdesk !== false
+        ? (tenantExtMeta?.helpdeskTickets ?? []).filter(
+            (t) => t.status !== "RESOLVED"
+          ).length
+        : 0;
 
     // Strip privileged tables (users/passwordHashes, cross-tenant tenants/ownerPinHashes),
     // redundant duplicate attendances copy, and sub-module arrays fetched directly on their own routes.
@@ -146,6 +173,8 @@ export async function GET(request: Request) {
       tenantId: sec.tenantId,
       session: sessionBlock,
       leadsDueCount,
+      pendingRequestsCount,
+      openHelpdeskCount,
       tenantMeta: currentTenant
         ? {
             id: currentTenant.id,

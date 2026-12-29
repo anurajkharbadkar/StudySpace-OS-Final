@@ -84,32 +84,122 @@ export function getStudentBalancePaise(student: Student): number {
   );
 }
 
-export type StudentFilterBucket = "PENDING" | "NEEDS_ACTION" | "ACTIVE" | "ENDED";
+export type StudentFilterBucket =
+  | "PENDING"
+  | "NEEDS_ACTION"
+  | "ACTIVE"
+  | "PAUSED"
+  | "LEFT";
 
 /**
  * Assigns each student to a mutually exclusive directory filter bucket so
  * chip counts, summary breakdown rows, and filtered table rows always match.
  */
-export function getStudentFilterBucket(student: Student): StudentFilterBucket {
+export function getStudentFilterBucket(
+  student: Student,
+  todayIso?: string
+): StudentFilterBucket {
   if (student.status === "PENDING") return "PENDING";
   if (
-    student.status === "EXITED" ||
-    student.status === "INACTIVE" ||
-    student.status === "FROZEN"
+    student.status === "FROZEN" ||
+    student.activeMembership?.status === "PAUSED"
   ) {
-    return "ENDED";
+    return "PAUSED";
+  }
+  if (student.status === "EXITED" || student.status === "INACTIVE") {
+    return "LEFT";
   }
   const balPaise = getStudentBalancePaise(student);
+  const hasEndDate = Boolean(extractIsoDatePart(student.activeMembership?.endDate));
+  const daysLeft = getDaysLeft(student.activeMembership?.endDate, todayIso);
+  const isDateExpired = daysLeft !== null && daysLeft < 0;
+  const isDateExpiring = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+  const hasStaleOrExplicitStatus =
+    !hasEndDate &&
+    (student.status === "EXPIRING" ||
+      student.status === "OVERDUE" ||
+      student.status === "EXPIRED");
   if (
-    student.status === "EXPIRING" ||
-    student.status === "OVERDUE" ||
-    student.status === "EXPIRED" ||
+    hasStaleOrExplicitStatus ||
+    isDateExpired ||
+    isDateExpiring ||
+    !student.activeMembership ||
     balPaise > 0
   ) {
     return "NEEDS_ACTION";
   }
-  if (student.status === "ACTIVE") return "ACTIVE";
-  return "ENDED";
+  return "ACTIVE";
+}
+
+export type StudentMajorStatusKey =
+  | "EXPIRED"
+  | "EXPIRING"
+  | "ACTIVE"
+  | "NO_PLAN"
+  | "PENDING"
+  | "PAUSED"
+  | "LEFT";
+
+export interface StudentMajorStatusMeta {
+  key: StudentMajorStatusKey;
+  label: string;
+  order: number;
+}
+
+/**
+ * Classifies a student into a single major status group so Urgency sorting
+ * and visual list group headers stay aligned across mobile and desktop.
+ */
+export function getStudentMajorStatusGroup(
+  student: Student,
+  todayIso?: string
+): StudentMajorStatusMeta {
+  if (student.status === "EXITED" || student.status === "INACTIVE") {
+    return { key: "LEFT", label: "Left", order: 6 };
+  }
+  if (
+    student.status === "FROZEN" ||
+    student.activeMembership?.status === "PAUSED"
+  ) {
+    return { key: "PAUSED", label: "Paused", order: 5 };
+  }
+  if (student.status === "PENDING") {
+    return { key: "PENDING", label: "Pending Approval", order: 4 };
+  }
+
+  const hasEndDate = Boolean(extractIsoDatePart(student.activeMembership?.endDate));
+  const daysLeft = getDaysLeft(student.activeMembership?.endDate, todayIso);
+
+  if (
+    (daysLeft !== null && daysLeft < 0) ||
+    (!hasEndDate &&
+      (student.status === "EXPIRED" ||
+        student.activeMembership?.status === "EXPIRED" ||
+        student.status === "OVERDUE"))
+  ) {
+    return { key: "EXPIRED", label: "Expired", order: 0 };
+  }
+  if (
+    (daysLeft !== null && daysLeft >= 0 && daysLeft <= 7) ||
+    (!hasEndDate && student.status === "EXPIRING")
+  ) {
+    return { key: "EXPIRING", label: "Expiring Soon", order: 1 };
+  }
+  if (!student.activeMembership) {
+    return { key: "NO_PLAN", label: "No Plan Yet", order: 3 };
+  }
+  return { key: "ACTIVE", label: "Active", order: 2 };
+}
+
+/**
+ * Returns true when a non-archived, non-paused student's pass has ended
+ * (by explicit EXPIRED status or past membership end date).
+ */
+export function isStudentPassExpired(
+  student: Student,
+  todayIso?: string
+): boolean {
+  return getStudentMajorStatusGroup(student, todayIso).key === "EXPIRED";
 }
 
 function getDaysLeft(endDate?: string | null, todayIso?: string): number | null {
@@ -155,7 +245,9 @@ export type StudentSortKey =
   | "name_asc"
   | "newest_joined"
   | "highest_dues"
-  | "seat_number";
+  | "seat_number"
+  | "plan"
+  | "shift";
 
 export function sortStudents(
   list: Student[],
@@ -165,18 +257,15 @@ export function sortStudents(
   return [...list].sort((a, b) => {
     let cmp = 0;
     if (sortKey === "default") {
-      const aNeeds = getStudentUrgencyTier(a, todayIso) <= 2 ? 0 : 1;
-      const bNeeds = getStudentUrgencyTier(b, todayIso) <= 2 ? 0 : 1;
-      cmp = aNeeds - bNeeds;
-      if (cmp === 0 && aNeeds === 0) {
-        cmp = getStudentUrgencyTier(a, todayIso) - getStudentUrgencyTier(b, todayIso);
-        if (cmp === 0) {
-          cmp = compareNullableNumber(
-            getStudentBalancePaise(a),
-            getStudentBalancePaise(b),
-            "desc"
-          );
-        }
+      const aGroup = getStudentMajorStatusGroup(a, todayIso);
+      const bGroup = getStudentMajorStatusGroup(b, todayIso);
+      cmp = aGroup.order - bGroup.order;
+      if (cmp === 0 && (aGroup.order === 0 || aGroup.order === 2)) {
+        cmp = compareNullableNumber(
+          getStudentBalancePaise(a),
+          getStudentBalancePaise(b),
+          "desc"
+        );
       }
       if (cmp === 0) {
         cmp = compareDates(
@@ -199,6 +288,16 @@ export function sortStudents(
       cmp = compareCodes(
         a.activeMembership?.seatCode,
         b.activeMembership?.seatCode
+      );
+    } else if (sortKey === "plan") {
+      cmp = compareNames(
+        a.activeMembership?.planName,
+        b.activeMembership?.planName
+      );
+    } else if (sortKey === "shift") {
+      cmp = compareNames(
+        a.activeMembership?.shiftName,
+        b.activeMembership?.shiftName
       );
     }
 

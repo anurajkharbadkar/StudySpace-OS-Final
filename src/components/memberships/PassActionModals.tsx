@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
@@ -22,6 +22,7 @@ export function CreatePassSheet({
   isOpen,
   onClose,
   students,
+  preselectedStudentId,
   plans,
   shifts,
   shiftsEnabled = shifts.length > 0,
@@ -35,6 +36,7 @@ export function CreatePassSheet({
   isOpen: boolean;
   onClose: () => void;
   students: Student[];
+  preselectedStudentId?: string;
   plans: MembershipPlan[];
   shifts: Shift[];
   shiftsEnabled?: boolean;
@@ -47,8 +49,18 @@ export function CreatePassSheet({
 }) {
   const defaultPlan = plans[0];
   const [studentId, setStudentId] = useState(
-    () => students.find((s) => !s.activeMembership)?.id || students[0]?.id || ""
+    () =>
+      preselectedStudentId ||
+      students.find((s) => !s.activeMembership)?.id ||
+      students[0]?.id ||
+      ""
   );
+  useEffect(() => {
+    if (!isOpen) return;
+    if (preselectedStudentId) {
+      setStudentId(preselectedStudentId);
+    }
+  }, [isOpen, preselectedStudentId]);
   const [planId, setPlanId] = useState(defaultPlan?.id || "");
   const [shiftId, setShiftId] = useState(shifts[0]?.id || "");
   const [seatId, setSeatId] = useState(
@@ -93,7 +105,7 @@ export function CreatePassSheet({
         (s) =>
           s.isActive !== false &&
           s.status !== "BLOCKED" &&
-          (s.type === "FLEXIBLE" ||
+          (s.type === "ROTATIONAL" ||
             deriveSeatStatusForShift(s, students, shiftId, shifts).status === "AVAILABLE")
       ),
     [seats, students, shiftId]
@@ -147,11 +159,11 @@ export function CreatePassSheet({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Assign Member Plan"
+      title="Start a Plan"
       subtitle={
         shiftsEnabled
-          ? "Assign plan, shift, seat, and optional initial payment"
-          : "Assign plan, seat, and optional initial payment"
+          ? "Select plan, shift, seat, and optional initial payment"
+          : "Select plan, seat, and optional initial payment"
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
@@ -173,7 +185,7 @@ export function CreatePassSheet({
             {students.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.fullName} ({s.studentCode})
-                {s.activeMembership ? ` - ${s.activeMembership.seatCode}` : " - No active plan"}
+                {s.activeMembership ? ` - ${s.activeMembership.seatCode}` : " - No plan yet"}
               </option>
             ))}
           </SelectDropdown>
@@ -248,7 +260,7 @@ export function CreatePassSheet({
                 ).status;
                 return (
                   <option key={s.id} value={s.id}>
-                    {s.seatCode} (Floor {s.floor}, {s.type === "FLEXIBLE" ? "FLEXIBLE" : derivedStatus})
+                    {s.seatCode} (Floor {s.floor}, {s.type === "ROTATIONAL" ? "Rotational" : derivedStatus})
                   </option>
                 );
               })}
@@ -331,7 +343,7 @@ export function CreatePassSheet({
             size="md"
             disabled={busy || !studentId || !planId || (shiftsEnabled && !shiftId) || !seatId}
           >
-            {busy ? "Saving..." : "Assign Plan"}
+            {busy ? "Starting..." : "Start Plan"}
           </Button>
         </div>
       </form>
@@ -432,7 +444,7 @@ export function ChangePlanSheet({
       title="Change Plan / Shift / Seat"
       subtitle={`${student.fullName} (${student.studentCode})`}
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 text-secondary">
         <div>
           <label className="block font-semibold text-fg mb-1">New Plan</label>
           <SelectDropdown value={newPlanId} onChange={(e) => setNewPlanId(e.target.value)}>
@@ -668,6 +680,174 @@ export function CancelPassSheet({
           </Button>
         </div>
       </form>
+    </Drawer>
+  );
+}
+
+export function PausePlanDrawer({
+  isOpen,
+  onClose,
+  student,
+  requestOnly,
+  onNotify,
+  onSuccess,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  student: Student | null;
+  requestOnly: boolean;
+  onNotify: (
+    msg: string,
+    type?: "success" | "error" | "info" | "warning",
+    action?: { label: string; onClick: () => void }
+  ) => void;
+  onSuccess: () => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [pauseStartDate, setPauseStartDate] = useState(() => getTodayIstDateString());
+  const [expectedResumeDate, setExpectedResumeDate] = useState(() => {
+    const start = getTodayIstDateString();
+    const d = new Date(`${start}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const start = getTodayIstDateString();
+    setReason("");
+    setPauseStartDate(start);
+    const d = new Date(`${start}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7);
+    setExpectedResumeDate(d.toISOString().slice(0, 10));
+  }, [isOpen, student?.id]);
+
+  const handleConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!student) return;
+    if (reason.trim().length < 3) {
+      onNotify("Please enter a pause reason (min 3 chars).", "warning");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/memberships/pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: student.id,
+          reason: reason.trim(),
+          pauseStartDate,
+          expectedResumeDate,
+          requestOnly,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+        message?: string;
+        requestSubmitted?: boolean;
+      } | null;
+      if (!res.ok || !data?.success) {
+        onNotify(data?.error || "Failed to pause plan.", "error");
+        return;
+      }
+      const targetId = student.id;
+      const targetName = student.fullName;
+      onClose();
+      await onSuccess();
+      if (data.requestSubmitted) {
+        onNotify(data.message || "Pause request submitted.", "info");
+      } else {
+        onNotify(data.message || `Paused plan for ${targetName}.`, "success", {
+          label: "Undo",
+          onClick: () => {
+            void fetch("/api/memberships/resume", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ studentId: targetId, reason: "Undo pause" }),
+            }).then(() => onSuccess());
+          },
+        });
+      }
+    } catch {
+      onNotify("Network error while pausing plan.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Drawer
+      isOpen={isOpen && Boolean(student)}
+      onClose={onClose}
+      title={
+        student
+          ? requestOnly
+            ? `Request Pause for ${student.fullName}`
+            : `Pause Plan for ${student.fullName}`
+          : "Pause Plan"
+      }
+      width="max-w-[480px]"
+    >
+      {student && (
+        <form onSubmit={handleConfirm} className="space-y-4">
+          <p className="text-secondary text-fg-3">
+            Freezing pauses remaining validity days (up to plan pause limit) and extends the end date automatically on resume.
+          </p>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-secondary font-medium text-fg mb-1.5">
+                Reason for Pause
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Exam trip, family emergency"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full min-h-11 lg:min-h-10 px-3 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-secondary font-medium text-fg mb-1.5">
+                  Pause Start Date
+                </label>
+                <input
+                  type="date"
+                  value={pauseStartDate}
+                  onChange={(e) => setPauseStartDate(e.target.value)}
+                  className="w-full min-h-11 lg:min-h-10 px-3 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                />
+              </div>
+              <div>
+                <label className="block text-secondary font-medium text-fg mb-1.5">
+                  Expected Resume Date
+                </label>
+                <input
+                  type="date"
+                  value={expectedResumeDate}
+                  min={pauseStartDate || undefined}
+                  onChange={(e) => setExpectedResumeDate(e.target.value)}
+                  className="w-full min-h-11 lg:min-h-10 px-3 text-base lg:text-sm rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/25"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" size="md" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={busy}>
+              {busy ? "Saving..." : requestOnly ? "Submit Request" : "Confirm Pause"}
+            </Button>
+          </div>
+        </form>
+      )}
     </Drawer>
   );
 }

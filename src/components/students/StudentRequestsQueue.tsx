@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { Badge } from "@/components/ui/Badge";
 import { FilterChips } from "@/components/ui/FilterChips";
 import type { StudentRequest, StudentRequestStatus } from "@/types";
@@ -146,7 +147,12 @@ export function StudentRequestsQueue({
           value={filter}
           onChange={setFilter}
           options={[
-            { value: "PENDING", label: "Pending", count: pendingCount },
+            {
+              value: "PENDING",
+              label: "Pending",
+              count: pendingCount,
+              dotTone: pendingCount > 0 ? "amber" : undefined,
+            },
             { value: "ALL", label: "All", count: requests.length },
             { value: "APPROVED", label: "Resolved" },
             { value: "DECLINED", label: "Declined" },
@@ -235,6 +241,13 @@ export function StudentRequestsQueue({
                     disabled={busyId === req.id}
                     onClick={() => void handleTransition(req.id, "APPROVE")}
                   >
+                    <GuidingDot
+                      tone={req.slaOverdue ? "red" : "amber"}
+                      size="xs"
+                      placement="top-right"
+                      ringSurface="surface"
+                      pulse={Boolean(req.slaOverdue)}
+                    />
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Approve
                   </Button>

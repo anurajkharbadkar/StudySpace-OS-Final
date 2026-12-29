@@ -216,7 +216,7 @@ describe("Public Library Branch Showcase, Visibility, Waitlist, Seat Hold & Self
     const db = await getDatabase();
     const branch = db.branches!.find((b) => b.tenantId === "tenant-apex")!;
     const shift = db.shifts.find((s) => s.tenantId === "tenant-apex")!;
-    const plan = db.plans.find((p) => p.tenantId === "tenant-apex" && p.seatType !== "FLEXIBLE") || db.plans[0];
+    const plan = db.plans.find((p) => p.tenantId === "tenant-apex" && p.seatType !== "ROTATIONAL") || db.plans[0];
     const freeSeat = db.seats.find((s) => s.tenantId === "tenant-apex" && s.status === "AVAILABLE")!;
 
     upsertStudentAppSettings(db, branch.tenantId, {

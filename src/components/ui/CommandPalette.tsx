@@ -136,13 +136,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible: true,
           },
           {
-            label: "Active Members",
-            icon: Receipt,
-            href: "/memberships",
-            category: "Navigation",
-            visible: true,
-          },
-          {
             label: "Leads",
             icon: UserPlus,
             href: "/leads",

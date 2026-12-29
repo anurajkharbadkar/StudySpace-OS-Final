@@ -769,7 +769,7 @@ export const DESK_FIRST_DAY_JOBS: Array<{
   {
     id: "collect",
     label: { en: "Collect pending fee", hi: "बाकी फीस जमा करें", mr: "बाकी शुल्क घ्या" },
-    href: "/payments?tab=dues",
+    href: "/students?tab=dues",
   },
   {
     id: "checkin",
@@ -779,7 +779,7 @@ export const DESK_FIRST_DAY_JOBS: Array<{
   {
     id: "renew",
     label: { en: "Renew an expiring pass", hi: "खत्म होता पास रिन्यू करें", mr: "संपणारा पास रिन्यू करा" },
-    href: "/memberships?filter=expiring",
+    href: "/students?filter=expiring",
   },
   {
     id: "find",
@@ -809,7 +809,7 @@ export function resolveGuideForPathname(pathname?: string | null): GuideModuleDe
   if (/^\/students\/[^/]+$/.test(pathname)) return getGuideById("students") || null;
   if (pathname.startsWith("/students")) return getGuideById("students") || null;
   if (pathname.startsWith("/admissions")) return getGuideById("admissions") || null;
-  if (pathname.startsWith("/memberships")) return getGuideById("memberships") || null;
+  if (pathname.startsWith("/memberships")) return getGuideById("students") || null;
   if (pathname.startsWith("/seats")) return getGuideById("seats") || null;
   if (pathname.startsWith("/attendance")) return getGuideById("attendance") || null;
   if (pathname.startsWith("/lockers")) return getGuideById("lockers") || null;

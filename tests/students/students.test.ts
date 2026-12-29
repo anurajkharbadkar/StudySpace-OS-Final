@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import React from 'react';
 import { StudySpaceProvider, useStudySpace } from '@/context/StudySpaceContext';
+import { getDatabase, saveDatabase } from '@/lib/db';
+import { PATCH as patchStudentById } from '@/app/api/students/[id]/route';
+import { deriveStudentRecordState } from '@/lib/domain/student-actions';
+import { getStudentFilterBucket } from '@/lib/domain/sorting';
+import type { Student } from '@/types';
 
 const ProviderWrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(StudySpaceProvider, null, children);
@@ -163,5 +168,113 @@ describe('Tier 1 & 2: Student Records & 360° Profile Tests', () => {
       expect(matched.length).toBeGreaterThan(0);
       expect(matched[0].fullName).toBe('Arjun Kumar');
     }
+  });
+
+  it('distinguishes first-time students ("Start a plan") from ended passes ("Renew plan") and paused filter bucket', () => {
+    const perms = { canAdmit: true, canCollectPayments: true, canTransferSeat: true };
+    const noPlanStudent: Student = {
+      id: 'stu-new-1',
+      studentCode: 'APX-9001',
+      fullName: 'Neha Singh',
+      phone: '9876543210',
+      email: 'neha@example.com',
+      status: 'ACTIVE',
+      joinDate: '2026-12-01',
+    };
+    const noPlanState = deriveStudentRecordState(noPlanStudent, '2026-12-28', perms);
+    expect(noPlanState.statusLabel).toBe('No plan');
+    expect(noPlanState.rowAction).toEqual({ kind: 'START_PLAN', label: 'Start plan' });
+    expect(noPlanState.sheetFocusedAction).toEqual({ kind: 'START_PLAN', label: 'Start a plan' });
+
+    const endedPassStudent: Student = {
+      id: 'stu-end-1',
+      studentCode: 'APX-9002',
+      fullName: 'Rohan Joshi',
+      phone: '9876543211',
+      email: 'rohan@example.com',
+      status: 'EXPIRED',
+      joinDate: '2026-11-01',
+      activeMembership: {
+        id: 'mem-end-1',
+        planId: 'plan-1',
+        planName: 'Monthly Full Day',
+        shiftId: 'sh-1',
+        shiftName: 'Morning',
+        seatId: 'seat-1',
+        seatCode: 'A-01',
+        startDate: '2026-11-01',
+        endDate: '2026-12-01',
+        fee: 1000,
+        paidAmount: 1000,
+        balanceDue: 0,
+        status: 'ACTIVE',
+      },
+    };
+    const endedState = deriveStudentRecordState(endedPassStudent, '2026-12-28', perms);
+    expect(endedState.statusLabel).toBe('Expired');
+    expect(endedState.rowAction).toEqual({ kind: 'RENEW', label: 'Renew' });
+    expect(endedState.sheetFocusedAction).toEqual({ kind: 'RENEW', label: 'Renew plan' });
+
+    const pausedStudent: Student = {
+      ...endedPassStudent,
+      status: 'FROZEN',
+    };
+    expect(getStudentFilterBucket(pausedStudent)).toBe('PAUSED');
+  });
+
+  it('marks a student as left cleanly via PATCH (releases seat/locker, archives membership) and supports restore', async () => {
+    const db = await getDatabase();
+    const targetStudent = db.students.find(
+      (s) => (s.tenantId || 'tenant-apex') === 'tenant-apex' && s.activeMembership
+    )!;
+    expect(targetStudent).toBeDefined();
+    const seatId = targetStudent.activeMembership!.seatId;
+
+    const markLeftReq = new Request(
+      `http://localhost/api/students/${encodeURIComponent(targetStudent.id)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-tenant-id': 'tenant-apex',
+          'x-user-role': 'OWNER',
+        },
+        body: JSON.stringify({ markLeft: true, leftReason: 'Completed exam' }),
+      }
+    );
+    const res = await patchStudentById(markLeftReq, {
+      params: Promise.resolve({ id: targetStudent.id }),
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.student.status).toBe('EXITED');
+    expect(data.student.activeMembership).toBeUndefined();
+    expect((data.student.pastMemberships || []).length).toBeGreaterThanOrEqual(1);
+
+    const dbAfter = await getDatabase();
+    const releasedSeat = dbAfter.seats.find((s) => s.id === seatId);
+    expect(releasedSeat?.currentStudentId).toBeUndefined();
+    expect(releasedSeat?.status).toBe('AVAILABLE');
+
+    const restoreReq = new Request(
+      `http://localhost/api/students/${encodeURIComponent(targetStudent.id)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-tenant-id': 'tenant-apex',
+          'x-user-role': 'OWNER',
+        },
+        body: JSON.stringify({ restore: true }),
+      }
+    );
+    const restoreRes = await patchStudentById(restoreReq, {
+      params: Promise.resolve({ id: targetStudent.id }),
+    });
+    expect(restoreRes.status).toBe(200);
+    const restoreData = await restoreRes.json();
+    expect(restoreData.student.status).toBe('ACTIVE');
+
+    await saveDatabase(db);
   });
 });

@@ -133,7 +133,7 @@ describe("More Shortcuts domain & editable UI", () => {
 
     await waitFor(() => {
       const updatedLinks = within(screen.getByTestId("more-shortcuts-grid")).getAllByRole("link");
-      expect(updatedLinks[0].getAttribute("href")).toBe("/payments?tab=dues");
+      expect(updatedLinks[0].getAttribute("href")).toBe("/students?tab=dues");
       expect(updatedLinks.some((el) => el.getAttribute("href") === "/settings")).toBe(true);
       expect(updatedLinks.some((el) => el.getAttribute("href") === "/expenses")).toBe(false);
     });

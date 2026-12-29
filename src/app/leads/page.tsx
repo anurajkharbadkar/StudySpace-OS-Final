@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Download,
@@ -15,7 +16,6 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { RecordRow, type RecordRowTone } from "@/components/ui/RecordRow";
 import { EntityCell, TableActionPill } from "@/components/ui/DataTable";
@@ -23,11 +23,28 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { QuickAddLeadDrawer } from "@/components/leads/QuickAddLeadDrawer";
-import { LeadInspectorDrawer } from "@/components/leads/LeadInspectorDrawer";
-import {
-  BulkImportLeadsDrawer,
-  EnquiryShareDrawer,
-} from "@/components/leads/EnquiryShareAndImportDrawers";
+
+const LeadInspectorDrawer = dynamic(
+  () =>
+    import("@/components/leads/LeadInspectorDrawer").then(
+      (m) => m.LeadInspectorDrawer
+    ),
+  { ssr: false }
+);
+const BulkImportLeadsDrawer = dynamic(
+  () =>
+    import("@/components/leads/EnquiryShareAndImportDrawers").then(
+      (m) => m.BulkImportLeadsDrawer
+    ),
+  { ssr: false }
+);
+const EnquiryShareDrawer = dynamic(
+  () =>
+    import("@/components/leads/EnquiryShareAndImportDrawers").then(
+      (m) => m.EnquiryShareDrawer
+    ),
+  { ssr: false }
+);
 import {
   DEFAULT_LEADS_CONFIG,
   getLeadGroup,
@@ -390,35 +407,6 @@ function LeadsContent() {
         />
       </div>
 
-      <SummaryStrip
-        mainLabel="open enquiries"
-        mainValue={summary.open}
-        secondary={[
-          { label: "Due now", value: summary.dueNow, tone: summary.dueNow > 0 ? "warn" : "default" },
-          { label: "New", value: summary.newCount },
-          { label: "Won (mo)", value: summary.wonThisMonth, tone: "ok" },
-        ]}
-        desktopItems={[
-          { label: "Due Now", value: summary.dueNow, tone: summary.dueNow > 0 ? "warn" : "default" },
-          { label: "New Waiting", value: summary.newCount },
-          { label: "Visits Today", value: summary.visitsToday },
-          {
-            label: "Won This Month",
-            value: `${summary.wonThisMonth} (${summary.conversionRatePercent}%)`,
-            tone: "ok",
-          },
-        ]}
-        breakdownTitle="Pipeline Summary"
-        breakdownRows={[
-          { label: "Open enquiries", value: summary.open },
-          { label: "Follow-ups due now", value: summary.dueNow, tone: summary.dueNow > 0 ? "warn" : "default" },
-          { label: "Overdue callbacks", value: summary.overdue, tone: summary.overdue > 0 ? "bad" : "default" },
-          { label: "Going cold", value: summary.goingCold },
-          { label: "Visits today", value: summary.visitsToday },
-          { label: "Conversion rate", value: `${summary.conversionRatePercent}%`, tone: "ok" },
-        ]}
-      />
-
       <ControlsRow
         dataGuide="leads-controls"
         searchQuery={searchQuery}
@@ -426,16 +414,38 @@ function LeadsContent() {
         searchPlaceholder="Search name, phone tail, code, exam..."
         filterAriaLabel="Filter leads"
         filterValue={filterKey}
+        guidedFilterValue={
+          searchParams.get("guide")
+            ? (searchParams.get("guide") as LeadFilterKey)
+            : undefined
+        }
         onFilterChange={(v) =>
           setFilterKey((prev) => (v === "ALL" ? "ALL" : prev === v ? "ALL" : v))
         }
         chips={[
           { value: "ALL", label: "All", count: summary.total },
-          { value: "due_now", label: "Due now", count: summary.dueNow },
+          {
+            value: "due_now",
+            label: "Due now",
+            count: summary.dueNow,
+            dotTone: summary.dueNow > 0 ? "red" : undefined,
+          },
           ...(filterKey === "overdue"
-            ? [{ value: "overdue" as LeadFilterKey, label: "Overdue", count: summary.overdue }]
+            ? [
+                {
+                  value: "overdue" as LeadFilterKey,
+                  label: "Overdue",
+                  count: summary.overdue,
+                  dotTone: summary.overdue > 0 ? ("red" as const) : undefined,
+                },
+              ]
             : []),
-          { value: "cold", label: "Going cold", count: summary.goingCold },
+          {
+            value: "cold",
+            label: "Going cold",
+            count: summary.goingCold,
+            dotTone: summary.goingCold > 0 ? "amber" : undefined,
+          },
           { value: "visits_today", label: "Visits", count: summary.visitsToday },
           { value: "WON", label: "Joined" },
           { value: "LOST", label: "Lost" },
@@ -595,6 +605,16 @@ function LeadsContent() {
                             : `Score ${lead.score}`
                         }
                         keyTone={overdue ? "bad" : lead.outcome === "WON" ? "ok" : "default"}
+                        actionDotTone={
+                          lead.outcome === "OPEN"
+                            ? overdue
+                              ? "red"
+                              : isLeadCold(lead, config) ||
+                                  (lead.stage === "new" && !lead.lastContactedAt)
+                                ? "amber"
+                                : undefined
+                            : undefined
+                        }
                         subNote={lead.phone}
                         onPress={() => setSelectedLeadId(lead.id)}
                       />
@@ -686,6 +706,16 @@ function LeadsContent() {
                             <TableActionPill
                               label="Open"
                               showChevron
+                              dotTone={
+                                lead.outcome === "OPEN"
+                                  ? overdue
+                                    ? "red"
+                                    : isLeadCold(lead, config) ||
+                                        (lead.stage === "new" && !lead.lastContactedAt)
+                                      ? "amber"
+                                      : undefined
+                                  : undefined
+                              }
                               onClick={() => setSelectedLeadId(lead.id)}
                             />
                           </td>

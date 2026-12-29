@@ -19,6 +19,7 @@ import {
   PlayCircle,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Trash2,
   UserCheck,
   UserX,
@@ -32,11 +33,13 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { useElementScrolledPast } from "@/components/ui/StickyScrollRail";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { Drawer } from "@/components/ui/Drawer";
 import { OwnerPinPromptModal } from "@/components/ui/OwnerPinPromptModal";
 import { DigitalIdCardModal } from "@/components/students/DigitalIdCard";
 import { resolveStudentDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { getMissingStudentDetails } from "@/lib/domain/profile-completeness";
+import { useActionGuide } from "@/lib/hooks/useActionGuide";
 import { StudentAppAccessCard } from "@/components/students/StudentAppAccessCard";
 import {
   AssignLockerModal,
@@ -45,6 +48,12 @@ import {
   RenewPlanModal,
   TransferSeatModal,
 } from "@/components/students/StudentActionModals";
+import {
+  CancelPassSheet,
+  ChangePlanSheet,
+  CreatePassSheet,
+  PausePlanDrawer,
+} from "@/components/memberships/PassActionModals";
 import type {
   ActiveSession,
   AttendanceRecord,
@@ -91,11 +100,11 @@ const STATUS_STYLE: Record<
   ACTIVE: { label: "Active", cls: "text-ok" },
   EXPIRING: { label: "Expiring", cls: "text-warn" },
   GRACE: { label: "Grace", cls: "text-warn" },
-  EXPIRED: { label: "Overdue", cls: "text-bad" },
+  EXPIRED: { label: "Expired", cls: "text-bad" },
   OVERDUE: { label: "Overdue", cls: "text-bad" },
   FROZEN: { label: "Paused", cls: "text-fg-2" },
   INACTIVE: { label: "Archived", cls: "text-fg-2" },
-  EXITED: { label: "Exited", cls: "text-fg-2" },
+  EXITED: { label: "Left", cls: "text-fg-2" },
 };
 
 function computeDaysLeft(endDate?: string): number | null {
@@ -170,9 +179,15 @@ export default function StudentDetailPage() {
 
   // Action modal states
   const [showCollectModal, setShowCollectModal] = useState(false);
+  const [showStartPlanModal, setShowStartPlanModal] = useState(false);
   const [showRenewModal, setShowRenewModal] = useState(false);
+  const [showChangePlanModal, setShowChangePlanModal] = useState(false);
+  const [showPauseDrawer, setShowPauseDrawer] = useState(false);
+  const [showCancelPlanModal, setShowCancelPlanModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [editGuideMissing, setEditGuideMissing] = useState(false);
+  const [activeGuideKey, setActiveGuideKey] = useState<string | null>(null);
   const [showLockerModal, setShowLockerModal] = useState(false);
   const [showWaiveConfirm, setShowWaiveConfirm] = useState(false);
   const [waiveReason, setWaiveReason] = useState("Approved dues waiver");
@@ -191,6 +206,7 @@ export default function StudentDetailPage() {
   const canTransfer = hasUserPermission("SEAT_ALLOCATE");
   const canWaive = hasUserPermission("DUES_WAIVE");
   const canRefund = hasUserPermission("REFUND_ISSUE");
+  const canOverridePrice = hasUserPermission("PRICE_OVERRIDE");
   const canLocker = modules?.lockers !== false && hasUserPermission("LOCKER_MANAGE");
   const canUnmask = hasUserPermission("STUDENT_PII_UNMASK");
   const canAudit = hasUserPermission("AUDIT_VIEW");
@@ -198,6 +214,9 @@ export default function StudentDetailPage() {
     sessionUser?.canonicalRole === "LIBRARY_OWNER" ||
     sessionUser?.canonicalRole === "PLATFORM_ADMIN" ||
     currentRole === "OWNER";
+  const isFrontDesk =
+    sessionUser?.canonicalRole === "FRONT_DESK_OPERATOR" ||
+    currentRole === "RECEPTIONIST";
 
   const cacheKey = `studyspace_student_cache_${studentId}`;
   const queueKey = `studyspace_student_notes_queue_${studentId}`;
@@ -341,19 +360,30 @@ export default function StudentDetailPage() {
     activeMembership?.status === "PAUSED" || student?.status === "FROZEN";
   const isArchived =
     student?.status === "INACTIVE" || student?.status === "EXITED";
+  const needsFirstPlan =
+    Boolean(student) &&
+    !activeMembership &&
+    !isArchived &&
+    student?.status !== "PENDING";
   const needsRenewal =
-    student?.status === "EXPIRING" ||
-    student?.status === "EXPIRED" ||
-    student?.status === "OVERDUE" ||
-    (daysLeft !== null && daysLeft <= 3);
+    Boolean(activeMembership) &&
+    !isPaused &&
+    !isArchived &&
+    (daysLeft !== null
+      ? daysLeft <= 7
+      : student?.status === "EXPIRING" ||
+        student?.status === "EXPIRED" ||
+        student?.status === "OVERDUE");
 
   const actionParamHandledRef = useRef(false);
   useEffect(() => {
     if (actionParamHandledRef.current || !student || typeof window === "undefined") {
       return;
     }
-    const action = new URLSearchParams(window.location.search).get("action");
-    if (!action) return;
+    const search = new URLSearchParams(window.location.search);
+    const action = search.get("action");
+    const guide = search.get("guide");
+    if (!action && !guide) return;
     actionParamHandledRef.current = true;
     if (!isArchived) {
       if (action === "collect" && duePaise > 0 && canCollect) {
@@ -361,9 +391,13 @@ export default function StudentDetailPage() {
       } else if (action === "renew" && canAdmit) {
         setShowRenewModal(true);
       } else if (action === "edit" && canAdmit) {
+        setEditGuideMissing(guide === "missing" || guide === "complete-details");
         setShowEditModal(true);
       } else if (action === "transfer" && canTransfer && activeMembership) {
         setShowTransferModal(true);
+      } else if (guide === "complete-details") {
+        setActiveTab("overview");
+        setActiveGuideKey("complete-details");
       }
     }
     window.history.replaceState({}, "", window.location.pathname);
@@ -430,18 +464,32 @@ export default function StudentDetailPage() {
     if (isPaused && canAdmit) {
       return {
         label: "Resume membership",
+        dotTone: "amber" as const,
         onClick: () => void handlePauseOrResume(),
       };
     }
     if (duePaise > 0 && canCollect) {
       return {
         label: `Collect ${formatPaise(duePaise)}`,
+        dotTone: "red" as const,
         onClick: () => setShowCollectModal(true),
       };
     }
-    if (needsRenewal && canAdmit) {
+    if (needsFirstPlan && canAdmit) {
       return {
-        label: "Renew for 30 days",
+        label: "Start a plan",
+        dotTone: "amber" as const,
+        onClick: () => setShowStartPlanModal(true),
+      };
+    }
+    if (needsRenewal && canAdmit) {
+      const isPassExpired =
+        daysLeft !== null
+          ? daysLeft < 0
+          : student.status === "EXPIRED" || student.status === "OVERDUE";
+      return {
+        label: "Renew plan",
+        dotTone: (isPassExpired ? "red" : "amber") as "red" | "amber",
         onClick: () => setShowRenewModal(true),
       };
     }
@@ -451,6 +499,7 @@ export default function StudentDetailPage() {
     isArchived,
     isPaused,
     duePaise,
+    needsFirstPlan,
     needsRenewal,
     canAdmit,
     canCollect,
@@ -480,10 +529,12 @@ export default function StudentDetailPage() {
   const handleArchiveToggle = async (restore = false) => {
     if (!student) return;
     const res = await fetch(`/api/students/${encodeURIComponent(student.id)}`, {
-      method: restore ? "PATCH" : "DELETE",
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
-        restore ? { restore: true } : { reason: "Archived by owner" }
+        restore
+          ? { restore: true }
+          : { markLeft: true, leftReason: "Marked as left" }
       ),
     });
     const data = await res.json().catch(() => null);
@@ -494,7 +545,7 @@ export default function StudentDetailPage() {
     setShowArchiveConfirm(false);
     await syncAllViews();
     showToast(
-      restore ? "Student restored." : "Student archived.",
+      restore ? "Student restored." : "Student marked as left.",
       "success",
       !restore
         ? {
@@ -692,6 +743,17 @@ export default function StudentDetailPage() {
     };
   }, [detail?.attendances]);
 
+  const completenessGuide = useActionGuide<HTMLDivElement>({
+    active:
+      activeTab === "overview" &&
+      activeGuideKey === "complete-details" &&
+      Boolean(student) &&
+      !isArchived &&
+      getMissingStudentDetails(student!).length > 0,
+    autoFocus: true,
+    delayMs: 150,
+  });
+
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
@@ -845,9 +907,11 @@ export default function StudentDetailPage() {
       {isArchived && (
         <div className="px-4 py-3 rounded-control bg-sunken border border-line flex items-center justify-between gap-3 text-caption text-fg-2">
           <span className="font-semibold">
-            This student record is archived ({student.status}).
+            {student.status === "EXITED"
+              ? "This student is marked as left."
+              : `This student record is archived (${student.status}).`}
           </span>
-          {isOwner && !isOffline && (
+          {canAdmit && !isOffline && (
             <Button
               type="button"
               variant="link"
@@ -956,7 +1020,7 @@ export default function StudentDetailPage() {
                   ) : (
                     <>
                       <span className="w-px h-3 bg-line-strong" aria-hidden="true" />
-                      <span>No active plan</span>
+                      <span>No plan yet</span>
                     </>
                   )}
                 </div>
@@ -1005,7 +1069,8 @@ export default function StudentDetailPage() {
               onClick={primaryCta.onClick}
               className="w-full"
             >
-              {primaryCta.label}
+              <GuidingDot tone={primaryCta.dotTone} size="sm" placement="top-right" ringSurface="surface" pulse />
+              <span>{primaryCta.label}</span>
             </Button>
           )}
 
@@ -1100,25 +1165,33 @@ export default function StudentDetailPage() {
             {activeTab === "overview" && (
               <div>
                 {showCompletenessBanner && canAdmit && !isOffline && (
-                  <div className="mt-4 p-3.5 rounded-control bg-warn-bg/60 border border-warn/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div
+                    ref={completenessGuide.ref}
+                    className={`mt-4 px-3.5 py-3 rounded-control bg-warn-bg/50 border border-warn/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                      completenessGuide.highlighted ? "ring-2 ring-warn/60" : ""
+                    }`}
+                  >
                     <div className="min-w-0">
-                      <p className="text-caption font-semibold text-fg flex items-center gap-1.5">
-                        <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
-                        <span>Complete Student Details ({missingDetails.length} pending)</span>
+                      <p className="text-caption font-semibold text-fg">
+                        Profile incomplete
                       </p>
                       <p className="text-caption text-fg-2 mt-0.5">
-                        Missing: {missingDetails.map((d) => d.label).join(", ")}
+                        Add {missingDetails.map((d) => d.label.toLowerCase()).join(", ")} to finish setup.
                       </p>
                     </div>
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => setShowEditModal(true)}
-                      className="shrink-0"
+                      onClick={() => {
+                        completenessGuide.dismissGuide();
+                        setEditGuideMissing(true);
+                        setShowEditModal(true);
+                      }}
+                      className="shrink-0 !bg-surface"
                     >
                       <Edit3 className="w-3.5 h-3.5 text-accent" />
-                      <span>Complete Details</span>
+                      <span>Complete details</span>
                     </Button>
                   </div>
                 )}
@@ -1793,20 +1866,55 @@ export default function StudentDetailPage() {
             </Button>
           )}
           {canAdmit && !isArchived && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="md"
-              disabled={isOffline}
-              icon={RefreshCw}
-              onClick={() => {
-                setShowActionsSheet(false);
-                setShowRenewModal(true);
-              }}
-              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
-            >
-              Change plan / Renew
-            </Button>
+            needsFirstPlan ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="md"
+                disabled={isOffline}
+                icon={Sparkles}
+                onClick={() => {
+                  setShowActionsSheet(false);
+                  setShowStartPlanModal(true);
+                }}
+                className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
+              >
+                Start a plan
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  disabled={isOffline}
+                  icon={RefreshCw}
+                  onClick={() => {
+                    setShowActionsSheet(false);
+                    setShowRenewModal(true);
+                  }}
+                  className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
+                >
+                  Renew plan
+                </Button>
+                {activeMembership && !isPaused && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="md"
+                    disabled={isOffline}
+                    icon={ArrowLeftRight}
+                    onClick={() => {
+                      setShowActionsSheet(false);
+                      setShowChangePlanModal(true);
+                    }}
+                    className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
+                  >
+                    Change plan / shift
+                  </Button>
+                )}
+              </>
+            )
           )}
           {canTransfer && activeMembership && !isArchived && (
             <Button
@@ -1833,11 +1941,15 @@ export default function StudentDetailPage() {
               icon={isPaused ? PlayCircle : PauseCircle}
               onClick={() => {
                 setShowActionsSheet(false);
-                void handlePauseOrResume();
+                if (isPaused) {
+                  void handlePauseOrResume();
+                } else {
+                  setShowPauseDrawer(true);
+                }
               }}
               className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-ink hover:!bg-sunken"
             >
-              {isPaused ? "Resume membership" : "Pause membership"}
+              {isPaused ? "Resume plan" : "Pause / freeze plan"}
             </Button>
           )}
           {canCollect && duePaise > 0 && !isArchived && (
@@ -1950,31 +2062,104 @@ export default function StudentDetailPage() {
             DPDP privacy &amp; data rights
           </Button>
 
-          <Button
-            type="button"
-            variant="danger"
-            size="md"
-            disabled={!isOwner || isOffline || isArchived}
-            icon={Trash2}
-            onClick={() => {
-              setShowActionsSheet(false);
-              setShowArchiveConfirm(true);
-            }}
-            className="w-full !min-h-14 !px-2 !rounded-none !border-0 !bg-transparent hover:!bg-bad-bg !text-bad !justify-start"
-          >
-            <span className="text-left">
-              Archive student
-              {!isOwner && (
-                <span className="block text-caption text-ink-3 font-normal">
-                  Owner only
-                </span>
-              )}
-            </span>
-          </Button>
+          {activeMembership && !isArchived && canRefund && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              disabled={isOffline}
+              icon={Trash2}
+              onClick={() => {
+                setShowActionsSheet(false);
+                setShowCancelPlanModal(true);
+              }}
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !justify-start !text-bad hover:!bg-bad-bg"
+            >
+              Cancel plan &amp; refund
+            </Button>
+          )}
+
+          {!isArchived && canAdmit && (
+            <Button
+              type="button"
+              variant="danger"
+              size="md"
+              disabled={isOffline}
+              icon={UserX}
+              onClick={() => {
+                setShowActionsSheet(false);
+                setShowArchiveConfirm(true);
+              }}
+              className="w-full !min-h-14 !px-2 !rounded-none !border-0 !bg-transparent hover:!bg-bad-bg !text-bad !justify-start"
+            >
+              <span className="text-left">Mark as left</span>
+            </Button>
+          )}
         </div>
       </Drawer>
 
       {/* Action Modals */}
+      <CreatePassSheet
+        isOpen={showStartPlanModal}
+        onClose={() => setShowStartPlanModal(false)}
+        students={students.some((s) => s.id === student.id) ? students : [student, ...students]}
+        preselectedStudentId={student.id}
+        plans={plans}
+        shifts={shifts}
+        shiftsEnabled={shiftsEnabled}
+        seats={seats}
+        canOverridePrice={canOverridePrice}
+        canCollect={canCollect}
+        isOwner={isOwner}
+        onNotify={showToast}
+        onSuccess={async (receipt) => {
+          await syncAllViews();
+          if (receipt) setActiveReceipt(receipt);
+        }}
+      />
+
+      {showChangePlanModal && (
+        <ChangePlanSheet
+          isOpen={showChangePlanModal}
+          onClose={() => setShowChangePlanModal(false)}
+          student={student}
+          students={students}
+          plans={plans}
+          shifts={shifts}
+          shiftsEnabled={shiftsEnabled}
+          seats={seats}
+          canCollect={canCollect}
+          onNotify={showToast}
+          onSuccess={async (receipt) => {
+            await syncAllViews();
+            if (receipt) setActiveReceipt(receipt);
+          }}
+        />
+      )}
+
+      {showCancelPlanModal && (
+        <CancelPassSheet
+          isOpen={showCancelPlanModal}
+          onClose={() => setShowCancelPlanModal(false)}
+          student={student}
+          onNotify={showToast}
+          onSuccess={async () => {
+            await syncAllViews();
+          }}
+        />
+      )}
+
+      <PausePlanDrawer
+        isOpen={showPauseDrawer}
+        onClose={() => setShowPauseDrawer(false)}
+        student={student}
+        requestOnly={isFrontDesk && !isOwner}
+        onNotify={showToast}
+        onSuccess={async () => {
+          await syncAllViews();
+        }}
+      />
+
       {showCollectModal && (
         <CollectDuesModal
           isOpen={showCollectModal}
@@ -2067,8 +2252,12 @@ export default function StudentDetailPage() {
       {showEditModal && (
         <EditStudentModal
           isOpen={showEditModal}
-          onClose={() => setShowEditModal(false)}
+          onClose={() => {
+            setShowEditModal(false);
+            setEditGuideMissing(false);
+          }}
           student={student}
+          guideMissing={editGuideMissing}
           onSubmit={async (payload) => {
             if (isOffline) {
               try {
@@ -2179,8 +2368,8 @@ export default function StudentDetailPage() {
       <Drawer
         isOpen={showArchiveConfirm}
         onClose={() => setShowArchiveConfirm(false)}
-        title={`Archive ${student.fullName}?`}
-        subtitle="They will be removed from active lists. Payment history stays."
+        title={`Mark ${student.fullName} as left?`}
+        subtitle="Releases any assigned seat and locker and moves them to Ended. Receipts stay intact."
       >
         <div className="grid grid-cols-2 gap-2.5 pt-2">
           <Button
@@ -2195,7 +2384,7 @@ export default function StudentDetailPage() {
             size="lg"
             onClick={() => void handleArchiveToggle(false)}
           >
-            Archive
+            Mark as left
           </Button>
         </div>
       </Drawer>

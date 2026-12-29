@@ -106,7 +106,7 @@ function makeGuidedRoom(params: {
     roomId: template?.roomId,
     name: template?.name || defaultName,
     zone: template?.zone || "AC_SILENT",
-    seatingType: template?.seatingType || "DEDICATED",
+    seatingType: template?.seatingType || "RESERVED",
     sizingMode: template?.sizingMode || "COUNT",
     targetSeatCount: template?.targetSeatCount ?? 24,
     rows: template?.rows ?? 4,
@@ -163,7 +163,7 @@ function buildInitialDrafts(
                 name: layout.name,
                 zone: (layout.zone || roomSeats[0]?.zone || "AC_SILENT") as SeatZone,
                 seatingType:
-                  roomSeats[0]?.type === "FLEXIBLE" ? "FLEXIBLE" : "DEDICATED",
+                  roomSeats[0]?.type === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED",
                 sizingMode: "COUNT",
                 targetSeatCount: Math.max(1, roomSeats.length || 24),
                 rows: Math.max(1, layout.rows),
@@ -572,7 +572,7 @@ export function GuidedSeatSetup({
             template: {
               name: "Main Study Hall",
               zone: "AC_SILENT",
-              seatingType: "DEDICATED",
+              seatingType: "RESERVED",
               sizingMode: "COUNT",
               targetSeatCount: 20,
               pairedColumns: true,
@@ -1075,7 +1075,7 @@ export function GuidedSeatSetup({
                       </span>
                       <span className="block text-caption font-normal text-fg-3 tabular-nums mt-0.5">
                         {summary.seatCount} seats —{" "}
-                        {rm.seatingType === "FLEXIBLE" ? "Floating" : "Dedicated"}
+                        {rm.seatingType === "ROTATIONAL" ? "Rotational" : "Reserved"}
                       </span>
                     </div>
                     {isExpanded ? (
@@ -1268,8 +1268,8 @@ export function GuidedSeatSetup({
                             )
                           }
                           options={[
-                            { value: "DEDICATED", label: "Dedicated" },
-                            { value: "FLEXIBLE", label: "Floating" },
+                            { value: "RESERVED", label: "Reserved" },
+                            { value: "ROTATIONAL", label: "Rotational" },
                           ]}
                         />
                       </div>

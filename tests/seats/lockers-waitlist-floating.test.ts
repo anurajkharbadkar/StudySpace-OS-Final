@@ -22,9 +22,9 @@ describe("Phase 2: Floating Pool Capacity, Lockers & Waitlist", () => {
 
   it("evaluates floating pool capacity and prevents overselling flexible desks", () => {
     const seats: Seat[] = [
-      { id: "f1", seatCode: "FL-01", floor: 1, type: "FLEXIBLE", status: "AVAILABLE" },
-      { id: "f2", seatCode: "FL-02", floor: 1, type: "FLEXIBLE", status: "AVAILABLE" },
-      { id: "d1", seatCode: "D-01", floor: 1, type: "DEDICATED", status: "AVAILABLE" },
+      { id: "f1", seatCode: "FL-01", floor: 1, type: "ROTATIONAL", status: "AVAILABLE" },
+      { id: "f2", seatCode: "FL-02", floor: 1, type: "ROTATIONAL", status: "AVAILABLE" },
+      { id: "d1", seatCode: "D-01", floor: 1, type: "RESERVED", status: "AVAILABLE" },
     ];
     const students: Student[] = [
       {

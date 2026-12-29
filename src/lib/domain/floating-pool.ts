@@ -8,8 +8,8 @@ export interface FloatingCapacityResult {
 }
 
 /**
- * Computes remaining Floating (FLEXIBLE) seating capacity for a given shift (and optional floor)
- * so floating passes never oversell physical flexible desks.
+ * Computes remaining Rotational seating capacity for a given shift (and optional floor)
+ * so rotational passes never oversell physical rotational desks.
  */
 export function evaluateFloatingCapacity(params: {
   seats: Seat[];
@@ -20,7 +20,7 @@ export function evaluateFloatingCapacity(params: {
   const flexibleSeats = params.seats.filter(
     (s) =>
       s.isActive !== false &&
-      s.type === "FLEXIBLE" &&
+      s.type === "ROTATIONAL" &&
       s.status !== "BLOCKED" &&
       (params.floor === undefined || s.floor === params.floor)
   );

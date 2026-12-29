@@ -52,6 +52,14 @@ export const APP_NAV_GROUP_LABELS: Record<AppNavGroup, string> = {
   platform: "Platform Administration",
 };
 
+export function getHighestNavAttentionDot(
+  items: ReadonlyArray<AppNavItem>
+): "red" | "amber" | undefined {
+  if (items.some((item) => item.dotVariant === "red")) return "red";
+  if (items.some((item) => item.dotVariant === "amber")) return "amber";
+  return undefined;
+}
+
 export function getAppNavItems(params: {
   isPlatformAdmin: boolean;
   locale: string;
@@ -67,9 +75,15 @@ export function getAppNavItems(params: {
   hasPermission: (perm: PermissionAction) => boolean;
   modules?: Partial<TenantModulesConfig>;
   expiringMembershipsCount: number;
+  studentsNeedsActionCount?: number;
   leadsDueCount: number;
   currentlyInsideCount: number;
   duesOutstandingCount: number;
+  pendingAdmissionsCount?: number;
+  waitingWaitlistCount?: number;
+  overstaysCount?: number;
+  pendingRequestsCount?: number;
+  openHelpdeskCount?: number;
 }): AppNavItem[] {
   const {
     isPlatformAdmin,
@@ -78,9 +92,15 @@ export function getAppNavItems(params: {
     hasPermission,
     modules,
     expiringMembershipsCount,
+    studentsNeedsActionCount = 0,
     leadsDueCount,
     currentlyInsideCount,
     duesOutstandingCount,
+    pendingAdmissionsCount = 0,
+    waitingWaitlistCount = 0,
+    overstaysCount = 0,
+    pendingRequestsCount = 0,
+    openHelpdeskCount = 0,
   } = params;
   const modOn = (key: keyof TenantModulesConfig) => modules?.[key] !== false;
 
@@ -129,22 +149,36 @@ export function getAppNavItems(params: {
       icon: CheckSquare,
       group: "operations",
       visible: modOn("attendance"),
-      dotVariant: currentlyInsideCount > 0 ? "teal" : undefined,
+      dotVariant:
+        overstaysCount > 0
+          ? "red"
+          : currentlyInsideCount > 0
+          ? "teal"
+          : undefined,
       dotLabel:
-        currentlyInsideCount > 0
+        overstaysCount > 0
+          ? `${overstaysCount} overstay${overstaysCount === 1 ? "" : "s"}`
+          : currentlyInsideCount > 0
           ? `${currentlyInsideCount} currently inside`
           : undefined,
     },
     {
       name: locale === "en" ? "Students" : labels.members,
-      description: "Student directory, seat details, and dues overview",
+      description: "Student profiles, passes, dues, renewals, and seat details",
       href: "/students",
       icon: Users,
       group: "operations",
       visible: true,
-      dotVariant: expiringMembershipsCount > 0 ? "amber" : undefined,
+      dotVariant:
+        studentsNeedsActionCount > 0
+          ? "red"
+          : expiringMembershipsCount > 0
+          ? "amber"
+          : undefined,
       dotLabel:
-        expiringMembershipsCount > 0
+        studentsNeedsActionCount > 0
+          ? `${studentsNeedsActionCount} need action`
+          : expiringMembershipsCount > 0
           ? `${expiringMembershipsCount} expiring`
           : undefined,
     },
@@ -155,14 +189,11 @@ export function getAppNavItems(params: {
       icon: ClipboardCheck,
       group: "operations",
       visible: hasPermission("ADMISSION_CREATE"),
-    },
-    {
-      name: "Active Members",
-      description: "Active members, renewals, pauses, and plan changes",
-      href: "/memberships",
-      icon: Receipt,
-      group: "operations",
-      visible: true,
+      dotVariant: pendingAdmissionsCount > 0 ? "amber" : undefined,
+      dotLabel:
+        pendingAdmissionsCount > 0
+          ? `${pendingAdmissionsCount} pending`
+          : undefined,
     },
     {
       name: "Leads",
@@ -182,6 +213,9 @@ export function getAppNavItems(params: {
       icon: Clock,
       group: "operations",
       visible: modOn("waitlist"),
+      dotVariant: waitingWaitlistCount > 0 ? "amber" : undefined,
+      dotLabel:
+        waitingWaitlistCount > 0 ? `${waitingWaitlistCount} waiting` : undefined,
     },
     {
       name: "Lockers",
@@ -255,6 +289,9 @@ export function getAppNavItems(params: {
         (hasPermission("STUDENT_APP_VIEW") ||
           hasPermission("SETTINGS_MODIFY") ||
           hasPermission("STUDENT_APP_SETTINGS")),
+      dotVariant: pendingRequestsCount > 0 ? "amber" : undefined,
+      dotLabel:
+        pendingRequestsCount > 0 ? `${pendingRequestsCount} pending` : undefined,
     },
     {
       name: "Notices & Broadcasts",
@@ -275,6 +312,9 @@ export function getAppNavItems(params: {
       icon: LifeBuoy,
       group: "workspace",
       visible: modOn("helpdesk"),
+      dotVariant: openHelpdeskCount > 0 ? "amber" : undefined,
+      dotLabel:
+        openHelpdeskCount > 0 ? `${openHelpdeskCount} open` : undefined,
     },
     {
       name: "Library Website",

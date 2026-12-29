@@ -4,10 +4,13 @@ import React, { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/Button";
+import { GuidingDot } from "@/components/ui/GuidingDot";
 import { DriveMediaInput } from "@/components/ui/DriveMediaInput";
 import { ACADEMIC_GOALS } from "@/components/admissions/Step1StudentKYC";
 import { paiseToRupees, formatPaise } from "@/lib/money";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
+import { getMissingStudentDetails } from "@/lib/domain/profile-completeness";
+import { useActionGuide } from "@/lib/hooks/useActionGuide";
 import type {
   Locker,
   MembershipPlan,
@@ -408,11 +411,13 @@ export function EditStudentModal({
   isOpen,
   onClose,
   student,
+  guideMissing = false,
   onSubmit,
 }: {
   isOpen: boolean;
   onClose: () => void;
   student: Student;
+  guideMissing?: boolean;
   onSubmit: (payload: {
     fullName: string;
     phone: string;
@@ -447,6 +452,28 @@ export function EditStudentModal({
   const [kycDocUrl, setKycDocUrl] = useState(existingIdDoc?.dataUrl || "");
   const [busy, setBusy] = useState(false);
 
+  const missingDetails = getMissingStudentDetails({
+    ...student,
+    fullName,
+    phone,
+    examTarget,
+  });
+  const missingKeys = new Set(missingDetails.map((d) => d.key));
+  const firstMissingKey = missingDetails[0]?.key ?? null;
+
+  const fullNameGuide = useActionGuide<HTMLDivElement>({
+    active: isOpen && guideMissing && firstMissingKey === "fullName",
+    delayMs: 180,
+  });
+  const phoneGuide = useActionGuide<HTMLDivElement>({
+    active: isOpen && guideMissing && firstMissingKey === "phone",
+    delayMs: 180,
+  });
+  const examTargetGuide = useActionGuide<HTMLDivElement>({
+    active: isOpen && guideMissing && firstMissingKey === "examTarget",
+    delayMs: 180,
+  });
+
   return (
     <Drawer
       isOpen={isOpen}
@@ -478,8 +505,13 @@ export function EditStudentModal({
             setBusy(false);
           }
         }}
-        className="space-y-3 text-xs"
+        className="space-y-3 text-secondary"
       >
+        {guideMissing && missingDetails.length > 0 && (
+          <div className="px-3.5 py-2.5 rounded-control bg-warn-bg/50 border border-warn/25 text-caption text-fg">
+            Add <strong>{missingDetails.map((d) => d.label.toLowerCase()).join(", ")}</strong> below to finish this profile.
+          </div>
+        )}
         <DriveMediaInput
           id="edit-student-avatar"
           label="Student Photo (Google Drive link or image)"
@@ -498,7 +530,17 @@ export function EditStudentModal({
           previewShape="square"
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+          <div
+            ref={fullNameGuide.ref}
+            className={`relative ${
+              fullNameGuide.highlighted
+                ? "p-2 -m-2 rounded-control bg-warn-bg/30 ring-2 ring-warn/50 transition-all"
+                : ""
+            }`}
+          >
+            {missingKeys.has("fullName") && (
+              <GuidingDot tone="amber" size="xs" placement="top-right" ringSurface="surface" pulse={guideMissing} />
+            )}
             <label className="block font-medium text-fg mb-1.5">
               Full Name
             </label>
@@ -506,11 +548,24 @@ export function EditStudentModal({
               type="text"
               required
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                fullNameGuide.dismissGuide();
+              }}
               className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
-          <div>
+          <div
+            ref={phoneGuide.ref}
+            className={`relative ${
+              phoneGuide.highlighted
+                ? "p-2 -m-2 rounded-control bg-warn-bg/30 ring-2 ring-warn/50 transition-all"
+                : ""
+            }`}
+          >
+            {missingKeys.has("phone") && (
+              <GuidingDot tone="amber" size="xs" placement="top-right" ringSurface="surface" pulse={guideMissing} />
+            )}
             <label className="block font-medium text-fg mb-1.5">
               Phone
             </label>
@@ -519,7 +574,10 @@ export function EditStudentModal({
               inputMode="tel"
               required
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                phoneGuide.dismissGuide();
+              }}
               className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm tabular-nums focus:outline-none focus:border-accent"
             />
           </div>
@@ -561,13 +619,27 @@ export function EditStudentModal({
               className="w-full min-h-11 lg:min-h-10 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm focus:outline-none focus:border-accent"
             />
           </div>
-          <div>
-            <label className="block font-medium text-fg mb-1.5">
+          <div
+            ref={examTargetGuide.ref}
+            className={`relative ${
+              examTargetGuide.highlighted
+                ? "p-2 -m-2 rounded-control bg-warn-bg/30 ring-2 ring-warn/50 transition-all"
+                : ""
+            }`}
+          >
+            {missingKeys.has("examTarget") && (
+              <GuidingDot tone="amber" size="xs" placement="top-right" ringSurface="surface" pulse={guideMissing} />
+            )}
+            <label htmlFor="edit-student-exam-target" className="block font-medium text-fg mb-1.5">
               Exam Target
             </label>
             <SelectDropdown
+              id="edit-student-exam-target"
               value={examTarget}
-              onChange={(e) => setExamTarget(e.target.value)}
+              onChange={(e) => {
+                setExamTarget(e.target.value);
+                examTargetGuide.dismissGuide();
+              }}
             >
               <option value="">Select exam target</option>
               {examTarget &&

@@ -26,7 +26,7 @@ export function AccessRestrictedCard({
           className="w-6 h-6 text-warn mx-auto"
         />
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">{title}</h1>
+          <h1 className="font-display text-section font-bold text-fg">{title}</h1>
           <p className="text-secondary text-fg-3">{description}</p>
         </div>
         <Link

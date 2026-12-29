@@ -9,7 +9,6 @@ import { ControlsRow } from "@/components/ui/ControlsRow";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { formatPaise, formatWholeRupees } from "@/lib/money";
 import StudentsDirectoryPage from "@/app/students/page";
-import MembershipsPage from "@/app/memberships/page";
 import PaymentsPage from "@/app/payments/page";
 import ExpensesPage from "@/app/expenses/page";
 import AttendanceTerminalPage from "@/app/attendance/page";
@@ -121,10 +120,9 @@ describe("Module Page Anatomy Spec (SummaryStrip, ControlsRow, ResultLine, Whole
     expect(onExport).toHaveBeenCalledTimes(1);
   });
 
-  it("removes duplicated headings, Showing N text, and legacy banners across all 5 list modules", () => {
+  it("removes duplicated headings, Showing N text, and legacy banners across all 4 consolidated list modules", () => {
     const modules = [
       <StudentsDirectoryPage key="students" />,
-      <MembershipsPage key="memberships" />,
       <PaymentsPage key="payments" />,
       <ExpensesPage key="expenses" />,
       <AttendanceTerminalPage key="attendance" />,

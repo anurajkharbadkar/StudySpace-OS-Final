@@ -76,11 +76,11 @@ describe("deriveStudentRecordState", () => {
     };
 
     const res = deriveStudentRecordState(student, todayIso, FULL_PERMS);
-    expect(res.statusLabel).toBe("Overdue");
+    expect(res.statusLabel).toBe("Expired");
     expect(res.rowAction).toEqual({ kind: "RENEW", label: "Renew" });
     expect(res.sheetFocusedAction).toEqual({
       kind: "RENEW",
-      label: "Renew pass",
+      label: "Renew plan",
     });
     expect(res.menuFlags.showRenew).toBe(false);
     expect(res.menuFlags.showWhatsApp).toBe(true);
@@ -103,7 +103,7 @@ describe("deriveStudentRecordState", () => {
     expect(res.rowAction).toEqual({ kind: "RESUME", label: "Resume" });
     expect(res.sheetFocusedAction).toEqual({
       kind: "RESUME",
-      label: "Resume membership",
+      label: "Resume plan",
     });
     expect(res.menuFlags.showPause).toBe(false);
     expect(res.menuFlags.showCollect).toBe(true);
@@ -120,7 +120,7 @@ describe("deriveStudentRecordState", () => {
     };
 
     const res = deriveStudentRecordState(student, todayIso, FULL_PERMS);
-    expect(res.statusLabel).toBe("Archived");
+    expect(res.statusLabel).toBe("Left");
     expect(res.rowAction).toBeNull();
     expect(res.sheetFocusedAction).toEqual({
       kind: "VIEW_DETAILS",
@@ -128,6 +128,7 @@ describe("deriveStudentRecordState", () => {
     });
     expect(res.menuFlags).toEqual({
       showCollect: false,
+      showStartPlan: false,
       showRenew: false,
       showEdit: false,
       showChangeSeat: false,
@@ -145,12 +146,26 @@ describe("deriveStudentRecordState", () => {
       label: "Message on WhatsApp",
     });
 
+    const staleOverdueWithFuturePass = deriveStudentRecordState(
+      {
+        ...BASE_STUDENT,
+        status: "OVERDUE",
+      },
+      todayIso,
+      FULL_PERMS
+    );
+    expect(staleOverdueWithFuturePass.statusLabel).toBe("Active");
+    expect(staleOverdueWithFuturePass.statusTone).toBe("ok");
+    expect(staleOverdueWithFuturePass.needsRenewal).toBe(false);
+    expect(staleOverdueWithFuturePass.rowAction).toBeNull();
+
     const noMembership: Student = {
       ...BASE_STUDENT,
       activeMembership: undefined,
     };
     const noMemRes = deriveStudentRecordState(noMembership, todayIso, FULL_PERMS);
-    expect(noMemRes.needsRenewal).toBe(true);
+    expect(noMemRes.needsFirstPlan).toBe(true);
+    expect(noMemRes.needsRenewal).toBe(false);
     expect(noMemRes.menuFlags.showChangeSeat).toBe(false);
     expect(noMemRes.menuFlags.showPause).toBe(false);
   });

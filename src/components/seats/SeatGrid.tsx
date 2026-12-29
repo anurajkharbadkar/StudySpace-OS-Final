@@ -27,8 +27,8 @@ import {
 export type SeatEditBrush =
   | "INSPECT"
   | "MOVE"
-  | "SET_DEDICATED"
-  | "SET_FLEXIBLE"
+  | "SET_RESERVED"
+  | "SET_ROTATIONAL"
   | LayoutCellType
   | "CLEAR";
 
@@ -701,8 +701,8 @@ export function SeatGrid({
                                   } else if (
                                     activeBrush !== "MOVE" &&
                                     activeBrush !== "INSPECT" &&
-                                    activeBrush !== "SET_DEDICATED" &&
-                                    activeBrush !== "SET_FLEXIBLE" &&
+                                    activeBrush !== "SET_RESERVED" &&
+                                    activeBrush !== "SET_ROTATIONAL" &&
                                     onCellClickEdit
                                   ) {
                                     onCellClickEdit(r, c, room.id);
@@ -818,9 +818,9 @@ export function SeatGrid({
 
                           if (isEditing) {
                             const isTypeBrush =
-                              activeBrush === "SET_DEDICATED" ||
-                              activeBrush === "SET_FLEXIBLE";
-                            const isFlexible = seat.type === "FLEXIBLE";
+                              activeBrush === "SET_RESERVED" ||
+                              activeBrush === "SET_ROTATIONAL";
+                            const isFlexible = seat.type === "ROTATIONAL";
                             return (
                               <Button
                                 key={seat.id}
@@ -856,9 +856,9 @@ export function SeatGrid({
                                     e.stopPropagation();
                                     onQuickSetSeatType(
                                       seat,
-                                      activeBrush === "SET_FLEXIBLE"
-                                        ? "FLEXIBLE"
-                                        : "DEDICATED"
+                                      activeBrush === "SET_ROTATIONAL"
+                                        ? "ROTATIONAL"
+                                        : "RESERVED"
                                     );
                                   } else if (
                                     canEditThisRoom &&
@@ -874,9 +874,9 @@ export function SeatGrid({
                                 title={
                                   isTypeBrush
                                     ? `${seat.seatCode} | Tap to set as ${
-                                        activeBrush === "SET_FLEXIBLE"
-                                          ? "Floating"
-                                          : "Dedicated"
+                                        activeBrush === "SET_ROTATIONAL"
+                                          ? "Rotational"
+                                          : "Reserved"
                                       }`
                                     : activeBrush === "MOVE"
                                     ? `${seat.seatCode} | Tap to select & move or drag`

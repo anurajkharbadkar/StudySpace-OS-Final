@@ -534,7 +534,7 @@ function buildSeatPayload(s: Seat, fallbackTenantId: string) {
     rowIndex: s.rowIndex ?? null,
     colIndex: s.colIndex ?? null,
     rowLabel: s.rowLabel ?? null,
-    type: s.type === "FLEXIBLE" ? ("FLEXIBLE" as const) : ("DEDICATED" as const),
+    type: s.type === "ROTATIONAL" ? ("ROTATIONAL" as const) : ("RESERVED" as const),
     status: normalizeSeatStatus(s.status),
     currentStudentId: s.currentStudentId ?? null,
     currentStudentName: s.currentStudentName ?? null,
@@ -1730,7 +1730,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
         ? { shiftIds: meta.shiftIds.filter((v): v is string => typeof v === "string" && v.trim().length > 0) }
         : {}),
       ...(typeof meta.shiftName === "string" ? { shiftName: meta.shiftName } : {}),
-      ...(meta.seatType === "FLEXIBLE" || meta.seatType === "DEDICATED" ? { seatType: meta.seatType } : {}),
+      ...(meta.seatType === "ROTATIONAL" || meta.seatType === "RESERVED" ? { seatType: meta.seatType } : {}),
       ...(typeof meta.maxPauseDays === "number" ? { maxPauseDays: meta.maxPauseDays } : {}),
       ...(meta.billingMode === "CALENDAR_MONTH" || meta.billingMode === "FIXED_DAYS"
         ? { billingMode: meta.billingMode }
