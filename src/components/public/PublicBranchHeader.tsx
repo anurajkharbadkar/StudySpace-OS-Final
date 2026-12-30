@@ -10,7 +10,8 @@ import {
   Phone,
 } from "lucide-react";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
-import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import type { PublicBranchShowcase } from "@/lib/domain/public-branch";
 
 export type PublicPageLocale = "en" | "hi" | "mr";
@@ -136,14 +137,14 @@ export function PublicBranchHeader({
         </div>
       )}
 
-      {/* Night-lit Reading Hall Hero */}
-      <header className="relative bg-night text-white overflow-hidden">
-        {/* Language Toggle floating over the top-right edge of the hero */}
+      {/* Daylight Editorial Library Header */}
+      <header className="relative bg-surface text-fg border-b border-line overflow-hidden">
+        {/* Language Toggle floating over top-right edge of the cover */}
         <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-end px-4 sm:px-6 lg:px-8 pt-3">
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex items-center p-0.5 rounded-control bg-night/60 backdrop-blur-sm border border-white/20"
+            className="inline-flex items-center p-0.5 rounded-control bg-surface/90 backdrop-blur-sm border border-line"
           >
             {PUBLIC_LOCALE_OPTIONS.map((opt) => {
               const active = locale === opt.code;
@@ -157,8 +158,8 @@ export function PublicBranchHeader({
                   onClick={() => onLocaleChange(opt.code)}
                   className={`!min-h-10 sm:!min-h-8 !px-2.5 !py-1 !rounded-tag !border-transparent !text-caption !font-semibold ${
                     active
-                      ? "!bg-surface !text-ink hover:!bg-surface"
-                      : "!bg-transparent !text-white/80 hover:!text-white hover:!bg-white/10"
+                      ? "!bg-accent !text-on-accent hover:!bg-accent"
+                      : "!bg-transparent !text-fg-2 hover:!text-fg hover:!bg-sunken"
                   }`}
                 >
                   {opt.label}
@@ -168,9 +169,9 @@ export function PublicBranchHeader({
           </div>
         </div>
 
-        {/* Hero Artwork or Uploaded Library Banner */}
+        {/* Cover Photo or Illustrated Reading Hall */}
         {showBanner ? (
-          <div className="relative w-full h-44 sm:h-52 overflow-hidden select-none bg-night-2">
+          <div className="relative w-full h-40 sm:h-48 overflow-hidden select-none bg-sunken border-b border-line">
             <img
               src={showcase.bannerUrl}
               alt={`${libraryName} banner`}
@@ -178,206 +179,217 @@ export function PublicBranchHeader({
               onError={() => setFailedBannerUrl(showcase.bannerUrl || null)}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-night/60 via-night/25 to-night/95 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-night/30 via-transparent to-transparent pointer-events-none" />
           </div>
         ) : (
-          <svg
-            viewBox="0 0 640 200"
-            preserveAspectRatio="xMidYMid slice"
-            role="img"
-            aria-label="Illustration of a reading hall lit by desk lamps"
-            className="block w-full h-44 sm:h-52 pointer-events-none select-none"
-          >
-            <defs>
-              <linearGradient id="ss-hero-sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#0A2623" />
-                <stop offset="1" stopColor="#0F3A35" />
-              </linearGradient>
-              <radialGradient id="ss-lamp-glow" cx=".5" cy=".5" r=".5">
-                <stop offset="0" stopColor="#F6C469" stopOpacity=".85" />
-                <stop offset=".45" stopColor="#F2B04C" stopOpacity=".22" />
-                <stop offset="1" stopColor="#F2B04C" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            <rect width="640" height="200" fill="url(#ss-hero-sky)" />
-            {/* Left & right bookshelves */}
-            <g fill="#0D3631">
-              <rect x="20" y="18" width="14" height="92" />
-              <rect x="36" y="34" width="10" height="76" />
-              <rect x="48" y="14" width="16" height="96" />
-              <rect x="66" y="42" width="12" height="68" />
-              <rect x="80" y="24" width="14" height="86" />
-            </g>
-            <g fill="#0D3631">
-              <rect x="536" y="16" width="14" height="94" />
-              <rect x="552" y="36" width="10" height="74" />
-              <rect x="564" y="20" width="16" height="90" />
-              <rect x="582" y="44" width="12" height="66" />
-              <rect x="596" y="26" width="14" height="84" />
-            </g>
-            {/* Central arched reading hall window */}
-            <path
-              d="M270 118V56a50 50 0 0 1 100 0v62z"
-              fill="#0C2F2B"
-              stroke="#1A5A52"
-              strokeWidth="2"
-            />
-            <path
-              d="M285 118V60a35 35 0 0 1 70 0v58z"
-              fill="#0A2623"
-            />
-            {/* Warm lamp pools */}
-            <g fill="url(#ss-lamp-glow)">
-              <circle cx="110" cy="134" r="52" />
-              <circle cx="250" cy="140" r="58" />
-              <circle cx="400" cy="136" r="56" />
-              <circle cx="536" cy="134" r="50" />
-            </g>
-            {/* Reading desks */}
-            <g fill="#143F39">
-              <rect x="60" y="146" width="104" height="8" rx="3" />
-              <rect x="196" y="152" width="116" height="8" rx="3" />
-              <rect x="350" y="148" width="104" height="8" rx="3" />
-              <rect x="490" y="146" width="104" height="8" rx="3" />
-            </g>
-            {/* Brass desk lamps */}
-            <g
-              stroke="#F6C469"
-              strokeWidth="3"
-              strokeLinecap="round"
-              fill="none"
+          <div className="border-b border-line overflow-hidden">
+            <svg
+              viewBox="0 0 640 200"
+              preserveAspectRatio="xMidYMid slice"
+              role="img"
+              aria-label="Illustration of a reading hall lit by desk lamps"
+              className="block w-full h-40 sm:h-48 pointer-events-none select-none"
             >
-              <path d="M96 146v-20l14-8" />
-              <path d="M236 152v-24l16-8" />
-              <path d="M386 148v-22l14-8" />
-              <path d="M526 146v-20l14-8" />
-            </g>
-            <g fill="#F6C469">
-              <path d="M104 114l16 4-6 10z" />
-              <path d="M246 116l18 4-6 10z" />
-              <path d="M396 114l16 4-6 10z" />
-              <path d="M536 114l16 4-6 10z" />
-            </g>
-            <rect y="142" width="640" height="58" fill="#0D2137" opacity=".55" />
-          </svg>
+              <defs>
+                <linearGradient id="ss-hero-sky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#0A2623" />
+                  <stop offset="1" stopColor="#0F3A35" />
+                </linearGradient>
+                <radialGradient id="ss-lamp-glow" cx=".5" cy=".5" r=".5">
+                  <stop offset="0" stopColor="#F6C469" stopOpacity=".85" />
+                  <stop offset=".45" stopColor="#F2B04C" stopOpacity=".22" />
+                  <stop offset="1" stopColor="#F2B04C" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              <rect width="640" height="200" fill="url(#ss-hero-sky)" />
+              <g fill="#0D3631">
+                <rect x="20" y="18" width="14" height="92" />
+                <rect x="36" y="34" width="10" height="76" />
+                <rect x="48" y="14" width="16" height="96" />
+                <rect x="66" y="42" width="12" height="68" />
+                <rect x="80" y="24" width="14" height="86" />
+              </g>
+              <g fill="#0D3631">
+                <rect x="536" y="16" width="14" height="94" />
+                <rect x="552" y="36" width="10" height="74" />
+                <rect x="564" y="20" width="16" height="90" />
+                <rect x="582" y="44" width="12" height="66" />
+                <rect x="596" y="26" width="14" height="84" />
+              </g>
+              <path
+                d="M270 118V56a50 50 0 0 1 100 0v62z"
+                fill="#0C2F2B"
+                stroke="#1A5A52"
+                strokeWidth="2"
+              />
+              <path
+                d="M285 118V60a35 35 0 0 1 70 0v58z"
+                fill="#0A2623"
+              />
+              <g fill="url(#ss-lamp-glow)">
+                <circle cx="110" cy="134" r="52" />
+                <circle cx="250" cy="140" r="58" />
+                <circle cx="400" cy="136" r="56" />
+                <circle cx="536" cy="134" r="50" />
+              </g>
+              <g fill="#143F39">
+                <rect x="60" y="146" width="104" height="8" rx="3" />
+                <rect x="196" y="152" width="116" height="8" rx="3" />
+                <rect x="350" y="148" width="104" height="8" rx="3" />
+                <rect x="490" y="146" width="104" height="8" rx="3" />
+              </g>
+              <g
+                stroke="#F6C469"
+                strokeWidth="3"
+                strokeLinecap="round"
+                fill="none"
+              >
+                <path d="M96 146v-20l14-8" />
+                <path d="M236 152v-24l16-8" />
+                <path d="M386 148v-22l14-8" />
+                <path d="M526 146v-20l14-8" />
+              </g>
+              <g fill="#F6C469">
+                <path d="M104 114l16 4-6 10z" />
+                <path d="M246 116l18 4-6 10z" />
+                <path d="M396 114l16 4-6 10z" />
+                <path d="M536 114l16 4-6 10z" />
+              </g>
+            </svg>
+          </div>
         )}
 
-        {/* Identity & Status Overlay Content */}
-        <div className="relative -mt-12 px-4 sm:px-6 lg:px-8 pb-5 space-y-3">
-          {showLogo ? (
-            <div className="w-14 h-14 rounded-card bg-surface border border-white/20 overflow-hidden flex items-center justify-center">
-              <img
-                src={showcase.logoUrl}
-                alt={`${libraryName} logo`}
-                referrerPolicy="no-referrer"
-                onError={() => setFailedLogoUrl(showcase.logoUrl || null)}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          ) : (
-            <div className="w-14 h-14 rounded-card bg-accent text-on-accent flex items-center justify-center font-display font-bold text-page-title border border-white/20">
-              {monogram}
-            </div>
-          )}
-
-          <div>
-            <h1 className="font-display text-figure-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
-              {libraryName}
-            </h1>
-            {(() => {
-              const cleanedBranchName = branch.name
-                .replace(new RegExp(`^${libraryName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[—–-]\\s*`, "i"), "")
-                .trim();
-              if (!cleanedBranchName || cleanedBranchName.toLowerCase() === libraryName.trim().toLowerCase()) {
-                return null;
-              }
-              return (
-                <p className="text-row sm:text-sheet-title font-semibold text-lamp mt-1">
-                  {cleanedBranchName}
-                </p>
-              );
-            })()}
+        {/* Crisp Daylight Identity Band */}
+        <div className="relative px-4 sm:px-6 lg:px-8 pb-5">
+          <div className="-mt-8 relative z-10 inline-flex">
+            {showLogo ? (
+              <div className="w-16 h-16 rounded-card bg-surface border border-line ring-4 ring-surface overflow-hidden flex items-center justify-center">
+                <img
+                  src={showcase.logoUrl}
+                  alt={`${libraryName} logo`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedLogoUrl(showcase.logoUrl || null)}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="w-16 h-16 rounded-card bg-accent text-on-accent ring-4 ring-surface flex items-center justify-center font-display font-bold text-page-title">
+                {monogram}
+              </div>
+            )}
           </div>
 
-          {/* Translucent status chips */}
-          <div className="flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-semibold bg-white/10 text-white border border-white/15">
-              {isOpenNow ? t.openNow : t.closedNow}
-            </span>
-            {branch.openingHours && (
-              <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-semibold bg-white/10 text-white/90 border border-white/15 tabular-nums">
-                <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                <span>{branch.openingHours}</span>
-              </span>
-            )}
-            {tenantVerified && (
-              <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-semibold bg-white/10 text-white/90 border border-white/15">
-                <CheckCircle2
-                  className="w-3.5 h-3.5 shrink-0"
+          <div className="mt-3 space-y-2.5">
+            <div>
+              <h1 className="font-display text-figure-xl sm:text-3xl font-extrabold tracking-tight text-fg leading-tight">
+                {libraryName}
+              </h1>
+              {(() => {
+                const cleanedBranchName = branch.name
+                  .replace(
+                    new RegExp(
+                      `^${libraryName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[—–-]\\s*`,
+                      "i"
+                    ),
+                    ""
+                  )
+                  .trim();
+                if (
+                  !cleanedBranchName ||
+                  cleanedBranchName.toLowerCase() === libraryName.trim().toLowerCase()
+                ) {
+                  return null;
+                }
+                return (
+                  <p className="text-row font-semibold text-accent mt-0.5">
+                    {cleanedBranchName}
+                  </p>
+                );
+              })()}
+            </div>
+
+            {/* Clean status & hours pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={isOpenNow ? "active" : "overdue"} dot>
+                {isOpenNow ? t.openNow : t.closedNow}
+              </Badge>
+              {branch.openingHours && (
+                <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-medium bg-sunken text-fg-2 border border-line tabular-nums">
+                  <Clock className="w-3.5 h-3.5 shrink-0 text-fg-3" strokeWidth={1.75} />
+                  <span>{branch.openingHours}</span>
+                </span>
+              )}
+              {tenantVerified && (
+                <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-medium bg-sunken text-fg-2 border border-line">
+                  <CheckCircle2
+                    className="w-3.5 h-3.5 shrink-0 text-ok"
+                    strokeWidth={1.75}
+                  />
+                  <span>{t.verified}</span>
+                </span>
+              )}
+            </div>
+
+            {branch.address && (
+              <p className="text-secondary text-fg-2 flex items-start gap-1.5">
+                <MapPin
+                  className="w-4 h-4 shrink-0 mt-0.5 text-fg-3"
                   strokeWidth={1.75}
                 />
-                <span>{t.verified}</span>
-              </span>
+                <span>{branch.address}</span>
+              </p>
             )}
-          </div>
 
-          {branch.address && (
-            <p className="text-secondary text-white/75 flex items-start gap-1.5">
-              <MapPin
-                className="w-4 h-4 shrink-0 mt-0.5 text-white/60"
-                strokeWidth={1.75}
-              />
-              <span>{branch.address}</span>
-            </p>
-          )}
+            {branch.publicBio && (
+              <p className="text-secondary text-fg-2 leading-relaxed max-w-2xl">
+                {branch.publicBio}
+              </p>
+            )}
 
-          {branch.publicBio && (
-            <p className="text-secondary text-white/85 leading-relaxed max-w-2xl">
-              {branch.publicBio}
-            </p>
-          )}
-
-          {(startingFeeLabel || primaryCta || secondaryCta) && (
-            <div className="pt-1 flex flex-wrap items-center gap-2.5">
-              {primaryCta &&
-                (primaryCta.href ? (
-                  <Link
-                    href={primaryCta.href}
-                    className="ss-pressable inline-flex items-center justify-center min-h-11 px-4 rounded-control bg-accent hover:bg-accent-hover text-on-accent text-secondary font-semibold"
-                  >
-                    {primaryCta.label}
-                  </Link>
-                ) : (
+            {(startingFeeLabel || primaryCta || secondaryCta) && (
+              <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                {primaryCta &&
+                  (primaryCta.href ? (
+                    <Link
+                      href={primaryCta.href}
+                      className={buttonClasses({
+                        variant: "primary",
+                        size: "lg",
+                      })}
+                    >
+                      {primaryCta.label}
+                    </Link>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      onClick={primaryCta.onClick}
+                    >
+                      {primaryCta.label}
+                    </Button>
+                  ))}
+                {secondaryCta && (
                   <Button
                     type="button"
-                    variant="primary"
-                    size="md"
-                    onClick={primaryCta.onClick}
+                    variant="secondary"
+                    size="lg"
+                    onClick={secondaryCta.onClick}
                   >
-                    {primaryCta.label}
+                    {secondaryCta.label}
                   </Button>
-                ))}
-              {secondaryCta && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="md"
-                  onClick={secondaryCta.onClick}
-                  className="!bg-white/10 hover:!bg-white/18 !text-white !border !border-white/20"
-                >
-                  {secondaryCta.label}
-                </Button>
-              )}
-              {startingFeeLabel && (
-                <a
-                  href="#plans"
-                  className="text-caption font-semibold text-lamp hover:underline tabular-nums px-1"
-                >
-                  {startingFeeLabel}
-                </a>
-              )}
-            </div>
-          )}
+                )}
+                {startingFeeLabel && (
+                  <a
+                    href="#plans"
+                    className="text-caption font-semibold text-accent hover:underline tabular-nums px-1"
+                  >
+                    {startingFeeLabel}
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

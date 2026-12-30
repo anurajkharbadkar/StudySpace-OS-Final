@@ -752,9 +752,7 @@ export function resolvePublicBranchShowcase(params: {
         selfAdmissionMode: effectiveSelfAdmissionMode,
         availabilityDisplay,
         pendingAdmissionHours: branch.pendingAdmissionHours ?? 24,
-        publicBio:
-          branch.publicBio ||
-          "Quiet, distraction-free study desks with high-speed Wi-Fi and flexible shift timings.",
+        publicBio: branch.publicBio || "",
         address: branch.address || tenant?.address || "",
         phone: branch.phone || appSettings.branding.deskPhone || tenant?.phone || "",
         whatsappNumber:

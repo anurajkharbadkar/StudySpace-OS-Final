@@ -95,7 +95,7 @@ async function PublicBranchShowcaseLoader({
         "@context": "https://schema.org",
         "@type": "EducationalOrganization",
         name: `${showcase.libraryName} - ${showcase.branch.name}`,
-        description: showcase.branch.publicBio,
+        ...(showcase.branch.publicBio ? { description: showcase.branch.publicBio } : {}),
         ...(showcase.branch.address ? { address: showcase.branch.address } : {}),
         ...(showcase.branch.phone ? { telephone: showcase.branch.phone } : {}),
         openingHours: showcase.branch.openingHours,

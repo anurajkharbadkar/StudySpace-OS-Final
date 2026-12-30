@@ -271,7 +271,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     expect(badWebhookRes.status).toBe(401);
 
     // Reject tampered amount even with valid signature
-    const tamperedBody = webhookBody.replace("1999", "1");
+    const tamperedBody = webhookBody.replace('"order_amount":1999', '"order_amount":1');
     const tamperedSig = signCashfreeWebhookPayload({
       rawBody: tamperedBody,
       timestamp: ts,
