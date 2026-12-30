@@ -164,7 +164,7 @@ describe("Phase 1 Onboarding — Trial Answers, OnboardingState API & Weighted C
     };
     expect(obGetJson.subscription.tier).toBe("BASIC");
     expect(obGetJson.subscription.planName).toBe("Starter");
-    expect(obGetJson.subscription.maxSeats).toBe(100);
+    expect(obGetJson.subscription.maxSeats).toBe(70);
     expect(obGetJson.subscription.maxBranches).toBe(1);
     expect(obGetJson.modules.publicPage).toBe(false);
 

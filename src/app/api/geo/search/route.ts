@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       signal: controller.signal,
       headers: {
         Accept: "application/json",
-        "User-Agent": "StudySpaceOS/1.0 (branch-location-picker)",
+        "User-Agent": "StudySpace/1.0 (branch-location-picker)",
       },
       cache: "no-store",
     });

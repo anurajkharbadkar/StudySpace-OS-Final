@@ -103,7 +103,7 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
         existingLayouts={[]}
         existingSeats={[]}
         occupiedSeatCountsByRoom={{}}
-        maxSeats={100}
+        maxSeats={70}
         planName="Starter"
         otherBranchesSeatCount={0}
         onCancel={vi.fn()}
@@ -115,7 +115,7 @@ describe("SeatMapBuilder & Dynamic Multi-Floor Step3SeatPicker", () => {
     const seatCountInput = screen.getByLabelText(/Seats in/i) as HTMLInputElement;
     fireEvent.change(seatCountInput, { target: { value: "120" } });
 
-    expect(screen.getByRole("alert").textContent).toMatch(/Starter supports up to 100 active seats/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/Starter supports up to 70 active seats/i);
     expect(screen.getByRole("link", { name: /Upgrade plan/i }).getAttribute("href")).toBe("/subscription");
 
     fireEvent.click(screen.getByRole("button", { name: /Next: Review & Numbering/i }));

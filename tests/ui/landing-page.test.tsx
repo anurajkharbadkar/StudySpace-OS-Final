@@ -34,10 +34,15 @@ describe("LandingPage", () => {
     ).toBeDefined();
     expect(screen.getByText(/^Front-Desk Staff$/)).toBeDefined();
 
-    // Annual pricing shown by default (20% off), toggle to Monthly to verify ₹499 / ₹999 / ₹1,999
+    // Annual pricing shown by default (20% off), toggle Quarterly (10% off) & Monthly
     expect(screen.getByText("₹399")).toBeDefined();
     expect(screen.getByText("₹799")).toBeDefined();
     expect(screen.getByText("₹1,599")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /Quarterly/i }));
+    expect(screen.getByText("₹449")).toBeDefined();
+    expect(screen.getByText("₹899")).toBeDefined();
+    expect(screen.getByText("₹1,799")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /^Monthly$/i }));
     expect(screen.getByText("₹499")).toBeDefined();
@@ -61,12 +66,24 @@ describe("LandingPage", () => {
     expect(container.textContent).not.toMatch(/[•·✓✕→↔]/);
   });
 
-  it("routes pricing CTA clicks to /start-trial with pre-selected plan", () => {
+  it("routes pricing CTA clicks to /start-trial with pre-selected plan, cycle, and optional extra seats", () => {
     render(<LandingPage />);
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Need more seats on Growth\?/i })
+    );
+    expect(screen.getByText("₹899")).toBeDefined();
+
+    const slider = screen.getByRole("slider", {
+      name: /Extra seats slider for Growth/i,
+    });
+    fireEvent.change(slider, { target: { value: "30" } });
+    expect(screen.getByText("₹1,099")).toBeDefined();
+    expect(screen.getByText(/1 Branch, 150 seats \(120 \+ 30\)/i)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /Choose Growth/i }));
     expect(mockPush).toHaveBeenCalledWith(
-      "/start-trial?plan=GROWTH_999"
+      "/start-trial?plan=GROWTH_999&cycle=ANNUAL&extraSeats=30"
     );
   });
 });

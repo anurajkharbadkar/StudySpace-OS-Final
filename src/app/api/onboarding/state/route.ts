@@ -12,8 +12,10 @@ import {
   upsertStudentAppSettings,
 } from "@/lib/domain/tenant-meta";
 import {
+  getEffectiveMaxSeats,
   getSaasPlanByTier,
   isModuleIncludedInSubscription,
+  normalizeBillingCycle,
   validateModuleUpdatesForSubscription,
 } from "@/lib/domain/subscription-plans";
 import type { TenantModulesConfig } from "@/lib/domain/workspace-modules";
@@ -60,6 +62,7 @@ export async function GET(request: Request) {
   ).length;
   const planDef = getSaasPlanByTier(tenant?.subscriptionPlan);
   const subBilling = getTenantSubscriptionState(db, sec.tenantId);
+  const extraSeats = subBilling?.extraSeats ?? 0;
 
   return NextResponse.json({
     success: true,
@@ -69,8 +72,10 @@ export async function GET(request: Request) {
       tier: planDef.tier,
       code: planDef.code,
       planName: planDef.name,
-      billingCycle: subBilling?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY",
-      maxSeats: planDef.maxSeats,
+      billingCycle: normalizeBillingCycle(subBilling?.billingCycle, "MONTHLY"),
+      baseMaxSeats: planDef.maxSeats,
+      extraSeats,
+      maxSeats: getEffectiveMaxSeats(planDef.tier, extraSeats),
       maxBranches: planDef.maxBranches,
       activeBranchesCount,
       activeSeatsCount: totalActiveSeatsCount,

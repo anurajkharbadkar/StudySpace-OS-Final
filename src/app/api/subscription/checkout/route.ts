@@ -16,6 +16,8 @@ import {
 } from "@/lib/domain/subscription-billing";
 import {
   computeCheckoutOrderBreakdown,
+  normalizeBillingCycle,
+  normalizeExtraSeatsCount,
   validatePlanDowngradeQuota,
   type BillingCycle,
   type SaasAddonId,
@@ -30,12 +32,14 @@ interface CheckoutBody {
   planTier?: TenantSubscriptionTier;
   billingCycle?: BillingCycle;
   addonId?: SaasAddonId;
+  extraSeats?: number;
 }
 
 const VALID_INTENTS = new Set<SubscriptionCheckoutIntent>([
   "CHANGE_PLAN",
   "SET_BILLING_CYCLE",
   "ENABLE_ADDON",
+  "SET_EXTRA_SEATS",
   "RENEW_PLAN",
 ]);
 
@@ -107,10 +111,31 @@ export async function POST(request: Request) {
         );
       }
 
-      const targetCycle: BillingCycle =
-        body.billingCycle === "ANNUAL" || body.billingCycle === "MONTHLY"
-          ? body.billingCycle
-          : currentState.billingCycle;
+      const targetCycle: BillingCycle = normalizeBillingCycle(
+        body.billingCycle,
+        currentState.billingCycle
+      );
+
+      const currentExtraSeats = currentState.extraSeats ?? 0;
+      let targetExtraSeats = currentExtraSeats;
+      let addedExtraSeats: number | undefined;
+
+      if (body.intent === "SET_EXTRA_SEATS") {
+        const seatNorm = normalizeExtraSeatsCount(body.extraSeats);
+        if (!seatNorm.ok || seatNorm.value <= currentExtraSeats) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: seatNorm.ok
+                ? "Select a higher extra seat count (at least 10 seats) to purchase additional capacity."
+                : seatNorm.error,
+            },
+            { status: 400 }
+          );
+        }
+        targetExtraSeats = seatNorm.value;
+        addedExtraSeats = targetExtraSeats - currentExtraSeats;
+      }
 
       if (body.intent === "CHANGE_PLAN") {
         const activeBranchesCount = (db.branches ?? []).filter(
@@ -123,6 +148,7 @@ export async function POST(request: Request) {
           targetTier,
           activeBranchesCount,
           activeSeatsCount,
+          extraSeats: targetExtraSeats,
         });
         if (!quota.allowed) {
           return NextResponse.json(
@@ -153,6 +179,8 @@ export async function POST(request: Request) {
         targetCycle,
         targetAddons,
         addonId,
+        targetExtraSeats,
+        currentExtraSeats,
       });
 
       const orderId = `cfsub_${tenant.code.toLowerCase().replace(/[^a-z0-9]/g, "")}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
@@ -175,7 +203,7 @@ export async function POST(request: Request) {
         customerPhone: tenant.phone || "",
         returnUrl,
         notifyUrl,
-        orderNote: `StudySpace OS — ${breakdown.periodLabel}`,
+        orderNote: `StudySpace — ${breakdown.periodLabel}`,
         orderTags: {
           tenantId: tenant.id,
           intent: body.intent!,
@@ -195,6 +223,9 @@ export async function POST(request: Request) {
         targetCycle,
         targetAddons,
         ...(addonId ? { addonId } : {}),
+        ...(typeof addedExtraSeats === "number"
+          ? { targetExtraSeats, addedExtraSeats }
+          : {}),
         periodLabel: breakdown.periodLabel,
         subtotalPaise: breakdown.subtotalPaise,
         gstPaise: breakdown.gstPaise,

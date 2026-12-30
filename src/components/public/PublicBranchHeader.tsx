@@ -170,7 +170,7 @@ export function PublicBranchHeader({
 
         {/* Hero Artwork or Uploaded Library Banner */}
         {showBanner ? (
-          <div className="relative w-full h-44 sm:h-52 overflow-hidden select-none">
+          <div className="relative w-full h-44 sm:h-52 overflow-hidden select-none bg-night-2">
             <img
               src={showcase.bannerUrl}
               alt={`${libraryName} banner`}
@@ -178,7 +178,7 @@ export function PublicBranchHeader({
               onError={() => setFailedBannerUrl(showcase.bannerUrl || null)}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-night/45 via-transparent to-night/85 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-night/60 via-night/25 to-night/95 pointer-events-none" />
           </div>
         ) : (
           <svg
@@ -284,9 +284,19 @@ export function PublicBranchHeader({
             <h1 className="font-display text-figure-xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
               {libraryName}
             </h1>
-            <p className="text-row sm:text-sheet-title font-semibold text-lamp mt-1">
-              {branch.name}
-            </p>
+            {(() => {
+              const cleanedBranchName = branch.name
+                .replace(new RegExp(`^${libraryName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[—–-]\\s*`, "i"), "")
+                .trim();
+              if (!cleanedBranchName || cleanedBranchName.toLowerCase() === libraryName.trim().toLowerCase()) {
+                return null;
+              }
+              return (
+                <p className="text-row sm:text-sheet-title font-semibold text-lamp mt-1">
+                  {cleanedBranchName}
+                </p>
+              );
+            })()}
           </div>
 
           {/* Translucent status chips */}
@@ -333,7 +343,7 @@ export function PublicBranchHeader({
                 (primaryCta.href ? (
                   <Link
                     href={primaryCta.href}
-                    className="inline-flex items-center justify-center min-h-11 px-4 rounded-control bg-accent hover:bg-accent-hover text-on-accent text-secondary font-semibold transition-colors"
+                    className="ss-pressable inline-flex items-center justify-center min-h-11 px-4 rounded-control bg-accent hover:bg-accent-hover text-on-accent text-secondary font-semibold"
                   >
                     {primaryCta.label}
                   </Link>
@@ -380,7 +390,7 @@ export function PublicBranchHeader({
           {branch.phone ? (
             <a
               href={`tel:${branch.phone.replace(/\s+/g, "")}`}
-              className="min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="ss-pressable min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2"
             >
               <Phone className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
               <span>{t.callDesk}</span>
@@ -397,7 +407,7 @@ export function PublicBranchHeader({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="ss-pressable min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2"
             >
               <MessageCircle
                 className="w-4 h-4 text-accent shrink-0"
@@ -417,7 +427,7 @@ export function PublicBranchHeader({
               href={branch.mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="ss-pressable min-h-12 px-3 py-2.5 hover:bg-sunken/70 text-fg text-caption font-semibold flex items-center justify-center gap-2"
             >
               <MapPin className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
               <span>{t.openMaps}</span>
@@ -463,7 +473,7 @@ export function PublicBranchHeader({
                 <Link
                   key={sib.id}
                   href={`/b/${encodeURIComponent(sib.slug)}`}
-                  className={`min-h-10 sm:min-h-9 px-3 py-1.5 rounded-control border text-caption font-medium inline-flex items-center gap-2 transition-colors ${
+                  className={`ss-pressable min-h-10 sm:min-h-9 px-3 py-1.5 rounded-control border text-caption font-medium inline-flex items-center gap-2 ${
                     isCurrent
                       ? "bg-accent-soft border-accent/30 text-accent font-semibold"
                       : "bg-sunken border-line text-fg-2 hover:text-fg"

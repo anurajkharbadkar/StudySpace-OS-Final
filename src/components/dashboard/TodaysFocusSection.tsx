@@ -23,7 +23,6 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { GuidingDot } from "@/components/ui/GuidingDot";
 import { Section } from "@/components/ui/Section";
@@ -51,23 +50,19 @@ export const PRIORITY_META: Record<
   FocusPriority,
   {
     iconTone: string;
-    badgeVariant: BadgeVariant;
     label: string;
   }
 > = {
   high: {
-    iconTone: "bg-sunken text-fg-2 border border-line",
-    badgeVariant: "overdue",
+    iconTone: "bg-bad-bg/60 text-bad border border-bad/15",
     label: "Urgent",
   },
   medium: {
-    iconTone: "bg-sunken text-fg-2 border border-line",
-    badgeVariant: "expiring",
+    iconTone: "bg-warn-bg/60 text-warn border border-warn/15",
     label: "Follow up",
   },
   low: {
     iconTone: "bg-sunken text-fg-2 border border-line",
-    badgeVariant: "neutral",
     label: "Heads up",
   },
 };
@@ -168,23 +163,27 @@ export function FocusRow({
       >
         <div
           aria-hidden="true"
-          className={`w-9 h-9 rounded-tag flex items-center justify-center shrink-0 mt-0.5 ${priorityMeta.iconTone}`}
+          className={`relative w-9 h-9 rounded-tag flex items-center justify-center shrink-0 mt-0.5 ${priorityMeta.iconTone}`}
         >
           <RuleIcon className="w-4 h-4" strokeWidth={1.75} />
+          {item.priority !== "low" && (
+            <GuidingDot
+              tone={item.priority === "high" ? "red" : "amber"}
+              size="xs"
+              placement="top-right"
+              ringSurface="surface"
+              pulse={isPrimary}
+            />
+          )}
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="text-secondary sm:text-row font-semibold text-fg tabular-nums leading-snug">
             {item.message}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-fg-3">
-            <span className="font-medium text-fg-2">{item.title}</span>
-            <span className="shrink-0 whitespace-nowrap inline-flex items-center">
-              <Badge variant={priorityMeta.badgeVariant} appearance="inline">
-                {priorityMeta.label}
-              </Badge>
-            </span>
-          </div>
+          <p className="mt-0.5 text-caption font-medium text-fg-3 truncate">
+            {item.title}
+          </p>
         </div>
       </Button>
 
@@ -199,7 +198,7 @@ export function FocusRow({
               aria-label={`Options for ${item.title}`}
               aria-expanded={isMenuOpen}
               onClick={() => onToggleMenu(item.rule)}
-              className="!w-11 !h-11 lg:!w-9 lg:!h-9 !rounded-tag !border-transparent hover:!bg-sunken"
+              className="!w-8 !h-8 lg:!w-8 lg:!h-8 !rounded-tag !border-transparent !text-fg-3 hover:!text-fg hover:!bg-sunken after:-inset-1.5"
             >
               <MoreHorizontal className="w-4 h-4" strokeWidth={1.75} />
             </Button>
@@ -258,21 +257,12 @@ export function FocusRow({
           size="sm"
           variant={isPrimary ? "primary" : "secondary"}
           onClick={() => onRunAction(item)}
-          className={`!rounded-tag !min-h-11 lg:!min-h-9 ${
+          className={`!rounded-tag !min-h-11 lg:!min-h-9 whitespace-nowrap shrink-0 ${
             isPrimary
               ? "px-3.5"
               : "!bg-transparent hover:!bg-sunken !text-fg px-2.5"
           }`}
         >
-          {item.priority !== "low" && (
-            <GuidingDot
-              tone={item.priority === "high" ? "red" : "amber"}
-              size="xs"
-              placement="top-right"
-              ringSurface="surface"
-              pulse={isPrimary}
-            />
-          )}
           <span>{item.actionLabel}</span>
           {!isPrimary && (
             <ChevronRight

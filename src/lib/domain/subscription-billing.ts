@@ -7,12 +7,19 @@ import {
   setTenantSubscriptionState,
 } from "@/lib/domain/tenant-meta";
 import {
+  EXTRA_SEAT_MAX_COUNT,
+  EXTRA_SEAT_MIN_COUNT,
+  EXTRA_SEAT_MONTHLY_PRICE_PAISE,
+  EXTRA_SEAT_STEP_SIZE,
   SAAS_ADDONS,
   SAAS_PLANS,
   buildDefaultInvoicesForTenant,
   computeSubscriptionPricing,
   computeTrialStatus,
+  getBillingCycleMonths,
+  getEffectiveMaxSeats,
   getSaasPlanByTier,
+  normalizeBillingCycle,
   normalizeRenewalDateIso,
   type BillingCycle,
   type SaasAddonId,
@@ -42,8 +49,10 @@ export function resolveTenantSubscriptionState(
   todayIso: string
 ): TenantSubscriptionState {
   const existing = getTenantSubscriptionState(db, tenant.id);
-  const billingCycle: BillingCycle =
-    existing?.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+  const billingCycle: BillingCycle = normalizeBillingCycle(
+    existing?.billingCycle,
+    "MONTHLY"
+  );
   const addons: SaasAddonId[] = Array.isArray(existing?.addons)
     ? existing.addons.filter((id: SaasAddonId): id is SaasAddonId =>
         VALID_SUBSCRIPTION_ADDON_IDS.has(id)
@@ -65,10 +74,18 @@ export function resolveTenantSubscriptionState(
   const pendingOrders = Array.isArray(existing?.pendingOrders)
     ? existing.pendingOrders
     : [];
+  const rawExtraSeats = existing?.extraSeats;
+  const extraSeats =
+    typeof rawExtraSeats === "number" &&
+    Number.isInteger(rawExtraSeats) &&
+    rawExtraSeats >= EXTRA_SEAT_MIN_COUNT
+      ? Math.min(EXTRA_SEAT_MAX_COUNT, rawExtraSeats)
+      : 0;
 
   return {
     billingCycle,
     addons,
+    extraSeats,
     autoRenew: existing?.autoRenew ?? true,
     requiresInitialPayment,
     cancelAtPeriodEnd: Boolean(existing?.cancelAtPeriodEnd),
@@ -119,13 +136,16 @@ export function buildSubscriptionResponse(params: {
     : "PRO";
   const state = resolveTenantSubscriptionState(db, tenant, todayIso);
   const currentPlan = getSaasPlanByTier(tier);
+  const extraSeats = state.extraSeats ?? 0;
   const pricing = computeSubscriptionPricing({
     tier,
     billingCycle: state.billingCycle,
     addonIds: state.addons,
+    extraSeats,
   });
   const trial = computeTrialStatus(tenant.trialEndsAt, todayIso);
   const gatewayCfg = getCashfreeConfig();
+  const maxSeats = getEffectiveMaxSeats(tier, extraSeats);
 
   const activeBranchesCount = (db.branches ?? []).filter(
     (b) => (!b.tenantId || b.tenantId === tenant.id) && b.isActive !== false
@@ -162,6 +182,12 @@ export function buildSubscriptionResponse(params: {
     currentPlan,
     plans: SAAS_PLANS,
     addonsCatalog: SAAS_ADDONS,
+    extraSeatPricing: {
+      minSeats: EXTRA_SEAT_MIN_COUNT,
+      stepSize: EXTRA_SEAT_STEP_SIZE,
+      maxExtraSeats: EXTRA_SEAT_MAX_COUNT,
+      monthlyPricePerSeatPaise: EXTRA_SEAT_MONTHLY_PRICE_PAISE,
+    },
     subscription: state,
     pricing,
     trial,
@@ -169,7 +195,9 @@ export function buildSubscriptionResponse(params: {
       activeBranchesCount,
       maxBranches: currentPlan.maxBranches,
       activeSeatsCount,
-      maxSeats: currentPlan.maxSeats,
+      baseMaxSeats: currentPlan.maxSeats,
+      extraSeats,
+      maxSeats,
       activeStudentsCount,
       staffCount,
     },
@@ -300,14 +328,20 @@ export function settleSubscriptionOrderInDb(params: {
   };
 
   const nextRenewal =
-    order.intent === "ENABLE_ADDON"
+    order.intent === "ENABLE_ADDON" || order.intent === "SET_EXTRA_SEATS"
       ? prevState.renewalDateIso
       : normalizeRenewalDateIso(todayIso, order.targetCycle);
+
+  const nextExtraSeats =
+    typeof order.targetExtraSeats === "number"
+      ? order.targetExtraSeats
+      : prevState.extraSeats ?? 0;
 
   const nextState: TenantSubscriptionState = {
     ...prevState,
     billingCycle: order.targetCycle,
     addons: nextAddons,
+    extraSeats: nextExtraSeats,
     autoRenew: order.intent === "CHANGE_PLAN" ? true : prevState.autoRenew,
     requiresInitialPayment: false,
     cancelAtPeriodEnd: false,
@@ -335,19 +369,21 @@ export function settleSubscriptionOrderInDb(params: {
       subscriptionPlan: prevTier,
       billingCycle: prevState.billingCycle,
       addons: prevState.addons,
+      extraSeats: prevState.extraSeats ?? 0,
       orderStatus: order.status,
     },
     afterState: {
       subscriptionPlan: updatedTenant.subscriptionPlan,
       billingCycle: nextState.billingCycle,
       addons: nextState.addons,
+      extraSeats: nextState.extraSeats ?? 0,
       orderStatus: "PAID",
       paymentRef,
     },
   });
 
   const message =
-    order.intent === "ENABLE_ADDON"
+    order.intent === "ENABLE_ADDON" || order.intent === "SET_EXTRA_SEATS"
       ? `${order.periodLabel} activated via Cashfree.`
       : `Activated ${order.periodLabel} via Cashfree.`;
 

@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { buttonClasses } from "@/components/ui/Button";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — StudySpace OS",
+  title: "Privacy Policy — StudySpace",
   description:
-    "Privacy Policy for StudySpace OS web and Android applications.",
+    "Privacy Policy for StudySpace web and Android applications.",
 };
 
 export default function PrivacyPolicyPage() {
@@ -15,7 +15,7 @@ export default function PrivacyPolicyPage() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-6">
           <div>
             <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-              StudySpace OS
+              StudySpace
             </p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-fg">
               Privacy Policy
@@ -38,7 +38,7 @@ export default function PrivacyPolicyPage() {
               1. Overview
             </h2>
             <p className="mt-2">
-              StudySpace OS (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or
+              StudySpace (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or
               &ldquo;us&rdquo;) provides cloud-based reading room and study
               library management software across web and Android
               (&ldquo;Service&rdquo;). This Privacy Policy explains how
@@ -99,7 +99,7 @@ export default function PrivacyPolicyPage() {
             <p className="mt-2">
               We do <strong className="text-fg">not</strong> sell personal data, and we do{" "}
               <strong className="text-fg">not</strong> include third-party advertising SDKs or
-              cross-app tracking in StudySpace OS. Data is processed only by
+              cross-app tracking in StudySpace. Data is processed only by
               infrastructure providers necessary to host the application and
               database securely.
             </p>

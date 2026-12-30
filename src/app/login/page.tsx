@@ -192,7 +192,7 @@ function LoginPageContent() {
           <BrandMark size="lg" />
           <div>
             <h1 className="font-display text-page-title font-bold text-ink">
-              StudySpace OS
+              StudySpace
             </h1>
             <p className="text-secondary text-ink-2">
               Library Staff &amp; Owner Sign In
@@ -398,7 +398,7 @@ function LoginPageContent() {
             href="/"
             className="inline-flex items-center justify-center min-h-9 text-secondary font-medium text-fg-2 hover:text-fg transition-colors"
           >
-            Back to StudySpace OS website
+            Back to StudySpace website
           </Link>
         </div>
       </div>

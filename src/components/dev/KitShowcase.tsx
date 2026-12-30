@@ -163,7 +163,7 @@ export function KitShowcase() {
       <main className="max-w-6xl mx-auto px-4 lg:px-6 py-6 space-y-8 pb-16">
         <PageHeader
           title="Design System & Component Kit"
-          subtitle="Canonical StudySpace OS tokens, primitives, open-canvas tables, and 5 UI states"
+          subtitle="Canonical StudySpace tokens, primitives, open-canvas tables, and 5 UI states"
           actions={
             <div className="flex items-center gap-2">
               <Button

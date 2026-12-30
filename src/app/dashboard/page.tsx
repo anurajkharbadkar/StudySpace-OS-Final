@@ -28,6 +28,12 @@ import { LiveNowSection } from "@/components/dashboard/LiveNowSection";
 import { TodayRegisterCard } from "@/components/dashboard/TodayRegisterCard";
 import { RecentActivitySection } from "@/components/dashboard/RecentActivitySection";
 import { AdmissionActionMenu } from "@/components/admissions/AdmissionActionMenu";
+import {
+  buildDashboardClientCacheKey,
+  consumePrewarmedDashboard,
+  getCachedDashboardPayload,
+  setCachedDashboardPayload,
+} from "@/lib/dashboard-client-cache";
 
 const CollectDueSheet = dynamic(
   () =>
@@ -178,10 +184,31 @@ export default function DashboardPage() {
     showToast,
   } = useStudySpace();
 
-  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const authReady = isAuthReady !== false;
+  const isPlatformAdmin =
+    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+
+  const initialCacheKey = buildDashboardClientCacheKey({
+    tenantId: currentTenantId,
+    branchId: currentBranchId,
+    role: currentRole,
+    userId: sessionUser?.id,
+    range: undefined,
+    trendMetric: undefined,
+  });
+  const initialCached =
+    authReady && !isPlatformAdmin
+      ? getCachedDashboardPayload(initialCacheKey)
+      : null;
+
+  const [dashboard, setDashboard] = useState<DashboardPayload | null>(
+    () => initialCached?.payload ?? null
+  );
+  const [isLoading, setIsLoading] = useState(() => !initialCached);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [fetchedAtMs, setFetchedAtMs] = useState<number | null>(null);
+  const [fetchedAtMs, setFetchedAtMs] = useState<number | null>(
+    () => initialCached?.fetchedAtMs ?? null
+  );
   const [clockMs, setClockMs] = useState<number>(() => Date.now());
 
   const [selectedRange, setSelectedRange] = useState<DashboardRange | undefined>(undefined);
@@ -193,7 +220,7 @@ export default function DashboardPage() {
     activatedCount: number;
     signedIn7dCount: number;
     pendingRequestsCount: number;
-  } | null>(null);
+  } | null>(() => initialCached?.payload.appSummary ?? null);
 
   const [openMenuRule, setOpenMenuRule] = useState<FocusRuleId | null>(null);
   const [showCustomizeTiles, setShowCustomizeTiles] = useState(false);
@@ -202,13 +229,10 @@ export default function DashboardPage() {
   const [showOverstaySheet, setShowOverstaySheet] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
 
-  const authReady = isAuthReady !== false;
-  const isPlatformAdmin =
-    authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
-
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
-  const fetchedAtMsRef = useRef<number | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const fetchedAtMsRef = useRef<number | null>(initialCached?.fetchedAtMs ?? null);
   const hasDashboardRef = useRef(false);
   hasDashboardRef.current = Boolean(dashboard);
   const prevScopeRef = useRef({ tenantId: currentTenantId, role: currentRole });
@@ -216,6 +240,7 @@ export default function DashboardPage() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      abortControllerRef.current?.abort();
     };
   }, []);
 
@@ -226,21 +251,48 @@ export default function DashboardPage() {
       trendOverride?: "attendance" | "collection";
     }) => {
       const reqSeq = ++requestSeqRef.current;
+      const r = opts?.rangeOverride ?? selectedRange;
+      const tm = opts?.trendOverride ?? trendMetric;
+      const targetCacheKey = buildDashboardClientCacheKey({
+        tenantId: currentTenantId,
+        branchId: currentBranchId,
+        role: currentRole,
+        userId: sessionUser?.id,
+        range: r,
+        trendMetric: tm,
+      });
+
       if (!opts?.silent) {
         setIsLoading((prev) => (hasDashboardRef.current ? prev : true));
       }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       const query = new URLSearchParams();
       if (currentBranchId && currentBranchId !== "ALL") {
         query.set("branchId", currentBranchId);
       }
-      const r = opts?.rangeOverride ?? selectedRange;
       if (r) query.set("range", r);
-      const tm = opts?.trendOverride ?? trendMetric;
       if (tm) query.set("trendMetric", tm);
+      const qs = query.toString();
+      const dashboardUrl = qs ? `/api/dashboard?${qs}` : "/api/dashboard";
 
       try {
-        const headers: Record<string, string> | undefined =
-          process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie
+        let payload: DashboardPayload | null = null;
+        const canUseTestHeaders =
+          process.env.NODE_ENV === "test" && !sessionUser?.authenticatedByCookie;
+
+        if (!canUseTestHeaders) {
+          const prewarmed = consumePrewarmedDashboard(currentBranchId, r, tm);
+          if (prewarmed) {
+            payload = await prewarmed;
+          }
+        }
+
+        if (!payload) {
+          const headers: Record<string, string> | undefined = canUseTestHeaders
             ? {
                 "x-tenant-id": currentTenantId,
                 "x-user-role": currentRole,
@@ -248,15 +300,18 @@ export default function DashboardPage() {
               }
             : undefined;
 
-        const res = await fetch(`/api/dashboard?${query.toString()}`, {
-          cache: "no-store",
-          ...(headers ? { headers } : {}),
-        });
-        if (!res.ok) {
-          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(errBody.error || `HTTP ${res.status}`);
+          const res = await fetch(dashboardUrl, {
+            cache: "no-store",
+            signal: controller.signal,
+            ...(headers ? { headers } : {}),
+          });
+          if (!res.ok) {
+            const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+            throw new Error(errBody.error || `HTTP ${res.status}`);
+          }
+          payload = (await res.json()) as DashboardPayload;
         }
-        const payload = (await res.json()) as DashboardPayload;
+
         if (
           !payload ||
           !Array.isArray(payload.focus) ||
@@ -275,7 +330,9 @@ export default function DashboardPage() {
         if (payload.appSummary) {
           setAppSummary(payload.appSummary);
         }
+        setCachedDashboardPayload(targetCacheKey, payload, now);
       } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
         if (!mountedRef.current || reqSeq !== requestSeqRef.current) return;
         setRefreshError((err as Error).message || "Could not refresh live data.");
       } finally {
@@ -301,6 +358,25 @@ export default function DashboardPage() {
       prevScopeRef.current.tenantId !== currentTenantId ||
       prevScopeRef.current.role !== currentRole;
     prevScopeRef.current = { tenantId: currentTenantId, role: currentRole };
+    const cached = getCachedDashboardPayload(
+      buildDashboardClientCacheKey({
+        tenantId: currentTenantId,
+        branchId: currentBranchId,
+        role: currentRole,
+        userId: sessionUser?.id,
+        range: selectedRange,
+        trendMetric,
+      })
+    );
+    if (cached) {
+      setDashboard(cached.payload);
+      setFetchedAtMs(cached.fetchedAtMs);
+      fetchedAtMsRef.current = cached.fetchedAtMs;
+      if (cached.payload.appSummary) setAppSummary(cached.payload.appSummary);
+      setIsLoading(false);
+      void fetchDashboard({ silent: true });
+      return;
+    }
     if (scopeChanged) {
       setDashboard(null);
       setIsLoading(true);
@@ -922,8 +998,8 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Interactive Action Drawers / Sheets */}
-      {dashboard.availableTileIds && dashboard.selectedTileIds && (
+      {/* Interactive Action Drawers / Sheets (mounted lazily only when opened) */}
+      {showCustomizeTiles && dashboard.availableTileIds && dashboard.selectedTileIds && (
         <CustomizeTilesDrawer
           isOpen={showCustomizeTiles}
           onClose={() => setShowCustomizeTiles(false)}
@@ -933,43 +1009,53 @@ export default function DashboardPage() {
         />
       )}
 
-      <FocusAllDrawer
-        isOpen={showAllFocus}
-        onClose={() => setShowAllFocus(false)}
-        items={dashboard.allFocus}
-        snoozedOrDismissedRules={dashboard.snoozedOrDismissedRules}
-        onRunAction={handleRunFocusAction}
-        onSnoozeOrDismiss={(ruleId, mode, count) =>
-          void handleSnoozeOrDismiss(ruleId, mode, count)
-        }
-        onRestoreRule={(ruleId) => void handleRestoreRule(ruleId)}
-      />
+      {showAllFocus && (
+        <FocusAllDrawer
+          isOpen={showAllFocus}
+          onClose={() => setShowAllFocus(false)}
+          items={dashboard.allFocus}
+          snoozedOrDismissedRules={dashboard.snoozedOrDismissedRules}
+          onRunAction={handleRunFocusAction}
+          onSnoozeOrDismiss={(ruleId, mode, count) =>
+            void handleSnoozeOrDismiss(ruleId, mode, count)
+          }
+          onRestoreRule={(ruleId) => void handleRestoreRule(ruleId)}
+        />
+      )}
 
-      <CollectDueSheet
-        isOpen={showCollectSheet}
-        onClose={() => setShowCollectSheet(false)}
-        studentsWithDues={studentsWithDues}
-        onSubmitPayment={handleSubmitDuePayment}
-      />
+      {showCollectSheet && (
+        <CollectDueSheet
+          isOpen={showCollectSheet}
+          onClose={() => setShowCollectSheet(false)}
+          studentsWithDues={studentsWithDues}
+          onSubmitPayment={handleSubmitDuePayment}
+        />
+      )}
 
-      <OverstayCheckOutSheet
-        isOpen={showOverstaySheet}
-        onClose={() => setShowOverstaySheet(false)}
-        sessions={activeSessions}
-        onCheckOut={handleQuickCheckOut}
-      />
+      {showOverstaySheet && (
+        <OverstayCheckOutSheet
+          isOpen={showOverstaySheet}
+          onClose={() => setShowOverstaySheet(false)}
+          sessions={activeSessions}
+          onCheckOut={handleQuickCheckOut}
+        />
+      )}
 
-      <QuickActionsSheet
-        isOpen={showQuickActions}
-        onClose={() => setShowQuickActions(false)}
-        actions={quickActions}
-        onSendSelfJoinLink={() => setShowShareLinkDrawer(true)}
-      />
+      {showQuickActions && (
+        <QuickActionsSheet
+          isOpen={showQuickActions}
+          onClose={() => setShowQuickActions(false)}
+          actions={quickActions}
+          onSendSelfJoinLink={() => setShowShareLinkDrawer(true)}
+        />
+      )}
 
-      <SelfAdmissionShareDrawer
-        isOpen={showShareLinkDrawer}
-        onClose={() => setShowShareLinkDrawer(false)}
-      />
+      {showShareLinkDrawer && (
+        <SelfAdmissionShareDrawer
+          isOpen={showShareLinkDrawer}
+          onClose={() => setShowShareLinkDrawer(false)}
+        />
+      )}
     </div>
   );
 }

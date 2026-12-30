@@ -18,9 +18,9 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 
 const PLAN_LABELS: Record<PlanInterestCode, string> = {
   DEMO: "Free 14-Day Trial / Live Guided Demo",
-  STARTER_499: "Starter — ₹499/mo (Up to 100 Seats)",
-  GROWTH_999: "Growth — ₹999/mo (Most Popular, Up to 300 Seats)",
-  SCALE_1999: "Scale — ₹1,999/mo (Multi-Branch, Up to 1,000 Seats)",
+  STARTER_499: "Starter — ₹499/mo (Up to 70 Seats)",
+  GROWTH_999: "Growth — ₹999/mo (Most Popular, Up to 120 Seats)",
+  SCALE_1999: "Scale — ₹1,999/mo (Multi-Branch, Up to 350 Seats)",
   ENTERPRISE_CUSTOM: "Franchise / Custom Service Tier",
 };
 
@@ -109,13 +109,8 @@ function RequestDemoContent() {
           <Link href="/" className="flex items-center gap-2.5 min-h-11">
             <BrandMark size="md" />
             <div className="leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-semibold text-fg tracking-tight">
-                  StudySpace
-                </span>
-                <span className="text-overline font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent border border-accent/25">
-                  OS
-                </span>
+              <div className="text-sm font-semibold text-fg tracking-tight">
+                StudySpace
               </div>
               <div className="text-caption text-fg-3">
                 Guided Demo Request

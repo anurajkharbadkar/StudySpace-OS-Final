@@ -3,6 +3,7 @@
 import React, { Suspense, useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { prewarmDashboardFetch } from "@/lib/dashboard-client-cache";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -87,6 +88,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     !isTestEnv && authReady && !sessionUser;
   const isPlatformAdmin =
     authReady && sessionUser?.canonicalRole === "PLATFORM_ADMIN";
+
+  // Pre-start /api/dashboard in parallel with /api/data bootstrap when reloading /dashboard
+  useEffect(() => {
+    if (!isTestEnv && !authReady && pathname === "/dashboard") {
+      prewarmDashboardFetch("ALL");
+    }
+  }, [isTestEnv, authReady, pathname]);
   const disabledModule =
     authReady && !isPlatformAdmin
       ? resolveDisabledModuleForPath(pathname, modules)

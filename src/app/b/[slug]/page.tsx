@@ -29,7 +29,7 @@ export async function generateMetadata({
   const resolved = await safeLoadShowcase(slug);
   if (!resolved || !resolved.ok) {
     return {
-      title: "Study Library Showcase | StudySpace OS",
+      title: "Study Library Showcase | StudySpace",
       description: "Study library information, plans, and admissions.",
       robots: { index: false, follow: false },
     };

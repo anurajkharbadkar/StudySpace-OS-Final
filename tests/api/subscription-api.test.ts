@@ -4,7 +4,12 @@ import {
   GET as subscriptionGetHandler,
   PATCH as subscriptionPatchHandler,
 } from "@/app/api/subscription/route";
-import { computeSubscriptionPricing } from "@/lib/domain/subscription-plans";
+import { POST as seatsLayoutPostHandler } from "@/app/api/seats/layout/route";
+import {
+  SAAS_PLANS,
+  computeCheckoutOrderBreakdown,
+  computeSubscriptionPricing,
+} from "@/lib/domain/subscription-plans";
 
 describe("Tenant Subscription & Plans API (/api/subscription)", () => {
   beforeEach(async () => {
@@ -218,5 +223,219 @@ describe("Tenant Subscription & Plans API (/api/subscription)", () => {
           a.details?.includes("Changed subscription plan from PRO to ENTERPRISE")
       )
     ).toBe(true);
+  });
+
+  it("enforces base plan seat limits (70/120/350) and extra seat expansion (min 10 seats at ₹10/seat/mo)", async () => {
+    expect(SAAS_PLANS.find((p) => p.tier === "BASIC")?.maxSeats).toBe(70);
+    expect(SAAS_PLANS.find((p) => p.tier === "PRO")?.maxSeats).toBe(120);
+    expect(SAAS_PLANS.find((p) => p.tier === "ENTERPRISE")?.maxSeats).toBe(350);
+
+    // Pricing check with 25 extra seats on Growth Monthly: ₹999 + 25*₹10 = ₹1,249 (124900 paise)
+    const expandedMonthly = computeSubscriptionPricing({
+      tier: "PRO",
+      billingCycle: "MONTHLY",
+      addonIds: [],
+      extraSeats: 25,
+    });
+    expect(expandedMonthly.extraSeatsMonthlyPaise).toBe(25000);
+    expect(expandedMonthly.cycleTotalWithGstPaise).toBe(124900);
+    expect(expandedMonthly.cycleSubtotalPaise + expandedMonthly.gstPaise).toBe(124900);
+
+    const ownerHeaders = {
+      "Content-Type": "application/json",
+      "x-tenant-id": "tenant-apex",
+      "x-user-role": "OWNER",
+    };
+
+    // Less than 10 extra seats (e.g. 5) rejected with 400
+    const badExtraRes = await subscriptionPatchHandler(
+      new Request("http://localhost:3000/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({ action: "SET_EXTRA_SEATS", extraSeats: 5 }),
+      })
+    );
+    expect(badExtraRes.status).toBe(400);
+
+    // Adding 20 extra seats on Growth (120 -> 140) succeeds and adds ₹200/mo invoice
+    const addSeatsRes = await subscriptionPatchHandler(
+      new Request("http://localhost:3000/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({ action: "SET_EXTRA_SEATS", extraSeats: 20 }),
+      })
+    );
+    expect(addSeatsRes.status).toBe(200);
+    const addSeatsJson = (await addSeatsRes.json()) as {
+      usage: { baseMaxSeats: number; extraSeats: number; maxSeats: number };
+      pricing: { extraSeatsMonthlyPaise: number; cycleTotalWithGstPaise: number };
+      subscription: { invoices: Array<{ periodLabel: string; totalPaise: number }> };
+    };
+    expect(addSeatsJson.usage.baseMaxSeats).toBe(120);
+    expect(addSeatsJson.usage.extraSeats).toBe(20);
+    expect(addSeatsJson.usage.maxSeats).toBe(140);
+    expect(addSeatsJson.pricing.extraSeatsMonthlyPaise).toBe(20000);
+    expect(addSeatsJson.pricing.cycleTotalWithGstPaise).toBe(119900);
+    expect(
+      addSeatsJson.subscription.invoices.some(
+        (inv) => inv.periodLabel.includes("+20 Extra Seats") && inv.totalPaise === 20000
+      )
+    ).toBe(true);
+
+    // Seat layout API enforces combined 140-seat quota (141 blocked, 130 allowed)
+    const db = await getDatabase();
+    const branchId = (db.branches ?? []).find((b) => b.tenantId === "tenant-apex")?.id || "branch-main";
+    // Clear existing active occupancy so blueprint replacement can run cleanly
+    db.memberships = [];
+    db.seats = [];
+    await saveDatabase(db);
+
+    const overQuotaLayout = await seatsLayoutPostHandler(
+      new Request("http://localhost:3000/api/seats/layout", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          action: "APPLY_BLUEPRINT",
+          branchId,
+          numberingMode: "SEQUENTIAL",
+          floors: [
+            {
+              floorNumber: 1,
+              rooms: [
+                {
+                  name: "Main Hall",
+                  zone: "AC_SILENT",
+                  seatingType: "RESERVED",
+                  sizingMode: "COUNT",
+                  targetSeatCount: 141,
+                },
+              ],
+            },
+          ],
+        }),
+      })
+    );
+    expect(overQuotaLayout.status).toBe(402);
+
+    const withinExpandedLayout = await seatsLayoutPostHandler(
+      new Request("http://localhost:3000/api/seats/layout", {
+        method: "POST",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          action: "APPLY_BLUEPRINT",
+          branchId,
+          numberingMode: "SEQUENTIAL",
+          floors: [
+            {
+              floorNumber: 1,
+              rooms: [
+                {
+                  name: "Main Hall",
+                  zone: "AC_SILENT",
+                  seatingType: "RESERVED",
+                  sizingMode: "COUNT",
+                  targetSeatCount: 130,
+                },
+              ],
+            },
+          ],
+        }),
+      })
+    );
+    expect(withinExpandedLayout.status).toBe(201);
+
+    // Shrinking extraSeats to 0 (limit 120) while 130 active seats exist is blocked with 409
+    const shrinkBlockedRes = await subscriptionPatchHandler(
+      new Request("http://localhost:3000/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({ action: "SET_EXTRA_SEATS", extraSeats: 0 }),
+      })
+    );
+    expect(shrinkBlockedRes.status).toBe(409);
+  });
+
+  it("computes and persists quarterly billing cycle with 10% discount, 3-month multiplier, and extracted GST", async () => {
+    const basicQ = computeSubscriptionPricing({
+      tier: "BASIC",
+      billingCycle: "QUARTERLY",
+      addonIds: [],
+    });
+    const proQ = computeSubscriptionPricing({
+      tier: "PRO",
+      billingCycle: "QUARTERLY",
+      addonIds: ["WHATSAPP_PACK"],
+      extraSeats: 10,
+    });
+    const enterpriseQ = computeSubscriptionPricing({
+      tier: "ENTERPRISE",
+      billingCycle: "QUARTERLY",
+      addonIds: [],
+    });
+
+    expect(basicQ.planMonthlyEquivalentPaise).toBe(44900);
+    expect(basicQ.cycleTotalWithGstPaise).toBe(134700);
+    expect(basicQ.quarterlySavingsPaise).toBe((49900 - 44900) * 3);
+
+    // Growth Quarterly (₹899/mo) + WhatsApp (₹299/mo) + 10 Extra Seats (₹100/mo) = ₹1,298/mo * 3 = ₹3,894
+    expect(proQ.planMonthlyEquivalentPaise).toBe(89900);
+    expect(proQ.planCycleBasePaise).toBe(89900 * 3);
+    expect(proQ.extraSeatsCycleBasePaise).toBe(10000 * 3);
+    expect(proQ.cycleTotalWithGstPaise).toBe((89900 + 29900 + 10000) * 3);
+    expect(proQ.cycleSubtotalPaise + proQ.gstPaise).toBe(
+      proQ.cycleTotalWithGstPaise
+    );
+
+    expect(enterpriseQ.planMonthlyEquivalentPaise).toBe(179900);
+    expect(enterpriseQ.cycleTotalWithGstPaise).toBe(179900 * 3);
+
+    const checkoutQ = computeCheckoutOrderBreakdown({
+      intent: "CHANGE_PLAN",
+      targetTier: "PRO",
+      targetCycle: "QUARTERLY",
+      currentExtraSeats: 0,
+      targetExtraSeats: 10,
+      targetAddons: [],
+    });
+    expect(checkoutQ.totalPaise).toBe((89900 + 10000) * 3);
+    expect(checkoutQ.subtotalPaise + checkoutQ.gstPaise).toBe(checkoutQ.totalPaise);
+    expect(checkoutQ.periodLabel).toBe("Growth (Quarterly)");
+
+    const ownerHeaders = {
+      "Content-Type": "application/json",
+      "x-tenant-id": "tenant-apex",
+      "x-user-role": "OWNER",
+    };
+
+    const switchRes = await subscriptionPatchHandler(
+      new Request("http://localhost:3000/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          action: "SET_BILLING_CYCLE",
+          billingCycle: "QUARTERLY",
+        }),
+      })
+    );
+    expect(switchRes.status).toBe(200);
+    const switchJson = (await switchRes.json()) as {
+      subscription: { billingCycle: string; renewalDateIso: string };
+      pricing: { planMonthlyEquivalentPaise: number; cycleTotalWithGstPaise: number };
+    };
+    expect(switchJson.subscription.billingCycle).toBe("QUARTERLY");
+    expect(switchJson.pricing.planMonthlyEquivalentPaise).toBe(89900);
+    expect(switchJson.pricing.cycleTotalWithGstPaise).toBe(89900 * 3);
+
+    const invalidCycleRes = await subscriptionPatchHandler(
+      new Request("http://localhost:3000/api/subscription", {
+        method: "PATCH",
+        headers: ownerHeaders,
+        body: JSON.stringify({
+          action: "SET_BILLING_CYCLE",
+          billingCycle: "WEEKLY",
+        }),
+      })
+    );
+    expect(invalidCycleRes.status).toBe(400);
   });
 });

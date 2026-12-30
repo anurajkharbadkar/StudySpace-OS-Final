@@ -113,7 +113,7 @@ export function CapabilitiesAndComparison() {
 
                     <div className="pt-3">
                       <p className="text-overline uppercase tracking-wider font-semibold text-accent">
-                        With StudySpace OS
+                        With StudySpace
                       </p>
                       <p className="text-secondary text-fg mt-1 leading-relaxed">
                         {item.newWay}

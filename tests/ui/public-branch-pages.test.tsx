@@ -87,6 +87,7 @@ const MOCK_SHOWCASE: PublicBranchShowcase = {
       billingMode: "FIXED_DAYS",
       seatType: "RESERVED",
       shiftId: "sh-morn",
+      shiftIds: ["sh-morn"],
       shiftName: "Morning Shift",
       feePaise: 150000,
       registrationFeePaise: 20000,
@@ -155,6 +156,16 @@ describe("Public Branch Showcase UI (/b/[slug])", () => {
     expect(screen.getAllByText(/Monthly Morning/i).length).toBeGreaterThanOrEqual(1);
     // Seat floor map must NOT appear on public showcase (PP-V04)
     expect(screen.queryByRole("button", { name: /Preview Seat Floor Map/i })).toBeNull();
+    // Technical privacy/implementation jargon must be absent
+    expect(container.textContent).not.toMatch(/individual bookings stay private|Grace & hold policy|Registration, one time/i);
+
+    // Selecting Afternoon Shift filters out Morning-only plans cleanly
+    fireEvent.click(screen.getByRole("button", { name: /Afternoon Shift/i }));
+    expect(
+      screen.getByText(/No plans match this shift and seat type yet/i)
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Morning Shift/i }));
+    expect(screen.getAllByText(/Monthly Morning/i).length).toBeGreaterThanOrEqual(1);
 
     // Switch locale EN -> HI -> MR
     fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));

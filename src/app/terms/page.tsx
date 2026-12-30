@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { buttonClasses } from "@/components/ui/Button";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — StudySpace OS",
+  title: "Terms of Service — StudySpace",
   description:
-    "Terms of Service for StudySpace OS study library management software.",
+    "Terms of Service for StudySpace study library management software.",
 };
 
 export default function TermsOfServicePage() {
@@ -15,7 +15,7 @@ export default function TermsOfServicePage() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-6">
           <div>
             <p className="text-overline font-semibold uppercase tracking-wider text-accent">
-              StudySpace OS
+              StudySpace
             </p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-fg">
               Terms of Service
@@ -47,7 +47,7 @@ export default function TermsOfServicePage() {
             </h2>
             <p className="mt-2">
               By creating a workspace, signing in (including via Google Sign-In),
-              or using StudySpace OS (&ldquo;Service&rdquo;), you agree to these
+              or using StudySpace (&ldquo;Service&rdquo;), you agree to these
               Terms of Service on behalf of yourself and the reading room or
               study library organization you represent.
             </p>

@@ -32,6 +32,7 @@ import {
 } from "@/lib/domain/shift-collision";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { getStudentFilterBucket } from "@/lib/domain/sorting";
+import { invalidateDashboardClientCache } from "@/lib/dashboard-client-cache";
 interface StudySpaceTestSeed {
   SHIFTS: Shift[];
   PLANS: MembershipPlan[];
@@ -205,6 +206,8 @@ export interface StudySpaceContextType {
     trialEndsAt?: string;
     subscriptionPlan?: "BASIC" | "PRO" | "ENTERPRISE";
     subscriptionAddons?: import("@/lib/domain/subscription-plans").SaasAddonId[];
+    subscriptionExtraSeats?: number;
+    subscriptionMaxSeats?: number;
     requiresInitialPayment?: boolean;
     shiftsEnabled?: boolean;
     modules?: import("@/lib/domain/workspace-modules").TenantModulesConfig;
@@ -366,6 +369,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   };
 
   const handleTenantSwitch = useCallback((id: string) => {
+    invalidateDashboardClientCache();
     securityStateRef.current.currentTenantId = id;
     securityStateRef.current.currentBranchId = "ALL";
     setCurrentTenantId(id);
@@ -434,6 +438,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   }, [fetchSessionInfo]);
 
   const logout = useCallback(async () => {
+    invalidateDashboardClientCache();
     try {
       await fetch("/api/auth/logout", {
         method: "POST",
@@ -740,6 +745,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
   }, [buildSecurityHeaders, refreshAttendance, fetchSessionInfo]);
 
   const retryHydration = useCallback(async () => {
+    invalidateDashboardClientCache(securityStateRef.current.currentTenantId || undefined);
     await hydrateFromApi(!hasHydratedRef.current);
   }, [hydrateFromApi]);
 

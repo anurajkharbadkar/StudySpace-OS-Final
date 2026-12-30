@@ -57,8 +57,33 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     expect(screen.queryByLabelText(/Create Password/i)).toBeNull();
     expect(screen.queryByText(/Choose your features/i)).toBeNull();
     expect(screen.queryByText(/14-Day Free Trial/i)).toBeNull();
+    expect(screen.getByText(/1 branch, up to 70 seats \(expandable at ₹10\/seat\)/i)).toBeDefined();
+    expect(screen.getByText(/1 branch, up to 120 seats \(expandable at ₹10\/seat\)/i)).toBeDefined();
+    expect(screen.getByText(/Up to 5 branches and 350 total seats/i)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Growth/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Pay .*Launch VSP/i }));
+    expect(screen.getByRole("button", { name: /Pay ₹999\.00 & Launch VSP/i })).toBeDefined();
+
+    // Switch to Quarterly (-10%) and confirm 10% discounted monthly rates & 3-month total
+    fireEvent.click(screen.getByRole("tab", { name: /Quarterly \(-10%\)/i }));
+    expect(screen.getByText("₹449")).toBeDefined();
+    expect(screen.getByText("₹899")).toBeDefined();
+    expect(screen.getByText("₹1,799")).toBeDefined();
+    expect(screen.getByText("₹2,697/qtr")).toBeDefined();
+    expect(screen.getByText(/Total payable: ₹2,697\.00/i)).toBeDefined();
+
+    // Check "Need more seats?" and slide to +20 extra seats (+₹200/mo * 3 = +₹600/qtr)
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Need more seats on Growth\?/i })
+    );
+    const seatSlider = screen.getByRole("slider", {
+      name: /Extra seats slider for Growth/i,
+    });
+    fireEvent.change(seatSlider, { target: { value: "20" } });
+    expect(screen.getByText("₹1,099")).toBeDefined();
+    expect(screen.getByText("₹3,297/qtr")).toBeDefined();
+    expect(screen.getByText(/Total payable: ₹3,297\.00/i)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /Pay ₹3,297\.00 & Launch VSP/i }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(
@@ -68,12 +93,16 @@ describe("TrialOnboardingWizard (/start-trial)", () => {
     });
     const postInit = fetchSpy.mock.calls[0]?.[1] as { body?: string } | undefined;
     const postedBody = JSON.parse(postInit?.body || "{}") as {
+      billingCycle?: string;
+      extraSeats?: number;
       shiftPattern?: string;
       customShiftText?: string;
       branchCount?: string;
       currentSystem?: string;
       modules?: Record<string, boolean>;
     };
+    expect(postedBody.billingCycle).toBe("QUARTERLY");
+    expect(postedBody.extraSeats).toBe(20);
     expect(postedBody.shiftPattern).toBe("OTHER");
     expect(postedBody.customShiftText).toBe("4 shifts 6am-10pm");
     expect(postedBody.branchCount).toBe("1 Branch");

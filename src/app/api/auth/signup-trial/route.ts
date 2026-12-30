@@ -28,6 +28,8 @@ import {
   computeCheckoutOrderBreakdown,
   isModuleIncludedInSubscription,
   mapPlanInterestToTier,
+  normalizeBillingCycle,
+  normalizeExtraSeatsCount,
   normalizeRenewalDateIso,
   type BillingCycle,
   type TenantSubscriptionPaymentOrder,
@@ -78,6 +80,7 @@ export async function POST(request: Request) {
     currentSystem?: string;
     planInterest?: string;
     billingCycle?: BillingCycle;
+    extraSeats?: number;
     startWithSample?: boolean;
     modules?: Partial<TenantModulesConfig>;
   };
@@ -109,9 +112,20 @@ export async function POST(request: Request) {
     typeof body.currentSystem === "string" ? body.currentSystem.trim().slice(0, 48) : "Paper Register";
   const planInterest =
     typeof body.planInterest === "string" ? body.planInterest.trim() : "GROWTH_999";
-  const billingCycle: BillingCycle =
-    body.billingCycle === "ANNUAL" ? "ANNUAL" : "MONTHLY";
+  const billingCycle: BillingCycle = normalizeBillingCycle(
+    body.billingCycle,
+    "MONTHLY"
+  );
   const selectedTier = mapPlanInterestToTier(planInterest);
+  const rawExtraSeats =
+    body.extraSeats === undefined || body.extraSeats === null
+      ? 0
+      : Number(body.extraSeats);
+  const extraSeatsCheck = normalizeExtraSeatsCount(rawExtraSeats);
+  if (!extraSeatsCheck.ok) {
+    return NextResponse.json({ error: extraSeatsCheck.error }, { status: 400 });
+  }
+  const extraSeats = extraSeatsCheck.value;
 
   const cfConfig = getCashfreeConfig();
   if (!cfConfig.configured && process.env.NODE_ENV === "production") {
@@ -347,6 +361,7 @@ export async function POST(request: Request) {
         targetTier: selectedTier,
         targetCycle: billingCycle,
         targetAddons: [],
+        targetExtraSeats: extraSeats,
       });
       const orderId = `cfsub_${receiptPrefix.toLowerCase().replace(/[^a-z0-9]/g, "")}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
       const origin = resolveCashfreeAppOrigin(request);
@@ -364,12 +379,13 @@ export async function POST(request: Request) {
         customerPhone: rawPhone || normalizedPhone,
         returnUrl,
         notifyUrl,
-        orderNote: `StudySpace OS — ${breakdown.periodLabel}`,
+        orderNote: `StudySpace — ${breakdown.periodLabel}`,
         orderTags: {
           tenantId,
           intent: "CHANGE_PLAN",
           targetTier: selectedTier,
           targetCycle: billingCycle,
+          extraSeats: String(extraSeats),
         },
       });
 
@@ -388,6 +404,7 @@ export async function POST(request: Request) {
           targetTier: selectedTier,
           targetCycle: billingCycle,
           targetAddons: [],
+          targetExtraSeats: extraSeats,
           periodLabel: breakdown.periodLabel,
           subtotalPaise: breakdown.subtotalPaise,
           gstPaise: breakdown.gstPaise,
@@ -433,12 +450,13 @@ export async function POST(request: Request) {
       }
     }
     setTenantModules(db, tenantId, mergedSignupModules);
-    if (cfOrderPayload) {
+    if (cfOrderPayload || extraSeats > 0) {
       setTenantSubscriptionState(db, tenantId, () => ({
         billingCycle,
         addons: [],
+        extraSeats,
         autoRenew: true,
-        requiresInitialPayment: true,
+        requiresInitialPayment: Boolean(cfOrderPayload),
         renewalDateIso: normalizeRenewalDateIso(todayIso, billingCycle),
         billingProfile: {
           legalName: libraryName,
@@ -446,7 +464,7 @@ export async function POST(request: Request) {
           billingEmail: email.includes("@") ? email : "",
         },
         invoices: [],
-        pendingOrders: [cfOrderPayload.orderRecord],
+        pendingOrders: cfOrderPayload ? [cfOrderPayload.orderRecord] : [],
         updatedAt: now.toISOString(),
       }));
     }

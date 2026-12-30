@@ -8,7 +8,7 @@ import {
 } from "./workspace-modules";
 
 export type TenantSubscriptionTier = Tenant["subscriptionPlan"];
-export type BillingCycle = "MONTHLY" | "ANNUAL";
+export type BillingCycle = "MONTHLY" | "QUARTERLY" | "ANNUAL";
 
 export interface SaasPlanDefinition {
   tier: TenantSubscriptionTier;
@@ -16,6 +16,7 @@ export interface SaasPlanDefinition {
   name: string;
   tagline: string;
   monthlyPricePaise: number;
+  quarterlyMonthlyPricePaise: number;
   annualMonthlyPricePaise: number;
   maxBranches: number;
   maxSeats: number;
@@ -62,6 +63,7 @@ export type SubscriptionCheckoutIntent =
   | "CHANGE_PLAN"
   | "SET_BILLING_CYCLE"
   | "ENABLE_ADDON"
+  | "SET_EXTRA_SEATS"
   | "RENEW_PLAN";
 
 export interface TenantSubscriptionPaymentOrder {
@@ -75,6 +77,8 @@ export interface TenantSubscriptionPaymentOrder {
   targetCycle: BillingCycle;
   targetAddons: SaasAddonId[];
   addonId?: SaasAddonId;
+  targetExtraSeats?: number;
+  addedExtraSeats?: number;
   periodLabel: string;
   subtotalPaise: number;
   gstPaise: number;
@@ -88,6 +92,7 @@ export interface TenantSubscriptionPaymentOrder {
 export interface TenantSubscriptionState {
   billingCycle: BillingCycle;
   addons: SaasAddonId[];
+  extraSeats?: number;
   autoRenew: boolean;
   requiresInitialPayment?: boolean;
   cancelAtPeriodEnd?: boolean;
@@ -101,40 +106,48 @@ export interface TenantSubscriptionState {
   updatedAt?: string;
 }
 
+export const EXTRA_SEAT_MIN_COUNT = 10;
+export const EXTRA_SEAT_STEP_SIZE = 10;
+export const EXTRA_SEAT_MAX_COUNT = 5000;
+/** Extra capacity pricing: ₹10/seat/month (1000 paise, tax-inclusive). */
+export const EXTRA_SEAT_MONTHLY_PRICE_PAISE = 1000;
+
 export const SAAS_PLANS: readonly SaasPlanDefinition[] = [
   {
     tier: "BASIC",
     code: "STARTER_499",
     name: "Starter",
-    tagline: "Single reading room digitizing paper registers cleanly.",
+    tagline: "Single reading room moving off paper registers.",
     monthlyPricePaise: 49900,
+    quarterlyMonthlyPricePaise: 44900,
     annualMonthlyPricePaise: 39900,
     maxBranches: 1,
-    maxSeats: 100,
+    maxSeats: 70,
     highlights: [
-      "1 branch, up to 100 seats",
-      "Visual floor and shift overlap lock",
-      "Walk-in admission and pro-rata renewal dues",
-      "UPI, Card, and Cash receipt tracking",
-      "Student contact masking for receptionists",
+      "1 branch, up to 70 seats (expandable at ₹10/seat)",
+      "Visual floor map that stops shift double-bookings",
+      "Walk-in admissions and automatic renewal dues",
+      "Cash, UPI, and Card receipts + Digital ID cards",
+      "Hide student phone numbers from front-desk staff",
     ],
   },
   {
     tier: "PRO",
     code: "GROWTH_999",
     name: "Growth",
-    tagline: "Growing library adding shifts, waitlist, and gate QR check-in.",
+    tagline: "Growing library adding shifts, waitlist, and gate QR.",
     monthlyPricePaise: 99900,
+    quarterlyMonthlyPricePaise: 89900,
     annualMonthlyPricePaise: 79900,
     maxBranches: 1,
-    maxSeats: 300,
+    maxSeats: 120,
     popular: true,
     highlights: [
-      "1 branch, up to 300 seats",
-      "Lockers, waitlist matching, and 90s QR gate pass",
-      "Blind daily cash closing and Owner PIN protection",
-      "Public branch showcase and online self-admission",
-      "Full attendance history ledger and CSV exports",
+      "1 branch, up to 120 seats (expandable at ₹10/seat)",
+      "Lockers, automatic waitlist, and live QR gate check-in",
+      "Daily cash note count with Owner PIN lock",
+      "Your own public library page for online admissions",
+      "Full attendance history and Excel/CSV exports",
     ],
   },
   {
@@ -143,18 +156,69 @@ export const SAAS_PLANS: readonly SaasPlanDefinition[] = [
     name: "Scale",
     tagline: "Established operators and multi-branch study chains.",
     monthlyPricePaise: 199900,
+    quarterlyMonthlyPricePaise: 179900,
     annualMonthlyPricePaise: 159900,
     maxBranches: 5,
-    maxSeats: 1000,
+    maxSeats: 350,
     highlights: [
-      "Up to 5 branches and 1,000 total seats",
-      "Cross-branch owner console and reconciliation",
-      "CA-ready GST invoices and deposit registers",
-      "Student PWA onboarding with device cap controls",
-      "Immutable PII unmask logs and full audit exports",
+      "Up to 5 branches and 350 total seats (expandable)",
+      "All-branch owner dashboard and cash reconciliation",
+      "CA-ready GST invoices and security deposit records",
+      "Student mobile app with 1-device-per-student lock",
+      "Complete owner activity log and audit reports",
     ],
   },
 ];
+
+const BILLING_CYCLE_MONTHS: Record<BillingCycle, number> = {
+  MONTHLY: 1,
+  QUARTERLY: 3,
+  ANNUAL: 12,
+};
+
+const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
+  MONTHLY: "Monthly",
+  QUARTERLY: "Quarterly",
+  ANNUAL: "Annual",
+};
+
+const BILLING_CYCLE_SHORT_SUFFIX: Record<BillingCycle, string> = {
+  MONTHLY: "/mo",
+  QUARTERLY: "/qtr",
+  ANNUAL: "/yr",
+};
+
+export function isValidBillingCycle(value: unknown): value is BillingCycle {
+  return value === "MONTHLY" || value === "QUARTERLY" || value === "ANNUAL";
+}
+
+export function normalizeBillingCycle(
+  value: unknown,
+  fallback: BillingCycle = "MONTHLY"
+): BillingCycle {
+  return isValidBillingCycle(value) ? value : fallback;
+}
+
+export function getBillingCycleMonths(cycle: BillingCycle): number {
+  return BILLING_CYCLE_MONTHS[cycle];
+}
+
+export function getBillingCycleLabel(cycle: BillingCycle): string {
+  return BILLING_CYCLE_LABELS[cycle];
+}
+
+export function getBillingCycleShortSuffix(cycle: BillingCycle): string {
+  return BILLING_CYCLE_SHORT_SUFFIX[cycle];
+}
+
+export function getPlanMonthlyEquivalentPaise(
+  plan: SaasPlanDefinition,
+  cycle: BillingCycle
+): number {
+  if (cycle === "ANNUAL") return plan.annualMonthlyPricePaise;
+  if (cycle === "QUARTERLY") return plan.quarterlyMonthlyPricePaise;
+  return plan.monthlyPricePaise;
+}
 
 export const SAAS_ADDONS: readonly SaasAddonDefinition[] = [
   {
@@ -198,14 +262,76 @@ export function getSaasPlanByTier(tier?: string | null): SaasPlanDefinition {
 }
 
 /**
+ * Validates and normalizes extra seat count (0 to remove, or integer >= 10 up to 5,000).
+ */
+export function normalizeExtraSeatsCount(
+  raw: unknown
+): { ok: true; value: number } | { ok: false; error: string } {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || !Number.isInteger(raw)) {
+    return { ok: false, error: "Extra seat count must be a whole number." };
+  }
+  if (raw < 0) {
+    return { ok: false, error: "Extra seat count cannot be negative." };
+  }
+  if (raw > 0 && raw < EXTRA_SEAT_MIN_COUNT) {
+    return {
+      ok: false,
+      error: `Extra seat packs start at a minimum of ${EXTRA_SEAT_MIN_COUNT} seats (or 0 to remove).`,
+    };
+  }
+  if (raw > EXTRA_SEAT_MAX_COUNT) {
+    return {
+      ok: false,
+      error: `Extra seats cannot exceed ${EXTRA_SEAT_MAX_COUNT}. Contact us for Franchise pricing.`,
+    };
+  }
+  return { ok: true, value: raw };
+}
+
+/**
+ * Returns total active seat allowance = plan base seats + valid purchased extra seats.
+ */
+export function getEffectiveMaxSeats(
+  tier?: string | null,
+  extraSeats?: number | null
+): number {
+  const plan = getSaasPlanByTier(tier);
+  const normalizedExtra =
+    typeof extraSeats === "number" &&
+    Number.isFinite(extraSeats) &&
+    Number.isInteger(extraSeats) &&
+    extraSeats >= EXTRA_SEAT_MIN_COUNT
+      ? Math.min(EXTRA_SEAT_MAX_COUNT, extraSeats)
+      : 0;
+  return plan.maxSeats + normalizedExtra;
+}
+
+/**
+ * Computes monthly tax-inclusive price in paise for purchased extra seats (₹10/seat/mo).
+ */
+export function calculateExtraSeatsMonthlyPaise(extraSeats?: number | null): number {
+  if (
+    typeof extraSeats !== "number" ||
+    !Number.isFinite(extraSeats) ||
+    !Number.isInteger(extraSeats) ||
+    extraSeats < EXTRA_SEAT_MIN_COUNT
+  ) {
+    return 0;
+  }
+  return Math.min(EXTRA_SEAT_MAX_COUNT, extraSeats) * EXTRA_SEAT_MONTHLY_PRICE_PAISE;
+}
+
+/**
  * Validates whether a tenant's active branches and seats fit cleanly inside a target tier.
  */
 export function validatePlanDowngradeQuota(params: {
   targetTier: TenantSubscriptionTier;
   activeBranchesCount: number;
   activeSeatsCount: number;
+  extraSeats?: number;
 }): { allowed: boolean; reason?: string } {
   const plan = getSaasPlanByTier(params.targetTier);
+  const effectiveMaxSeats = getEffectiveMaxSeats(params.targetTier, params.extraSeats);
   if (params.activeBranchesCount > plan.maxBranches) {
     return {
       allowed: false,
@@ -214,10 +340,10 @@ export function validatePlanDowngradeQuota(params: {
       }, while you currently have ${params.activeBranchesCount} active branches.`,
     };
   }
-  if (params.activeSeatsCount > plan.maxSeats) {
+  if (params.activeSeatsCount > effectiveMaxSeats) {
     return {
       allowed: false,
-      reason: `${plan.name} supports up to ${plan.maxSeats} active seats, while your library currently has ${params.activeSeatsCount} seats.`,
+      reason: `${plan.name} supports up to ${effectiveMaxSeats} active seats, while your library currently has ${params.activeSeatsCount} seats. Add extra seats or keep a higher tier.`,
     };
   }
   return { allowed: true };
@@ -257,21 +383,26 @@ export function checkBranchCreationQuota(params: {
 }
 
 /**
- * Checks whether projected active seats across all tenant branches fit within their SaaS plan limit.
+ * Checks whether projected active seats across all tenant branches fit within their SaaS plan + extra seats limit.
  */
 export function checkSeatQuotaLimit(params: {
   tier?: string | null;
   projectedActiveSeatsCount: number;
+  extraSeats?: number | null;
 }): { allowed: boolean; maxSeats: number; reason?: string } {
   const plan = getSaasPlanByTier(params.tier);
-  if (params.projectedActiveSeatsCount > plan.maxSeats) {
+  const maxSeats = getEffectiveMaxSeats(params.tier, params.extraSeats);
+  const extraCount = Math.max(0, maxSeats - plan.maxSeats);
+  if (params.projectedActiveSeatsCount > maxSeats) {
     return {
       allowed: false,
-      maxSeats: plan.maxSeats,
-      reason: `${plan.name} plan supports up to ${plan.maxSeats} active seats (requested ${params.projectedActiveSeatsCount}). Upgrade your plan on Subscription & Plans for higher capacity.`,
+      maxSeats,
+      reason: `${plan.name} plan allows up to ${maxSeats} active seats (${
+        extraCount > 0 ? `${plan.maxSeats} base + ${extraCount} extra` : `${plan.maxSeats} included`
+      }; requested ${params.projectedActiveSeatsCount}). Add extra seats (₹10/seat/mo, min 10) or upgrade on Subscription & Plans.`,
     };
   }
-  return { allowed: true, maxSeats: plan.maxSeats };
+  return { allowed: true, maxSeats };
 }
 
 export interface ModulePlanRequirement {
@@ -446,22 +577,27 @@ export function computeSubscriptionPricing(params: {
   tier: TenantSubscriptionTier;
   billingCycle: BillingCycle;
   addonIds: SaasAddonId[];
+  extraSeats?: number;
 }): {
   planMonthlyEquivalentPaise: number;
   planCycleBasePaise: number;
   monthlyAddonsPaise: number;
+  extraSeatsCount: number;
+  extraSeatsMonthlyPaise: number;
+  extraSeatsCycleBasePaise: number;
   recurringMonthlyEquivalentPaise: number;
   cycleSubtotalPaise: number;
   gstPaise: number;
   cycleTotalWithGstPaise: number;
+  quarterlySavingsPaise: number;
   annualSavingsPaise: number;
 } {
   const plan = getSaasPlanByTier(params.tier);
-  const planMonthlyEquivalentPaise =
-    params.billingCycle === "ANNUAL"
-      ? plan.annualMonthlyPricePaise
-      : plan.monthlyPricePaise;
-  const multiplier = params.billingCycle === "ANNUAL" ? 12 : 1;
+  const planMonthlyEquivalentPaise = getPlanMonthlyEquivalentPaise(
+    plan,
+    params.billingCycle
+  );
+  const multiplier = getBillingCycleMonths(params.billingCycle);
   const planCycleBasePaise = planMonthlyEquivalentPaise * multiplier;
 
   const monthlyAddonsPaise = params.addonIds.reduce((acc, id) => {
@@ -470,14 +606,26 @@ export function computeSubscriptionPricing(params: {
     return acc + addon.pricePaise;
   }, 0);
 
+  const extraSeatsCount =
+    typeof params.extraSeats === "number" &&
+    Number.isInteger(params.extraSeats) &&
+    params.extraSeats >= EXTRA_SEAT_MIN_COUNT
+      ? Math.min(EXTRA_SEAT_MAX_COUNT, params.extraSeats)
+      : 0;
+  const extraSeatsMonthlyPaise = calculateExtraSeatsMonthlyPaise(extraSeatsCount);
+  const extraSeatsCycleBasePaise = extraSeatsMonthlyPaise * multiplier;
+
   const recurringMonthlyEquivalentPaise =
-    planMonthlyEquivalentPaise + monthlyAddonsPaise;
-  const cycleInclusiveTotalPaise = planCycleBasePaise + monthlyAddonsPaise * multiplier;
+    planMonthlyEquivalentPaise + monthlyAddonsPaise + extraSeatsMonthlyPaise;
+  const cycleInclusiveTotalPaise =
+    planCycleBasePaise + monthlyAddonsPaise * multiplier + extraSeatsCycleBasePaise;
   const {
     subtotalPaise: cycleSubtotalPaise,
     gstPaise,
     totalPaise: cycleTotalWithGstPaise,
   } = splitGstInclusiveAmountPaise(cycleInclusiveTotalPaise);
+  const quarterlySavingsPaise =
+    (plan.monthlyPricePaise - plan.quarterlyMonthlyPricePaise) * 3;
   const annualSavingsPaise =
     (plan.monthlyPricePaise - plan.annualMonthlyPricePaise) * 12;
 
@@ -485,10 +633,14 @@ export function computeSubscriptionPricing(params: {
     planMonthlyEquivalentPaise,
     planCycleBasePaise,
     monthlyAddonsPaise,
+    extraSeatsCount,
+    extraSeatsMonthlyPaise,
+    extraSeatsCycleBasePaise,
     recurringMonthlyEquivalentPaise,
     cycleSubtotalPaise,
     gstPaise,
     cycleTotalWithGstPaise,
+    quarterlySavingsPaise,
     annualSavingsPaise,
   };
 }
@@ -553,7 +705,11 @@ export function buildDefaultInvoicesForTenant(params: {
       invoiceNo: `SS-${code}-001`,
       issuedDate: `${currentMonthPrefix}-01`,
       periodLabel:
-        params.billingCycle === "ANNUAL" ? "Annual cycle" : "Current billing cycle",
+        params.billingCycle === "ANNUAL"
+          ? "Annual cycle"
+          : params.billingCycle === "QUARTERLY"
+          ? "Quarterly cycle"
+          : "Current billing cycle",
       planName: plan.name,
       billingCycle: params.billingCycle,
       subtotalPaise: pricing.cycleSubtotalPaise,
@@ -575,7 +731,7 @@ export function normalizeRenewalDateIso(todayIso: string, cycle: BillingCycle): 
   if (cycle === "ANNUAL") {
     dt.setUTCFullYear(dt.getUTCFullYear() + 1);
   } else {
-    dt.setUTCMonth(dt.getUTCMonth() + 1);
+    dt.setUTCMonth(dt.getUTCMonth() + getBillingCycleMonths(cycle));
   }
   return dt.toISOString().slice(0, 10);
 }
@@ -589,6 +745,8 @@ export function computeCheckoutOrderBreakdown(params: {
   targetCycle: BillingCycle;
   targetAddons: SaasAddonId[];
   addonId?: SaasAddonId;
+  targetExtraSeats?: number;
+  currentExtraSeats?: number;
 }): {
   periodLabel: string;
   subtotalPaise: number;
@@ -596,20 +754,38 @@ export function computeCheckoutOrderBreakdown(params: {
   totalPaise: number;
 } {
   const targetPlan = getSaasPlanByTier(params.targetTier);
+  const multiplier = getBillingCycleMonths(params.targetCycle);
+  const cycleLabel = getBillingCycleLabel(params.targetCycle);
+
+  if (params.intent === "SET_EXTRA_SEATS") {
+    const addedSeats = Math.max(
+      0,
+      (params.targetExtraSeats ?? 0) - (params.currentExtraSeats ?? 0)
+    );
+    const inclusiveTotalPaise =
+      addedSeats * EXTRA_SEAT_MONTHLY_PRICE_PAISE * multiplier;
+    const split = splitGstInclusiveAmountPaise(inclusiveTotalPaise);
+    return {
+      periodLabel: `+${addedSeats} Extra Seats (${cycleLabel})`,
+      subtotalPaise: split.subtotalPaise,
+      gstPaise: split.gstPaise,
+      totalPaise: split.totalPaise,
+    };
+  }
+
   if (params.intent === "ENABLE_ADDON" && params.addonId) {
     const addon = SAAS_ADDONS.find((a) => a.id === params.addonId);
     if (!addon) {
       throw new Error("Unknown SaaS add-on selected for checkout.");
     }
-    const multiplier =
-      addon.billingKind === "MONTHLY" && params.targetCycle === "ANNUAL" ? 12 : 1;
-    const inclusiveTotalPaise = addon.pricePaise * multiplier;
+    const addonMult = addon.billingKind === "MONTHLY" ? multiplier : 1;
+    const inclusiveTotalPaise = addon.pricePaise * addonMult;
     const split = splitGstInclusiveAmountPaise(inclusiveTotalPaise);
     return {
       periodLabel:
         addon.billingKind === "ONE_TIME"
           ? `${addon.name} (One-time)`
-          : `${addon.name} (${params.targetCycle === "ANNUAL" ? "Annual" : "Monthly"})`,
+          : `${addon.name} (${cycleLabel})`,
       subtotalPaise: split.subtotalPaise,
       gstPaise: split.gstPaise,
       totalPaise: split.totalPaise,
@@ -620,9 +796,10 @@ export function computeCheckoutOrderBreakdown(params: {
     tier: params.targetTier,
     billingCycle: params.targetCycle,
     addonIds: params.targetAddons,
+    extraSeats: params.targetExtraSeats,
   });
   return {
-    periodLabel: `${targetPlan.name} (${params.targetCycle === "ANNUAL" ? "Annual" : "Monthly"})`,
+    periodLabel: `${targetPlan.name} (${cycleLabel})`,
     subtotalPaise: pricing.cycleSubtotalPaise,
     gstPaise: pricing.gstPaise,
     totalPaise: pricing.cycleTotalWithGstPaise,

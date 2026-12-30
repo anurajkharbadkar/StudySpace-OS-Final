@@ -9,7 +9,7 @@ import { POST as cronLifecycleHandler } from "@/app/api/cron/lifecycle/route";
 import { POST as settingsPostHandler } from "@/app/api/settings/route";
 import type { DashboardPayload } from "@/lib/domain/dashboard-engine";
 
-describe("StudySpace OS — Dashboard (Home) Engine, API, RBAC & Personalisation", () => {
+describe("StudySpace — Dashboard (Home) Engine, API, RBAC & Personalisation", () => {
   beforeEach(async () => {
     await resetDatabase();
   });
@@ -374,5 +374,40 @@ describe("StudySpace OS — Dashboard (Home) Engine, API, RBAC & Personalisation
     const dbAfter = await getDatabase();
     expect((dbAfter.dailySummaries ?? []).length).toBeGreaterThan(0);
     expect((dbAfter.focusEvents ?? []).length).toBeGreaterThan(0);
+
+    // Lead/seat-hold rules are accepted by both focus-event and preferences endpoints
+    const leadEvtRes = await focusEventHandler(
+      new Request("http://localhost:3000/api/dashboard/focus-event", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({
+          ruleId: "leads_new_uncontacted",
+          eventType: "ACTIONED",
+          countAtTime: 1,
+        }),
+      })
+    );
+    expect(leadEvtRes.status).toBe(201);
+
+    const coldSnoozeRes = await dashboardPrefsHandler(
+      new Request("http://localhost:3000/api/dashboard/preferences", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+        },
+        body: JSON.stringify({
+          action: "snooze_rule",
+          ruleId: "leads_going_cold",
+          days: 1,
+        }),
+      })
+    );
+    expect(coldSnoozeRes.status).toBe(200);
   });
 });

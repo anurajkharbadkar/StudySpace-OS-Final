@@ -941,7 +941,7 @@ function SetupWizardContent() {
             <Building2 className="w-4 h-4" strokeWidth={1.75} />
           </div>
           <span className="font-display font-bold text-sm tracking-tight text-ink truncate">
-            StudySpace OS
+            StudySpace
           </span>
         </div>
         <Link

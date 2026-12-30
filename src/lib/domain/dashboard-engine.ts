@@ -49,7 +49,25 @@ import {
   resolveTenantLeadsConfig,
 } from "./student-leads";
 import { computeMembershipMetrics } from "./membership-metrics";
-import { diffCalendarDays, extractIsoDatePart } from "./formatters";
+import { addDaysIso, diffCalendarDays, extractIsoDatePart } from "./formatters";
+export { addDaysIso };
+
+export const VALID_FOCUS_RULE_IDS: ReadonlySet<FocusRuleId> = new Set<FocusRuleId>([
+  "collect_dues",
+  "expiring_passes",
+  "overstay",
+  "daily_closing_pending",
+  "setup_incomplete",
+  "seats_free_waitlist",
+  "ended_not_renewed",
+  "quiet_students",
+  "low_occupancy_shift",
+  "lead_followups_due",
+  "leads_new_uncontacted",
+  "leads_going_cold",
+  "lead_visits_today",
+  "seat_holds_expiring",
+]);
 
 export interface FocusItem {
   rule: FocusRuleId;
@@ -311,13 +329,6 @@ export function getIstClockParts(now: Date = new Date()): {
     isMorning: hours < 12,
     isMonthEndWeek: daysInMonth - day < 5,
   };
-}
-
-export function addDaysIso(isoDate: string, deltaDays: number): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
-  dt.setUTCDate(dt.getUTCDate() + deltaDays);
-  return dt.toISOString().slice(0, 10);
 }
 
 export function formatShortDayLabel(isoDate: string): string {
@@ -1231,9 +1242,9 @@ export function computeDashboardPayload(params: {
           count: quietList.length,
           title: "Quiet members",
           message: `${quietList.length} ${quietList.length === 1 ? "student has" : "students have"} not visited in ${quietStudentDays}d`,
-          actionLabel: "Check in",
+          actionLabel: "Review",
           actionKind: "navigate",
-          link: "/students",
+          link: "/students?filter=quiet&guide=quiet",
           dismissible: true,
           oldestTimestampMs: now.getTime(),
         });
@@ -1312,7 +1323,7 @@ export function computeDashboardPayload(params: {
         message: `${newWaiting.length} new ${newWaiting.length === 1 ? "enquiry has" : "enquiries have"} not been contacted`,
         actionLabel: "Call now",
         actionKind: "navigate",
-        link: "/leads?stage=new",
+        link: "/leads?filter=uncontacted&guide=uncontacted",
         dismissible: false,
         oldestTimestampMs: Math.min(
           ...newWaiting.map((l) => Date.parse(l.createdAt) || now.getTime())
@@ -1338,7 +1349,7 @@ export function computeDashboardPayload(params: {
           message: `${coldLeads.length} open without activity in ${leadsCfg.playbooks.staleAfterDays}d`,
           actionLabel: "Review cold",
           actionKind: "navigate",
-          link: "/leads?filter=cold",
+          link: "/leads?filter=cold&guide=cold",
           dismissible: true,
           oldestTimestampMs: Math.min(
             ...coldLeads.map((l) => Date.parse(l.lastContactedAt || l.createdAt) || now.getTime())

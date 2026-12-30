@@ -17,6 +17,7 @@ import {
   computeEnrichedAttendanceState,
   summarizeOverstayStatuses,
 } from "@/lib/domain/overstay";
+import { getEffectiveMaxSeats } from "@/lib/domain/subscription-plans";
 
 export async function GET(request: Request) {
   try {
@@ -187,6 +188,12 @@ export async function GET(request: Request) {
             subscriptionPlan: currentTenant.subscriptionPlan,
             subscriptionAddons:
               getTenantSubscriptionState(tenantDb, currentTenant.id)?.addons ?? [],
+            subscriptionExtraSeats:
+              getTenantSubscriptionState(tenantDb, currentTenant.id)?.extraSeats ?? 0,
+            subscriptionMaxSeats: getEffectiveMaxSeats(
+              currentTenant.subscriptionPlan,
+              getTenantSubscriptionState(tenantDb, currentTenant.id)?.extraSeats ?? 0
+            ),
             requiresInitialPayment: Boolean(
               getTenantSubscriptionState(tenantDb, currentTenant.id)
                 ?.requiresInitialPayment

@@ -544,7 +544,7 @@ import { isInsideRouteMutation } from "@/lib/domain/route-mutex";
 
 // Short-lived Postgres read cache + watermark validation + in-flight coalescing
 // Stored on globalThis so separate Next.js route/RSC bundles share the same pool cache.
-const POSTGRES_READ_CACHE_TTL_MS = 3_000;
+const POSTGRES_READ_CACHE_TTL_MS = 10_000;
 const POSTGRES_WATERMARK_TTL_MS = 600_000;
 
 interface GlobalDbState {

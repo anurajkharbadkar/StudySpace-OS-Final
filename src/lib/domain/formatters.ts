@@ -36,6 +36,16 @@ export function getTodayIstDateString(now: Date = new Date()): string {
     .slice(0, 10);
 }
 
+/**
+ * Adds a signed calendar-day offset to a YYYY-MM-DD date string in UTC-safe date arithmetic.
+ */
+export function addDaysIso(isoDate: string, deltaDays: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
 function resolveReferenceIso(ref?: ReferencePoint): string | null {
   if (!ref) return null;
   if (typeof ref === "string") return extractIsoDatePart(ref);

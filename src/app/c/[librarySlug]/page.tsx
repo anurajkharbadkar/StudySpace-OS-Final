@@ -101,7 +101,7 @@ export async function generateMetadata({
   const { librarySlug } = await params;
   const label = decodeURIComponent(librarySlug || "").toUpperCase() || "Study Library";
   return {
-    title: `${label} — All Branches | StudySpace OS`,
+    title: `${label} — All Branches | StudySpace`,
     description: "Compare study library branches, availability bands, and starting fees.",
   };
 }

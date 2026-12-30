@@ -18,21 +18,35 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { useOptionalTheme } from "@/context/ThemeContext";
+import { ExtraSeatSliderControl } from "@/components/subscription/ExtraSeatSliderControl";
+import {
+  SAAS_PLANS,
+  calculateExtraSeatsMonthlyPaise,
+  getPlanMonthlyEquivalentPaise,
+  mapPlanInterestToTier,
+  type BillingCycle as ApiBillingCycle,
+} from "@/lib/domain/subscription-plans";
+import { formatWholeRupees } from "@/lib/money";
 
-interface PricingAndFaqSectionProps {
-  onSelectPlan: (plan: PlanInterestCode) => void;
+export interface PricingSelectionOptions {
+  extraSeats?: number;
+  billingCycle?: ApiBillingCycle;
 }
 
-type BillingCycle = "monthly" | "annual";
+interface PricingAndFaqSectionProps {
+  onSelectPlan: (
+    plan: PlanInterestCode,
+    options?: PricingSelectionOptions
+  ) => void;
+}
+
+type BillingCycle = "monthly" | "quarterly" | "annual";
 
 interface PricingTier {
   planCode: PlanInterestCode;
   name: string;
   target: string;
-  monthlyPrice: string;
-  annualPrice: string;
   unitLabel: string;
-  seatQuota: string;
   popular?: boolean;
   ctaLabel: string;
   features: string[];
@@ -43,10 +57,7 @@ const PRICING_TIERS: PricingTier[] = [
     planCode: "STARTER_499",
     name: "Starter",
     target: "Single reading room replacing paper registers cleanly",
-    monthlyPrice: "₹499",
-    annualPrice: "₹399",
     unitLabel: "/month",
-    seatQuota: "1 Branch, up to 100 seats",
     ctaLabel: "Choose Starter",
     features: [
       "Floor map that stops shift double-bookings",
@@ -60,10 +71,7 @@ const PRICING_TIERS: PricingTier[] = [
     planCode: "GROWTH_999",
     name: "Growth",
     target: "Adding shifts, waitlist alerts, and QR gate",
-    monthlyPrice: "₹999",
-    annualPrice: "₹799",
     unitLabel: "/month",
-    seatQuota: "1 Branch, up to 300 seats",
     popular: true,
     ctaLabel: "Choose Growth",
     features: [
@@ -78,10 +86,7 @@ const PRICING_TIERS: PricingTier[] = [
     planCode: "SCALE_1999",
     name: "Scale",
     target: "Multi-branch study halls and growing city chains",
-    monthlyPrice: "₹1,999",
-    annualPrice: "₹1,599",
     unitLabel: "/month",
-    seatQuota: "Up to 5 Branches, 1,000 seats",
     ctaLabel: "Choose Scale",
     features: [
       "Everything in Growth across 5 branches",
@@ -192,11 +197,13 @@ function FaqAccordionPanel({
 
 export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps) {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("annual");
+  const [extraSeatsByPlan, setExtraSeatsByPlan] = useState<Record<string, number>>({});
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const monthlyBtnRef = useRef<HTMLButtonElement | null>(null);
+  const quarterlyBtnRef = useRef<HTMLButtonElement | null>(null);
   const annualBtnRef = useRef<HTMLButtonElement | null>(null);
-  const [clipInset, setClipInset] = useState<string>("inset(0 0 0 38% round 7px)");
+  const [clipInset, setClipInset] = useState<string>("inset(0 0 0 66% round 7px)");
   const theme = useOptionalTheme();
   const isDark = theme?.resolvedTheme === "dark";
 
@@ -204,10 +211,13 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
     const updateClip = () => {
       const overlay = overlayRef.current;
       const activeBtn =
-        billingCycle === "monthly" ? monthlyBtnRef.current : annualBtnRef.current;
+        billingCycle === "monthly"
+          ? monthlyBtnRef.current
+          : billingCycle === "quarterly"
+          ? quarterlyBtnRef.current
+          : annualBtnRef.current;
       if (!overlay || !activeBtn || overlay.offsetWidth === 0) return;
-      const padOffset = monthlyBtnRef.current?.offsetLeft ?? 0;
-      const left = Math.max(0, activeBtn.offsetLeft - padOffset);
+      const left = Math.max(0, activeBtn.offsetLeft - overlay.offsetLeft);
       const right = Math.max(
         0,
         overlay.offsetWidth - (left + activeBtn.offsetWidth)
@@ -231,7 +241,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
               </h2>
               <p className="text-base text-fg-2">
                 No per-student charges, zero setup fee on self-serve plans, and
-                clear monthly or annual pricing in INR.
+                clear monthly, quarterly, or annual pricing in INR.
               </p>
             </div>
 
@@ -239,7 +249,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
             <div
               role="group"
               aria-label="Billing cycle"
-              className="relative inline-flex items-center p-1 rounded-control bg-sunken border border-line self-start md:self-auto"
+              className="relative inline-flex items-center p-1 rounded-control bg-sunken border border-line self-start md:self-auto max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               <Button
                 ref={monthlyBtnRef}
@@ -248,9 +258,23 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 size="sm"
                 aria-pressed={billingCycle === "monthly"}
                 onClick={() => setBillingCycle("monthly")}
-                className="!rounded-tag !min-h-9 !px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent"
+                className="!gap-0 !rounded-tag !min-h-9 !px-3 sm:!px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent shrink-0"
               >
                 Monthly
+              </Button>
+              <Button
+                ref={quarterlyBtnRef}
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={billingCycle === "quarterly"}
+                onClick={() => setBillingCycle("quarterly")}
+                className="!gap-0 !rounded-tag !min-h-9 !px-3 sm:!px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent shrink-0"
+              >
+                <span>Quarterly</span>
+                <span className="ml-1.5 text-overline font-semibold text-ok">
+                  -10%
+                </span>
               </Button>
               <Button
                 ref={annualBtnRef}
@@ -259,11 +283,11 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 size="sm"
                 aria-pressed={billingCycle === "annual"}
                 onClick={() => setBillingCycle("annual")}
-                className="!rounded-tag !min-h-9 !px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent"
+                className="!gap-0 !rounded-tag !min-h-9 !px-3 sm:!px-3.5 text-caption font-semibold !text-fg-3 hover:!text-fg !border !border-transparent hover:!bg-transparent shrink-0"
               >
                 <span>Annual</span>
                 <span className="ml-1.5 text-overline font-semibold text-ok">
-                  Save 20%
+                  -20%
                 </span>
               </Button>
 
@@ -273,13 +297,19 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                 className="ss-clip-tabs pointer-events-none absolute inset-1 flex items-center"
                 style={{ clipPath: clipInset }}
               >
-                <span className="inline-flex items-center justify-center min-h-9 px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold">
+                <span className="inline-flex items-center justify-center min-h-9 px-3 sm:px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold shrink-0">
                   Monthly
                 </span>
-                <span className="inline-flex items-center justify-center min-h-9 px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold">
+                <span className="inline-flex items-center justify-center min-h-9 px-3 sm:px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold shrink-0">
+                  <span>Quarterly</span>
+                  <span className="ml-1.5 text-overline font-semibold text-ok">
+                    -10%
+                  </span>
+                </span>
+                <span className="inline-flex items-center justify-center min-h-9 px-3 sm:px-3.5 rounded-tag bg-surface text-fg border border-line-strong text-caption font-semibold shrink-0">
                   <span>Annual</span>
                   <span className="ml-1.5 text-overline font-semibold text-ok">
-                    Save 20%
+                    -20%
                   </span>
                 </span>
               </div>
@@ -289,8 +319,36 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
           {/* 3-Column Tier Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
             {PRICING_TIERS.map((tier) => {
-              const displayedPrice =
-                billingCycle === "annual" ? tier.annualPrice : tier.monthlyPrice;
+              const planDef =
+                SAAS_PLANS.find(
+                  (p) => p.tier === mapPlanInterestToTier(tier.planCode)
+                ) ?? SAAS_PLANS[1];
+              const apiCycle: ApiBillingCycle =
+                billingCycle === "annual"
+                  ? "ANNUAL"
+                  : billingCycle === "quarterly"
+                  ? "QUARTERLY"
+                  : "MONTHLY";
+              const baseMonthlyPaise = getPlanMonthlyEquivalentPaise(
+                planDef,
+                apiCycle
+              );
+              const extraSeats = extraSeatsByPlan[tier.planCode] ?? 0;
+              const extraMonthlyPaise =
+                calculateExtraSeatsMonthlyPaise(extraSeats);
+              const displayedPrice = formatWholeRupees(
+                baseMonthlyPaise + extraMonthlyPaise
+              );
+              const totalSeats = planDef.maxSeats + extraSeats;
+              const branchLabel =
+                planDef.maxBranches === 1
+                  ? "1 Branch"
+                  : `Up to ${planDef.maxBranches} Branches`;
+              const seatQuotaLabel =
+                extraSeats > 0
+                  ? `${branchLabel}, ${totalSeats.toLocaleString("en-IN")} seats (${planDef.maxSeats} + ${extraSeats})`
+                  : `${branchLabel}, up to ${planDef.maxSeats} seats`;
+
               return (
                 <article
                   key={tier.planCode}
@@ -311,18 +369,33 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                       <p className="text-caption text-fg-3 mt-1">{tier.target}</p>
                     </div>
 
-                    <div className="pb-5 border-b border-line space-y-1.5">
-                      <div className="flex items-baseline gap-1.5 tabular-nums">
-                        <span className="font-display text-counter sm:text-figure-xl font-bold text-fg">
-                          {displayedPrice}
-                        </span>
-                        <span className="text-caption text-fg-3">
-                          {tier.unitLabel} incl. taxes
-                        </span>
+                    <div className="pb-5 border-b border-line space-y-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-baseline gap-1.5 tabular-nums">
+                          <span className="font-display text-counter sm:text-figure-xl font-bold text-fg">
+                            {displayedPrice}
+                          </span>
+                          <span className="text-caption text-fg-3">
+                            {tier.unitLabel} incl. taxes
+                          </span>
+                        </div>
+                        <p className="text-caption font-medium text-accent tabular-nums">
+                          {seatQuotaLabel}
+                        </p>
                       </div>
-                      <p className="text-caption font-medium text-accent tabular-nums">
-                        {tier.seatQuota}
-                      </p>
+
+                      <ExtraSeatSliderControl
+                        compact
+                        baseSeats={planDef.maxSeats}
+                        planName={tier.name}
+                        extraSeats={extraSeats}
+                        onChangeExtraSeats={(next) =>
+                          setExtraSeatsByPlan((prev) => ({
+                            ...prev,
+                            [tier.planCode]: next,
+                          }))
+                        }
+                      />
                     </div>
 
                     <ul className="space-y-3 text-secondary text-fg-2">
@@ -339,7 +412,12 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
                     type="button"
                     variant={tier.popular ? "primary" : "secondary"}
                     size="lg"
-                    onClick={() => onSelectPlan(tier.planCode)}
+                    onClick={() =>
+                      onSelectPlan(tier.planCode, {
+                        extraSeats,
+                        billingCycle: apiCycle,
+                      })
+                    }
                     className="ss-cta w-full justify-center min-h-11"
                   >
                     <span>{tier.ctaLabel}</span>
@@ -383,10 +461,10 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
           <div className="space-y-4 pt-2">
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
               <h3 className="text-row font-semibold text-fg">
-                Optional growth &amp; hardware add-ons
+                Need extra seats or optional add-ons?
               </h3>
               <p className="text-caption text-fg-3">
-                Enable anytime from your workspace Billing page
+                Add extra seats anytime starting at 10 seats for ₹10/seat per month
               </p>
             </div>
 
@@ -505,7 +583,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
               <Link href="/" className="inline-flex items-center gap-2.5">
                 <BrandMark size="sm" />
                 <span className="font-display text-base font-bold text-fg">
-                  StudySpace <span className="text-accent">OS</span>
+                  StudySpace
                 </span>
               </Link>
               <p className="text-caption text-fg-2 max-w-sm leading-relaxed">
@@ -583,7 +661,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
           </div>
 
           <div className="pt-6 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-caption text-fg-3">
-            <p>© {new Date().getFullYear()} StudySpace OS. Built for Indian study halls &amp; libraries.</p>
+            <p>© {new Date().getFullYear()} StudySpace. Built for Indian study halls &amp; libraries.</p>
 
             {theme && (
               <Button

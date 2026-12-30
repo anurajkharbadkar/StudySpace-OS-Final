@@ -55,7 +55,7 @@ export function LandingNavbar({ onOpenLeadModal }: LandingNavbarProps) {
         >
           <BrandMark size="sm" />
           <span className="font-display text-base font-bold tracking-tight text-fg whitespace-nowrap">
-            StudySpace <span className="text-accent">OS</span>
+            StudySpace
           </span>
         </Link>
 

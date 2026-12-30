@@ -89,7 +89,7 @@ export async function POST(request: Request) {
           {
             success: true,
             ignored: true,
-            message: "Order not registered in StudySpace OS.",
+            message: "Order not registered in StudySpace.",
           },
           { status: 200 }
         );

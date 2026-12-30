@@ -6,7 +6,10 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { SeatMapBuilder } from "@/components/seats/SeatMapBuilder";
-import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
+import {
+  getEffectiveMaxSeats,
+  getSaasPlanByTier,
+} from "@/lib/domain/subscription-plans";
 import type { RoomLayout } from "@/types";
 
 function SeatBuilderContent() {
@@ -160,7 +163,15 @@ function SeatBuilderContent() {
       existingSeats={builderBranchSeats}
       occupiedSeatCountsByRoom={occupiedSeatCountsByRoom}
       occupiedSeatCodes={occupiedSeatCodes}
-      maxSeats={optedPlan?.maxSeats}
+      maxSeats={
+        tenantMeta?.subscriptionMaxSeats ??
+        (tenantMeta?.subscriptionPlan
+          ? getEffectiveMaxSeats(
+              tenantMeta.subscriptionPlan,
+              tenantMeta.subscriptionExtraSeats
+            )
+          : undefined)
+      }
       planName={optedPlan?.name}
       otherBranchesSeatCount={otherBranchesSeatCount}
       onCancel={() => router.push(fromLaunch ? "/dashboard" : "/seats")}

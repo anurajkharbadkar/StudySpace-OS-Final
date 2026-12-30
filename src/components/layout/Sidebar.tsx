@@ -19,6 +19,7 @@ import {
   getDisabledModuleNavItems,
   type AppNavGroup,
 } from "@/lib/domain/app-nav";
+import { prewarmDashboardFetch } from "@/lib/dashboard-client-cache";
 
 export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
@@ -193,11 +194,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         <div className="h-14 flex items-center pl-5 pr-2 lg:px-0 lg:justify-center xl:justify-start xl:pl-5 xl:pr-4 gap-3 border-b border-white/10 shrink-0">
           <BrandMark size="md" variant="night" />
           <div className="flex-1 min-w-0 block lg:hidden xl:block">
-            <div className="font-display font-bold text-base tracking-tight flex items-center gap-1.5">
-              <span>StudySpace</span>
-              <span className="text-overline uppercase tracking-[0.07em] bg-white/12 text-lamp px-1.5 rounded-tag">
-                OS
-              </span>
+            <div className="font-display font-bold text-base tracking-tight">
+              StudySpace
             </div>
             <p className="text-caption text-white/70">Study Library Suite</p>
           </div>
@@ -433,6 +431,16 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                       href={item.href}
                       data-guide={guideAttr}
                       onClick={onClose}
+                      onMouseEnter={
+                        item.href === "/dashboard"
+                          ? () => prewarmDashboardFetch(currentBranchId)
+                          : undefined
+                      }
+                      onFocus={
+                        item.href === "/dashboard"
+                          ? () => prewarmDashboardFetch(currentBranchId)
+                          : undefined
+                      }
                       title={tooltipTitle}
                       aria-label={item.name}
                       aria-current={isActive ? "page" : undefined}

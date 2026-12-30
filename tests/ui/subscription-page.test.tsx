@@ -62,6 +62,30 @@ describe("Subscription & Plans Page (/subscription)", () => {
       expect(screen.getByRole("heading", { name: /Scale Plan/i })).toBeDefined();
     });
 
+    // Increase Extra Seat Top-Up (+10 minimum at ₹10/seat/mo)
+    fireEvent.click(screen.getByRole("button", { name: /Increase extra seats/i }));
+    const addSeatsBtn = screen.getByRole("button", { name: /Top Up Seats/i });
+    fireEvent.click(addSeatsBtn);
+    await waitFor(() => {
+      expect(screen.getByText(/\+10 Active/i)).toBeDefined();
+    });
+
+    // Switch billing cycle to Quarterly (-10%)
+    const quarterlyTab = screen.getAllByRole("tab", { name: /Quarterly \(-10%\)/i })[0];
+    fireEvent.click(quarterlyTab);
+
+    await waitFor(() => {
+      expect(screen.getByText("Quarterly billing")).toBeDefined();
+    });
+    expect(screen.getByText(/Billed ₹5,397\/qtr/i)).toBeDefined();
+
+    // Switch back to Monthly and toggle WhatsApp Automation Pack add-on
+    const monthlyTab = screen.getAllByRole("tab", { name: /^Monthly$/i })[0];
+    fireEvent.click(monthlyTab);
+    await waitFor(() => {
+      expect(screen.getByText("Monthly billing")).toBeDefined();
+    });
+
     // Toggle WhatsApp Automation Pack add-on
     const enableButtons = screen.getAllByRole("button", { name: /^Enable$/i });
     fireEvent.click(enableButtons[0]);

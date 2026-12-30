@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -23,7 +23,6 @@ import {
   Plug,
   ShieldCheck,
   Snowflake,
-  Sparkles,
   Wifi,
   Zap,
 } from "lucide-react";
@@ -106,52 +105,52 @@ const LABELS: Record<
   }
 > = {
   en: {
-    liveShiftsTitle: "Seats by shift",
-    liveShiftsSub: "Pick a start date to check open desks.",
+    liveShiftsTitle: "Shift & study plans",
+    liveShiftsSub: "Pick your start date, time slot, and pass duration to see your exact fee.",
     checkDateLabel: "Starting date",
     seatsLeft: (n, tot) => (n === 0 ? "Waitlist" : `${n} of ${tot} free`),
     waitlistLabel: "Join waitlist",
-    plansTitle: "Study plans",
-    plansSub: "Select a plan to view the full admission total.",
+    plansTitle: "Choose your pass",
+    plansSub: "Tap a pass to view your exact payable total.",
     allShifts: "All Shifts",
     allSeatTypes: "All Seat Types",
-    dedicated: "Reserved Desk",
-    floating: "Rotational Seat",
+    dedicated: "Reserved desk",
+    floating: "Flexible desk",
     bookVisitBtn: "Book Visit / Enquire",
     joinBtn: "Join & Pick Seat",
     joinWaitlistBtn: "Join Shift Waitlist",
     photosTitle: "Inside the library",
     photosSub: "Study halls, desks, and lockers.",
     amenitiesTitle: "Amenities",
-    safetyTitle: "Safety & verification",
-    safetySub: "Verification status for each facility item.",
-    acousticTitle: "Study Zones & Acoustics",
+    safetyTitle: "Safety & facility details",
+    safetySub: "What this library provides and what we verified.",
+    acousticTitle: "Quiet & Study Areas",
     rulesTitle: "Rules & deposit policy",
-    rulesSub: "Terms to read before enrolling.",
+    rulesSub: "Quick details to know before joining.",
     houseRulesLabel: "House rules",
-    pausePolicyLabel: "Pause & holidays",
-    graceLabel: "Grace & hold policy",
+    pausePolicyLabel: "Pausing your pass",
+    graceLabel: "Renewal & seat hold",
     refundLabel: "Deposit refund policy",
     gettingHereTitle: "Getting here",
     gettingHereSub: "Address, hours, and directions.",
     reviewsTitle: "Student reviews",
-    reviewsSub: "Verified pass holders can leave a review. Ratings appear after 10 reviews.",
+    reviewsSub: "Reviews from enrolled students appear once 10 members share feedback.",
     faqTitle: "Common questions",
     otherBranchesTitle: "Other branches",
-    gstNote: "GST-registered library (tax invoices issued on receipt).",
+    gstNote: "GST included. Tax receipt issued on every payment.",
     enquiryTitle: "Book a Visit or Enquire",
     waitlistTitle: "Join Shift Waitlist",
     submittedDone: "Request Submitted",
-    totalAtAdmission: "Total at admission",
+    totalAtAdmission: "Total to pay today",
   },
   hi: {
     liveShiftsTitle: "शिफ्ट-वार लाइव सीट उपलब्धता",
-    liveShiftsSub: "शुरू करने की तारीख के अनुसार खाली सीटें। यहाँ किसी छात्र का नाम नहीं दिखता।",
+    liveShiftsSub: "शुरू करने की तारीख, शिफ्ट और प्लान चुनें और पूरा शुल्क देखें।",
     checkDateLabel: "शुरुआती तारीख",
     seatsLeft: (n, tot) => (n === 0 ? "वेटलिस्ट" : `${tot} में से ${n} खाली`),
     waitlistLabel: "वेटलिस्ट में जुड़ें",
-    plansTitle: "स्टडी प्लान और पारदर्शी शुल्क",
-    plansSub: "कुल शुल्क देखने के लिए नीचे किसी प्लान पर टैप करें।",
+    plansTitle: "अध्ययन प्लान चुनें",
+    plansSub: "सही शुल्क देखने के लिए प्लान चुनें।",
     allShifts: "सभी शिफ्ट",
     allSeatTypes: "सभी सीट प्रकार",
     dedicated: "रिज़र्व्ड सीट",
@@ -169,28 +168,28 @@ const LABELS: Record<
     rulesSub: "भुगतान से पहले नियम और नीतियाँ पढ़ें।",
     houseRulesLabel: "सामान्य नियम",
     pausePolicyLabel: "पॉज़ और छुट्टियाँ",
-    graceLabel: "ग्रेस और होल्ड नियम",
+    graceLabel: "नवीनीकरण और सीट होल्ड नियम",
     refundLabel: "डिपॉज़िट रिफंड नीति",
     gettingHereTitle: "यहाँ कैसे पहुँचें",
     gettingHereSub: "पता, पार्किंग और मैप दिशा-निर्देश।",
     reviewsTitle: "छात्र समीक्षाएँ",
-    reviewsSub: "केवल इस शाखा के पास धारक छात्र ही समीक्षा लिख सकते हैं। 10 समीक्षाओं के बाद औसत रेटिंग दिखती है।",
+    reviewsSub: "10 विद्यार्थियों की प्रतिक्रिया के बाद यहाँ समीक्षाएँ दिखेंगी।",
     faqTitle: "सामान्य प्रश्न",
     otherBranchesTitle: "अन्य शाखाएँ",
-    gstNote: "GST पंजीकृत लाइब्रेरी।",
+    gstNote: "GST शामिल (हर भुगतान पर रसीद जारी होती है)।",
     enquiryTitle: "फ्री विज़िट बुक करें या पूछताछ भेजें",
     waitlistTitle: "शिफ्ट वेटलिस्ट में नाम दर्ज करें",
     submittedDone: "अनुरोध दर्ज हो गया",
-    totalAtAdmission: "एडमिशन पर कुल देय",
+    totalAtAdmission: "आज कुल देय",
   },
   mr: {
     liveShiftsTitle: "शिफ्टनुसार थेट सीट उपलब्धता",
-    liveShiftsSub: "तुम्ही सुरू करणार त्या तारखेच्या मोकळ्या जागा. येथे कोणतीही वैयक्तिक माहिती दिसत नाही.",
+    liveShiftsSub: "सुरुवातीची तारीख, शिफ्ट आणि पास निवडा आणि अचूक शुल्क पहा.",
     checkDateLabel: "सुरुवातीची तारीख",
     seatsLeft: (n, tot) => (n === 0 ? "प्रतीक्षा यादी" : `${tot} पैकी ${n} मोकळ्या`),
     waitlistLabel: "प्रतीक्षा यादीत नाव नोंदवा",
-    plansTitle: "अभ्यास योजना व पारदर्शक शुल्क",
-    plansSub: "एकूण शुल्क पाहण्यासाठी खालील योजना निवडा.",
+    plansTitle: "अभ्यास योजना निवडा",
+    plansSub: "एकूण शुल्क पाहण्यासाठी योजना निवडा.",
     allShifts: "सर्व शिफ्ट",
     allSeatTypes: "सर्व सीट प्रकार",
     dedicated: "रिझर्व्हड डेस्क",
@@ -208,19 +207,19 @@ const LABELS: Record<
     rulesSub: "शुल्क भरण्यापूर्वी नियम वाचा.",
     houseRulesLabel: "अभ्यासिकेचे नियम",
     pausePolicyLabel: "पॉझ आणि सुट्ट्या",
-    graceLabel: "ग्रेस आणि होल्ड नियम",
+    graceLabel: "नूतनीकरण व सीट होल्ड नियम",
     refundLabel: "डिपॉझिट परतावा धोरण",
     gettingHereTitle: "येथे कसे यावे",
     gettingHereSub: "पत्ता, पार्किंग आणि मॅप माहिती.",
     reviewsTitle: "विद्यार्थी अभिप्राय",
-    reviewsSub: "फक्त या शाखेतील पासधारक विद्यार्थीच अभिप्राय नोंदवू शकतात. १० अभिप्रायांनंतर सरासरी रेटिंग दिसते.",
+    reviewsSub: "१० विद्यार्थ्यांच्या अभिप्रायानंतर येथे माहिती दिसेल.",
     faqTitle: "नेहमीचे प्रश्न",
     otherBranchesTitle: "इतर शाखा",
-    gstNote: "GST नोंदणीकृत अभ्यासिका.",
+    gstNote: "GST समाविष्ट (प्रत्येक पेमेंटवर पावती दिली जाते).",
     enquiryTitle: "मोफत भेट किंवा चौकशी नोंदवा",
     waitlistTitle: "शिफ्ट प्रतीक्षा यादीत सहभागी व्हा",
     submittedDone: "विनंती नोंदवली आहे",
-    totalAtAdmission: "प्रवेशावेळी एकूण रक्कम",
+    totalAtAdmission: "आज भरावयाची एकूण रक्कम",
   },
 };
 
@@ -305,6 +304,46 @@ function formatZoneLabel(raw: string): string {
   return raw;
 }
 
+function SmoothDisclosure({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  const outerRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const [heightPx, setHeightPx] = useState<number>(0);
+
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    if (outer) {
+      outer.inert = !open;
+    }
+    if (!open || !innerRef.current) {
+      setHeightPx(0);
+      return;
+    }
+    setHeightPx(innerRef.current.scrollHeight);
+  }, [open, children]);
+
+  return (
+    <div
+      ref={outerRef}
+      data-open={open ? "true" : "false"}
+      aria-hidden={!open}
+      className="ss-faq-panel overflow-hidden"
+      style={{
+        height: open ? (heightPx > 0 ? `${heightPx}px` : "auto") : "0px",
+        opacity: open ? 1 : 0,
+        visibility: open ? "visible" : "hidden",
+      }}
+    >
+      <div ref={innerRef}>{children}</div>
+    </div>
+  );
+}
+
 export function PublicBranchShowcaseClient({
   slug,
   initialShowcase,
@@ -326,11 +365,10 @@ export function PublicBranchShowcaseClient({
     [initialShowcase?.checkDate]
   );
   const [checkDate, setCheckDate] = useState(initialShowcase?.checkDate || baseTodayIso);
-  const [expandedShiftId, setExpandedShiftId] = useState<string | null>(
-    initialShowcase?.shiftAvailability[0]?.shiftId || null
-  );
   const [selectedShiftId, setSelectedShiftId] = useState<string>(
-    initialShowcase?.shiftAvailability[0]?.shiftId || "ALL"
+    initialShowcase?.shiftAvailability[0]?.shiftId ||
+      initialShowcase?.shifts[0]?.id ||
+      "ALL"
   );
   const [seatTypeFilter, setSeatTypeFilter] = useState<"ALL" | "RESERVED" | "ROTATIONAL">("ALL");
   const [selectedPlanId, setSelectedPlanId] = useState<string>(
@@ -387,8 +425,11 @@ export function PublicBranchShowcaseClient({
         if (!formShiftId && json.showcase.shifts[0]) {
           setFormShiftId(json.showcase.shifts[0].id);
         }
-        if (!expandedShiftId && json.showcase.shiftAvailability[0]) {
-          setExpandedShiftId(json.showcase.shiftAvailability[0].shiftId);
+        if (selectedShiftId === "ALL") {
+          const firstId =
+            json.showcase.shiftAvailability[0]?.shiftId ||
+            json.showcase.shifts[0]?.id;
+          if (firstId) setSelectedShiftId(firstId);
         }
         if (!selectedPlanId && json.showcase.plans[0]) {
           setSelectedPlanId(json.showcase.plans[0].id);
@@ -428,8 +469,11 @@ export function PublicBranchShowcaseClient({
             },
           };
         });
-        if (json.shiftAvailability[0] && selectedShiftId === "ALL") {
+        if (json.shiftAvailability[0]) {
           setFormShiftId((prev) => prev || json.shiftAvailability![0].shiftId);
+          setSelectedShiftId((prev) =>
+            prev === "ALL" ? json.shiftAvailability![0].shiftId : prev
+          );
         }
       }
     } finally {
@@ -511,10 +555,21 @@ export function PublicBranchShowcaseClient({
     return bandLabels[sa.status] || bandLabels.OPEN;
   };
 
+  const effectiveShiftId =
+    selectedShiftId !== "ALL"
+      ? selectedShiftId
+      : shiftAvailability[0]?.shiftId || showcase.shifts[0]?.id || "ALL";
+
   const filteredPlans = plans.filter((p) => {
     if (seatTypeFilter !== "ALL" && p.seatType !== seatTypeFilter) return false;
-    if (selectedShiftId !== "ALL" && p.shiftId && p.shiftId !== selectedShiftId) {
-      return false;
+    if (showcase.shiftsEnabled === false || effectiveShiftId === "ALL") {
+      return true;
+    }
+    if (Array.isArray(p.shiftIds) && p.shiftIds.length > 0) {
+      return p.shiftIds.includes(effectiveShiftId);
+    }
+    if (p.shiftId) {
+      return p.shiftId === effectiveShiftId;
     }
     return true;
   });
@@ -522,9 +577,20 @@ export function PublicBranchShowcaseClient({
   const activePlan: PublicBranchShowcase["plans"][number] | undefined =
     filteredPlans.find((p) => p.id === selectedPlanId) || filteredPlans[0] || plans[0];
 
-  const activePlanMatchingShift = activePlan?.shiftId
-    ? shiftAvailability.find((s) => s.shiftId === activePlan.shiftId)
-    : activeShiftObj;
+  const activePlanMatchingShift = (() => {
+    if (activeShiftObj && activePlan) {
+      if (Array.isArray(activePlan.shiftIds) && activePlan.shiftIds.length > 0) {
+        if (activePlan.shiftIds.includes(activeShiftObj.shiftId)) {
+          return activeShiftObj;
+        }
+      } else if (!activePlan.shiftId || activePlan.shiftId === activeShiftObj.shiftId) {
+        return activeShiftObj;
+      }
+    }
+    return activePlan?.shiftId
+      ? shiftAvailability.find((s) => s.shiftId === activePlan.shiftId)
+      : activeShiftObj;
+  })();
   const activePlanShiftFull = Boolean(
     activePlanMatchingShift && activePlanMatchingShift.status === "WAITLIST"
   );
@@ -640,10 +706,14 @@ export function PublicBranchShowcaseClient({
     return match.label;
   };
 
+  const displayBranchName = branch.name.startsWith(`${showcase.libraryName} — `)
+    ? branch.name.slice(showcase.libraryName.length + 3)
+    : branch.name;
+
   const waStickyHref = branch.whatsappNumber
     ? buildWhatsAppUrl(
         branch.whatsappNumber,
-        `Hello, I saw ${showcase.libraryName} (${branch.name}) on StudySpace. Is a seat available?`
+        `Hello, I saw ${showcase.libraryName} (${displayBranchName}) on StudySpace. Is a seat available?`
       )
     : "";
 
@@ -701,8 +771,7 @@ export function PublicBranchShowcaseClient({
       label: t.graceLabel,
       content: (
         <p className="text-caption text-fg-2 tabular-nums">
-          {branch.gracePeriodDays} days grace after pass expiry before seat release, plus{" "}
-          {branch.seatHoldMinutes} minutes temporary seat hold during online registration.
+          You get {branch.gracePeriodDays} extra days after your pass ends to renew and keep your seat. During online sign-up, your chosen desk stays held for {branch.seatHoldMinutes} minutes.
         </p>
       ),
     },
@@ -749,19 +818,24 @@ export function PublicBranchShowcaseClient({
       ? `Plans from ${formatWholeRupees(lowestPlanFeePaise)}`
       : null;
 
+  const selectedShiftForJoin =
+    showcase.shiftsEnabled === false
+      ? undefined
+      : activeShiftObj?.shiftId || activePlan?.shiftId || undefined;
+
   const planJoinHref = activePlan
     ? `/b/${encodeURIComponent(branch.slug)}/join?planId=${encodeURIComponent(
         activePlan.id
       )}${
-        activePlan.shiftId || activeShiftObj?.shiftId
-          ? `&shiftId=${encodeURIComponent(
-              activePlan.shiftId || activeShiftObj!.shiftId
-            )}`
+        selectedShiftForJoin
+          ? `&shiftId=${encodeURIComponent(selectedShiftForJoin)}`
           : ""
+      }${
+        checkDate ? `&startDate=${encodeURIComponent(checkDate)}` : ""
       }&source=${encodeURIComponent(sourceParam)}`
-    : `/b/${encodeURIComponent(branch.slug)}/join?source=${encodeURIComponent(
-        sourceParam
-      )}`;
+    : `/b/${encodeURIComponent(branch.slug)}/join?${
+        checkDate ? `startDate=${encodeURIComponent(checkDate)}&` : ""
+      }source=${encodeURIComponent(sourceParam)}`;
 
   const heroPrimaryCta =
     branch.publicStatus === "PAUSED" || activePlanShiftFull
@@ -879,15 +953,15 @@ export function PublicBranchShowcaseClient({
           </div>
 
           {showcase.shiftsEnabled === false ? (
-            <div className="p-4 rounded-control bg-sunken border border-line flex items-center justify-between gap-3 mb-3">
+            <div className="p-3.5 rounded-control bg-sunken border border-line flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-fg">
-                  All-day open seating
+                  All-day open access
                 </p>
                 <p className="text-caption text-fg-3">
                   {branch.availableSeats !== null && branch.totalSeats !== null
-                    ? `${branch.availableSeats} of ${branch.totalSeats} desks available today`
-                    : "Flexible all-day study desk access"}
+                    ? `${branch.availableSeats} of ${branch.totalSeats} desks available`
+                    : "Flexible full-day study seating"}
                 </p>
               </div>
               <Badge variant={branch.availableSeats === 0 ? "overdue" : "active"}>
@@ -895,288 +969,167 @@ export function PublicBranchShowcaseClient({
               </Badge>
             </div>
           ) : availabilityLoading && shiftAvailability.length === 0 ? (
-            <div className="space-y-2 pb-4">
-              <div className="h-16 rounded-control bg-sunken animate-pulse" />
-              <div className="h-16 rounded-control bg-sunken animate-pulse" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="h-20 rounded-control bg-sunken animate-pulse" />
+              <div className="h-20 rounded-control bg-sunken animate-pulse" />
             </div>
           ) : shiftAvailability.length === 0 ? (
-            <div className="p-4 rounded-control bg-sunken border border-line text-caption text-fg-2 space-y-2 mb-3">
+            <div className="p-4 rounded-control bg-sunken border border-line text-caption text-fg-2 space-y-1.5">
               <p className="font-semibold text-fg">
-                Hall seating layout is being finalized for this branch.
+                Seat availability is being updated for this branch.
               </p>
               <p>
-                Submit an enquiry or ask for upcoming shift opening alerts — our desk replies with live seat details.
+                Send an enquiry and our desk will share open shifts and desk options right away.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-line border-t border-line md:divide-y-0 md:border-t-0 md:grid md:grid-cols-2 md:gap-3">
-              {shiftAvailability.map((sa) => {
-                const isExpanded = expandedShiftId === sa.shiftId;
-                const statusColor =
-                  sa.status === "WAITLIST"
-                    ? "text-bad"
-                    : sa.status === "LOW"
-                    ? "text-warn"
-                    : sa.status === "HIDDEN"
-                    ? "text-fg-2"
-                    : "text-ok";
-                const fillSegments =
-                  sa.status === "HIDDEN"
-                    ? 0
-                    : sa.availableSeats !== null && sa.totalSeats
-                    ? Math.max(
-                        sa.availableSeats > 0 ? 1 : 0,
-                        Math.round((sa.availableSeats / sa.totalSeats) * 20)
-                      )
-                    : sa.status === "WAITLIST"
-                    ? 0
-                    : sa.status === "LOW"
-                    ? 4
-                    : 14;
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                  1. Choose your shift
+                </p>
+                {activeShiftObj && (
+                  <span className="text-caption font-medium text-fg-2 tabular-nums">
+                    {activeShiftObj.startTime} - {activeShiftObj.endTime}
+                  </span>
+                )}
+              </div>
 
-                return (
-                  <div
-                    key={sa.shiftId}
-                    className="md:border md:border-line md:rounded-control md:px-4 md:py-1 bg-surface"
-                  >
+              <div
+                role="group"
+                aria-label="Choose study shift"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+              >
+                {shiftAvailability.map((sa) => {
+                  const isSelected = sa.shiftId === effectiveShiftId;
+                  const statusColor =
+                    sa.status === "WAITLIST"
+                      ? "text-bad"
+                      : sa.status === "LOW"
+                      ? "text-warn"
+                      : sa.status === "HIDDEN"
+                      ? "text-fg-2"
+                      : "text-ok";
+
+                  return (
                     <Button
+                      key={sa.shiftId}
                       type="button"
                       variant="ghost"
-                      aria-expanded={isExpanded}
-                      onClick={() => {
-                        setExpandedShiftId((prev) =>
-                          prev === sa.shiftId ? null : sa.shiftId
-                        );
-                        setSelectedShiftId(sa.shiftId);
-                      }}
-                      className="w-full !h-auto !px-0 !py-3.5 !rounded-none !border-0 !text-left !grid !grid-cols-[1fr_auto] gap-x-3 gap-y-2 items-center !font-normal hover:!bg-sunken/40"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedShiftId(sa.shiftId)}
+                      className={`w-full !h-auto !p-3.5 !rounded-control !border !text-left !flex !items-start !justify-between !gap-2 !font-normal ${
+                        isSelected
+                          ? "!bg-accent-soft !border-accent hover:!bg-accent-soft"
+                          : "!bg-surface !border-line hover:!bg-sunken/40 hover:!border-line-strong"
+                      }`}
                     >
                       <div className="min-w-0">
                         <p className="text-row font-semibold text-fg truncate">
                           {sa.name}
                         </p>
-                        <p className="text-caption text-fg-3 tabular-nums">
+                        <p className="text-caption text-fg-3 tabular-nums mt-0.5">
                           {sa.startTime} - {sa.endTime}
                         </p>
                       </div>
-
-                      <div
-                        className={`flex items-center gap-1.5 text-secondary font-semibold tabular-nums ${statusColor}`}
+                      <span
+                        className={`text-caption font-semibold tabular-nums shrink-0 ${statusColor}`}
                       >
-                        <span>{formatShiftBadgeText(sa)}</span>
-                        <ChevronRight
-                          className={`w-4 h-4 text-fg-3 transition-transform duration-150 ${
-                            isExpanded ? "rotate-90" : ""
-                          }`}
-                          strokeWidth={1.75}
-                        />
-                      </div>
-
-                      {sa.status !== "HIDDEN" && (
-                        <div
-                          aria-hidden="true"
-                          className="col-span-2 flex items-center gap-1"
-                        >
-                          {Array.from({ length: 20 }, (_, segIdx) => {
-                            const filled = segIdx < fillSegments;
-                            return (
-                              <span
-                                key={segIdx}
-                                className={`flex-1 h-2 rounded-seat-sm ${
-                                  filled
-                                    ? sa.status === "LOW"
-                                      ? "bg-lamp"
-                                      : "bg-accent"
-                                    : "bg-sunken"
-                                }`}
-                              />
-                            );
-                          })}
-                        </div>
-                      )}
+                        {formatShiftBadgeText(sa)}
+                      </span>
                     </Button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
-                    {isExpanded && (
-                      <div className="pb-4 space-y-3">
-                        {sa.zoneBreakdown.length > 0 && sa.status !== "HIDDEN" && (
-                          <div className="divide-y divide-line border-t border-dashed border-line">
-                            {sa.zoneBreakdown.map((zb) => (
-                              <div
-                                key={zb.zone}
-                                className="py-2 flex items-center justify-between gap-2 text-secondary"
-                              >
-                                <span className="text-fg-2">{formatZoneLabel(zb.zone)}</span>
-                                <span className="font-semibold text-fg tabular-nums">
-                                  {zb.available !== null && zb.total !== null
-                                    ? `${zb.available}/${zb.total}`
-                                    : bandLabels[zb.status]}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+          {/* Unified Pass Selection for Selected Shift & Date */}
+          <div id="plans" className="pt-4 border-t border-line space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                {showcase.shiftsEnabled !== false && activeShiftObj
+                  ? `2. ${t.plansTitle} (${activeShiftObj.name})`
+                  : t.plansTitle}
+              </p>
+              {hasDedicatedPlans && hasFloatingPlans && (
+                <div className="min-w-36">
+                  <Dropdown
+                    triggerVariant="field"
+                    value={seatTypeFilter}
+                    onChange={(v) =>
+                      setSeatTypeFilter(v as "ALL" | "RESERVED" | "ROTATIONAL")
+                    }
+                    options={[
+                      { value: "ALL", label: t.allSeatTypes },
+                      { value: "RESERVED", label: t.dedicated },
+                      { value: "ROTATIONAL", label: t.floating },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
 
-                        <p className="text-caption text-fg-3">
-                          Zones with fewer than 3 seats display a band so individual bookings stay private.
+            {filteredPlans.length === 0 ? (
+              <p className="py-6 text-center text-caption text-fg-3 rounded-control bg-sunken border border-line">
+                No plans match this shift and seat type yet. Try selecting another shift above.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {filteredPlans.map((plan) => {
+                  const selected = activePlan?.id === plan.id;
+                  const monthlyEq =
+                    plan.durationDays >= 60
+                      ? Math.round(plan.feePaise / Math.max(1, plan.durationDays / 30))
+                      : null;
+                  return (
+                    <Button
+                      key={plan.id}
+                      type="button"
+                      variant="ghost"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedPlanId(plan.id)}
+                      className={`w-full !h-auto !p-3.5 !rounded-control !border !text-left !flex !items-start !justify-between !gap-3 !font-normal ${
+                        selected
+                          ? "!bg-accent-soft !border-accent hover:!bg-accent-soft"
+                          : "!bg-surface !border-line hover:!bg-sunken/40 hover:!border-line-strong"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-row font-semibold text-fg leading-snug">
+                          {plan.name}
                         </p>
-
-                        <div className="flex flex-wrap gap-2">
-                          {branch.publicStatus === "PAUSED" ||
-                          sa.status === "WAITLIST" ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => openSheet("WAITLIST", sa.shiftId)}
-                            >
-                              {t.joinWaitlistBtn}
-                            </Button>
-                          ) : branch.selfAdmissionMode === "ENQUIRY_ONLY" ||
-                            showcase.otpLiveReady === false ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => openSheet("ENQUIRY", sa.shiftId)}
-                            >
-                              {t.bookVisitBtn}
-                            </Button>
-                          ) : (
-                            <Link
-                              href={`/b/${encodeURIComponent(
-                                branch.slug
-                              )}/join?shiftId=${encodeURIComponent(
-                                sa.shiftId
-                              )}&source=${encodeURIComponent(sourceParam)}`}
-                              className={buttonClasses({ variant: "primary", size: "sm" })}
-                            >
-                              {t.joinBtn}
-                            </Link>
-                          )}
-                        </div>
+                        <p className="text-caption text-fg-3 mt-1 leading-snug">
+                          {plan.durationDays} days,{" "}
+                          {plan.seatType === "ROTATIONAL" ? t.floating : t.dedicated}
+                          {plan.maxPauseDays > 0
+                            ? `, pause up to ${plan.maxPauseDays}d`
+                            : ""}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Section 2: Plans & Transparent Admission Total */}
-        <section id="plans" className="px-4 sm:px-6 lg:px-8 py-6 border-b border-line space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-page-title sm:text-figure-lg font-bold tracking-tight text-fg flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} />
-                <span>{t.plansTitle}</span>
-              </h2>
-              <p className="text-caption text-fg-3 mt-0.5">{t.plansSub}</p>
-            </div>
-            <div className="min-w-36">
-              <Dropdown
-                triggerVariant="field"
-                value={seatTypeFilter}
-                onChange={(v) =>
-                  setSeatTypeFilter(v as "ALL" | "RESERVED" | "ROTATIONAL")
-                }
-                options={[
-                  { value: "ALL", label: t.allSeatTypes },
-                  { value: "RESERVED", label: t.dedicated },
-                  { value: "ROTATIONAL", label: t.floating },
-                ]}
-              />
-            </div>
+                      <div className="text-right shrink-0 tabular-nums">
+                        <span className="font-semibold text-section text-fg block">
+                          {formatWholeRupees(plan.feePaise)}
+                        </span>
+                        {monthlyEq !== null && (
+                          <span className="text-overline text-fg-3 block mt-0.5">
+                            {formatWholeRupees(monthlyEq)}/mo
+                          </span>
+                        )}
+                      </div>
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-
-          {/* Shift Filter Tabs */}
-          {showcase.shiftsEnabled !== false && showcase.shifts.length > 0 && (
-          <div
-            role="group"
-            aria-label="Filter plans by shift"
-            className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)] sm:pr-0 sm:[mask-image:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            <Button
-              type="button"
-              variant={selectedShiftId === "ALL" ? "primary" : "secondary"}
-              size="sm"
-              aria-pressed={selectedShiftId === "ALL"}
-              onClick={() => setSelectedShiftId("ALL")}
-              className={`shrink-0 !min-h-10 sm:!min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
-                selectedShiftId === "ALL"
-                  ? "!bg-accent !text-on-accent !border-accent"
-                  : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
-              }`}
-            >
-              {t.allShifts}
-            </Button>
-            {showcase.shifts.map((sh) => {
-              const active = selectedShiftId === sh.id;
-              return (
-                <Button
-                  key={sh.id}
-                  type="button"
-                  variant={active ? "primary" : "secondary"}
-                  size="sm"
-                  aria-pressed={active}
-                  onClick={() => setSelectedShiftId(sh.id)}
-                  className={`shrink-0 !min-h-10 sm:!min-h-9 !px-3.5 !rounded-full !text-caption !font-semibold ${
-                    active
-                      ? "!bg-accent !text-on-accent !border-accent"
-                      : "!bg-sunken !text-fg-2 !border-line hover:!text-fg"
-                  }`}
-                >
-                  {sh.name}
-                </Button>
-              );
-            })}
-          </div>
-          )}
-
-          {/* Selectable Hairline Plan Rows */}
-          {filteredPlans.length === 0 ? (
-            <p className="py-6 text-center text-caption text-fg-3 border-y border-line">
-              No plans match the selected shift and seat type filter.
-            </p>
-          ) : (
-            <div className="divide-y divide-line border-y border-line md:divide-y-0 md:border-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3">
-              {filteredPlans.map((plan) => {
-                const selected = activePlan?.id === plan.id;
-                return (
-                  <Button
-                    key={plan.id}
-                    type="button"
-                    variant="ghost"
-                    aria-pressed={selected}
-                    onClick={() => setSelectedPlanId(plan.id)}
-                    className={`w-full !h-auto !px-3 !py-3.5 md:!p-4 !rounded-control !border-transparent md:!border !text-left !grid !grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 !items-center !font-normal ${
-                      selected
-                        ? "!bg-accent-soft md:!border-accent hover:!bg-accent-soft"
-                        : "md:!border-line hover:!bg-sunken/40"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-row font-semibold text-fg">{plan.name}</p>
-                      <p className="text-caption text-fg-3 tabular-nums">
-                        {plan.durationDays} days |{" "}
-                        {plan.seatType === "ROTATIONAL" ? t.floating : t.dedicated}
-                        {plan.shiftName ? ` | ${plan.shiftName}` : ""} | Up to{" "}
-                        {plan.maxPauseDays}d pause
-                      </p>
-                    </div>
-                    <span className="font-semibold text-section text-fg tabular-nums text-right">
-                      {formatWholeRupees(plan.feePaise)}
-                    </span>
-                  </Button>
-                );
-              })}
-            </div>
-          )}
 
           {/* Transparent Fee Breakdown Summary Card for Selected Plan (Mobile/Tablet inline; Desktop uses sticky rail) */}
           {activePlan && (
             <div className="lg:hidden p-4 rounded-card bg-sunken border border-line space-y-2 text-secondary">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-fg-2">
-                  {activePlan.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"} plan ({activePlan.durationDays} days)
+                  {activePlan.name} ({activePlan.durationDays} days)
                 </span>
                 <span className="font-medium text-fg tabular-nums">
                   {formatPaise(activePlan.feePaise)}
@@ -1184,7 +1137,7 @@ export function PublicBranchShowcaseClient({
               </div>
               {activePlan.registrationFeePaise > 0 && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-fg-2">Registration, one time</span>
+                  <span className="text-fg-2">One-time joining fee</span>
                   <span className="font-medium text-fg tabular-nums">
                     {formatPaise(activePlan.registrationFeePaise)}
                   </span>
@@ -1193,13 +1146,13 @@ export function PublicBranchShowcaseClient({
               {activePlan.depositPaise > 0 && (
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-fg-2">Refundable deposit</span>
+                    <span className="text-fg-2">Refundable security deposit</span>
                     <span className="font-medium text-fg tabular-nums">
                       {formatPaise(activePlan.depositPaise)}
                     </span>
                   </div>
                   <p className="text-caption text-fg-3">
-                    Returned upon exit when seat card and locker keys are returned. See full deposit policy below.
+                    Fully refunded when you leave and return your desk card or locker key.
                   </p>
                 </div>
               )}
@@ -1237,15 +1190,7 @@ export function PublicBranchShowcaseClient({
             ) : canSelfJoin && activePlan ? (
               <>
                 <Link
-                  href={`/b/${encodeURIComponent(
-                    branch.slug
-                  )}/join?planId=${encodeURIComponent(activePlan.id)}${
-                    activePlan.shiftId || activeShiftObj?.shiftId
-                      ? `&shiftId=${encodeURIComponent(
-                          activePlan.shiftId || activeShiftObj!.shiftId
-                        )}`
-                      : ""
-                  }&source=${encodeURIComponent(sourceParam)}`}
+                  href={planJoinHref}
                   className={buttonClasses({
                     variant: "primary",
                     size: "lg",
@@ -1321,7 +1266,7 @@ export function PublicBranchShowcaseClient({
                           onError={() =>
                             setFailedPhotoKeys((prev) => ({ ...prev, [key]: true }))
                           }
-                          className="w-full h-full object-cover"
+                          className="ss-gallery-media w-full h-full object-cover"
                         />
                       )}
                       {ph.caption && (
@@ -1617,7 +1562,7 @@ export function PublicBranchShowcaseClient({
                 </div>
               )}
               <div className="py-3 text-caption text-fg-3">
-                The branch owner has not published additional facility safety badges or certificates yet.
+                Additional safety details and certificates will appear once shared by the library.
               </div>
             </div>
           )}
@@ -1712,13 +1657,15 @@ export function PublicBranchShowcaseClient({
                   >
                     <span>{item.label}</span>
                     <ChevronRight
-                      className={`w-4 h-4 text-fg-3 shrink-0 transition-transform duration-150 ${
+                      className={`ss-faq-chevron w-4 h-4 text-fg-3 shrink-0 ${
                         isOpen ? "rotate-90" : ""
                       }`}
                       strokeWidth={1.75}
                     />
                   </Button>
-                  {isOpen && <div className="pb-3.5">{item.content}</div>}
+                  <SmoothDisclosure open={isOpen}>
+                    <div className="pb-3.5">{item.content}</div>
+                  </SmoothDisclosure>
                 </div>
               );
             })}
@@ -1732,9 +1679,9 @@ export function PublicBranchShowcaseClient({
             <p className="text-caption text-fg-3 mt-0.5">{t.reviewsSub}</p>
           </div>
           <div className="p-4 rounded-card bg-sunken border border-line text-caption text-fg-2 space-y-1">
-            <p className="font-semibold text-fg">No verified student reviews published yet</p>
+            <p className="font-semibold text-fg">Student reviews coming soon</p>
             <p className="text-fg-3">
-              Book a free visit or ask for a trial day via the enquiry button below to see the quiet cabins and seating before you join.
+              Book a free visit or ask for a trial day below to see the study hall in person before joining.
             </p>
           </div>
         </section>
@@ -1756,15 +1703,15 @@ export function PublicBranchShowcaseClient({
                   >
                     <span>{item.q}</span>
                     <ChevronRight
-                      className={`w-4 h-4 text-fg-3 shrink-0 transition-transform duration-150 ${
+                      className={`ss-faq-chevron w-4 h-4 text-fg-3 shrink-0 ${
                         isOpen ? "rotate-90" : ""
                       }`}
                       strokeWidth={1.75}
                     />
                   </Button>
-                  {isOpen && (
+                  <SmoothDisclosure open={isOpen}>
                     <p className="pb-3.5 text-caption text-fg-2 leading-relaxed">{item.a}</p>
-                  )}
+                  </SmoothDisclosure>
                 </div>
               );
             })}
@@ -1782,7 +1729,7 @@ export function PublicBranchShowcaseClient({
                   <Link
                     key={sib.id}
                     href={`/b/${encodeURIComponent(sib.slug)}`}
-                    className="min-h-16 py-3 flex items-center justify-between gap-3 hover:bg-sunken/60 transition-colors"
+                    className="ss-pressable min-h-16 py-3 flex items-center justify-between gap-3 hover:bg-sunken/60"
                   >
                     <div className="min-w-0">
                       <p className="text-secondary font-semibold text-fg truncate">
@@ -1836,21 +1783,20 @@ export function PublicBranchShowcaseClient({
                       </span>
                     </div>
                     <p className="text-caption text-fg-3 mt-0.5 tabular-nums">
-                      {activePlan.durationDays} days |{" "}
+                      {activePlan.durationDays} days,{" "}
                       {activePlan.seatType === "ROTATIONAL"
                         ? t.floating
                         : t.dedicated}
-                      {activePlan.shiftName ? ` | ${activePlan.shiftName}` : ""}
+                      {showcase.shiftsEnabled !== false && activeShiftObj
+                        ? `, ${activeShiftObj.name} (${activeShiftObj.startTime} - ${activeShiftObj.endTime})`
+                        : ""}
                     </p>
                   </div>
 
                   <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2 text-secondary">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-fg-2">
-                        {activePlan.seatType === "ROTATIONAL"
-                          ? "Rotational"
-                          : "Reserved"}{" "}
-                        plan ({activePlan.durationDays} days)
+                        {activePlan.name} ({activePlan.durationDays} days)
                       </span>
                       <span className="font-medium text-fg tabular-nums">
                         {formatPaise(activePlan.feePaise)}
@@ -1858,7 +1804,7 @@ export function PublicBranchShowcaseClient({
                     </div>
                     {activePlan.registrationFeePaise > 0 && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-fg-2">Registration, one time</span>
+                        <span className="text-fg-2">One-time joining fee</span>
                         <span className="font-medium text-fg tabular-nums">
                           {formatPaise(activePlan.registrationFeePaise)}
                         </span>
@@ -1866,7 +1812,7 @@ export function PublicBranchShowcaseClient({
                     )}
                     {activePlan.depositPaise > 0 && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-fg-2">Refundable deposit</span>
+                        <span className="text-fg-2">Refundable security deposit</span>
                         <span className="font-medium text-fg tabular-nums">
                           {formatPaise(activePlan.depositPaise)}
                         </span>
@@ -1985,7 +1931,7 @@ export function PublicBranchShowcaseClient({
         {/* Public Page Footer */}
         <footer className="px-4 sm:px-6 lg:px-8 py-6 border-t border-line text-caption text-fg-3 space-y-2">
           <p className="font-semibold text-fg-2">
-            {showcase.libraryName} ({branch.name})
+            {showcase.libraryName} ({displayBranchName})
           </p>
           {branch.gstin && (
             <p className="font-mono text-overline">GSTIN {branch.gstin}</p>
@@ -2007,7 +1953,7 @@ export function PublicBranchShowcaseClient({
             >
               Report a problem
             </Button>
-            <span>Page by StudySpace OS</span>
+            <span>Page by StudySpace</span>
           </div>
         </footer>
       </div>
@@ -2019,7 +1965,7 @@ export function PublicBranchShowcaseClient({
             <a
               href={`tel:${branch.phone.replace(/\s+/g, "")}`}
               aria-label="Call the desk"
-              className="h-12 rounded-control bg-sunken border border-line text-accent inline-flex items-center justify-center hover:border-line-strong"
+              className="ss-pressable h-12 rounded-control bg-sunken border border-line text-accent inline-flex items-center justify-center hover:border-line-strong"
             >
               <Phone className="w-5 h-5" strokeWidth={1.75} />
             </a>
@@ -2038,7 +1984,7 @@ export function PublicBranchShowcaseClient({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="WhatsApp the desk"
-              className="h-12 rounded-control bg-sunken border border-line text-accent inline-flex items-center justify-center hover:border-line-strong"
+              className="ss-pressable h-12 rounded-control bg-sunken border border-line text-accent inline-flex items-center justify-center hover:border-line-strong"
             >
               <MessageCircle className="w-5 h-5" strokeWidth={1.75} />
             </a>
@@ -2090,7 +2036,7 @@ export function PublicBranchShowcaseClient({
         isOpen={Boolean(sheetMode)}
         onClose={() => setSheetMode(null)}
         title={sheetMode === "WAITLIST" ? t.waitlistTitle : t.enquiryTitle}
-        subtitle={branch.name}
+        subtitle={displayBranchName}
         width="max-w-[480px]"
       >
         <div className="text-secondary">
@@ -2319,7 +2265,7 @@ export function PublicBranchShowcaseClient({
         isOpen={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
         title="Report a problem"
-        subtitle={branch.name}
+        subtitle={displayBranchName}
         width="max-w-[480px]"
       >
         <div className="space-y-3.5 text-secondary">
@@ -2412,10 +2358,10 @@ export function PublicBranchShowcaseClient({
           role="dialog"
           aria-modal="true"
           aria-label="Branch Photo"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay"
+          className="ss-lightbox-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay"
           onClick={() => setLightboxPhoto(null)}
         >
-          <div className="max-w-3xl w-full bg-surface rounded-card border border-line p-2 relative">
+          <div className="ss-lightbox-panel max-w-3xl w-full bg-surface rounded-card border border-line p-2 relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxPhoto}

@@ -372,7 +372,7 @@ export function StaffManagementCard({
   const copyCredentials = async () => {
     if (!issuedCred) return;
     const passLabel = issuedCred.isCustom ? "Initial Password" : "Temporary Password";
-    const text = `StudySpace OS Login\nName: ${issuedCred.name}\n${issuedCred.identifierLabel}: ${issuedCred.identifierValue}\n${passLabel}: ${issuedCred.password}\nNote: You will be asked to set a new password at first login.`;
+    const text = `StudySpace Login\nName: ${issuedCred.name}\n${issuedCred.identifierLabel}: ${issuedCred.identifierValue}\n${passLabel}: ${issuedCred.password}\nNote: You will be asked to set a new password at first login.`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCred(true);

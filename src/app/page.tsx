@@ -6,15 +6,28 @@ import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { CapabilitiesAndComparison } from "@/components/landing/CapabilitiesAndComparison";
 import { ProductShowcaseSection } from "@/components/landing/ProductShowcaseSection";
-import { PricingAndFaqSection } from "@/components/landing/PricingAndFaqSection";
+import {
+  PricingAndFaqSection,
+  type PricingSelectionOptions,
+} from "@/components/landing/PricingAndFaqSection";
 import type { PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 
 export default function LandingPage() {
   const router = useRouter();
 
-  const navigateToPlan = (plan: PlanInterestCode) => {
+  const navigateToPlan = (
+    plan: PlanInterestCode,
+    options?: PricingSelectionOptions
+  ) => {
     const resolved = plan === "DEMO" ? "GROWTH_999" : plan;
-    router.push(`/start-trial?plan=${resolved}`);
+    const params = new URLSearchParams({ plan: resolved });
+    if (options?.billingCycle) {
+      params.set("cycle", options.billingCycle);
+    }
+    if (options?.extraSeats && options.extraSeats >= 10) {
+      params.set("extraSeats", String(options.extraSeats));
+    }
+    router.push(`/start-trial?${params.toString()}`);
   };
 
   return (

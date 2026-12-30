@@ -4,6 +4,10 @@ import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { TrialOnboardingWizard } from "@/components/onboarding/TrialOnboardingWizard";
 import type { PlanInterestCode } from "@/components/landing/LeadCaptureModal";
+import {
+  normalizeBillingCycle,
+  normalizeExtraSeatsCount,
+} from "@/lib/domain/subscription-plans";
 
 const VALID_PLANS = new Set<PlanInterestCode>([
   "DEMO",
@@ -20,8 +24,18 @@ function StartTrialContent() {
     rawPlan && VALID_PLANS.has(rawPlan) && rawPlan !== "DEMO"
       ? rawPlan
       : "GROWTH_999";
+  const initialCycle = normalizeBillingCycle(searchParams.get("cycle"), "MONTHLY");
+  const parsedSeats = Number(searchParams.get("extraSeats") || 0);
+  const seatsCheck = normalizeExtraSeatsCount(parsedSeats);
+  const initialExtraSeats = seatsCheck.ok ? seatsCheck.value : 0;
 
-  return <TrialOnboardingWizard initialPlan={initialPlan} />;
+  return (
+    <TrialOnboardingWizard
+      initialPlan={initialPlan}
+      initialCycle={initialCycle}
+      initialExtraSeats={initialExtraSeats}
+    />
+  );
 }
 
 export default function StartTrialPage() {

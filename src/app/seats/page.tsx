@@ -28,7 +28,10 @@ import type {
   SeatMapCustomizerActions,
   SeatMapCustomizerState,
 } from "@/components/seats/SeatMapCustomizer";
-import { getSaasPlanByTier } from "@/lib/domain/subscription-plans";
+import {
+  getEffectiveMaxSeats,
+  getSaasPlanByTier,
+} from "@/lib/domain/subscription-plans";
 
 const SeatMapBuilder = dynamic(
   () => import("@/components/seats/SeatMapBuilder").then((m) => m.SeatMapBuilder),
@@ -876,9 +879,13 @@ function SeatMapContent() {
           occupiedSeatCountsByRoom={activeOccupiedSeatCountsByRoom}
           occupiedSeatCodes={activeOccupiedSeatCodes}
           maxSeats={
-            tenantMeta?.subscriptionPlan
-              ? getSaasPlanByTier(tenantMeta.subscriptionPlan).maxSeats
-              : undefined
+            tenantMeta?.subscriptionMaxSeats ??
+            (tenantMeta?.subscriptionPlan
+              ? getEffectiveMaxSeats(
+                  tenantMeta.subscriptionPlan,
+                  tenantMeta.subscriptionExtraSeats
+                )
+              : undefined)
           }
           planName={
             tenantMeta?.subscriptionPlan

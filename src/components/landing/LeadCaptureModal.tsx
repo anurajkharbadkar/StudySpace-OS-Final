@@ -29,9 +29,9 @@ interface LeadCaptureModalProps {
 
 const PLAN_LABELS: Record<PlanInterestCode, string> = {
   DEMO: "Live Guided Walkthrough",
-  STARTER_499: "Starter — ₹499/mo (Up to 100 Seats)",
-  GROWTH_999: "Growth — ₹999/mo (Most Popular, Up to 300 Seats)",
-  SCALE_1999: "Scale — ₹1,999/mo (Multi-Branch, Up to 1,000 Seats)",
+  STARTER_499: "Starter — ₹499/mo (Up to 70 Seats)",
+  GROWTH_999: "Growth — ₹999/mo (Most Popular, Up to 120 Seats)",
+  SCALE_1999: "Scale — ₹1,999/mo (Multi-Branch, Up to 350 Seats)",
   ENTERPRISE_CUSTOM: "Franchise / Custom Service Tier",
 };
 

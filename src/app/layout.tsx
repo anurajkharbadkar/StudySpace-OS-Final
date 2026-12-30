@@ -32,15 +32,15 @@ const devanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "StudySpace OS — Operating System for Reading Rooms & Study Libraries",
+  title: "StudySpace — Operating System for Reading Rooms & Study Libraries",
   description:
     "Manage multi-shift seat maps, UPI fee collection, daily cash closing, anti-proxy QR attendance, and multi-branch study libraries from one platform.",
-  applicationName: "StudySpace OS",
+  applicationName: "StudySpace",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "StudySpace OS",
+    title: "StudySpace",
   },
   icons: {
     icon: [
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "StudySpace OS — Operating System for Reading Rooms & Study Libraries",
+    title: "StudySpace — Operating System for Reading Rooms & Study Libraries",
     description:
       "Run your study library: seats, students, fees and dues in one simple app.",
     images: [
@@ -60,13 +60,13 @@ export const metadata: Metadata = {
         url: "/icons/og-image.png",
         width: 1200,
         height: 630,
-        alt: "StudySpace OS — Your library, in order.",
+        alt: "StudySpace — Your library, in order.",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "StudySpace OS — Operating System for Reading Rooms & Study Libraries",
+    title: "StudySpace — Operating System for Reading Rooms & Study Libraries",
     description:
       "Run your study library: seats, students, fees and dues in one simple app.",
     images: ["/icons/og-image.png"],

@@ -59,6 +59,7 @@ import type { LeadsConfig, StudentLead } from "@/types";
 type LeadWithMask = StudentLead & { phoneMasked?: boolean };
 type LeadFilterKey =
   | "ALL"
+  | "uncontacted"
   | "due_now"
   | "overdue"
   | "cold"
@@ -130,9 +131,17 @@ function LeadsContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [filterKey, setFilterKey] = useState<LeadFilterKey>(
-    ["ALL", "due_now", "overdue", "cold", "visits_today", "WON", "LOST", "archived"].includes(
-      initialFilter
-    )
+    [
+      "ALL",
+      "uncontacted",
+      "due_now",
+      "overdue",
+      "cold",
+      "visits_today",
+      "WON",
+      "LOST",
+      "archived",
+    ].includes(initialFilter)
       ? initialFilter
       : "ALL"
   );
@@ -279,6 +288,12 @@ function LeadsContent() {
     const list = leads.filter((l) => {
       if (filterKey === "WON" && l.outcome !== "WON") return false;
       if (filterKey === "LOST" && l.outcome !== "LOST") return false;
+      if (
+        filterKey === "uncontacted" &&
+        (l.outcome !== "OPEN" || l.stage !== "new" || Boolean(l.lastContactedAt))
+      ) {
+        return false;
+      }
       if (filterKey === "due_now" && getLeadGroup(l, nowMs) !== "due_now") return false;
       if (filterKey === "overdue" && !isLeadOverdue(l, nowMs)) return false;
       if (filterKey === "cold" && !isLeadCold(l, config, nowMs)) return false;
@@ -424,6 +439,17 @@ function LeadsContent() {
         }
         chips={[
           { value: "ALL", label: "All", count: summary.total },
+          ...(filterKey === "uncontacted"
+            ? [
+                {
+                  value: "uncontacted" as LeadFilterKey,
+                  label: "Uncontacted",
+                  count: visibleLeads.length,
+                  dotTone: visibleLeads.length > 0 ? ("red" as const) : undefined,
+                  dotPulse: searchParams.get("guide") === "uncontacted",
+                },
+              ]
+            : []),
           {
             value: "due_now",
             label: "Due now",

@@ -774,7 +774,7 @@ export function WorkspaceGuideKit({
         subtitle={
           currentGuide
             ? pickLocalized(currentGuide.title, locale)
-            : "StudySpace OS Workspace Help"
+            : "StudySpace Workspace Help"
         }
         width="max-w-[460px]"
       >

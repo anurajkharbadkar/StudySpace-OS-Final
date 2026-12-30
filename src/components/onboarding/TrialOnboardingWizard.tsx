@@ -21,19 +21,29 @@ import { load } from "@cashfreepayments/cashfree-js";
 import { type PlanInterestCode } from "@/components/landing/LeadCaptureModal";
 import { safeFetchJson } from "@/lib/http/parse-api-response";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { ExtraSeatSliderControl } from "@/components/subscription/ExtraSeatSliderControl";
 import {
+  SAAS_PLANS,
+  calculateExtraSeatsMonthlyPaise,
   computeCheckoutOrderBreakdown,
+  getBillingCycleMonths,
+  getBillingCycleShortSuffix,
+  getPlanMonthlyEquivalentPaise,
+  getSaasPlanByTier,
   getStarterModulesForTier,
   mapPlanInterestToTier,
   type BillingCycle,
 } from "@/lib/domain/subscription-plans";
-import { formatPaise } from "@/lib/money";
+import { formatPaise, formatWholeRupees } from "@/lib/money";
 
 interface TrialOnboardingWizardProps {
   initialPlan?: PlanInterestCode;
+  initialCycle?: BillingCycle;
+  initialExtraSeats?: number;
 }
 
 const CAPACITY_OPTIONS = [
@@ -59,36 +69,6 @@ const CURRENT_SYSTEM_OPTIONS = [
   "Other Software",
   "Starting Fresh",
 ] as const;
-
-const PLAN_OPTIONS: Array<{
-  code: Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM">;
-  name: string;
-  monthlyPrice: string;
-  annualPrice: string;
-  caption: string;
-}> = [
-  {
-    code: "STARTER_499",
-    name: "Starter",
-    monthlyPrice: "₹499/mo",
-    annualPrice: "₹399/mo",
-    caption: "1 branch, up to 100 seats",
-  },
-  {
-    code: "GROWTH_999",
-    name: "Growth",
-    monthlyPrice: "₹999/mo",
-    annualPrice: "₹799/mo",
-    caption: "1 branch, up to 300 seats + Gate QR",
-  },
-  {
-    code: "SCALE_1999",
-    name: "Scale",
-    monthlyPrice: "₹1,999/mo",
-    annualPrice: "₹1,599/mo",
-    caption: "Up to 5 branches, 1,000 seats",
-  },
-];
 
 function deriveLibraryCode(libraryName: string): string {
   const letters = libraryName
@@ -117,6 +97,8 @@ function parseContact(raw: string): { email: string; phone: string; valid: boole
 
 export function TrialOnboardingWizard({
   initialPlan = "GROWTH_999",
+  initialCycle = "MONTHLY",
+  initialExtraSeats = 0,
 }: TrialOnboardingWizardProps) {
   const searchParams = useSearchParams();
   const isGoogleReturn = searchParams.get("google") === "1";
@@ -148,7 +130,15 @@ export function TrialOnboardingWizard({
       : "GROWTH_999";
   const [planInterest, setPlanInterest] =
     useState<Exclude<PlanInterestCode, "DEMO" | "ENTERPRISE_CUSTOM">>(resolvedInitialPlan);
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("MONTHLY");
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialCycle);
+  const [extraSeats, setExtraSeats] = useState<number>(
+    initialExtraSeats >= 10 ? initialExtraSeats : 0
+  );
+
+  const selectedPlanDef = useMemo(
+    () => getSaasPlanByTier(mapPlanInterestToTier(planInterest)),
+    [planInterest]
+  );
 
   const selectedPlanBreakdown = useMemo(
     () =>
@@ -157,8 +147,9 @@ export function TrialOnboardingWizard({
         targetTier: mapPlanInterestToTier(planInterest),
         targetCycle: billingCycle,
         targetAddons: [],
+        targetExtraSeats: extraSeats,
       }),
-    [planInterest, billingCycle]
+    [planInterest, billingCycle, extraSeats]
   );
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -300,6 +291,7 @@ export function TrialOnboardingWizard({
           currentSystem,
           planInterest,
           billingCycle,
+          extraSeats,
           startWithSample: false,
           modules: getStarterModulesForTier(
             mapPlanInterestToTier(planInterest),
@@ -381,13 +373,8 @@ export function TrialOnboardingWizard({
           <Link href="/" className="flex items-center gap-2.5 min-h-11">
             <BrandMark size="md" />
             <div className="leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-semibold text-fg tracking-tight">
-                  StudySpace
-                </span>
-                <span className="text-overline font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-tag bg-accent-soft text-accent border border-accent/25">
-                  OS
-                </span>
+              <div className="text-sm font-semibold text-fg tracking-tight">
+                StudySpace
               </div>
               <div className="text-caption text-fg-3">
                 New Library Setup
@@ -407,10 +394,7 @@ export function TrialOnboardingWizard({
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
         <div className="space-y-6">
           {/* Night Hero Welcome Block (Directive 6.1) */}
-          <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white p-5 sm:p-6 space-y-2">
-            <span className="inline-flex h-7 px-3 rounded-full items-center text-chip font-semibold bg-warn-bg text-lamp-ink">
-              Workspace onboarding
-            </span>
+          <div className="rounded-card bg-gradient-to-br from-night to-night-2 text-white p-5 sm:p-6 space-y-1.5">
             <h1 className="font-display text-welcome font-extrabold tracking-tight text-white">
               Create your library workspace
             </h1>
@@ -468,7 +452,7 @@ export function TrialOnboardingWizard({
           {/* Main Form Card */}
           <form
             onSubmit={handleSubmit}
-            className="bg-surface rounded-container border border-line elevation-1 p-5 sm:p-7 space-y-5"
+            className="bg-surface rounded-container border border-line p-5 sm:p-7 space-y-5"
           >
             {error && (
               <div
@@ -642,7 +626,7 @@ export function TrialOnboardingWizard({
                   </div>
                 )}
 
-                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none">
+                <div className="pt-2">
                   <Button
                     type="button"
                     variant="primary"
@@ -794,12 +778,13 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none flex items-center justify-between gap-2.5">
+                <div className="pt-4 border-t border-line flex items-center justify-between gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
                     size="lg"
                     onClick={() => setStep(1)}
+                    className="shrink-0"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
@@ -809,7 +794,7 @@ export function TrialOnboardingWizard({
                     variant="primary"
                     size="lg"
                     onClick={handleNextFromStep2}
-                    className="flex-1 sm:flex-initial"
+                    className="flex-1 sm:flex-initial justify-center"
                   >
                     <span>Continue to Plan &amp; Launch</span>
                     <ArrowRight className="w-4 h-4" />
@@ -832,52 +817,113 @@ export function TrialOnboardingWizard({
                       onChange={setBillingCycle}
                       options={[
                         { value: "MONTHLY", label: "Monthly" },
+                        { value: "QUARTERLY", label: "Quarterly (-10%)" },
                         { value: "ANNUAL", label: "Annual (-20%)" },
                       ]}
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-2.5">
-                    {PLAN_OPTIONS.map((plan) => {
+                  <div className="grid grid-cols-1 gap-3">
+                    {SAAS_PLANS.map((plan) => {
                       const selected = planInterest === plan.code;
-                      const displayPrice =
-                        billingCycle === "ANNUAL" ? plan.annualPrice : plan.monthlyPrice;
+                      const baseMonthlyPaise = getPlanMonthlyEquivalentPaise(
+                        plan,
+                        billingCycle
+                      );
+                      const extraMonthlyPaise = selected
+                        ? calculateExtraSeatsMonthlyPaise(extraSeats)
+                        : 0;
+                      const displayPaise = baseMonthlyPaise + extraMonthlyPaise;
+                      const cycleMonths = getBillingCycleMonths(billingCycle);
+                      const cycleSuffix = getBillingCycleShortSuffix(billingCycle);
                       return (
                         <Button
                           key={plan.code}
                           type="button"
                           variant={selected ? "ghost" : "secondary"}
                           size="md"
+                          aria-pressed={selected}
                           onClick={() => setPlanInterest(plan.code)}
-                          className={`!min-h-16 !p-3.5 !rounded-card !border-[1.5px] !justify-between !text-left ${
+                          className={`!h-auto !p-4 !rounded-card !border-[1.5px] !flex-col !items-stretch !justify-start !gap-3 !text-left ${
                             selected
-                              ? "!border-accent !bg-accent-soft !text-accent"
+                              ? "!border-accent !bg-accent-soft !text-ink"
                               : "!border-line-strong !bg-surface !text-ink"
                           }`}
                         >
-                          <div className="min-w-0 text-left">
-                            <div className="text-row font-semibold text-ink">
-                              {plan.name}
+                          <div className="flex items-start justify-between gap-3 w-full">
+                            <div className="min-w-0 text-left">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-row font-semibold text-ink">
+                                  {plan.name}
+                                </span>
+                                {plan.popular && (
+                                  <Badge variant="active" size="sm">
+                                    Popular
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-caption text-ink-2 whitespace-normal leading-snug mt-0.5 font-normal">
+                                {plan.tagline}
+                              </p>
                             </div>
-                            <div className="text-caption text-ink-2 whitespace-normal leading-snug">
-                              {plan.caption}
+                            <div className="text-right shrink-0">
+                              <span className="font-display text-price font-bold tabular-nums text-accent block">
+                                {formatWholeRupees(displayPaise)}
+                                <span className="text-caption font-normal text-fg-3">
+                                  /mo
+                                </span>
+                              </span>
+                              {cycleMonths > 1 && (
+                                <span className="text-overline text-fg-3 font-normal tabular-nums block">
+                                  {formatWholeRupees(displayPaise * cycleMonths)}
+                                  {cycleSuffix}
+                                </span>
+                              )}
                             </div>
                           </div>
-                          <span className="font-display text-price font-bold tabular-nums text-accent shrink-0">
-                            {displayPrice}
-                          </span>
+
+                          <ul
+                            className={`w-full pt-2.5 border-t space-y-1.5 text-caption font-normal text-ink-2 ${
+                              selected ? "border-accent/20" : "border-line"
+                            }`}
+                          >
+                            {plan.highlights.map((feat) => (
+                              <li
+                                key={feat}
+                                className="flex items-start gap-2 whitespace-normal leading-snug"
+                              >
+                                <Check
+                                  className="w-3.5 h-3.5 text-ok shrink-0 mt-0.5"
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
                         </Button>
                       );
                     })}
                   </div>
-                  <p className="text-caption text-fg-3">
-                    Need 6+ city branches?{" "}
-                    <Link
-                      href="/request-demo?plan=ENTERPRISE_CUSTOM"
-                      className="text-accent font-semibold hover:underline"
-                    >
-                      Request a Franchise quote
-                    </Link>
-                  </p>
+                  <ExtraSeatSliderControl
+                    baseSeats={selectedPlanDef.maxSeats}
+                    planName={selectedPlanDef.name}
+                    extraSeats={extraSeats}
+                    onChangeExtraSeats={setExtraSeats}
+                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-caption text-fg-3">
+                    <span>
+                      Top up more seats anytime inside Subscription Billing.
+                    </span>
+                    <span className="shrink-0">
+                      6+ branches?{" "}
+                      <Link
+                        href="/request-demo?plan=ENTERPRISE_CUSTOM"
+                        className="text-accent font-semibold hover:underline"
+                      >
+                        Request a Franchise quote
+                      </Link>
+                    </span>
+                  </div>
                 </div>
 
                 <div className="p-3.5 rounded-container bg-sunken border border-line text-secondary text-fg-2 space-y-1">
@@ -897,12 +943,13 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none flex items-center justify-between gap-2.5">
+                <div className="pt-4 border-t border-line flex items-center justify-between gap-2">
                   <Button
                     type="button"
                     variant="secondary"
                     size="lg"
                     onClick={() => setStep(2)}
+                    className="shrink-0 !px-3 sm:!px-4"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
@@ -912,14 +959,14 @@ export function TrialOnboardingWizard({
                     variant="primary"
                     size="lg"
                     loading={isSubmitting}
-                    className="flex-1 sm:flex-initial"
+                    className="flex-1 sm:flex-initial justify-center !px-3.5 sm:!px-5 !text-secondary sm:!text-row"
                   >
                     <span>
                       {isSubmitting
                         ? "Opening Cashfree Checkout..."
                         : `Pay ${formatPaise(selectedPlanBreakdown.totalPaise)} & Launch ${previewCode}`}
                     </span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 shrink-0" />
                   </Button>
                 </div>
               </div>

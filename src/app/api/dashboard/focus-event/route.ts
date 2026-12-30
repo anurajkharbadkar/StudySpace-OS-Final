@@ -2,20 +2,11 @@ import { NextResponse } from "next/server";
 import { authorizeRequest } from "@/lib/auth";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { buildFocusEventRecord } from "@/lib/domain/dashboard-engine";
+import {
+  VALID_FOCUS_RULE_IDS,
+  buildFocusEventRecord,
+} from "@/lib/domain/dashboard-engine";
 import type { FocusRuleId } from "@/types";
-
-const VALID_RULES = new Set<string>([
-  "collect_dues",
-  "expiring_passes",
-  "overstay",
-  "daily_closing_pending",
-  "setup_incomplete",
-  "seats_free_waitlist",
-  "ended_not_renewed",
-  "quiet_students",
-  "low_occupancy_shift",
-]);
 
 export async function POST(request: Request) {
   const auth = await authorizeRequest(request);
@@ -35,7 +26,7 @@ export async function POST(request: Request) {
       branchId?: string | null;
     };
 
-    if (!body.ruleId || !VALID_RULES.has(body.ruleId)) {
+    if (!body.ruleId || !VALID_FOCUS_RULE_IDS.has(body.ruleId as FocusRuleId)) {
       return NextResponse.json(
         { success: false, error: "Valid ruleId is required." },
         { status: 400 }

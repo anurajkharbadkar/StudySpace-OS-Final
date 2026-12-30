@@ -14,6 +14,7 @@ import {
   type NumberingMode,
 } from "@/lib/domain/seat-layout";
 import { checkSeatQuotaLimit } from "@/lib/domain/subscription-plans";
+import { getTenantSubscriptionState } from "@/lib/domain/tenant-meta";
 import { getCashfreeConfig } from "@/lib/domain/cashfree";
 import type {
   AuditLog,
@@ -607,14 +608,11 @@ export async function POST(request: Request) {
       ).length;
       const activeNewSeats = blueprintResult.seats.filter((s) => s.isActive !== false).length;
       const tenantRecord = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
-      if (
-        sec.role !== "PLATFORM_ADMIN" &&
-        (tenantRecord?.subscriptionPlan === "BASIC" ||
-          getCashfreeConfig().configured ||
-          process.env.NODE_ENV !== "test")
-      ) {
+      if (sec.role !== "PLATFORM_ADMIN") {
+        const extraSeats = getTenantSubscriptionState(db, sec.tenantId)?.extraSeats ?? 0;
         const seatQuota = checkSeatQuotaLimit({
           tier: tenantRecord?.subscriptionPlan,
+          extraSeats,
           projectedActiveSeatsCount: activeOtherTenantSeats + activeNewSeats,
         });
         if (!seatQuota.allowed) {
@@ -1039,18 +1037,15 @@ export async function POST(request: Request) {
       );
 
       const tenantRecord = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
-      if (
-        sec.role !== "PLATFORM_ADMIN" &&
-        (tenantRecord?.subscriptionPlan === "BASIC" ||
-          getCashfreeConfig().configured ||
-          process.env.NODE_ENV !== "test")
-      ) {
+      if (sec.role !== "PLATFORM_ADMIN") {
         const remainingTenantSeats = otherSeats.filter(
           (s) => (!s.tenantId || s.tenantId === sec.tenantId) && s.isActive !== false
         ).length;
         const addedActiveSeats = generatedSeats.filter((s) => s.isActive !== false).length;
+        const extraSeats = getTenantSubscriptionState(db, sec.tenantId)?.extraSeats ?? 0;
         const seatQuota = checkSeatQuotaLimit({
           tier: tenantRecord?.subscriptionPlan,
+          extraSeats,
           projectedActiveSeatsCount: remainingTenantSeats + addedActiveSeats,
         });
         if (!seatQuota.allowed) {

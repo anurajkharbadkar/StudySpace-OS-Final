@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "StudySpace OS — Study Library Management",
-    short_name: "StudySpace OS",
+    name: "StudySpace — Study Library Management",
+    short_name: "StudySpace",
     description:
       "Operating system for reading rooms and study libraries: multi-shift seat maps, UPI fee collection, daily cash closing, and QR attendance.",
     start_url: "/",

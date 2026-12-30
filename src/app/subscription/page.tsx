@@ -10,7 +10,10 @@ import {
   CreditCard,
   Database,
   FileText,
+  LayoutGrid,
   MessageSquare,
+  Minus,
+  Plus,
   Printer,
   QrCode,
   RefreshCw,
@@ -30,14 +33,21 @@ import { Sheet } from "@/components/ui/Sheet";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { formatShortDate, getTodayIstDateString } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees } from "@/lib/money";
-import type {
-  BillingCycle,
-  SaasAddonDefinition,
-  SaasAddonId,
-  SaasPlanDefinition,
-  TenantBillingInvoice,
-  TenantSubscriptionState,
-  TenantSubscriptionTier,
+import {
+  EXTRA_SEAT_MIN_COUNT,
+  EXTRA_SEAT_MONTHLY_PRICE_PAISE,
+  EXTRA_SEAT_STEP_SIZE,
+  getBillingCycleLabel,
+  getBillingCycleMonths,
+  getBillingCycleShortSuffix,
+  getPlanMonthlyEquivalentPaise,
+  type BillingCycle,
+  type SaasAddonDefinition,
+  type SaasAddonId,
+  type SaasPlanDefinition,
+  type TenantBillingInvoice,
+  type TenantSubscriptionState,
+  type TenantSubscriptionTier,
 } from "@/lib/domain/subscription-plans";
 
 interface SubscriptionApiPayload {
@@ -59,15 +69,25 @@ interface SubscriptionApiPayload {
   currentPlan: SaasPlanDefinition;
   plans: SaasPlanDefinition[];
   addonsCatalog: SaasAddonDefinition[];
+  extraSeatPricing?: {
+    minSeats: number;
+    stepSize: number;
+    maxExtraSeats: number;
+    monthlyPricePerSeatPaise: number;
+  };
   subscription: TenantSubscriptionState;
   pricing: {
     planMonthlyEquivalentPaise: number;
     planCycleBasePaise: number;
     monthlyAddonsPaise: number;
+    extraSeatsCount?: number;
+    extraSeatsMonthlyPaise?: number;
+    extraSeatsCycleBasePaise?: number;
     recurringMonthlyEquivalentPaise: number;
     cycleSubtotalPaise: number;
     gstPaise: number;
     cycleTotalWithGstPaise: number;
+    quarterlySavingsPaise?: number;
     annualSavingsPaise: number;
   };
   trial: {
@@ -80,6 +100,8 @@ interface SubscriptionApiPayload {
     activeBranchesCount: number;
     maxBranches: number;
     activeSeatsCount: number;
+    baseMaxSeats?: number;
+    extraSeats?: number;
     maxSeats: number;
     activeStudentsCount: number;
     staffCount: number;
@@ -160,6 +182,7 @@ export default function SubscriptionPlansPage() {
   const [gstin, setGstin] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
   const [profileDirty, setProfileDirty] = useState(false);
+  const [extraSeatsDraft, setExtraSeatsDraft] = useState<string>("0");
 
   // Modals / Sheets
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
@@ -176,6 +199,7 @@ export default function SubscriptionPlansPage() {
     setLegalName(data.subscription.billingProfile?.legalName || data.tenant.name);
     setGstin(data.subscription.billingProfile?.gstin || "");
     setBillingEmail(data.subscription.billingProfile?.billingEmail || "");
+    setExtraSeatsDraft(String(data.subscription.extraSeats ?? 0));
     setProfileDirty(false);
   }, []);
 
@@ -292,10 +316,16 @@ export default function SubscriptionPlansPage() {
   const launchCashfreeCheckout = async (
     actionKey: string,
     checkoutBody: {
-      intent: "CHANGE_PLAN" | "SET_BILLING_CYCLE" | "ENABLE_ADDON" | "RENEW_PLAN";
+      intent:
+        | "CHANGE_PLAN"
+        | "SET_BILLING_CYCLE"
+        | "ENABLE_ADDON"
+        | "SET_EXTRA_SEATS"
+        | "RENEW_PLAN";
       planTier?: TenantSubscriptionTier;
       billingCycle?: BillingCycle;
       addonId?: SaasAddonId;
+      extraSeats?: number;
     }
   ) => {
     setBusyAction(actionKey);
@@ -501,8 +531,7 @@ export default function SubscriptionPlansPage() {
       <div data-guide="subscription-header">
       <PageHeader
         title="Subscription"
-        subtitle="Manage your StudySpace OS plan, seat capacity, add-ons, and GST billing."
-        hideOnMobile
+        subtitle="Manage your StudySpace plan, seat capacity, add-ons, and GST billing."
         actions={
           <SegmentedControl<BillingCycle>
             ariaLabel="Billing cycle"
@@ -516,29 +545,12 @@ export default function SubscriptionPlansPage() {
             }
             options={[
               { value: "MONTHLY", label: "Monthly" },
+              { value: "QUARTERLY", label: "Quarterly (-10%)" },
               { value: "ANNUAL", label: "Annual (-20%)" },
             ]}
           />
         }
       />
-      </div>
-
-      <div className="lg:hidden">
-        <SegmentedControl<BillingCycle>
-          ariaLabel="Billing cycle"
-          value={subscription.billingCycle}
-          disabled={!canManage || Boolean(busyAction)}
-          onChange={(nextCycle) =>
-            void runMutation("SET_BILLING_CYCLE", {
-              action: "SET_BILLING_CYCLE",
-              billingCycle: nextCycle,
-            })
-          }
-          options={[
-            { value: "MONTHLY", label: "Monthly" },
-            { value: "ANNUAL", label: "Annual (-20%)" },
-          ]}
-        />
       </div>
 
       {!canManage && (
@@ -602,6 +614,8 @@ export default function SubscriptionPlansPage() {
             label:
               subscription.billingCycle === "ANNUAL"
                 ? "Annual Eq. / Mo"
+                : subscription.billingCycle === "QUARTERLY"
+                ? "Quarterly Eq. / Mo"
                 : "Monthly Rate",
             value: formatWholeRupees(pricing.recurringMonthlyEquivalentPaise),
           },
@@ -629,7 +643,7 @@ export default function SubscriptionPlansPage() {
                 {subscriptionStatusBadge.label}
               </Badge>
               <Badge variant="neutral">
-                {subscription.billingCycle === "ANNUAL" ? "Annual billing" : "Monthly billing"}
+                {getBillingCycleLabel(subscription.billingCycle)} billing
               </Badge>
             </div>
             <p className="text-caption text-fg-3 tabular-nums">
@@ -718,6 +732,8 @@ export default function SubscriptionPlansPage() {
           <p className="text-caption text-fg-3 tabular-nums">
             Workspace footprint: {usage.activeStudentsCount} active members across{" "}
             {usage.staffCount} staff accounts
+            {(usage.extraSeats ?? 0) > 0 &&
+              ` (${usage.baseMaxSeats ?? currentPlan.maxSeats} plan base + ${usage.extraSeats} extra seats)`}
           </p>
         </div>
 
@@ -753,7 +769,11 @@ export default function SubscriptionPlansPage() {
             </p>
           </div>
           <Badge variant="neutral">
-            Save {formatWholeRupees(pricing.annualSavingsPaise)}/yr on Annual
+            {subscription.billingCycle === "QUARTERLY"
+              ? `Saving ${formatWholeRupees(
+                  pricing.quarterlySavingsPaise ?? 0
+                )}/qtr (10% off)`
+              : `Save ${formatWholeRupees(pricing.annualSavingsPaise)}/yr on Annual`}
           </Badge>
         </div>
 
@@ -767,10 +787,12 @@ export default function SubscriptionPlansPage() {
               (Boolean(subscription.requiresInitialPayment) ||
                 trial.isTrial ||
                 Boolean(subscription.cancelAtPeriodEnd));
-            const displayPaise =
-              subscription.billingCycle === "ANNUAL"
-                ? plan.annualMonthlyPricePaise
-                : plan.monthlyPricePaise;
+            const displayPaise = getPlanMonthlyEquivalentPaise(
+              plan,
+              subscription.billingCycle
+            );
+            const cycleMonths = getBillingCycleMonths(subscription.billingCycle);
+            const cycleSuffix = getBillingCycleShortSuffix(subscription.billingCycle);
             const actionLabel = isCurrent
               ? canRenewCurrent
                 ? subscription.requiresInitialPayment || trial.isTrial
@@ -822,8 +844,8 @@ export default function SubscriptionPlansPage() {
                       <span className="text-caption text-fg-3">/month</span>
                     </div>
                     <p className="text-overline text-fg-3 tabular-nums">
-                      {subscription.billingCycle === "ANNUAL"
-                        ? `Billed ${formatWholeRupees(displayPaise * 12)}/yr (incl. all taxes)`
+                      {cycleMonths > 1
+                        ? `Billed ${formatWholeRupees(displayPaise * cycleMonths)}${cycleSuffix} (incl. all taxes)`
                         : "Billed monthly (incl. all taxes)"}
                     </p>
                   </div>
@@ -961,6 +983,171 @@ export default function SubscriptionPlansPage() {
 
         <Section variant="bleed">
           <div className="divide-y divide-line">
+            {/* Flexible Extra Seat Capacity Row (Min 10 seats, ₹10/seat/mo) */}
+            {(() => {
+              const currentExtraSeats = subscription.extraSeats ?? 0;
+              const baseSeats = usage.baseMaxSeats ?? currentPlan.maxSeats;
+              const minSeatPack = payload.extraSeatPricing?.minSeats ?? EXTRA_SEAT_MIN_COUNT;
+              const stepSize = payload.extraSeatPricing?.stepSize ?? EXTRA_SEAT_STEP_SIZE;
+              const perSeatMonthlyPaise =
+                payload.extraSeatPricing?.monthlyPricePerSeatPaise ??
+                EXTRA_SEAT_MONTHLY_PRICE_PAISE;
+              const parsedDraft = extraSeatsDraft.trim() === "" ? 0 : Number(extraSeatsDraft);
+              const isValidDraft =
+                Number.isInteger(parsedDraft) &&
+                (parsedDraft === 0 || (parsedDraft >= minSeatPack && parsedDraft <= 5000));
+              const projectedTotalSeats =
+                baseSeats + (isValidDraft ? parsedDraft : currentExtraSeats);
+              const belowActiveFloor =
+                isValidDraft && projectedTotalSeats < usage.activeSeatsCount;
+              const changed = isValidDraft && parsedDraft !== currentExtraSeats;
+              const isIncreasing = changed && parsedDraft > currentExtraSeats;
+              const deltaSeats = Math.max(0, parsedDraft - currentExtraSeats);
+              const cycleMultiplier = getBillingCycleMonths(subscription.billingCycle);
+              const totalExtraMonthlyPaise =
+                (isValidDraft ? parsedDraft : currentExtraSeats) * perSeatMonthlyPaise;
+              const checkoutExtraChargePaise =
+                deltaSeats * perSeatMonthlyPaise * cycleMultiplier;
+              const isBusySeats = busyAction === "SET_EXTRA_SEATS";
+
+              const stepExtraSeats = (dir: -1 | 1) => {
+                const curr = Number.isInteger(parsedDraft) && parsedDraft >= 0 ? parsedDraft : 0;
+                let next = curr + dir * stepSize;
+                if (dir > 0 && curr < minSeatPack) next = minSeatPack;
+                if (dir < 0 && next < minSeatPack) next = 0;
+                setExtraSeatsDraft(String(Math.max(0, Math.min(5000, next))));
+              };
+
+              return (
+                <div className="px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-surface">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-tag bg-accent-soft border border-accent/20 flex items-center justify-center text-accent shrink-0 mt-0.5">
+                      <LayoutGrid className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-row font-semibold text-fg">
+                          Extra Seat Top-Up
+                        </p>
+                        <Badge
+                          variant={currentExtraSeats > 0 ? "active" : "neutral"}
+                          size="sm"
+                        >
+                          {currentExtraSeats > 0
+                            ? `+${currentExtraSeats} Active`
+                            : `Top-up (Min ${minSeatPack} seats)`}
+                        </Badge>
+                      </div>
+                      <p className="text-caption text-fg-3">
+                        Top up seats above {baseSeats} anytime as your hall grows. Starts at{" "}
+                        {minSeatPack} seats for {formatWholeRupees(perSeatMonthlyPaise)}/seat per month.
+                      </p>
+                      {!isValidDraft ? (
+                        <p className="text-caption text-bad">
+                          Enter 0 to remove or at least {minSeatPack} extra seats.
+                        </p>
+                      ) : belowActiveFloor ? (
+                        <p className="text-caption text-bad tabular-nums">
+                          You currently have {usage.activeSeatsCount} active seats on the floor map.
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-3 shrink-0">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="icon"
+                        aria-label="Decrease extra seats"
+                        disabled={
+                          !canManage ||
+                          Boolean(busyAction) ||
+                          (Number.isFinite(parsedDraft) ? parsedDraft <= 0 : true)
+                        }
+                        onClick={() => stepExtraSeats(-1)}
+                      >
+                        <Minus className="w-4 h-4" />
+                      </Button>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          aria-label="Extra seats count"
+                          disabled={!canManage || Boolean(busyAction)}
+                          value={extraSeatsDraft}
+                          onChange={(e) =>
+                            setExtraSeatsDraft(e.target.value.replace(/\D/g, "").slice(0, 4))
+                          }
+                          className="w-24 min-h-9 sm:min-h-10 px-2.5 text-center font-semibold text-row tabular-nums rounded-control border border-line-strong bg-surface text-fg focus:outline-none focus:border-accent"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="icon"
+                        aria-label="Increase extra seats"
+                        disabled={!canManage || Boolean(busyAction)}
+                        onClick={() => stepExtraSeats(1)}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-3">
+                      <div className="sm:text-right">
+                        <span className="text-sm font-semibold tabular-nums text-fg block">
+                          {formatWholeRupees(totalExtraMonthlyPaise)}
+                          <span className="text-caption font-normal text-fg-3 ml-1">
+                            /mo
+                          </span>
+                        </span>
+                        <span className="text-overline text-fg-3 tabular-nums block">
+                          {isIncreasing && cashfreeConfigured
+                            ? `Pay ${formatPaise(checkoutExtraChargePaise)} for +${deltaSeats} seats`
+                            : `Total limit: ${projectedTotalSeats.toLocaleString("en-IN")} seats`}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={isIncreasing ? "primary" : "secondary"}
+                        size="sm"
+                        disabled={
+                          !canManage ||
+                          Boolean(busyAction) ||
+                          !changed ||
+                          belowActiveFloor
+                        }
+                        loading={isBusySeats}
+                        onClick={() => {
+                          if (!isValidDraft) return;
+                          if (cashfreeConfigured && isIncreasing) {
+                            void launchCashfreeCheckout("SET_EXTRA_SEATS", {
+                              intent: "SET_EXTRA_SEATS",
+                              extraSeats: parsedDraft,
+                            });
+                            return;
+                          }
+                          void runMutation("SET_EXTRA_SEATS", {
+                            action: "SET_EXTRA_SEATS",
+                            extraSeats: parsedDraft,
+                          });
+                        }}
+                      >
+                        {isIncreasing
+                          ? cashfreeConfigured
+                            ? "Pay & Top Up"
+                            : "Top Up Seats"
+                          : "Update Top-Up"}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {addonsCatalog.map((addon) => {
               const Icon = ADDON_ICONS[addon.id] ?? Building2;
               const isEnabled = subscription.addons.includes(addon.id);
@@ -1002,13 +1189,16 @@ export default function SubscriptionPlansPage() {
                         <span className="text-overline text-fg-3 tabular-nums block">
                           {(() => {
                             const mult =
-                              addon.billingKind === "MONTHLY" &&
-                              subscription.billingCycle === "ANNUAL"
-                                ? 12
+                              addon.billingKind === "MONTHLY"
+                                ? getBillingCycleMonths(subscription.billingCycle)
                                 : 1;
+                            const suffix =
+                              addon.billingKind === "MONTHLY"
+                                ? getBillingCycleShortSuffix(subscription.billingCycle)
+                                : "";
                             const totalInclusive = addon.pricePaise * mult;
-                            return mult === 12
-                              ? `${formatPaise(totalInclusive)}/yr incl. all taxes`
+                            return mult > 1
+                              ? `${formatPaise(totalInclusive)}${suffix} incl. all taxes`
                               : `${formatPaise(totalInclusive)} incl. all taxes`;
                           })()}
                         </span>

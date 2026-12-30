@@ -102,6 +102,7 @@ const SelfAdmissionShareDrawer = dynamic(
 );
 import { Student } from "@/types";
 import {
+  addDaysIso,
   diffCalendarDays,
   extractIsoDatePart,
   formatRelativeMembershipEnd,
@@ -134,6 +135,7 @@ export default function StudentsDirectoryPage() {
     plans,
     shifts,
     seats,
+    attendance,
     currentTenantId,
     tenantMeta,
     shiftsEnabled,
@@ -201,6 +203,7 @@ export default function StudentsDirectoryPage() {
     | "LEFT"
     | "EXPIRING"
     | "DUES"
+    | "QUIET"
   >("ALL");
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [startPlanStudentId, setStartPlanStudentId] = useState<string | null>(null);
@@ -226,6 +229,7 @@ export default function StudentsDirectoryPage() {
     | "LEFT"
     | "EXPIRING"
     | "DUES"
+    | "QUIET"
     | undefined
   >(undefined);
   const [visibleLimit, setVisibleLimit] = useState(25);
@@ -252,12 +256,14 @@ export default function StudentsDirectoryPage() {
         else if (f === "expired") setStatusFilter("EXPIRED");
         else if (f === "left" || f === "ended") setStatusFilter("LEFT");
         else if (f === "expiring") setStatusFilter("EXPIRING");
+        else if (f === "quiet") setStatusFilter("QUIET");
 
         const guideTarget = g || f;
         if (guideTarget === "needs_action") setGuidedFilter("NEEDS_ACTION");
         else if (guideTarget === "pending") setGuidedFilter("PENDING");
         else if (guideTarget === "expired") setGuidedFilter("EXPIRED");
         else if (guideTarget === "expiring") setGuidedFilter("EXPIRING");
+        else if (guideTarget === "quiet") setGuidedFilter("QUIET");
       }
     });
     return () => {
@@ -347,6 +353,17 @@ export default function StudentsDirectoryPage() {
   }, [searchQuery, statusFilter, sortKey]);
 
   const effectiveTodayIso = todayIso || getTodayIstDateString();
+  const recentCheckInStudentIds = useMemo(() => {
+    const thresholdIso = addDaysIso(effectiveTodayIso, -7);
+    const ids = new Set<string>();
+    for (const a of attendance) {
+      if ((extractIsoDatePart(a.date) || "") >= thresholdIso) {
+        ids.add(a.studentId);
+      }
+    }
+    return ids;
+  }, [attendance, effectiveTodayIso]);
+
   const sortedStudents = useMemo(
     () =>
       stabilizeOrder(
@@ -384,6 +401,17 @@ export default function StudentsDirectoryPage() {
             );
             return daysLeft >= 0 && daysLeft <= 7;
           }
+          if (statusFilter === "QUIET") {
+            const m = s.activeMembership;
+            if (!m || (m.status !== "ACTIVE" && m.status !== "EXPIRING")) {
+              return false;
+            }
+            const quietThresholdDate = addDaysIso(effectiveTodayIso, -7);
+            const startIso =
+              extractIsoDatePart(m.startDate) || extractIsoDatePart(s.joinDate);
+            if (startIso && startIso > quietThresholdDate) return false;
+            return !recentCheckInStudentIds.has(s.id);
+          }
           if (statusFilter === "EXPIRED") {
             return isStudentPassExpired(s, todayIso);
           }
@@ -395,7 +423,14 @@ export default function StudentsDirectoryPage() {
 
         return matchesSearch && matchesStatus;
       }),
-    [sortedStudents, searchQuery, todayIso, statusFilter]
+    [
+      sortedStudents,
+      searchQuery,
+      todayIso,
+      effectiveTodayIso,
+      statusFilter,
+      recentCheckInStudentIds,
+    ]
   );
 
   const directoryStats = useMemo(() => {
@@ -1091,13 +1126,47 @@ export default function StudentsDirectoryPage() {
                   | "EXPIRED"
                   | "LEFT"
                   | "EXPIRING"
-                  | "DUES";
+                  | "DUES"
+                  | "QUIET";
                 setStatusFilter((prev) =>
                   typedNext === "ALL" ? "ALL" : prev === typedNext ? "ALL" : typedNext
                 );
               }}
               chips={[
                 { value: "ALL", label: "All", count: students.length },
+                ...(statusFilter === "EXPIRING"
+                  ? [
+                      {
+                        value: "EXPIRING",
+                        label: "Expiring 7d",
+                        count: filteredStudents.length,
+                        dotTone: "amber" as const,
+                        dotPulse: guidedFilter === "EXPIRING",
+                      },
+                    ]
+                  : []),
+                ...(statusFilter === "DUES"
+                  ? [
+                      {
+                        value: "DUES",
+                        label: "With Dues",
+                        count: filteredStudents.length,
+                        dotTone: "red" as const,
+                        dotPulse: guidedFilter === "DUES",
+                      },
+                    ]
+                  : []),
+                ...(statusFilter === "QUIET"
+                  ? [
+                      {
+                        value: "QUIET",
+                        label: "Quiet 7d",
+                        count: filteredStudents.length,
+                        dotTone: "amber" as const,
+                        dotPulse: guidedFilter === "QUIET",
+                      },
+                    ]
+                  : []),
                 ...(pendingCount > 0
                   ? [
                       {
@@ -1129,28 +1198,6 @@ export default function StudentsDirectoryPage() {
                   dotPulse: guidedFilter === "EXPIRED" && expiredCount > 0,
                 },
                 { value: "LEFT", label: "Left", count: leftCount },
-                ...(statusFilter === "EXPIRING"
-                  ? [
-                      {
-                        value: "EXPIRING",
-                        label: "Expiring 7d",
-                        count: filteredStudents.length,
-                        dotTone: "amber" as const,
-                        dotPulse: guidedFilter === "EXPIRING",
-                      },
-                    ]
-                  : []),
-                ...(statusFilter === "DUES"
-                  ? [
-                      {
-                        value: "DUES",
-                        label: "With Dues",
-                        count: filteredStudents.length,
-                        dotTone: "red" as const,
-                        dotPulse: guidedFilter === "DUES",
-                      },
-                    ]
-                  : []),
               ]}
               resultCount={filteredStudents.length}
               resultNoun={filteredStudents.length === 1 ? "student" : "students"}

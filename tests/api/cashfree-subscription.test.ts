@@ -432,13 +432,25 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     expect(otherRes.status).toBe(200);
 
     expect(
-      checkSeatQuotaLimit({ tier: "BASIC", projectedActiveSeatsCount: 101 }).allowed
-    ).toBe(false);
-    expect(
-      checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 300 }).allowed
+      checkSeatQuotaLimit({ tier: "BASIC", projectedActiveSeatsCount: 70 }).allowed
     ).toBe(true);
     expect(
-      checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 301 }).allowed
+      checkSeatQuotaLimit({ tier: "BASIC", projectedActiveSeatsCount: 71 }).allowed
+    ).toBe(false);
+    expect(
+      checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 120 }).allowed
+    ).toBe(true);
+    expect(
+      checkSeatQuotaLimit({ tier: "PRO", projectedActiveSeatsCount: 121 }).allowed
+    ).toBe(false);
+    expect(
+      checkSeatQuotaLimit({ tier: "PRO", extraSeats: 20, projectedActiveSeatsCount: 140 }).allowed
+    ).toBe(true);
+    expect(
+      checkSeatQuotaLimit({ tier: "ENTERPRISE", projectedActiveSeatsCount: 350 }).allowed
+    ).toBe(true);
+    expect(
+      checkSeatQuotaLimit({ tier: "ENTERPRISE", projectedActiveSeatsCount: 351 }).allowed
     ).toBe(false);
   });
 
@@ -449,6 +461,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
 
     const uniqueSlug = `PaidSign${Date.now().toString().slice(-5)}`;
     let requestedOrderId = `cfsub_${uniqueSlug}`;
+    let requestedOrderAmount = 499;
     let cashfreeVerifyStatus = "ACTIVE";
 
     const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
@@ -456,6 +469,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
       if (url.endsWith("/pg/orders") && init?.method === "POST") {
         const parsed = typeof init.body === "string" ? JSON.parse(init.body) : {};
         if (parsed.order_id) requestedOrderId = parsed.order_id;
+        if (typeof parsed.order_amount === "number") requestedOrderAmount = parsed.order_amount;
         return new Response(
           JSON.stringify({
             cf_order_id: 987654322,
@@ -471,7 +485,7 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
           JSON.stringify({
             order_id: requestedOrderId,
             order_status: cashfreeVerifyStatus,
-            order_amount: 499,
+            order_amount: requestedOrderAmount,
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
@@ -556,6 +570,50 @@ describe("Cashfree Subscription Payment Gateway Integration", () => {
     const subAfterJson = await subAfterRes.json();
     expect(subAfterJson.subscription?.requiresInitialPayment).toBe(false);
     expect(subAfterJson.subscription?.invoices?.length).toBe(1);
+    expect(subAfterJson.usage?.maxSeats).toBe(70);
+
+    // Purchasing +20 extra seats via Cashfree on Starter (Monthly): ₹200.00 (20000 paise)
+    const seatCheckoutRes = await checkoutPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: sessionCookie,
+        },
+        body: JSON.stringify({
+          intent: "SET_EXTRA_SEATS",
+          extraSeats: 20,
+        }),
+      })
+    );
+    expect(seatCheckoutRes.status).toBe(201);
+    const seatCheckoutJson = (await seatCheckoutRes.json()) as {
+      orderId: string;
+      totalPaise: number;
+    };
+    expect(seatCheckoutJson.totalPaise).toBe(20000);
+
+    const seatVerifyRes = await verifyPostHandler(
+      new Request("https://app.studyspace.in/api/subscription/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: sessionCookie,
+        },
+        body: JSON.stringify({ orderId: seatCheckoutJson.orderId }),
+      })
+    );
+    expect(seatVerifyRes.status).toBe(200);
+
+    const subExpandedRes = await subscriptionGetHandler(
+      new Request("https://app.studyspace.in/api/subscription", {
+        headers: { Cookie: sessionCookie },
+      })
+    );
+    const subExpandedJson = await subExpandedRes.json();
+    expect(subExpandedJson.usage?.baseMaxSeats).toBe(70);
+    expect(subExpandedJson.usage?.extraSeats).toBe(20);
+    expect(subExpandedJson.usage?.maxSeats).toBe(90);
     expect(fetchSpy).toHaveBeenCalled();
   });
 });

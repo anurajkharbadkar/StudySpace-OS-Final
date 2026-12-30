@@ -5,6 +5,7 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   ALL_DASHBOARD_TILE_IDS,
   HIGH_PRIORITY_RULES,
+  VALID_FOCUS_RULE_IDS,
   addDaysIso,
   buildFocusEventRecord,
   getAllowedTileIds,
@@ -18,17 +19,7 @@ import {
 } from "@/lib/domain/more-shortcuts";
 import type { DashboardRange, DashboardTileId, FocusRuleId, UserDashboardPrefs } from "@/types";
 
-const VALID_RULE_IDS = new Set<string>([
-  "collect_dues",
-  "expiring_passes",
-  "overstay",
-  "daily_closing_pending",
-  "setup_incomplete",
-  "seats_free_waitlist",
-  "ended_not_renewed",
-  "quiet_students",
-  "low_occupancy_shift",
-]);
+const VALID_RULE_IDS = VALID_FOCUS_RULE_IDS as ReadonlySet<string>;
 
 export async function GET(request: Request) {
   const auth = await authorizeRequest(request);

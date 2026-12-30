@@ -12,12 +12,19 @@ import {
   VALID_SUBSCRIPTION_TIERS,
 } from "@/lib/domain/subscription-billing";
 import {
+  EXTRA_SEAT_MONTHLY_PRICE_PAISE,
   SAAS_ADDONS,
   computeSubscriptionPricing,
   computeTrialStatus,
+  getBillingCycleLabel,
+  getBillingCycleMonths,
+  getEffectiveMaxSeats,
   getSaasPlanByTier,
   splitGstInclusiveAmountPaise,
   getSubscriptionTierRank,
+  isValidBillingCycle,
+  normalizeBillingCycle,
+  normalizeExtraSeatsCount,
   normalizeRenewalDateIso,
   validatePlanDowngradeQuota,
   type BillingCycle,
@@ -79,6 +86,10 @@ type SubscriptionPatchBody =
       action: "TOGGLE_ADDON";
       addonId: SaasAddonId;
       enabled: boolean;
+    }
+  | {
+      action: "SET_EXTRA_SEATS";
+      extraSeats: number;
     }
   | {
       action: "SET_AUTO_RENEW";
@@ -177,10 +188,10 @@ export async function PATCH(request: Request) {
               { status: 402 }
             );
           }
-          const nextCycle: BillingCycle =
-            body.billingCycle === "ANNUAL" || body.billingCycle === "MONTHLY"
-              ? body.billingCycle
-              : prevState.billingCycle;
+          const nextCycle: BillingCycle = normalizeBillingCycle(
+            body.billingCycle,
+            prevState.billingCycle
+          );
 
           const activeBranchesCount = (db.branches ?? []).filter(
             (b) => (!b.tenantId || b.tenantId === tenant.id) && b.isActive !== false
@@ -193,6 +204,7 @@ export async function PATCH(request: Request) {
             targetTier: body.planTier,
             activeBranchesCount,
             activeSeatsCount,
+            extraSeats: prevState.extraSeats ?? 0,
           });
           if (!quotaCheck.allowed) {
             return NextResponse.json(
@@ -206,14 +218,16 @@ export async function PATCH(request: Request) {
             tier: body.planTier,
             billingCycle: nextCycle,
             addonIds: prevState.addons,
+            extraSeats: prevState.extraSeats ?? 0,
           });
           const seqNum = (prevState.invoices?.length || 1) + 1;
           const code = (tenant.code || tenant.receiptPrefix || "SS").toUpperCase();
+          const nextCycleLabel = getBillingCycleLabel(nextCycle);
           const newInvoice: TenantBillingInvoice = {
             id: `inv-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
             invoiceNo: `SS-${code}-${String(seqNum).padStart(3, "0")}`,
             issuedDate: todayIso,
-            periodLabel: `${targetPlan.name} (${nextCycle === "ANNUAL" ? "Annual" : "Monthly"})`,
+            periodLabel: `${targetPlan.name} (${nextCycleLabel})`,
             planName: targetPlan.name,
             billingCycle: nextCycle,
             subtotalPaise: nextPricing.cycleSubtotalPaise,
@@ -238,17 +252,15 @@ export async function PATCH(request: Request) {
             renewalDateIso: normalizeRenewalDateIso(todayIso, nextCycle),
             invoices: [newInvoice, ...(prevState.invoices ?? [])],
           };
-          message = `Switched plan to ${targetPlan.name} (${
-            nextCycle === "ANNUAL" ? "Annual" : "Monthly"
-          }).`;
+          message = `Switched plan to ${targetPlan.name} (${nextCycleLabel}).`;
           auditDetails = `Changed subscription plan from ${prevTier} to ${body.planTier} (${nextCycle})`;
           break;
         }
 
         case "SET_BILLING_CYCLE": {
-          if (body.billingCycle !== "MONTHLY" && body.billingCycle !== "ANNUAL") {
+          if (!isValidBillingCycle(body.billingCycle)) {
             return NextResponse.json(
-              { success: false, error: "Billing cycle must be MONTHLY or ANNUAL." },
+              { success: false, error: "Billing cycle must be MONTHLY, QUARTERLY, or ANNUAL." },
               { status: 400 }
             );
           }
@@ -260,7 +272,11 @@ export async function PATCH(request: Request) {
               : { renewalDateIso: normalizeRenewalDateIso(todayIso, body.billingCycle) }),
           };
           message = `Switched billing cycle to ${
-            body.billingCycle === "ANNUAL" ? "Annual (save 20%)" : "Monthly"
+            body.billingCycle === "ANNUAL"
+              ? "Annual (save 20%)"
+              : body.billingCycle === "QUARTERLY"
+              ? "Quarterly (save 10%)"
+              : "Monthly"
           }.`;
           auditDetails = `Updated subscription billing cycle to ${body.billingCycle}`;
           break;
@@ -324,6 +340,84 @@ export async function PATCH(request: Request) {
           };
           message = `${addonDef.name} ${body.enabled ? "enabled" : "removed"}.`;
           auditDetails = `${body.enabled ? "Enabled" : "Disabled"} SaaS add-on ${addonDef.id}`;
+          break;
+        }
+
+        case "SET_EXTRA_SEATS": {
+          const seatNorm = normalizeExtraSeatsCount(body.extraSeats);
+          if (!seatNorm.ok) {
+            return NextResponse.json(
+              { success: false, error: seatNorm.error },
+              { status: 400 }
+            );
+          }
+          const targetExtraSeats = seatNorm.value;
+          const prevExtraSeats = prevState.extraSeats ?? 0;
+
+          if (targetExtraSeats > prevExtraSeats && getCashfreeConfig().configured) {
+            return NextResponse.json(
+              {
+                success: false,
+                code: "CHECKOUT_REQUIRED",
+                error: "Complete payment via Cashfree checkout to add extra seat capacity.",
+              },
+              { status: 402 }
+            );
+          }
+
+          const activeSeatsCount = (db.seats ?? []).filter(
+            (s) => (!s.tenantId || s.tenantId === tenant.id) && s.isActive !== false
+          ).length;
+          const nextMaxSeats = getEffectiveMaxSeats(prevTier, targetExtraSeats);
+          if (activeSeatsCount > nextMaxSeats) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Cannot reduce seat capacity to ${nextMaxSeats} while ${activeSeatsCount} active seats exist on the floor map.`,
+              },
+              { status: 409 }
+            );
+          }
+
+          let updatedInvoices = prevState.invoices ?? [];
+          if (targetExtraSeats > prevExtraSeats) {
+            const addedSeats = targetExtraSeats - prevExtraSeats;
+            const multiplier = getBillingCycleMonths(prevState.billingCycle);
+            const chargePaise =
+              addedSeats * EXTRA_SEAT_MONTHLY_PRICE_PAISE * multiplier;
+            const { subtotalPaise, gstPaise, totalPaise } =
+              splitGstInclusiveAmountPaise(chargePaise);
+            const seqNum = updatedInvoices.length + 1;
+            const code = (tenant.code || tenant.receiptPrefix || "SS").toUpperCase();
+            const seatInv: TenantBillingInvoice = {
+              id: `inv-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
+              invoiceNo: `SS-${code}-${String(seqNum).padStart(3, "0")}`,
+              issuedDate: todayIso,
+              periodLabel: `+${addedSeats} Extra Seats (${getBillingCycleLabel(
+                prevState.billingCycle
+              )})`,
+              planName: getSaasPlanByTier(prevTier).name,
+              billingCycle: prevState.billingCycle,
+              subtotalPaise,
+              gstPaise,
+              totalPaise,
+              status: "PAID",
+              paidAt: todayIso,
+              paymentRef: `SS/${code}/${String(seqNum).padStart(4, "0")}`,
+            };
+            updatedInvoices = [seatInv, ...updatedInvoices];
+          }
+
+          nextState = {
+            ...nextState,
+            extraSeats: targetExtraSeats,
+            invoices: updatedInvoices,
+          };
+          message =
+            targetExtraSeats === 0
+              ? "Extra seat expansion removed."
+              : `Updated extra seat capacity to +${targetExtraSeats} seats (${nextMaxSeats} total).`;
+          auditDetails = `Updated extraSeats from ${prevExtraSeats} to ${targetExtraSeats} (effective maxSeats=${nextMaxSeats})`;
           break;
         }
 
@@ -432,12 +526,14 @@ export async function PATCH(request: Request) {
           subscriptionPlan: prevTier,
           billingCycle: prevState.billingCycle,
           addons: prevState.addons,
+          extraSeats: prevState.extraSeats ?? 0,
           cancelAtPeriodEnd: prevState.cancelAtPeriodEnd,
         },
         afterState: {
           subscriptionPlan: updatedTenant.subscriptionPlan,
           billingCycle: nextState.billingCycle,
           addons: nextState.addons,
+          extraSeats: nextState.extraSeats ?? 0,
           cancelAtPeriodEnd: nextState.cancelAtPeriodEnd,
         },
       });

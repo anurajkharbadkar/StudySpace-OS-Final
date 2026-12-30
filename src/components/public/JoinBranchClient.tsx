@@ -68,6 +68,10 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   const branchCode = branchCodeOrSlug;
   const queryPlanId = searchParams.get("planId") || "";
   const queryShiftId = searchParams.get("shiftId") || "";
+  const rawQueryStartDate = searchParams.get("startDate") || "";
+  const queryStartDate = /^\d{4}-\d{2}-\d{2}$/.test(rawQueryStartDate)
+    ? rawQueryStartDate
+    : "";
   const querySource = searchParams.get("source") || "self_join_link";
 
   const [info, setInfo] = useState<PublicBranchPayload | null>(null);
@@ -100,7 +104,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
   const [planId, setPlanId] = useState("");
   const [shiftId, setShiftId] = useState("");
   const [startDate, setStartDate] = useState(
-    () => new Date().toISOString().split("T")[0]
+    () => queryStartDate || new Date().toISOString().split("T")[0]
   );
   const [seatFloor, setSeatFloor] = useState<number>(1);
   const [heldSeat, setHeldSeat] = useState<SeatHoldState | null>(null);

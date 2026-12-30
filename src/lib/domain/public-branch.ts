@@ -71,6 +71,7 @@ export interface PublicPlanSummary {
   billingMode: "FIXED_DAYS" | "CALENDAR_MONTH";
   seatType: "RESERVED" | "ROTATIONAL";
   shiftId: string | null;
+  shiftIds: string[];
   shiftName: string | null;
   feePaise: number;
   registrationFeePaise: number;
@@ -482,6 +483,14 @@ export function resolvePublicBranchShowcase(params: {
       const charge = computePlanAdmissionCharge({ plan: p, startDate: checkDate });
       const regFee = charge.registrationFeePaise ?? 0;
       const dep = charge.depositPaise ?? 0;
+      const normalizedShiftIds = shiftsEnabled
+        ? Array.from(
+            new Set([
+              ...(Array.isArray(p.shiftIds) ? p.shiftIds : []),
+              ...(p.shiftId ? [p.shiftId] : []),
+            ].filter(Boolean))
+          )
+        : [];
       return {
         id: p.id,
         name: p.name,
@@ -492,7 +501,8 @@ export function resolvePublicBranchShowcase(params: {
         seatType: (p.seatType === "ROTATIONAL" ? "ROTATIONAL" : "RESERVED") as
           | "ROTATIONAL"
           | "RESERVED",
-        shiftId: shiftsEnabled ? p.shiftId || null : null,
+        shiftId: shiftsEnabled ? p.shiftId || normalizedShiftIds[0] || null : null,
+        shiftIds: normalizedShiftIds,
         shiftName: shiftsEnabled ? p.shiftName || null : null,
         feePaise: charge.feePaise,
         registrationFeePaise: regFee,
