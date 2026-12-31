@@ -422,7 +422,7 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
     // Switching to Visits Today excludes WON lead even when visitScheduledAt is today
     fireEvent.click(screen.getByRole("button", { name: /^Visits/i }));
     await waitFor(() => {
-      expect(screen.getByText(/No leads match these filters/i)).toBeTruthy();
+      expect(screen.getByText(/No enquiries match these filters/i)).toBeTruthy();
     });
     expect(screen.queryByText("Already Joined Visitor")).toBeNull();
   });
@@ -552,7 +552,7 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
       expect(screen.queryByText(/Apex Study Hall/i)).toBeNull();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Requests & Leads/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Requests & Enquiries/i }));
     await waitFor(() => {
       expect(screen.getAllByText(/Scholars Point/i).length).toBeGreaterThan(0);
       expect(screen.getAllByText(/Vidya Kendra/i).length).toBeGreaterThan(0);

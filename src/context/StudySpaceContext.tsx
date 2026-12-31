@@ -26,10 +26,8 @@ import {
   hasPermission,
   toCanonicalRoleSafe,
 } from "@/lib/auth/permissions";
-import {
-  doesShiftOverlap,
-  sortShiftsChronologically,
-} from "@/lib/domain/shift-collision";
+import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
+import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { getStudentFilterBucket } from "@/lib/domain/sorting";
 import { invalidateDashboardClientCache } from "@/lib/dashboard-client-cache";
@@ -802,36 +800,24 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     }
 
     const isShiftsOn = tenantMeta?.shiftsEnabled !== false;
-    const occupyingStatuses = new Set(["ACTIVE", "EXPIRING", "GRACE", "PENDING"]);
-    const student = students.find((s) => {
-      const m = s.activeMembership;
-      if (!m || m.seatId !== seat.id) return false;
-      if (!occupyingStatuses.has(String(m.status))) return false;
-      if (!isShiftsOn || !targetShiftId || targetShiftId === "ALL") return true;
-      try {
-        return doesShiftOverlap(m.shiftId, targetShiftId, shifts);
-      } catch {
-        return m.shiftId === targetShiftId;
-      }
-    });
+    const derived = deriveSeatStatusForShift(
+      seat,
+      students,
+      isShiftsOn ? targetShiftId : "ALL",
+      shifts
+    );
 
-    if (student && student.activeMembership) {
-      const statusStr = String(student.activeMembership.status);
-      const isExpiring =
-        student.activeMembership.balanceDue > 0 ||
-        student.status === "EXPIRING" ||
-        statusStr === "EXPIRING" ||
-        statusStr === "GRACE";
+    if (derived.status !== "AVAILABLE") {
       return {
         ...seat,
-        status: isExpiring ? "EXPIRING" : "OCCUPIED",
-        currentStudentId: student.id,
-        currentStudentName: student.fullName,
-        currentStudentPhone: student.phone,
-        currentShiftId: student.activeMembership.shiftId,
-        expiryDate: student.activeMembership.endDate,
-        balanceDue: student.activeMembership.balanceDue,
-        balanceDuePaise: student.activeMembership.balanceDuePaise,
+        status: derived.status,
+        currentStudentId: derived.occupantStudentId,
+        currentStudentName: derived.occupantName,
+        currentStudentPhone: derived.occupantPhone,
+        currentShiftId: derived.occupantShiftId,
+        expiryDate: derived.occupantEndDate,
+        balanceDue: derived.occupantBalanceDue ?? 0,
+        balanceDuePaise: derived.occupantBalanceDuePaise ?? 0,
       };
     }
 
@@ -1158,7 +1144,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       seatCode: targetSeat.seatCode,
       balanceRemaining: balanceDue,
       balanceRemainingPaise: balanceDuePaise,
-      notes: data.notes || "New Admission Enrollment",
+      notes: data.notes || "New Enrollment",
     };
 
     setStudents((prev) => [optimisticStudent, ...prev]);
@@ -1201,7 +1187,7 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.success) {
-          const err = new Error(body.error || `Admission rejected by server (HTTP ${res.status})`) as Error & {
+          const err = new Error(body.error || `Enrollment rejected by server (HTTP ${res.status})`) as Error & {
             allowSharedFamilyHint?: boolean;
             duplicateStudent?: { id: string; fullName: string; studentCode: string };
           };
@@ -1265,9 +1251,9 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
         setPayments((current) => current.filter((p) => p.id !== optimisticReceipt.id));
         setActiveReceipt(null);
 
-        const errMsg = err.message || "Failed to commit admission on server.";
+        const errMsg = err.message || "Failed to complete enrollment on server.";
         showToast(errMsg, "error");
-        setLastError({ title: "Admission Conflict", message: errMsg, timestamp: Date.now() });
+        setLastError({ title: "Enrollment Conflict", message: errMsg, timestamp: Date.now() });
 
         return {
           success: false,

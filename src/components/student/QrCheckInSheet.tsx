@@ -43,84 +43,193 @@ export function QrCheckInSheet({
   const [locStatus, setLocStatus] = useState<string | null>(null);
   const [showDigitalId, setShowDigitalId] = useState(false);
   const [scannerActive, setScannerActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [autoScanSupported, setAutoScanSupported] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionRequired, setActionRequired] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const onSubmitScanRef = useRef(onSubmitScan);
+  onSubmitScanRef.current = onSubmitScan;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const stopCameraTracks = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
+      stopCameraTracks();
       setScannerActive(false);
+      setCameraStarting(false);
       setError(null);
       setActionRequired(null);
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    return () => {
+      stopCameraTracks();
+    };
+  }, []);
+
   const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
+    stopCameraTracks();
     setScannerActive(false);
+    setCameraStarting(false);
   };
+
+  // Attach MediaStream to <video> and start QR frame detection AFTER React mounts the <video> element
+  useEffect(() => {
+    if (!isOpen || !scannerActive) return;
+    const videoEl = videoRef.current;
+    const stream = streamRef.current;
+    if (!videoEl || !stream) return;
+
+    let cancelled = false;
+    let tickTimer: number | null = null;
+    let scanSubmitted = false;
+
+    videoEl.srcObject = stream;
+    void videoEl.play().catch(() => {
+      // Autoplay handled via muted + playsInline attributes
+    });
+
+    const Detector = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => {
+          detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+        };
+      }
+    ).BarcodeDetector;
+
+    if (!Detector) {
+      setAutoScanSupported(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    let detector: {
+      detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+    };
+    try {
+      detector = new Detector({ formats: ["qr_code"] });
+      setAutoScanSupported(true);
+    } catch {
+      setAutoScanSupported(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const tick = async () => {
+      if (cancelled || scanSubmitted || !streamRef.current || !videoRef.current) return;
+      try {
+        if (videoRef.current.readyState >= 2) {
+          const barcodes = await detector.detect(videoRef.current);
+          const raw = barcodes[0]?.rawValue?.trim();
+          if (raw && !cancelled && !scanSubmitted) {
+            scanSubmitted = true;
+            stopCameraTracks();
+            setScannerActive(false);
+            setQrInput(raw);
+            setError(null);
+            setActionRequired(null);
+            setBusy(true);
+            try {
+              const res = await onSubmitScanRef.current({ qrCode: raw });
+              if (!res.ok) {
+                setError(res.error || "Check-in failed.");
+                setActionRequired(res.actionRequired || null);
+              } else {
+                setManualCode("");
+                setQrInput("");
+                onCloseRef.current();
+              }
+            } finally {
+              setBusy(false);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Ignore single-frame detection errors while camera initializes
+      }
+      if (!cancelled && streamRef.current) {
+        tickTimer = window.setTimeout(() => void tick(), 400);
+      }
+    };
+
+    tickTimer = window.setTimeout(() => void tick(), 350);
+
+    return () => {
+      cancelled = true;
+      if (tickTimer !== null) {
+        window.clearTimeout(tickTimer);
+      }
+    };
+  }, [isOpen, scannerActive]);
 
   const handleStartCamera = async () => {
     setError(null);
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+      setError(
+        "Camera requires HTTPS (or localhost). Open this page over HTTPS or enter the 6-character code below."
+      );
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setError("Camera access unavailable in this browser. Enter the 6-character code below.");
       return;
     }
+
+    setCameraStarting(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+      } catch (firstErr) {
+        const errName = firstErr instanceof DOMException ? firstErr.name : "";
+        if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+          throw firstErr;
+        }
+        // Fallback to any available webcam when rear environment camera constraints fail
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
+
+      stopCameraTracks();
       streamRef.current = stream;
       setScannerActive(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+    } catch (err) {
+      const errName = err instanceof DOMException ? err.name : "";
+      if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+        setError("No camera found on this device. Enter the 6-character code below.");
+      } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+        setError(
+          "Camera is in use by another app. Close it and retry, or enter the 6-character code below."
+        );
+      } else {
+        setError("Camera permission denied. Allow camera access or enter the 6-character code on the reception screen.");
       }
-
-      // Use native Chromium BarcodeDetector on Android/Chrome when available
-      const Detector = (
-        window as unknown as {
-          BarcodeDetector?: new (opts: { formats: string[] }) => {
-            detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
-          };
-        }
-      ).BarcodeDetector;
-
-      if (Detector && videoRef.current) {
-        const detector = new Detector({ formats: ["qr_code"] });
-        const tick = async () => {
-          if (!streamRef.current || !videoRef.current) return;
-          try {
-            const barcodes = await detector.detect(videoRef.current);
-            const raw = barcodes[0]?.rawValue?.trim();
-            if (raw) {
-              stopCamera();
-              setQrInput(raw);
-              await submitPayload(raw, "");
-              return;
-            }
-          } catch {
-            // keep polling frame
-          }
-          if (streamRef.current) {
-            setTimeout(() => void tick(), 450);
-          }
-        };
-        setTimeout(() => void tick(), 500);
-      }
-    } catch {
-      setError("Camera permission denied. Enter the 6-character code on the reception screen.");
       setScannerActive(false);
+    } finally {
+      setCameraStarting(false);
     }
   };
 
@@ -211,10 +320,16 @@ export function QrCheckInSheet({
           <div className="space-y-2">
             <video
               ref={videoRef}
+              autoPlay
               playsInline
               muted
               className="w-full h-52 object-cover rounded-container border border-line bg-sunken"
             />
+            {!autoScanSupported && (
+              <p className="text-overline text-fg-3">
+                Live camera preview active — if auto-scan isn&apos;t supported in this browser, enter the 6-character code below.
+              </p>
+            )}
             <Button type="button" variant="secondary" size="md" onClick={stopCamera} className="w-full justify-center">
               Stop camera
             </Button>
@@ -224,11 +339,12 @@ export function QrCheckInSheet({
             type="button"
             variant="secondary"
             size="lg"
+            loading={cameraStarting}
             onClick={() => void handleStartCamera()}
             className="w-full justify-center"
           >
             <Camera className="w-4 h-4 text-accent" />
-            <span>Open Camera Scanner</span>
+            <span>{cameraStarting ? "Starting camera..." : "Open Camera Scanner"}</span>
           </Button>
         )}
 

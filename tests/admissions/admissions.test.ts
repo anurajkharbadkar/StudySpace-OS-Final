@@ -705,5 +705,57 @@ describe('Tier 1 & 2: Admissions Workflow Tests', () => {
       })
     ).toBe(false);
   });
+
+  it('[Component] Step 1 renders upfront Profile Photo picker with Choose Image and one-click remove', () => {
+    const handleChange = vi.fn();
+    const kycData: StudentKYCData = {
+      fullName: 'Priya Sharma',
+      phone: '+91 98220 11223',
+      email: '',
+      kycType: 'Aadhaar Card',
+      kycDocNumber: '',
+      emergencyContact: '',
+      academicGoal: 'UPSC_CIVIL_SERVICES',
+      avatarUrl: 'https://cdn.example.com/priya.jpg',
+    };
+
+    const { rerender } = render(
+      React.createElement(Step1StudentKYC, {
+        formData: kycData,
+        onChange: handleChange,
+      })
+    );
+
+    expect(screen.getByText('Profile Photo')).toBeDefined();
+    expect(screen.getByTestId('admissions-member-photo-choose').textContent).toContain(
+      'Change Image'
+    );
+    fireEvent.click(screen.getByTestId('admissions-member-photo-remove'));
+    expect(handleChange).toHaveBeenCalledWith({ avatarUrl: undefined });
+
+    rerender(
+      React.createElement(Step1StudentKYC, {
+        formData: {
+          ...kycData,
+          avatarUrl: undefined,
+          kycDocUrl: 'data:application/pdf;base64,JVBERi0xLjQK',
+        },
+        onChange: handleChange,
+      })
+    );
+    expect(screen.getByTestId('admissions-member-photo-choose').textContent).toContain(
+      'Choose Image'
+    );
+    expect(screen.queryByTestId('admissions-member-photo-remove')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /KYC document, DOB, address/i })
+    );
+    expect(screen.getByText('ID Proof Document')).toBeDefined();
+    expect(screen.getByTestId('admissions-kyc-doc-url-choose').textContent).toContain(
+      'Change File'
+    );
+    fireEvent.click(screen.getByTestId('admissions-kyc-doc-url-remove'));
+    expect(handleChange).toHaveBeenCalledWith({ kycDocUrl: undefined });
+  });
 });
 

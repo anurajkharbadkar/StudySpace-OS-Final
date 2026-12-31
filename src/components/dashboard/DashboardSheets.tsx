@@ -67,7 +67,7 @@ const TILE_LABELS: Record<DashboardTileId, { title: string; subtitle: string }> 
     subtitle: "Renewed within 7 days (last 30d)",
   },
   new_admissions: {
-    title: "New admissions",
+    title: "New enrollments",
     subtitle: "Students joined in selected range",
   },
 };
@@ -819,7 +819,7 @@ export function QuickActionsSheet({
                 </span>
                 <div className="min-w-0">
                   <span className="text-row font-semibold text-fg block truncate">
-                    New Admission
+                    New Enrollment
                   </span>
                   <span className="text-caption text-fg-3 block truncate">
                     Full guided intake &amp; KYC

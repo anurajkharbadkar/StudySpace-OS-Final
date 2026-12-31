@@ -237,7 +237,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     );
     fireEvent.click(stuMoreBtn);
     expect(screen.getByRole("menuitem", { name: /Export Students CSV/i })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Pending Admissions/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Pending Enrollments/i })).toBeTruthy();
     fireEvent.click(stuMoreBtn);
 
     const manageButtons = await waitFor(() =>
@@ -260,7 +260,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     const dlBtns = await waitFor(() =>
       screen.getAllByRole("button", { name: /Download CSV/i })
     );
-    expect(dlBtns).toHaveLength(4);
+    expect(dlBtns).toHaveLength(5);
     expect(FORBIDDEN_GLYPHS_REGEX.test(repContainer.textContent || "")).toBe(false);
     cleanup();
 

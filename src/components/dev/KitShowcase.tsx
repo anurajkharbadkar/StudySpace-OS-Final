@@ -425,7 +425,7 @@ export function KitShowcase() {
               </p>
               <Button variant="primary" size="md" onClick={() => setUiState("POPULATED")}>
                 <UserPlus className="w-4 h-4" />
-                <span>New Admission</span>
+                <span>New Enrollment</span>
               </Button>
             </Section>
           )}

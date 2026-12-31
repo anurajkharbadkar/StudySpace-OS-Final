@@ -72,7 +72,7 @@ export function MobileBottomNav({
     if (canPerm("ADMISSION_CREATE")) {
       list.push({
         id: "new_admission",
-        label: "New Admission",
+        label: "New Enrollment",
         description: "Enroll a student and assign a seat or shift",
         href: "/admissions/new",
         icon: Plus,
@@ -108,7 +108,7 @@ export function MobileBottomNav({
     if (modOn("leads") && canPerm("LEAD_VIEW")) {
       list.push({
         id: "add_lead",
-        label: "Add Lead",
+        label: "Add Enquiry",
         description: "Log a walk-in enquiry and follow-up",
         href: "/leads?quickAdd=1",
         icon: UserPlus,

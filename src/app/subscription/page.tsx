@@ -29,10 +29,18 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { TextField } from "@/components/ui/Field";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Sheet } from "@/components/ui/Sheet";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { formatShortDate, getTodayIstDateString } from "@/lib/domain/formatters";
 import { formatPaise, formatWholeRupees } from "@/lib/money";
+import {
+  DEFAULT_SUPPLIER_STATE_CODE,
+  INDIAN_GST_STATE_CODES,
+  SAAS_SAC_CODE,
+  computeGstBreakupPaise,
+  extractGstStateCode,
+} from "@/lib/domain/gst-invoice";
 import {
   EXTRA_SEAT_MIN_COUNT,
   EXTRA_SEAT_MONTHLY_PRICE_PAISE,
@@ -180,6 +188,7 @@ export default function SubscriptionPlansPage() {
   // Billing GST profile form state
   const [legalName, setLegalName] = useState("");
   const [gstin, setGstin] = useState("");
+  const [billingState, setBillingState] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
   const [profileDirty, setProfileDirty] = useState(false);
   const [extraSeatsDraft, setExtraSeatsDraft] = useState<string>("0");
@@ -197,7 +206,13 @@ export default function SubscriptionPlansPage() {
 
   const syncFormFields = useCallback((data: SubscriptionApiPayload) => {
     setLegalName(data.subscription.billingProfile?.legalName || data.tenant.name);
-    setGstin(data.subscription.billingProfile?.gstin || "");
+    const loadedGstin = data.subscription.billingProfile?.gstin || "";
+    setGstin(loadedGstin);
+    setBillingState(
+      data.subscription.billingProfile?.billingState ||
+        extractGstStateCode(loadedGstin) ||
+        ""
+    );
     setBillingEmail(data.subscription.billingProfile?.billingEmail || "");
     setExtraSeatsDraft(String(data.subscription.extraSeats ?? 0));
     setProfileDirty(false);
@@ -1258,6 +1273,7 @@ export default function SubscriptionPlansPage() {
                   action: "UPDATE_BILLING_PROFILE",
                   legalName,
                   gstin,
+                  billingState,
                   billingEmail,
                 });
               }}
@@ -1279,10 +1295,34 @@ export default function SubscriptionPlansPage() {
                 disabled={!canManage}
                 placeholder="27AAACA1234A1Z5"
                 onChange={(e) => {
-                  setGstin(e.target.value.toUpperCase());
+                  const next = e.target.value.toUpperCase();
+                  setGstin(next);
+                  const inferredState = extractGstStateCode(next);
+                  if (inferredState) setBillingState(inferredState);
                   setProfileDirty(true);
                 }}
               />
+              <div>
+                <label className="block text-caption font-semibold text-fg-2 mb-1">
+                  Billing State (Place of Supply)
+                </label>
+                <SelectDropdown
+                  className="w-full"
+                  value={billingState}
+                  disabled={!canManage}
+                  onChange={(e) => {
+                    setBillingState(e.target.value);
+                    setProfileDirty(true);
+                  }}
+                  options={[
+                    { value: "", label: "Select State / UT (default Maharashtra)" },
+                    ...Object.entries(INDIAN_GST_STATE_CODES).map(([code, name]) => ({
+                      value: code,
+                      label: `${code} — ${name}`,
+                    })),
+                  ]}
+                />
+              </div>
               <TextField
                 label="Billing Email"
                 type="email"
@@ -1499,9 +1539,42 @@ export default function SubscriptionPlansPage() {
           </div>
         }
       >
-        {selectedInvoice && (
+        {selectedInvoice && (() => {
+          const customerStateCode =
+            subscription.billingProfile?.billingState ||
+            extractGstStateCode(subscription.billingProfile?.gstin) ||
+            DEFAULT_SUPPLIER_STATE_CODE;
+          const invoiceTax = computeGstBreakupPaise({
+            grossTotalPaise: selectedInvoice.totalPaise,
+            gstin: "STUDYSPACE_SAAS",
+            gstRatePercent: 18,
+            sacCode: SAAS_SAC_CODE,
+            supplierStateCode: DEFAULT_SUPPLIER_STATE_CODE,
+            recipientStateCode: customerStateCode,
+            recipientGstin: subscription.billingProfile?.gstin,
+          });
+          return (
           <div className="space-y-4 text-secondary">
+            <div className="p-3.5 rounded-control bg-sunken border border-line flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-overline uppercase tracking-wider font-semibold text-accent">
+                  Tax Invoice (Rule 46 CGST)
+                </p>
+                <p className="font-semibold text-fg">StudySpace Platform SaaS</p>
+                <p className="font-mono text-caption text-fg-3">
+                  SAC {invoiceTax.sacCode} | Reverse Charge: No
+                </p>
+              </div>
+              <div className="text-right text-caption">
+                <p className="text-fg-3">Place of Supply</p>
+                <p className="font-medium text-fg">{invoiceTax.placeOfSupply}</p>
+              </div>
+            </div>
+
             <div className="p-3.5 rounded-control bg-sunken border border-line space-y-1">
+              <p className="text-overline uppercase tracking-wider font-semibold text-fg-3">
+                Billed To
+              </p>
               <p className="font-semibold text-fg">
                 {subscription.billingProfile?.legalName || payload.tenant.name}
               </p>
@@ -1527,15 +1600,32 @@ export default function SubscriptionPlansPage() {
               <div className="px-3.5 py-2.5 flex items-center justify-between">
                 <span className="text-fg-2">Taxable Value</span>
                 <span className="tabular-nums font-medium text-fg">
-                  {formatPaise(selectedInvoice.subtotalPaise)}
+                  {formatPaise(invoiceTax.taxableValuePaise)}
                 </span>
               </div>
-              <div className="px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-fg-2">Included GST (18%)</span>
-                <span className="tabular-nums font-medium text-fg">
-                  {formatPaise(selectedInvoice.gstPaise)}
-                </span>
-              </div>
+              {invoiceTax.supplyType === "INTER_STATE" ? (
+                <div className="px-3.5 py-2.5 flex items-center justify-between">
+                  <span className="text-fg-2">IGST ({invoiceTax.igstRatePercent}%)</span>
+                  <span className="tabular-nums font-medium text-fg">
+                    {formatPaise(invoiceTax.igstPaise)}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="px-3.5 py-2.5 flex items-center justify-between">
+                    <span className="text-fg-2">CGST ({invoiceTax.cgstRatePercent}%)</span>
+                    <span className="tabular-nums font-medium text-fg">
+                      {formatPaise(invoiceTax.cgstPaise)}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5 flex items-center justify-between">
+                    <span className="text-fg-2">SGST ({invoiceTax.sgstRatePercent}%)</span>
+                    <span className="tabular-nums font-medium text-fg">
+                      {formatPaise(invoiceTax.sgstPaise)}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="px-3.5 py-2.5 flex items-center justify-between bg-sunken/50">
                 <span className="font-semibold text-fg">Total Paid</span>
                 <span className="tabular-nums font-semibold text-fg">
@@ -1550,7 +1640,8 @@ export default function SubscriptionPlansPage() {
               </p>
             )}
           </div>
-        )}
+          );
+        })()}
       </Sheet>
     </div>
   );

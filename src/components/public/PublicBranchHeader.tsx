@@ -43,7 +43,7 @@ const HEADER_COPY: Record<
   en: {
     openNow: "Open now",
     closedNow: "Closed now",
-    paused: "Admissions paused",
+    paused: "Enrollments paused",
     verified: "Verified Library",
     callDesk: "Call",
     whatsapp: "WhatsApp",

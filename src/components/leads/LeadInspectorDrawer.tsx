@@ -432,14 +432,14 @@ export function LeadInspectorDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={lead?.fullName || "Enquiry Details"}
-      subtitle={lead ? `${lead.leadCode} | ${lead.source}` : "Loading lead..."}
+      subtitle={lead ? `${lead.leadCode} | ${lead.source}` : "Loading enquiry..."}
       width="max-w-[480px]"
       mobileMode="sheet"
     >
       {loading && !lead ? (
         <div className="py-12 text-center text-secondary text-fg-3">Loading enquiry...</div>
       ) : !lead ? (
-        <div className="py-12 text-center text-secondary text-fg-3">Lead could not be loaded.</div>
+        <div className="py-12 text-center text-secondary text-fg-3">Enquiry could not be loaded.</div>
       ) : (
         <div className="space-y-5 text-sm">
           {/* Top Link & Status Strip */}
@@ -516,7 +516,7 @@ export function LeadInspectorDrawer({
               </div>
 
               <div className="bg-sunken rounded-control px-3 py-2.5 min-w-0">
-                <dt className="text-caption text-fg-3">Lead score</dt>
+                <dt className="text-caption text-fg-3">Enquiry score</dt>
                 <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums">
                   {lead.score} / 100
                 </dd>
@@ -549,7 +549,7 @@ export function LeadInspectorDrawer({
                     variant="secondary"
                     size="sm"
                     disabled={busy}
-                    onClick={() => void handlePatch({ stage: "follow_up" }, "Lead reopened.")}
+                    onClick={() => void handlePatch({ stage: "follow_up" }, "Enquiry reopened.")}
                   >
                     Reopen
                   </Button>
@@ -574,7 +574,7 @@ export function LeadInspectorDrawer({
             <SegmentedControl
               variant="underline"
               fullWidthOnMobile
-              ariaLabel="Lead inspector views"
+              ariaLabel="Enquiry inspector views"
               value={tab}
               onChange={(v) => setTab(v)}
               options={[
@@ -719,7 +719,7 @@ export function LeadInspectorDrawer({
                     disabled={!canAssign || busy}
                     value={lead.assignedStaffId || ""}
                     onChange={(e) =>
-                      void handlePatch({ assignedStaffId: e.target.value }, "Lead reassigned.")
+                      void handlePatch({ assignedStaffId: e.target.value }, "Enquiry reassigned.")
                     }
                     options={[
                       { value: "", label: "Unassigned" },
@@ -750,7 +750,7 @@ export function LeadInspectorDrawer({
                         setShowLostPrompt(false);
                         const lostId =
                           config.stages.find((s) => s.isTerminal === "LOST")?.id || "lost";
-                        void handlePatch({ stage: lostId, lostReason }, "Lead marked Lost.");
+                        void handlePatch({ stage: lostId, lostReason }, "Enquiry marked Lost.");
                       }}
                     >
                       Mark Lost
@@ -880,7 +880,7 @@ export function LeadInspectorDrawer({
                 <div className="pt-3 border-t border-line flex justify-end">
                   <Button variant="danger" size="sm" disabled={busy} onClick={() => void handleArchive()}>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Archive Lead</span>
+                    <span>Archive Enquiry</span>
                   </Button>
                 </div>
               )}

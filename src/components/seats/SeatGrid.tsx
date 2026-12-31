@@ -13,7 +13,12 @@ import type {
   Seat,
   SeatZone,
   SeatingType,
+  Shift,
 } from "@/types";
+import {
+  getSeatMultiShiftSummaryMap,
+  type SeatOccupancyStudentInput,
+} from "@/lib/domain/seat-occupancy";
 import { SeatCard, formatCompactSeatNumber } from "./SeatCard";
 import { ElasticSeatCanvas } from "./ElasticSeatCanvas";
 import { SeatStatusFilterType } from "./SeatFilterBar";
@@ -49,6 +54,8 @@ interface SeatGridProps {
   roomFilter?: string;
   typeFilter?: "ALL" | SeatingType;
   zoneFilter?: "ALL" | SeatZone;
+  shifts?: Shift[];
+  students?: ReadonlyArray<SeatOccupancyStudentInput>;
   selectedSeatId?: string;
   onSelectSeat: (seat: Seat) => void;
   isEditing?: boolean;
@@ -98,6 +105,8 @@ export function SeatGrid({
   roomFilter = "ALL",
   typeFilter = "ALL",
   zoneFilter = "ALL",
+  shifts = [],
+  students = [],
   selectedSeatId,
   onSelectSeat,
   isEditing = false,
@@ -195,6 +204,13 @@ export function SeatGrid({
   const filteredSeatIds = new Set(scopedSeats.map((s) => s.id));
 
   const seatMap = new Map(activeSeats.map((s) => [s.id, s]));
+  const multiShiftSummaryMap = React.useMemo(
+    () =>
+      !isEditing && shifts.length > 1 && students.length > 0
+        ? getSeatMultiShiftSummaryMap(activeSeats, students, shifts)
+        : new Map(),
+    [isEditing, activeSeats, students, shifts]
+  );
 
   const zoneCounts = new Map<string, number>();
   for (const s of activeSeats) {
@@ -907,6 +923,7 @@ export function SeatGrid({
                               key={seat.id}
                               seat={seat}
                               isSelected={seat.id === selectedSeatId}
+                              multiShiftSummary={multiShiftSummaryMap.get(seat.id)}
                               onClick={onSelectSeat}
                             />
                           );

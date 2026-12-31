@@ -6,6 +6,8 @@ import { CreditCard, MessageCircle } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { EntityCell, SeatPill } from "@/components/ui/DataTable";
 import { GuidingDot } from "@/components/ui/GuidingDot";
 import { ControlsRow } from "@/components/ui/ControlsRow";
 import { RecordRow } from "@/components/ui/RecordRow";
@@ -17,6 +19,7 @@ import {
   type AgeingBucket,
 } from "@/lib/domain/dues-ageing";
 import {
+  formatRelativeMembershipEnd,
   getTodayIstDateString,
   matchesSearchQuery,
 } from "@/lib/domain/formatters";
@@ -41,6 +44,7 @@ export function StudentDuesTab({
 }: StudentDuesTabProps = {}) {
   const {
     students,
+    shiftsEnabled,
     currentTenantId,
     sessionUser,
     isHydrating,
@@ -238,9 +242,13 @@ export function StudentDuesTab({
                 <RecordRow
                   key={item.studentId}
                   title={item.studentName}
-                  avatarText=""
+                  avatarText={item.studentName.slice(0, 2).toUpperCase()}
                   status={{ tone: "bad", label: `Overdue ${item.bucket}` }}
-                  context={[item.seatCode]}
+                  context={[
+                    item.studentCode,
+                    item.seatCode,
+                    shiftsEnabled ? matchedStudent?.activeMembership?.shiftName : undefined,
+                  ].filter((v): v is string => Boolean(v))}
                   keyMetric={formatPaise(item.balanceDuePaise)}
                   keyUnit="due"
                   keyTone="bad"
@@ -282,10 +290,12 @@ export function StudentDuesTab({
           <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="h-10 bg-page sticky top-0 z-10 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 border-b border-line">
+                <tr className="h-10 bg-page sticky top-0 z-20 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 border-b border-line">
                   <th className="py-2 px-4">Student</th>
                   <th className="py-2 px-4">Seat</th>
-                  <th className="py-2 px-4">Ageing</th>
+                  <th className="py-2 px-4">{shiftsEnabled ? "Shift & Plan" : "Plan"}</th>
+                  <th className="py-2 px-4">Overdue</th>
+                  <th className="py-2 px-4">Expires</th>
                   <th className="py-2 px-4 text-right">Balance Due</th>
                   <th className="py-2 px-4 text-right">Actions</th>
                 </tr>
@@ -294,6 +304,10 @@ export function StudentDuesTab({
                 {filteredDuesItems.map((item) => {
                   const matchedStudent = studentById.get(item.studentId);
                   const inlineCollect = Boolean(onCollect && canCollect && matchedStudent);
+                  const endDate = matchedStudent?.activeMembership?.endDate;
+                  const relEnd = endDate
+                    ? formatRelativeMembershipEnd(endDate, todayIso)
+                    : null;
 
                   return (
                     <tr
@@ -303,27 +317,46 @@ export function StudentDuesTab({
                           ? () => onSelectStudent(matchedStudent)
                           : undefined
                       }
-                      className={`h-[52px] hover:bg-sunken transition-colors ${
+                      className={`h-[52px] hover:bg-sunken transition-colors duration-[120ms] group ${
                         onSelectStudent && matchedStudent ? "cursor-pointer" : ""
                       }`}
                     >
-                      <td className="py-2 px-4 font-semibold text-fg">
-                        <Link
-                          href={`/students/${encodeURIComponent(item.studentId)}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="hover:text-accent hover:underline"
-                        >
-                          {item.studentName}
-                        </Link>
+                      <td className="py-2 px-4">
+                        <EntityCell
+                          showAvatar
+                          title={item.studentName}
+                          code={item.studentCode}
+                          subtitle={item.phone}
+                        />
                       </td>
-                      <td className="py-2 px-4 font-mono text-caption text-fg-3">
-                        {item.seatCode}
+
+                      <td className="py-2 px-4">
+                        <SeatPill seatCode={item.seatCode} />
                       </td>
-                      <td className="py-2 px-4 text-caption font-semibold text-bad">
-                        Overdue {item.bucket}
+
+                      <td className="py-2 px-4">
+                        <p className="text-sm font-medium text-fg">
+                          {matchedStudent?.activeMembership?.planName || "Active pass"}
+                        </p>
+                        {shiftsEnabled && (
+                          <p className="text-caption text-fg-3">
+                            {matchedStudent?.activeMembership?.shiftName || "Unassigned"}
+                          </p>
+                        )}
                       </td>
-                      <td className="py-2 px-4 text-right tabular-nums font-semibold text-bad">
-                        {formatPaise(item.balanceDuePaise)}
+
+                      <td className="py-2 px-4">
+                        <Badge variant="overdue" dot>
+                          Overdue {item.bucket}
+                        </Badge>
+                      </td>
+
+                      <td className="py-2 px-4 text-secondary tabular-nums text-fg-2">
+                        {relEnd ? relEnd.summaryText : "—"}
+                      </td>
+
+                      <td className="py-2 px-4 text-right tabular-nums font-semibold text-sm text-bad">
+                        {formatPaise(item.balanceDuePaise)} due
                       </td>
                       <td
                         className="py-2 px-4 text-right"

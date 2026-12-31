@@ -9,19 +9,15 @@ import { Drawer } from "@/components/ui/Drawer";
 import { SelectDropdown } from "@/components/ui/Dropdown";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { getSeatZoneAndAmenities } from "./SeatCard";
+import { getSeatShiftAllocations } from "@/lib/domain/seat-occupancy";
 import {
   Phone,
   CheckCircle2,
   Lock,
   Wrench,
   ArrowRightLeft,
-  Zap,
-  Lamp,
-  Archive,
-  Armchair,
   Clock,
   Check,
-  ChevronDown,
   Minus,
   UserPlus,
   AlertCircle,
@@ -39,6 +35,8 @@ interface SeatDetailModalProps {
   onClose: () => void;
   seat: Seat | null;
   shift?: Shift;
+  shifts?: Shift[];
+  onSelectShift?: (shiftId: string) => void;
   occupantStudent?: Student;
   students?: Student[];
   getSeatForShift?: (seat: Seat, shiftId?: string) => Seat;
@@ -65,6 +63,8 @@ export function SeatDetailModal({
   onClose,
   seat,
   shift,
+  shifts: shiftsProp,
+  onSelectShift,
   occupantStudent,
   students: studentsProp,
   getSeatForShift: getSeatForShiftProp,
@@ -76,6 +76,9 @@ export function SeatDetailModal({
   const attendance = studySpace?.attendance ?? [];
   const activeSessions = studySpace?.activeSessions ?? [];
   const allStudents = studentsProp ?? studySpace?.students ?? [];
+  const resolvedShifts =
+    shiftsProp ??
+    (studySpace?.shiftsEnabled !== false ? studySpace?.shifts ?? [] : []);
   const resolveSeatForShift = getSeatForShiftProp ?? studySpace?.getSeatForShift;
   const canAllocateSeat = studySpace
     ? studySpace.hasUserPermission("SEAT_ALLOCATE")
@@ -91,11 +94,6 @@ export function SeatDetailModal({
   const [selectedAssignee, setSelectedAssignee] = React.useState<string>("");
   const [assignBusy, setAssignBusy] = React.useState(false);
   const [assignError, setAssignError] = React.useState<string | null>(null);
-  const [amenitiesOpen, setAmenitiesOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    setAmenitiesOpen(false);
-  }, [isOpen, seat?.id]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -163,6 +161,13 @@ export function SeatDetailModal({
     }
   }, [isOpen, seat, eligibleMembers, canAllocateSeat, canAdmitStudent, onAssignExisting]);
 
+  const multiShiftSummary = React.useMemo(() => {
+    if (!seat || seat.type === "ROTATIONAL" || resolvedShifts.length <= 1) {
+      return null;
+    }
+    return getSeatShiftAllocations(seat, allStudents, resolvedShifts);
+  }, [seat, allStudents, resolvedShifts]);
+
   if (!seat) return null;
 
   const handleAssignSubmit = async () => {
@@ -188,21 +193,7 @@ export function SeatDetailModal({
   const isBlocked = seat.status === "BLOCKED";
   const isAvailable = seat.status === "AVAILABLE";
 
-  const {
-    zoneName,
-    hasPowerSocket,
-    hasDeskLamp,
-    hasErgonomicChair,
-    hasLockerAttached,
-  } = getSeatZoneAndAmenities(seat.seatCode, seat.floor, seat.zone);
-
-  const amenityItems = [
-    { key: "power", label: "Power Socket", enabled: hasPowerSocket, Icon: Zap, iconTone: "text-warn" },
-    { key: "lamp", label: "Desk Lamp", enabled: hasDeskLamp, Icon: Lamp, iconTone: "text-info" },
-    { key: "chair", label: "Ergonomic Chair", enabled: hasErgonomicChair, Icon: Armchair, iconTone: "text-ok" },
-    { key: "locker", label: "Attached Locker", enabled: hasLockerAttached, Icon: Archive, iconTone: "text-accent" },
-  ] as const;
-  const availableAmenityCount = amenityItems.filter((item) => item.enabled).length;
+  const { zoneName } = getSeatZoneAndAmenities(seat.seatCode, seat.floor, seat.zone);
 
   const studentName = occupantStudent?.fullName || seat.currentStudentName;
   const studentPhone = occupantStudent?.phone || seat.currentStudentPhone;
@@ -295,53 +286,127 @@ export function SeatDetailModal({
           )}
         </div>
 
-        {/* Station Amenities (collapsed by default) */}
-        <div className="space-y-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-testid="toggle-desk-amenities"
-            aria-expanded={amenitiesOpen}
-            aria-controls="seat-desk-amenities"
-            onClick={() => setAmenitiesOpen((prev) => !prev)}
-            className="!w-full !justify-between !px-2 !-mx-2 !py-1.5 !border-0 !rounded-tag !text-fg-3 hover:!bg-sunken/70"
+        {/* Multi-Shift Schedule Breakdown on This Desk */}
+        {multiShiftSummary && multiShiftSummary.allocations.length > 1 && (
+          <div
+            data-testid="desk-shift-schedule"
+            className="rounded-control border border-line bg-surface overflow-hidden"
           >
-            <span className="inline-flex items-center gap-2 min-w-0">
+            <div className="px-3.5 py-2.5 bg-sunken/60 border-b border-line flex items-center justify-between gap-2">
               <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
-                Desk Amenities
+                All Shifts on This Desk
               </span>
-              <span className="text-caption font-medium text-fg-3 tabular-nums">
-                {availableAmenityCount}/{amenityItems.length}
-              </span>
-            </span>
-            <ChevronDown
-              strokeWidth={1.75}
-              className={`w-4 h-4 shrink-0 text-fg-3 transition-transform duration-[120ms] ${
-                amenitiesOpen ? "rotate-180" : ""
-              }`}
-            />
-          </Button>
-          {amenitiesOpen && (
-            <div id="seat-desk-amenities" className="grid grid-cols-2 gap-2 text-caption">
-              {amenityItems.map(({ key, label, enabled, Icon, iconTone }) => (
-                <div
-                  key={key}
-                  className={`p-2.5 rounded-control border flex items-center gap-2 ${
-                    enabled
-                      ? "bg-sunken border-line text-fg"
-                      : "bg-sunken/50 border-line text-fg-3 opacity-60"
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${enabled ? iconTone : "text-fg-3"}`}
-                  />
-                  <span className="font-medium">{label}</span>
-                </div>
-              ))}
+              {multiShiftSummary.distinctStudentCount >= 2 ? (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-pill bg-accent-soft text-accent text-overline font-semibold tabular-nums">
+                  Shared ({multiShiftSummary.distinctStudentCount} students)
+                </span>
+              ) : multiShiftSummary.distinctStudentCount === 1 ? (
+                <span className="text-overline font-medium text-fg-3">
+                  1 student assigned
+                </span>
+              ) : (
+                <span className="text-overline font-medium text-ok">All vacant</span>
+              )}
             </div>
-          )}
-        </div>
+
+            <div className="divide-y divide-line text-caption">
+              {multiShiftSummary.allocations.map((slot) => {
+                const isViewingShift = shift?.id === slot.shiftId;
+                return (
+                  <div
+                    key={slot.shiftId}
+                    className={`relative px-3.5 py-2.5 min-h-11 flex items-center justify-between gap-3 transition-colors ${
+                      isViewingShift ? "bg-accent-soft/35" : ""
+                    }`}
+                  >
+                    {onSelectShift && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="lg"
+                        onClick={() => {
+                          if (!isViewingShift) {
+                            setAssignError(null);
+                            setSelectedAssignee("");
+                            setMemberSearch("");
+                            onSelectShift(slot.shiftId);
+                          }
+                        }}
+                        aria-label={`Switch viewing shift to ${slot.shiftName}`}
+                        aria-pressed={isViewingShift}
+                        data-testid={`desk-shift-option-${slot.shiftId}`}
+                        className={`!absolute inset-0 !w-full !h-full !min-h-0 !p-0 !rounded-none !border-0 !border-transparent active:!scale-100 focus-visible:ring-inset focus-visible:ring-offset-0 ${
+                          isViewingShift
+                            ? "!bg-transparent hover:!bg-transparent cursor-default"
+                            : "!bg-transparent hover:!bg-sunken/70 cursor-pointer"
+                        }`}
+                      />
+                    )}
+
+                    <div className="min-w-0 pointer-events-none relative z-10">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-semibold text-fg truncate">
+                          {slot.shiftName}
+                        </span>
+                        {isViewingShift && (
+                          <span className="text-overline font-semibold text-accent shrink-0">
+                            Viewing
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-overline text-fg-3 tabular-nums">
+                        {slot.startTime} – {slot.endTime}
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0 min-w-0 max-w-[52%] pointer-events-none relative z-10">
+                      {slot.status === "AVAILABLE" ? (
+                        <span className="text-caption font-semibold text-ok">
+                          Vacant
+                        </span>
+                      ) : slot.status === "BLOCKED" ? (
+                        <span className="text-caption font-medium text-fg-3">
+                          Blocked
+                        </span>
+                      ) : (
+                        <div className="min-w-0">
+                          {slot.occupantStudentId ? (
+                            <Link
+                              href={`/students/${encodeURIComponent(slot.occupantStudentId)}`}
+                              onClick={onClose}
+                              className="pointer-events-auto inline-block max-w-full align-top font-semibold text-fg hover:text-accent hover:underline truncate"
+                            >
+                              {slot.occupantName}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold text-fg truncate block">
+                              {slot.occupantName || "Occupied"}
+                            </span>
+                          )}
+                          <p
+                            className={`text-overline tabular-nums truncate ${
+                              slot.isDirectMatch && slot.status === "EXPIRING"
+                                ? "text-warn font-medium"
+                                : "text-fg-3"
+                            }`}
+                          >
+                            {slot.isDirectMatch
+                              ? slot.occupantEndDate
+                                ? formatRelativeMembershipEnd(slot.occupantEndDate).compactLabel
+                                : slot.status === "EXPIRING"
+                                ? "Expiring soon"
+                                : "Assigned"
+                              : `Overlaps ${slot.sourceShiftName || "another shift"}`}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Occupant Information if Occupied or Expiring */}
         {(isOccupied || isExpiring) && studentName ? (
@@ -483,7 +548,7 @@ export function SeatDetailModal({
           <div className="p-4 rounded-card bg-sunken border border-line space-y-4">
             <div className="flex items-center gap-2 text-fg text-caption font-semibold">
               <Lock className="w-4 h-4 text-fg-3" />
-              <span>Blocked from Student Admissions</span>
+              <span>Blocked from Student Enrollments</span>
             </div>
             <div className="space-y-1">
               <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
@@ -557,7 +622,7 @@ export function SeatDetailModal({
                     );
                   })}
                   {canAdmitStudent && (
-                    <option value="__NEW__">+ Add new student (New admission)</option>
+                    <option value="__NEW__">+ Add new student (New enrollment)</option>
                   )}
                   {eligibleMembers.length === 0 && !canAdmitStudent && (
                     <option value="">No eligible members available</option>

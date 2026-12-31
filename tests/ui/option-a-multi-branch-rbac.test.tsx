@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useParams: () => ({ id: "stu-refund-demo" }),
 }));
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -143,10 +143,12 @@ describe("Option A: Multi-Branch Console, Live Owner PIN Prompts & UI Permission
         expect(screen.getByRole("link", { name: /^Expenses$/i })).toBeDefined();
         expect(screen.queryByRole("link", { name: /^Reports & Exports$/i })).toBeNull();
         expect(screen.queryByRole("link", { name: /^Settings & Roles$/i })).toBeNull();
-        // Money tiles (Collection today / Dues outstanding) are absent for Front Desk (no locked placeholders)
+        // Financial values are absent for Front Desk on the navigator grid
         expect(screen.queryByText(/Collection today/i)).toBeNull();
         expect(screen.queryByText(/Dues outstanding/i)).toBeNull();
-        expect(screen.getByText(/Live now/i)).toBeDefined();
+        const dashNav = screen.getByTestId("dashboard-module-navigator");
+        expect(within(dashNav).queryByText(/₹/)).toBeNull();
+        expect(within(dashNav).getByText(/Occupied Seats/i)).toBeDefined();
       },
       { timeout: 4000 }
     );

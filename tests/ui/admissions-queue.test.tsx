@@ -127,10 +127,10 @@ describe("AdmissionsQueuePage — Managed Record Queue", () => {
     // Review full submitted form inside Drawer
     fireEvent.click(screen.getAllByRole("button", { name: /Review Form/i })[0]);
     await waitFor(() => {
-      expect(screen.getByText(/Review Self-Admission Form/i)).toBeDefined();
+      expect(screen.getByText(/Review Self-Enrollment Form/i)).toBeDefined();
     });
     expect(
-      screen.getByRole("button", { name: /Accept Fees & Confirm Admission/i })
+      screen.getByRole("button", { name: /Accept Fees & Confirm Enrollment/i })
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
@@ -139,13 +139,13 @@ describe("AdmissionsQueuePage — Managed Record Queue", () => {
     expect(screen.queryByText("Demo Self Join")).toBeNull();
     expect(screen.getByText("Ananya Verma")).toBeDefined();
 
-    // Open '+ New Admission' dropdown -> Send Self-Join Link
-    fireEvent.click(screen.getByRole("button", { name: /New Admission/i }));
+    // Open '+ New Enrollment' dropdown -> Send Self-Join Link
+    fireEvent.click(screen.getByRole("button", { name: /New Enrollment/i }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Send Self-Join Link/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Send Self-Admission Link/i)).toBeDefined();
+      expect(screen.getByText(/Send Self-Enrollment Link/i)).toBeDefined();
     });
-    expect(screen.getByRole("button", { name: /Copy Admission Link/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Copy Enrollment Link/i })).toBeDefined();
     expect(screen.getByText(/\/b\/.*\/join/i)).toBeDefined();
   });
 

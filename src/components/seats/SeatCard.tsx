@@ -4,10 +4,12 @@ import React from "react";
 import type { Seat, SeatZone } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { formatZoneLabel } from "@/lib/domain/seat-layout";
+import type { SeatMultiShiftSummary } from "@/lib/domain/seat-occupancy";
 
 export interface SeatCardProps {
   seat: Seat;
   isSelected?: boolean;
+  multiShiftSummary?: Pick<SeatMultiShiftSummary, "distinctStudentCount" | "tooltipSummary">;
   onClick: (seat: Seat) => void;
 }
 
@@ -90,11 +92,17 @@ export function getSeatZoneAndAmenities(
  * Compact square heatmap seat tile: displays only the seat number
  * with crisp green-outline vacant, solid-green selected, and muted-gray occupied styling.
  */
-export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
+export function SeatCard({
+  seat,
+  isSelected,
+  multiShiftSummary,
+  onClick,
+}: SeatCardProps) {
   const isOccupied = seat.status === "OCCUPIED";
   const isExpiring = seat.status === "EXPIRING";
   const isBlocked = seat.status === "BLOCKED";
   const isFlexible = seat.type === "ROTATIONAL";
+  const isSharedAcrossShifts = (multiShiftSummary?.distinctStudentCount ?? 0) >= 2;
 
   const { zoneName } = getSeatZoneAndAmenities(
     seat.seatCode,
@@ -134,6 +142,12 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
 
   const borderStyle = isFlexible ? "border-dashed" : "border-solid";
   const displayNum = formatCompactSeatNumber(seat.seatCode);
+  const sharedAriaText = isSharedAcrossShifts
+    ? `, shared by ${multiShiftSummary!.distinctStudentCount} students (${multiShiftSummary!.tooltipSummary})`
+    : "";
+  const sharedTitleText = isSharedAcrossShifts
+    ? ` | Shared (${multiShiftSummary!.distinctStudentCount}): ${multiShiftSummary!.tooltipSummary}`
+    : "";
 
   return (
     <Button
@@ -144,8 +158,9 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
       data-seat-id={seat.id}
       data-seat-status={seat.status}
       data-seat-type={seat.type}
-      aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}`}
-      title={`${seat.seatCode} | ${seat.type} | ${zoneName} | ${statusText}`}
+      data-seat-shared={isSharedAcrossShifts ? "true" : undefined}
+      aria-label={`Seat ${seat.seatCode}, ${seat.type}, ${statusText}${sharedAriaText}`}
+      title={`${seat.seatCode} | ${seat.type} | ${zoneName} | ${statusText}${sharedTitleText}`}
       onClick={() => onClick(seat)}
       className={`relative !min-w-8 !min-h-8 !w-8 !h-8 !p-0 !rounded-seat border-[1.5px] ${borderStyle} !text-caption !font-semibold tabular-nums after:content-[""] after:absolute after:-inset-1 lg:after:hidden ${heatStyles}`}
     >
@@ -153,6 +168,15 @@ export function SeatCard({ seat, isSelected, onClick }: SeatCardProps) {
         <span
           aria-hidden="true"
           className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-warn"
+        />
+      )}
+      {isSharedAcrossShifts && (
+        <span
+          aria-hidden="true"
+          data-testid={`seat-shared-indicator-${seat.seatCode}`}
+          className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 w-3 h-0.5 rounded-pill ${
+            isSelected ? "bg-on-accent/90" : "bg-accent"
+          }`}
         />
       )}
       <span className="leading-none">{displayNum}</span>

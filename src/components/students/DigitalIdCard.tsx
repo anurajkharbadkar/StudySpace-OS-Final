@@ -473,7 +473,7 @@ export function DigitalIdCardModal({
           <div className="bg-surface border border-line rounded-card p-3.5 flex items-center gap-2.5 text-caption no-print">
             <CheckCircle2 className="w-4 h-4 text-ok shrink-0" strokeWidth={2} />
             <p className="text-fg-2 leading-snug">
-              Automatically generated after admission. Scan the QR code at the desk or save for daily entry.
+              Automatically generated after enrollment. Scan the QR code at the desk or save for daily entry.
             </p>
           </div>
 

@@ -168,7 +168,7 @@ export function QuickAddLeadDrawer({
         lead?: StudentLead;
       };
       if (!res.ok || !data.success || !data.lead) {
-        setError(data.error || "Could not save lead.");
+        setError(data.error || "Could not save enquiry.");
         return;
       }
       const saved = data.lead;
@@ -191,7 +191,7 @@ export function QuickAddLeadDrawer({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Quick Add Lead"
+      title="Quick Add Enquiry"
       subtitle="Name and mobile number are enough to save in seconds."
       width="max-w-[480px]"
       mobileMode="sheet"
@@ -288,7 +288,7 @@ export function QuickAddLeadDrawer({
                 disabled={submitting}
                 onClick={() => void handleSubmit("create_anyway", false)}
               >
-                Save Separate Lead
+                Save Separate Enquiry
               </Button>
             </div>
           </div>
@@ -526,7 +526,7 @@ export function QuickAddLeadDrawer({
             onClick={() => void handleSubmit(openDupLead || activeDupStudent ? "create_anyway" : null, false)}
           >
             <Check className="w-4 h-4" />
-            <span>{submitting ? "Saving..." : "Save Lead"}</span>
+            <span>{submitting ? "Saving..." : "Save Enquiry"}</span>
           </Button>
         </div>
       </div>

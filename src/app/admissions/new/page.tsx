@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   ArrowLeft,
+  Building2,
   CheckCircle2,
   AlertCircle,
   Check,
@@ -19,6 +20,7 @@ import { validateMinorGuardianConsent, CURRENT_PRIVACY_NOTICE_VERSION } from "@/
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { SelectDropdown } from "@/components/ui/Dropdown";
 import { Step1StudentKYC, StudentKYCData } from "@/components/admissions/Step1StudentKYC";
 import { Step2PlanShift } from "@/components/admissions/Step2PlanShift";
 import { Step3SeatPicker } from "@/components/admissions/Step3SeatPicker";
@@ -91,12 +93,24 @@ function NewAdmissionContent() {
     return match ? { id: match.id, fullName: match.fullName, studentCode: match.studentCode } : null;
   }, [students, phoneDigits]);
 
+  const activeBranches = React.useMemo(() => {
+    const filtered = branches.filter((b) => b.isActive !== false);
+    return filtered.length > 0 ? filtered : branches;
+  }, [branches]);
   const defaultBranchIdForCatalog =
-    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
+    activeBranches.find((b) => b.isDefault)?.id || activeBranches[0]?.id || "";
+  const preselectedSeatBranchId = preselectSeatId
+    ? seats.find((s) => s.id === preselectSeatId)?.branchId
+    : undefined;
+  const [selectedTargetBranchId, setSelectedTargetBranchId] = useState<string>("");
+  const showBranchSelector =
+    activeBranches.length > 1 && (!currentBranchId || currentBranchId === "ALL");
   const activeBranchCatalogId =
-    currentBranchId && currentBranchId !== "ALL" && branches.length > 0
+    currentBranchId && currentBranchId !== "ALL" && activeBranches.length > 0
       ? currentBranchId
-      : defaultBranchIdForCatalog;
+      : selectedTargetBranchId && activeBranches.some((b) => b.id === selectedTargetBranchId)
+      ? selectedTargetBranchId
+      : preselectedSeatBranchId || defaultBranchIdForCatalog;
 
   const availablePlans = React.useMemo(
     () =>
@@ -150,6 +164,7 @@ function NewAdmissionContent() {
         const l = data.lead as {
           id: string;
           leadCode: string;
+          branchId?: string;
           fullName: string;
           phone: string;
           phoneMasked?: boolean;
@@ -185,6 +200,9 @@ function NewAdmissionContent() {
           academicGoal: l.examGoal || prev.academicGoal,
           notes: prev.notes || l.notes || `Converted from enquiry ${l.leadCode} (${l.source})`,
         }));
+        if (l.branchId && (!currentBranchId || currentBranchId === "ALL")) {
+          setSelectedTargetBranchId(l.branchId);
+        }
         if (l.preferredShiftId) {
           setSelectedShiftId(l.preferredShiftId);
         }
@@ -248,17 +266,16 @@ function NewAdmissionContent() {
     return 1;
   });
 
-  const layoutTargetKey = `${sessionUser?.tenantId || "default"}:${currentBranchId || "ALL"}`;
+  const layoutTargetKey = `${sessionUser?.tenantId || "default"}:${activeBranchCatalogId || "default"}`;
   const isLoadingLayouts = !authReady || loadedLayoutKey !== layoutTargetKey;
   const effectiveRoomLayouts = loadedLayoutKey === layoutTargetKey ? roomLayouts : [];
 
   useEffect(() => {
     if (!authReady) return;
     let cancelled = false;
-    const branchParam =
-      currentBranchId && currentBranchId !== "ALL"
-        ? `?branchId=${encodeURIComponent(currentBranchId)}`
-        : "";
+    const branchParam = activeBranchCatalogId
+      ? `?branchId=${encodeURIComponent(activeBranchCatalogId)}`
+      : "";
     fetch(`/api/seats/layout${branchParam}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -275,7 +292,7 @@ function NewAdmissionContent() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, currentBranchId, layoutTargetKey]);
+  }, [authReady, activeBranchCatalogId, layoutTargetKey]);
 
   // Form State: Step 4 (Commercials)
   const [deposit, setDeposit] = useState<number>(200);
@@ -314,12 +331,10 @@ function NewAdmissionContent() {
   const paidAmount = paiseToRupees(paidAmountPaise);
   const balanceDuePaise = Math.max(0, totalChargePaise - paidAmountPaise);
 
-  // Shift-aware seats for the picker (scoped to branch when a specific branch is active)
-  const defaultBranchId =
-    branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
+  // Shift-aware seats for the picker (always scoped to the active target branch)
   const branchScopedSeats =
-    currentBranchId && currentBranchId !== "ALL" && branches.length > 0
-      ? seats.filter((s) => (s.branchId || defaultBranchId) === currentBranchId)
+    activeBranchCatalogId && branches.length > 0
+      ? seats.filter((s) => (s.branchId || defaultBranchIdForCatalog) === activeBranchCatalogId)
       : seats;
   const shiftAwareSeats = branchScopedSeats.map((s) =>
     getSeatForShift(s, selectedShiftId)
@@ -365,7 +380,7 @@ function NewAdmissionContent() {
       }
     }
     if (kycData.privacyNoticeAccepted === false) {
-      errors.privacyNotice = "Member must accept Library Rules & Privacy Notice before admission.";
+      errors.privacyNotice = "Member must accept Library Rules & Privacy Notice before enrollment.";
     }
     if (duplicateStudentMatch && !allowSharedFamilyPhone) {
       errors.phone = `Mobile number already active for ${duplicateStudentMatch.fullName} (${duplicateStudentMatch.studentCode}). Confirm shared family number to continue.`;
@@ -494,7 +509,7 @@ function NewAdmissionContent() {
       if (res.success) {
         router.push("/students");
       } else {
-        setValidationError(res.message || "Failed to commit admission.");
+        setValidationError(res.message || "Failed to complete enrollment.");
       }
     } finally {
       setIsSubmitting(false);
@@ -548,7 +563,7 @@ function NewAdmissionContent() {
         <AlertCircle className="w-10 h-10 text-warn mx-auto" />
         <div className="space-y-1">
           <h1 className="text-sheet-title font-semibold text-fg">
-            Admission Access Restricted
+            Enrollment Access Restricted
           </h1>
           <p className="text-caption text-fg-3">
             Your role does not currently have the ADMISSION_CREATE permission. Ask a Library Owner or Manager to enable it in Settings.
@@ -568,7 +583,7 @@ function NewAdmissionContent() {
         bleed="mobile-only"
         backHref={preselectLeadId ? `/leads/${preselectLeadId}` : "/students"}
         backAriaLabel="Back"
-        title={admissionMode === "quick" ? "Walk-In Admission" : "New Admission"}
+        title={admissionMode === "quick" ? "Walk-In Enrollment" : "New Enrollment"}
         rightActions={
           admissionMode === "wizard" ? (
             <Badge variant="active">Step {currentStep} of 5</Badge>
@@ -580,7 +595,7 @@ function NewAdmissionContent() {
       <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg">
-            {admissionMode === "quick" ? "Quick Walk-In Admission" : "New Student Admission"}
+            {admissionMode === "quick" ? "Quick Walk-In Enrollment" : "New Student Enrollment"}
           </h1>
           <p className="text-caption text-fg-3 mt-0.5">
             {admissionMode === "quick"
@@ -592,6 +607,32 @@ function NewAdmissionContent() {
           <Badge variant="active">Step {currentStep} of 5</Badge>
         )}
       </div>
+
+      {/* Multi-Branch Target Selector when top header is on All Branches */}
+      {showBranchSelector && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-control border border-line bg-surface">
+          <span className="inline-flex items-center gap-2 text-caption font-medium text-fg-2">
+            <Building2 className="w-4 h-4 text-accent shrink-0" />
+            <span>Enrolling at Branch</span>
+          </span>
+          <SelectDropdown
+            aria-label="Enrolling at Branch"
+            data-testid="admissions-branch-select"
+            variant="compact"
+            value={activeBranchCatalogId}
+            onChange={(e) => {
+              setSelectedTargetBranchId(e.target.value);
+              setSelectedSeatId("");
+              setSeatFloor(1);
+              setValidationError(null);
+            }}
+            options={activeBranches.map((b) => ({
+              value: b.id,
+              label: `${b.name} (${b.code})`,
+            }))}
+          />
+        </div>
+      )}
 
       {/* Stepper Progress Bar (Wizard Mode only) */}
       {admissionMode === "wizard" && (
@@ -645,7 +686,7 @@ function NewAdmissionContent() {
         <div className="p-3.5 rounded-control bg-accent-soft border border-line text-fg text-caption font-medium flex flex-wrap items-center justify-between gap-2">
           <span>
             Converting Enquiry <strong className="font-mono">{convertingLead.leadCode}</strong> ({convertingLead.source}) for{" "}
-            <strong>{convertingLead.fullName}</strong>. Completing admission automatically marks this lead Won.
+            <strong>{convertingLead.fullName}</strong>. Completing enrollment automatically marks this enquiry Won.
           </span>
         </div>
       )}
@@ -790,7 +831,7 @@ function NewAdmissionContent() {
                 className="flex-1 sm:flex-initial"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                {isSubmitting ? "Committing Admission..." : "Commit Admission & Print Receipt"}
+                {isSubmitting ? "Saving Enrollment..." : "Complete Enrollment & Print Receipt"}
               </Button>
             )}
           </div>
@@ -886,7 +927,7 @@ export default function NewAdmissionPage() {
     <Suspense
       fallback={
         <div className="p-12 text-center text-fg-3 font-medium">
-          Loading admission wizard...
+          Loading enrollment wizard...
         </div>
       }
     >

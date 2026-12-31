@@ -132,7 +132,7 @@ export default function LeadDetailPage() {
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto py-10 text-secondary text-fg-3">
-        Loading lead profile...
+        Loading enquiry profile...
       </div>
     );
   }
@@ -141,10 +141,10 @@ export default function LeadDetailPage() {
     return (
       <div className="max-w-xl mx-auto mt-10">
         <Section variant="card" className="text-center space-y-4">
-          <p className="text-sm font-semibold text-fg">Lead not found</p>
+          <p className="text-sm font-semibold text-fg">Enquiry not found</p>
           <Button onClick={() => router.push("/leads")}>
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Leads</span>
+            <span>Back to Enquiries</span>
           </Button>
         </Section>
       </div>
@@ -169,7 +169,7 @@ export default function LeadDetailPage() {
       <SubpageHeader
         bleed="default"
         backHref="/leads"
-        backAriaLabel="Back to Leads"
+        backAriaLabel="Back to Enquiries"
         title="Enquiry"
         compactTitle={lead.fullName}
         compactBadge={
@@ -209,7 +209,7 @@ export default function LeadDetailPage() {
               }
             >
               <UserPlus className="w-4 h-4" />
-              <span className="hidden sm:inline">Convert to Admission</span>
+              <span className="hidden sm:inline">Convert to Enrollment</span>
               <span className="sm:hidden">Convert</span>
             </Button>
           ) : undefined

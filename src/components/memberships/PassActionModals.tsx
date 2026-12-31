@@ -173,7 +173,7 @@ export function CreatePassSheet({
             href="/admissions/new"
             className="font-semibold text-accent hover:underline"
           >
-            Full Admission Form
+            Full Enrollment Form
           </Link>
         </div>
 
@@ -490,12 +490,38 @@ export function ChangePlanSheet({
           </div>
         </div>
 
-        {proRata && (
-          <div className="rounded-control bg-sunken border border-line p-3 space-y-1 tabular-nums text-secondary">
+        {proRata && selectedPlan && (
+          <div className="rounded-control bg-sunken border border-line p-3 space-y-1.5 tabular-nums text-secondary">
+            <div className="flex justify-between">
+              <span className="text-fg-3">New plan fee</span>
+              <span className="font-medium text-fg">
+                {formatPaise(
+                  selectedPlan.basePricePaise ?? rupeesToPaise(selectedPlan.basePrice)
+                )}
+              </span>
+            </div>
             <div className="flex justify-between">
               <span className="text-fg-3">Unused credit ({proRata.remainingDays}d left)</span>
               <span className="font-semibold text-ok">
                 -{formatPaise(proRata.unusedCreditPaise)}
+              </span>
+            </div>
+            <div className="pt-1.5 border-t border-line flex justify-between">
+              <span className="text-fg-2 font-medium">Difference in amount</span>
+              <span
+                className={`font-semibold ${
+                  proRata.netAdjustmentPaise > 0
+                    ? "text-warn"
+                    : proRata.netAdjustmentPaise < 0
+                    ? "text-ok"
+                    : "text-fg"
+                }`}
+              >
+                {proRata.netAdjustmentPaise > 0
+                  ? `+${formatPaise(proRata.netAdjustmentPaise)}`
+                  : proRata.netAdjustmentPaise < 0
+                  ? `-${formatPaise(Math.abs(proRata.netAdjustmentPaise))} credit`
+                  : formatPaise(0)}
               </span>
             </div>
             <div className="flex justify-between">

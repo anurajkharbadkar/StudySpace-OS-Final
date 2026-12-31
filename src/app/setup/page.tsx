@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
   Check,
   Copy,
   Database,
@@ -26,6 +25,7 @@ import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
 import { Badge } from "@/components/ui/Badge";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Drawer } from "@/components/ui/Drawer";
@@ -937,9 +937,7 @@ function SetupWizardContent() {
       {/* Minimal Fullscreen Header: brand on left, Go to dashboard link on right */}
       <header className="no-print min-h-12 sm:min-h-14 pt-[env(safe-area-inset-top)] bg-surface border-b border-line sticky top-0 z-30 px-3.5 sm:px-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-control bg-brand text-white flex items-center justify-center shrink-0">
-            <Building2 className="w-4 h-4" strokeWidth={1.75} />
-          </div>
+          <BrandMark size="md" />
           <span className="font-display font-bold text-sm tracking-tight text-ink truncate">
             StudySpace
           </span>
@@ -1547,7 +1545,7 @@ function SetupWizardContent() {
                     <span className="flex items-center gap-2 text-sm font-semibold text-fg">
                       <UserPlus className="w-4 h-4 text-accent" />
                       <span>
-                        {showQuickAddStudent ? "Hide quick admission" : "Add first student here"}
+                        {showQuickAddStudent ? "Hide quick enrollment" : "Add first student here"}
                       </span>
                     </span>
                     <span className="text-caption text-fg-3 font-normal whitespace-normal">
@@ -1977,7 +1975,7 @@ function SetupWizardContent() {
                           ? setupModules.publicPage
                             ? publicUrl
                             : "Turned off in Features & modules."
-                          : "Live library website and self-admission link are included on Growth and Scale plans."}
+                          : "Live library website and self-enrollment link are included on Growth and Scale plans."}
                       </p>
                     </div>
                     {publicPageIncluded ? (

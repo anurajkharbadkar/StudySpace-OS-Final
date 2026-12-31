@@ -71,7 +71,7 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationDictionary> = {
       seats: "Seats",
       money: "Money",
       more: "More",
-      admissions: "Admissions",
+      admissions: "Enrollments",
       attendance: "Gate Check-In",
       reports: "Reports",
       settings: "Settings",
@@ -96,7 +96,7 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationDictionary> = {
       occupied: "Occupied",
     },
     actions: {
-      newAdmission: "New Admission",
+      newAdmission: "New Enrollment",
       collectFee: "Collect Fee",
       scanQr: "Scan QR",
       sendReminder: "Send Reminder",

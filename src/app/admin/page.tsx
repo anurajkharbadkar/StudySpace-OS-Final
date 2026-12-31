@@ -291,7 +291,7 @@ export default function PlatformAdminPage() {
           {
             label: "Open Requests",
             value: newLeadsCount,
-            subLabel: `${leads.length} total leads & signups`,
+            subLabel: `${leads.length} total enquiries & signups`,
             tone: newLeadsCount > 0 ? "warn" : "default",
           },
         ]}
@@ -303,7 +303,7 @@ export default function PlatformAdminPage() {
         onChange={setAdminTab}
         options={[
           { value: "TENANTS", label: "Tenants & Trials", count: tenants.length },
-          { value: "LEADS", label: "Requests & Leads", count: leads.length },
+          { value: "LEADS", label: "Requests & Enquiries", count: leads.length },
         ]}
       />
 
@@ -546,7 +546,7 @@ export default function PlatformAdminPage() {
                 />
               </div>
               <FilterChips
-                ariaLabel="Filter requests and leads"
+                ariaLabel="Filter requests and enquiries"
                 value={leadStatusFilter}
                 onChange={(next) =>
                   setLeadStatusFilter((prev) =>

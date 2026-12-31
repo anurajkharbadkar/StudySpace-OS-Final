@@ -31,9 +31,12 @@ import {
   getOnboardingState,
   getSampleBatchMeta,
   getStudentAppSettings,
+  getTenantExtensionMeta,
   getTenantModules,
   type TenantModulesConfig,
 } from "./tenant-meta";
+import { resolveTenantSubscriptionState } from "./subscription-billing";
+import { getEffectiveMaxSeats, getSaasPlanByTier } from "./subscription-plans";
 import { isSampleRecord } from "./sample-data";
 import {
   IST_OFFSET_MINUTES,
@@ -159,6 +162,46 @@ export interface DashboardTrendPoint {
   label: string;
   attendanceCount: number;
   collectionPaise?: number;
+  expensePaise?: number;
+}
+
+export interface DashboardHeatmapRangeData {
+  dayLabels: string[];
+  slotLabels: string[];
+  slotTitles: string[];
+  matrix: number[][];
+  maxCount: number;
+  totalCheckIns: number;
+  peakDayLabel: string | null;
+  peakSlotTitle: string | null;
+  peakCount: number;
+}
+
+export interface DashboardPaymentMixBreakdown {
+  totalPaise: number;
+  count: number;
+  upiPaise: number;
+  cashPaise: number;
+  cardPaise: number;
+  bankPaise: number;
+}
+
+export interface DashboardAnalyticsPayload {
+  attendanceHeatmap?: {
+    byRange: Record<"7d" | "30d", DashboardHeatmapRangeData>;
+  };
+  seatTypeBreakdown: {
+    reservedOccupied: number;
+    reservedTotal: number;
+    rotationalOccupied: number;
+    rotationalTotal: number;
+  };
+  paymentMixByRange?: Record<DashboardRange, DashboardPaymentMixBreakdown>;
+  duesAgeingSummary?: {
+    totalPaise: number;
+    accountCount: number;
+    buckets: Array<{ label: string; count: number; totalPaise: number }>;
+  };
 }
 
 export interface DashboardTrendPayload {
@@ -206,6 +249,99 @@ export interface DashboardQuickAction {
   href: string;
 }
 
+export interface DashboardModuleStats {
+  seats: {
+    occupiedCount: number;
+    totalCount: number;
+    occupancyPercent: number;
+  };
+  attendance?: {
+    insideCount: number;
+    todayCheckInsCount: number;
+    overstayCount: number;
+  };
+  students: {
+    activeCount: number;
+    totalCount: number;
+    expiredCount: number;
+    expiringCount: number;
+    expiring1to3Count: number;
+    expiring4to7Count: number;
+    expiring8to15Count: number;
+    todayBirthdaysCount: number;
+    needsActionCount: number;
+    duesAccountCount: number;
+  };
+  admissions?: {
+    pendingCount: number;
+  };
+  leads?: {
+    openCount: number;
+    dueCount: number;
+    uncontactedCount: number;
+  };
+  waitlist?: {
+    waitingCount: number;
+  };
+  lockers?: {
+    occupiedCount: number;
+    totalCount: number;
+  };
+  payments?: {
+    collectionByRangePaise: Record<DashboardRange, number>;
+    currentMonthLabel: string;
+    currentMonthPaise: number;
+    prevMonthLabel: string;
+    prevMonthPaise: number;
+    duesTotalPaise: number;
+    duesAccountCount: number;
+  };
+  dailyClosing: {
+    isRegisterClosed: boolean;
+    closingPending?: boolean;
+    todayCashPaise?: number;
+  };
+  financeControls?: {
+    pendingVerifyCount: number;
+  };
+  expenses?: {
+    expensesByRangePaise: Record<DashboardRange, number>;
+    countByRange: Record<DashboardRange, number>;
+  };
+  reports?: {
+    netByRangePaise?: Record<DashboardRange, number>;
+    renewalRatePercent: number;
+  };
+  requests?: {
+    pendingCount: number;
+  };
+  notices?: {
+    activeCount: number;
+    todayRemindersCount: number;
+  };
+  helpdesk?: {
+    openCount: number;
+  };
+  publicPage?: {
+    status: "PUBLISHED" | "PAUSED" | "DRAFT";
+    slug: string;
+  };
+  studentApp?: {
+    activatedCount: number;
+    totalStudents: number;
+  };
+  subscription?: {
+    planName: string;
+    usedSeats: number;
+    maxSeats: number;
+  };
+  settings: {
+    branchesCount: number;
+    shiftsCount: number;
+    plansCount: number;
+  };
+}
+
 export interface DashboardPayload {
   asOf: string;
   branchId: string | null;
@@ -220,6 +356,7 @@ export interface DashboardPayload {
     canModifySettings: boolean;
   };
   modules?: TenantModulesConfig;
+  moduleStats?: DashboardModuleStats;
   appSummary?: {
     enabled: boolean;
     totalStudents: number;
@@ -251,6 +388,7 @@ export interface DashboardPayload {
     { tiles: DashboardTile[]; trendPoints: DashboardTrendPoint[] }
   >;
   trend?: DashboardTrendPayload;
+  analytics?: DashboardAnalyticsPayload;
   upcoming?: DashboardUpcomingItem[];
   monthEndSummary?: DashboardMonthEndSummary;
   activity?: DashboardActivityItem[];
@@ -441,6 +579,111 @@ function isRuleSuppressed(
   const snoozedUntil = prefs?.snoozedRules?.[ruleId];
   if (snoozedUntil && snoozedUntil >= todayIso) return true;
   return false;
+}
+
+function parseAttendanceHour24(timestamp: string | undefined): number | null {
+  if (!timestamp) return null;
+  const match = timestamp.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+  if (!match) return null;
+  let hr = Number(match[1]);
+  if (!Number.isFinite(hr)) return null;
+  const meridiem = (match[3] || "").toUpperCase();
+  if (meridiem === "PM" && hr < 12) hr += 12;
+  if (meridiem === "AM" && hr === 12) hr = 0;
+  return Math.max(0, Math.min(23, hr));
+}
+
+function buildAttendanceHeatmapRangeData(
+  attendances: ReadonlyArray<AttendanceRecord>,
+  startIso: string,
+  endIso: string
+): DashboardHeatmapRangeData {
+  const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const slotLabels = ["6a", "8a", "10a", "12p", "2p", "4p", "6p", "8p", "10p"];
+  const slotTitles = [
+    "06:00 - 08:00",
+    "08:00 - 10:00",
+    "10:00 - 12:00",
+    "12:00 - 14:00",
+    "14:00 - 16:00",
+    "16:00 - 18:00",
+    "18:00 - 20:00",
+    "20:00 - 22:00",
+    "22:00 - 00:00",
+  ];
+  const matrix: number[][] = Array.from({ length: 7 }, () =>
+    Array.from({ length: slotLabels.length }, () => 0)
+  );
+
+  let totalCheckIns = 0;
+  let maxCount = 0;
+  let peakDayLabel: string | null = null;
+  let peakSlotTitle: string | null = null;
+
+  for (const att of attendances) {
+    if (att.type !== "CHECK_IN") continue;
+    const dIso = extractIsoDatePart(att.date);
+    if (!dIso || dIso < startIso || dIso > endIso) continue;
+    const [y, m, d] = dIso.split("-").map(Number);
+    if (!y || !m || !d) continue;
+    const jsDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=Sun..6=Sat
+    const dayIdx = (jsDay + 6) % 7; // 0=Mon..6=Sun
+
+    const hr = parseAttendanceHour24(att.timestamp);
+    const slotIdx =
+      hr === null
+        ? 1
+        : Math.max(0, Math.min(slotLabels.length - 1, Math.floor((hr - 6) / 2)));
+
+    matrix[dayIdx][slotIdx] += 1;
+    totalCheckIns += 1;
+    const cellVal = matrix[dayIdx][slotIdx];
+    if (cellVal > maxCount) {
+      maxCount = cellVal;
+      peakDayLabel = dayLabels[dayIdx];
+      peakSlotTitle = slotTitles[slotIdx];
+    }
+  }
+
+  return {
+    dayLabels,
+    slotLabels,
+    slotTitles,
+    matrix,
+    maxCount,
+    totalCheckIns,
+    peakDayLabel,
+    peakSlotTitle,
+    peakCount: maxCount,
+  };
+}
+
+function computePaymentMixInWindow(
+  payments: ReadonlyArray<PaymentTransaction>,
+  startIso: string,
+  endIso: string
+): DashboardPaymentMixBreakdown {
+  let totalPaise = 0;
+  let count = 0;
+  let upiPaise = 0;
+  let cashPaise = 0;
+  let cardPaise = 0;
+  let bankPaise = 0;
+
+  for (const p of payments) {
+    if (p.transactionType === "REFUND") continue;
+    const pIso = extractIsoDatePart(p.date);
+    if (!pIso || pIso < startIso || pIso > endIso) continue;
+    const amt = p.amountPaise ?? rupeesToPaise(p.amount || 0);
+    totalPaise += amt;
+    count += 1;
+    if (p.method === "UPI") upiPaise += amt;
+    else if (p.method === "CASH") cashPaise += amt;
+    else if (p.method === "CARD") cardPaise += amt;
+    else if (p.method === "BANK_TRANSFER") bankPaise += amt;
+  }
+
+  return { totalPaise, count, upiPaise, cashPaise, cardPaise, bankPaise };
 }
 
 function getEffectiveOccupancyMap(params: {
@@ -1296,9 +1539,9 @@ export function computeDashboardPayload(params: {
         rule: "lead_followups_due",
         priority: "high",
         count: dueLeads.length,
-        title: "Lead follow-ups due",
+        title: "Enquiry follow-ups due",
         message: `${dueLeads.length} ${dueLeads.length === 1 ? "enquiry needs" : "enquiries need"} callback today`,
-        actionLabel: "Open leads",
+        actionLabel: "Open enquiries",
         actionKind: "navigate",
         link: "/leads?filter=due_now&guide=due_now",
         dismissible: false,
@@ -1319,7 +1562,7 @@ export function computeDashboardPayload(params: {
         rule: "leads_new_uncontacted",
         priority: "high",
         count: newWaiting.length,
-        title: "New leads waiting",
+        title: "New enquiries waiting",
         message: `${newWaiting.length} new ${newWaiting.length === 1 ? "enquiry has" : "enquiries have"} not been contacted`,
         actionLabel: "Call now",
         actionKind: "navigate",
@@ -1345,7 +1588,7 @@ export function computeDashboardPayload(params: {
           rule: "leads_going_cold",
           priority: "medium",
           count: coldLeads.length,
-          title: "Leads going cold",
+          title: "Enquiries going cold",
           message: `${coldLeads.length} open without activity in ${leadsCfg.playbooks.staleAfterDays}d`,
           actionLabel: "Review cold",
           actionKind: "navigate",
@@ -1452,16 +1695,23 @@ export function computeDashboardPayload(params: {
 
   const allTrendPoints30: DashboardTrendPoint[] = [];
   const dailyCollection30: number[] = [];
+  const dailyExpenses30: number[] = [];
   if (!isNewCoreIncomplete) {
     for (let i = 29; i >= 0; i -= 1) {
       const dIso = addDaysIso(todayIso, -i);
       const daySum = getDaySummary(dIso);
       dailyCollection30.push(daySum.totalCollectionPaise);
+      dailyExpenses30.push(daySum.expensesPaise);
       allTrendPoints30.push({
         date: dIso,
         label: formatShortDayLabel(dIso),
         attendanceCount: attendanceEnabled ? daySum.checkInsCount : 0,
-        ...(canViewFinancials ? { collectionPaise: daySum.totalCollectionPaise } : {}),
+        ...(canViewFinancials
+          ? {
+              collectionPaise: daySum.totalCollectionPaise,
+              expensePaise: daySum.expensesPaise,
+            }
+          : {}),
       });
     }
   }
@@ -1557,7 +1807,7 @@ export function computeDashboardPayload(params: {
         : null,
       new_admissions: {
         id: "new_admissions",
-        label: "New admissions",
+        label: "New enrollments",
         subLabel: targetRangeLabel,
         kind: "count",
         value: admissionsCount,
@@ -1813,7 +2063,7 @@ export function computeDashboardPayload(params: {
     quickActions.push({ id: "add_student", label: "Add student", href: "/admissions/new" });
   }
   if (modules.leads && contextHasPermission(sec, "LEAD_CREATE")) {
-    quickActions.push({ id: "add_lead", label: "Add lead", href: "/leads?quickAdd=1" });
+    quickActions.push({ id: "add_lead", label: "Add enquiry", href: "/leads?quickAdd=1" });
   }
   if (contextHasPermission(sec, "PAYMENT_COLLECT")) {
     quickActions.push({ id: "record_payment", label: "Record payment", href: "/payments" });
@@ -1859,6 +2109,367 @@ export function computeDashboardPayload(params: {
   const todayDaySummary =
     canViewFinancials && !isNewCoreIncomplete ? getDaySummary(todayIso) : null;
 
+  // 9. Per-module live launcher metrics (reusing single-pass tenant data with strict RBAC)
+  const sumTrailing = (arr: number[], days: number) =>
+    arr.slice(-days).reduce((acc, v) => acc + v, 0);
+  const collectionByRangePaise: Record<DashboardRange, number> = {
+    today: sumTrailing(dailyCollection30, 1),
+    "7d": sumTrailing(dailyCollection30, 7),
+    "30d": sumTrailing(dailyCollection30, 30),
+  };
+  const expensesByRangePaise: Record<DashboardRange, number> = {
+    today: sumTrailing(dailyExpenses30, 1),
+    "7d": sumTrailing(dailyExpenses30, 7),
+    "30d": sumTrailing(dailyExpenses30, 30),
+  };
+  const expenseCountInDays = (days: number) => {
+    const startIso = addDaysIso(todayIso, -(days - 1));
+    return scopedExpenses.filter((e) => {
+      const d = extractIsoDatePart(e.date) || "";
+      return Boolean(d) && d >= startIso && d <= todayIso;
+    }).length;
+  };
+  const countExpensesByRange: Record<DashboardRange, number> = {
+    today: expenseCountInDays(1),
+    "7d": expenseCountInDays(7),
+    "30d": expenseCountInDays(30),
+  };
+
+  const studentsNeedsActionCount = scopedStudents.filter((s) => {
+    if (s.status === "EXITED" || s.status === "INACTIVE") return false;
+    const m = s.activeMembership;
+    if (!m) return true;
+    const due = m.balanceDuePaise ?? rupeesToPaise(m.balanceDue || 0);
+    if (due > 0) return true;
+    const endIso = extractIsoDatePart(m.endDate);
+    if (!endIso) return false;
+    const daysLeft = diffCalendarDays(endIso, todayIso);
+    return daysLeft <= expiringWindowDays;
+  }).length;
+
+  const nonExitedStudents = scopedStudents.filter(
+    (s) => s.status !== "EXITED" && s.status !== "INACTIVE"
+  );
+  let expiredMembershipsCount = 0;
+  let expiring1to3Count = 0;
+  let expiring4to7Count = 0;
+  let expiring8to15Count = 0;
+  let todayBirthdaysCount = 0;
+  const todayMmDd = todayIso.slice(5, 10);
+
+  for (const s of nonExitedStudents) {
+    const dobIso = s.dateOfBirth ? extractIsoDatePart(s.dateOfBirth) : null;
+    if (dobIso && dobIso.slice(5, 10) === todayMmDd) {
+      todayBirthdaysCount += 1;
+    }
+    const m = s.activeMembership;
+    if (!m || m.status === "PAUSED") continue;
+    const endIso = extractIsoDatePart(m.endDate);
+    if (!endIso) continue;
+    const daysLeft = diffCalendarDays(endIso, todayIso);
+    if (daysLeft < 0 || m.status === "EXPIRED") {
+      expiredMembershipsCount += 1;
+    } else if (daysLeft <= 3) {
+      expiring1to3Count += 1;
+    } else if (daysLeft <= 7) {
+      expiring4to7Count += 1;
+    } else if (daysLeft <= 15) {
+      expiring8to15Count += 1;
+    }
+  }
+
+  const currentMonthDate = new Date(Date.UTC(clock.year, clock.month - 1, 1));
+  const prevMonthDate = new Date(Date.UTC(clock.year, clock.month - 2, 1));
+  const currentMonthPrefix = currentMonthDate.toISOString().slice(0, 7);
+  const prevMonthPrefix = prevMonthDate.toISOString().slice(0, 7);
+  const currentMonthLabel = currentMonthDate.toLocaleDateString("en-IN", {
+    month: "short",
+    timeZone: "UTC",
+  });
+  const prevMonthLabel = prevMonthDate.toLocaleDateString("en-IN", {
+    month: "short",
+    timeZone: "UTC",
+  });
+  const sumMonthCollection = (prefix: string) =>
+    nonRefundPayments
+      .filter((p) => (extractIsoDatePart(p.date) || "").startsWith(prefix))
+      .reduce(
+        (sum, p) => sum + (p.amountPaise ?? rupeesToPaise(p.amount || 0)),
+        0
+      );
+  const currentMonthCollectionPaise = canViewFinancials
+    ? sumMonthCollection(currentMonthPrefix)
+    : 0;
+  const prevMonthCollectionPaise = canViewFinancials
+    ? sumMonthCollection(prevMonthPrefix)
+    : 0;
+  const todayCheckInsCount = attendanceEnabled
+    ? scopedAttendances.filter(
+        (a) => a.type === "CHECK_IN" && extractIsoDatePart(a.date) === todayIso
+      ).length
+    : 0;
+  const todayRemindersCount = (db.reminderLogs ?? []).filter(
+    (r) =>
+      (r.tenantId || "") === sec.tenantId &&
+      extractIsoDatePart(r.sentAt) === todayIso
+  ).length;
+
+  const scopedLockers = (db.lockers ?? []).filter((l) =>
+    matchBranchId(l, effectiveBranchId, defaultBranchId)
+  );
+  const openLeads = scopedStudentLeads.filter((l) => l.outcome === "OPEN");
+  const dueLeadsCount = scopedStudentLeads.filter((l) =>
+    isLeadDueTodayOrOverdue(l, now.getTime())
+  ).length;
+  const uncontactedLeadsCount = openLeads.filter(
+    (l) => l.stage === "new" && !l.lastContactedAt
+  ).length;
+
+  const pendingUpiVerifyCount = (db.paymentOrders ?? []).filter(
+    (o) =>
+      (o.tenantId || "") === sec.tenantId &&
+      o.gatewayProvider === "UPI_DIRECT" &&
+      o.status === "PENDING" &&
+      Boolean(o.utrSubmitted)
+  ).length;
+
+  const extMeta = getTenantExtensionMeta(db, sec.tenantId);
+  const openHelpdeskCount = (extMeta.helpdeskTickets ?? []).filter(
+    (t) => t.status === "OPEN" || t.status === "IN_PROGRESS"
+  ).length;
+  const activeNoticesCount = (db.notices ?? []).filter((n) => {
+    if ((n.tenantId || "") !== sec.tenantId) return false;
+    const expIso = n.expiresAt ? extractIsoDatePart(n.expiresAt) : "";
+    return !expIso || expIso >= todayIso;
+  }).length;
+
+  const tenantAllActiveSeatsCount = (db.seats ?? []).filter(
+    (s) => s.isActive !== false && (!s.tenantId || s.tenantId === sec.tenantId)
+  ).length;
+
+  const subscriptionSummary =
+    canModifySettings && tenant
+      ? (() => {
+          const subState = resolveTenantSubscriptionState(db, tenant, todayIso);
+          const planDef = getSaasPlanByTier(tenant.subscriptionPlan || "PRO");
+          return {
+            planName: planDef.name,
+            usedSeats: tenantAllActiveSeatsCount,
+            maxSeats: getEffectiveMaxSeats(planDef.tier, subState.extraSeats),
+          };
+        })()
+      : undefined;
+
+  const moduleStats: DashboardModuleStats = {
+    seats: {
+      occupiedCount: overallOccupancy.occupiedCount,
+      totalCount: overallOccupancy.totalCount,
+      occupancyPercent: occupancyRate,
+    },
+    ...(attendanceEnabled
+      ? {
+          attendance: {
+            insideCount: liveInside,
+            todayCheckInsCount,
+            overstayCount: overstaySessions.length,
+          },
+        }
+      : {}),
+    students: {
+      activeCount: activeStudentsCount,
+      totalCount: nonExitedStudents.length,
+      expiredCount: expiredMembershipsCount,
+      expiringCount: expiringStudents.length,
+      expiring1to3Count,
+      expiring4to7Count,
+      expiring8to15Count,
+      todayBirthdaysCount,
+      needsActionCount: studentsNeedsActionCount,
+      duesAccountCount: duesAgeing.items.length,
+    },
+    ...(typeof pendingAdmissionsCount === "number"
+      ? { admissions: { pendingCount: pendingAdmissionsCount } }
+      : {}),
+    ...(canViewLeads
+      ? {
+          leads: {
+            openCount: openLeads.length,
+            dueCount: dueLeadsCount,
+            uncontactedCount: uncontactedLeadsCount,
+          },
+        }
+      : {}),
+    ...(modules.waitlist
+      ? {
+          waitlist: {
+            waitingCount: scopedWaitlist.filter((w) => w.status === "WAITING").length,
+          },
+        }
+      : {}),
+    ...(modules.lockers
+      ? {
+          lockers: {
+            occupiedCount: scopedLockers.filter((l) => l.status === "ASSIGNED").length,
+            totalCount: scopedLockers.length,
+          },
+        }
+      : {}),
+    ...(canViewFinancials
+      ? {
+          payments: {
+            collectionByRangePaise,
+            currentMonthLabel,
+            currentMonthPaise: currentMonthCollectionPaise,
+            prevMonthLabel,
+            prevMonthPaise: prevMonthCollectionPaise,
+            duesTotalPaise: duesAgeing.totalDuesPaise,
+            duesAccountCount: duesAgeing.items.length,
+          },
+        }
+      : {}),
+    dailyClosing: {
+      isRegisterClosed: todayClosed,
+      closingPending,
+      ...(canViewFinancials && todayDaySummary
+        ? { todayCashPaise: todayDaySummary.cashPaise }
+        : {}),
+    },
+    ...(modules.financeControls && canViewFinancials
+      ? { financeControls: { pendingVerifyCount: pendingUpiVerifyCount } }
+      : {}),
+    ...(modules.expenses && canViewFinancials
+      ? {
+          expenses: {
+            expensesByRangePaise,
+            countByRange: countExpensesByRange,
+          },
+        }
+      : {}),
+    ...(contextHasPermission(sec, "REPORTS_FINANCIAL_VIEW") ||
+    contextHasPermission(sec, "CSV_EXPORT")
+      ? {
+          reports: {
+            renewalRatePercent: membershipMetrics.renewalRatePercent,
+            ...(canViewFinancials
+              ? {
+                  netByRangePaise: {
+                    today: collectionByRangePaise.today - expensesByRangePaise.today,
+                    "7d": collectionByRangePaise["7d"] - expensesByRangePaise["7d"],
+                    "30d": collectionByRangePaise["30d"] - expensesByRangePaise["30d"],
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
+    ...(dashboardAppSummary
+      ? {
+          requests: { pendingCount: dashboardAppSummary.pendingRequestsCount },
+          studentApp: {
+            activatedCount: dashboardAppSummary.activatedCount,
+            totalStudents: dashboardAppSummary.totalStudents,
+          },
+        }
+      : {}),
+    ...(modules.notices
+      ? {
+          notices: {
+            activeCount: activeNoticesCount,
+            todayRemindersCount,
+          },
+        }
+      : {}),
+    ...(modules.helpdesk
+      ? { helpdesk: { openCount: openHelpdeskCount } }
+      : {}),
+    ...(modules.publicPage && targetBranch
+      ? {
+          publicPage: {
+            status: targetBranch.publicStatus || "DRAFT",
+            slug: targetBranch.slug || targetBranch.code.toLowerCase(),
+          },
+        }
+      : {}),
+    ...(subscriptionSummary ? { subscription: subscriptionSummary } : {}),
+    settings: {
+      branchesCount: tenantBranches.length,
+      shiftsCount: allScopedShifts.length,
+      plansCount: activePlans.length,
+    },
+  };
+
+  // 10. Visual Analytics (Trend, Heatmap, Seat Inventory Mix, Financial Payment Split & Dues Ageing)
+  let reservedOccupied = 0;
+  let reservedTotal = 0;
+  let rotationalOccupied = 0;
+  let rotationalTotal = 0;
+  for (const s of scopedSeats) {
+    if (s.isActive === false) continue;
+    const derived = deriveSeatStatusForShift(s, scopedStudents, undefined, scopedShifts);
+    const isOcc = derived.status === "OCCUPIED" || derived.status === "EXPIRING";
+    if (s.type === "ROTATIONAL") {
+      rotationalTotal += 1;
+      if (isOcc) rotationalOccupied += 1;
+    } else {
+      reservedTotal += 1;
+      if (isOcc) reservedOccupied += 1;
+    }
+  }
+
+  const analytics: DashboardAnalyticsPayload = {
+    ...(attendanceEnabled
+      ? {
+          attendanceHeatmap: {
+            byRange: {
+              "7d": buildAttendanceHeatmapRangeData(
+                scopedAttendances,
+                addDaysIso(todayIso, -6),
+                todayIso
+              ),
+              "30d": buildAttendanceHeatmapRangeData(
+                scopedAttendances,
+                addDaysIso(todayIso, -29),
+                todayIso
+              ),
+            },
+          },
+        }
+      : {}),
+    seatTypeBreakdown: {
+      reservedOccupied,
+      reservedTotal,
+      rotationalOccupied,
+      rotationalTotal,
+    },
+    ...(canViewFinancials
+      ? {
+          paymentMixByRange: {
+            today: computePaymentMixInWindow(nonRefundPayments, todayIso, todayIso),
+            "7d": computePaymentMixInWindow(
+              nonRefundPayments,
+              addDaysIso(todayIso, -6),
+              todayIso
+            ),
+            "30d": computePaymentMixInWindow(
+              nonRefundPayments,
+              addDaysIso(todayIso, -29),
+              todayIso
+            ),
+          },
+          duesAgeingSummary: {
+            totalPaise: duesAgeing.totalDuesPaise,
+            accountCount: duesAgeing.items.length,
+            buckets: [
+              { label: "0-7d", ...duesAgeing.buckets["0-7d"] },
+              { label: "8-15d", ...duesAgeing.buckets["8-15d"] },
+              { label: "16-30d", ...duesAgeing.buckets["16-30d"] },
+              { label: "30+d", ...duesAgeing.buckets["30+d"] },
+            ],
+          },
+        }
+      : {}),
+  };
+
   const payload: DashboardPayload = {
     asOf: clock.isoTimestamp,
     branchId: effectiveBranchId,
@@ -1873,6 +2484,8 @@ export function computeDashboardPayload(params: {
       canModifySettings,
     },
     modules,
+    moduleStats,
+    analytics,
     ...(typeof pendingAdmissionsCount === "number"
       ? { pendingAdmissionsCount }
       : {}),

@@ -48,7 +48,7 @@ export function SeatMaintenanceModal({
               </p>
             </div>
             <p className="text-caption text-fg-2">
-              Unblocking this desk will immediately restore it to <strong className="text-ok">Available</strong> status, making it open for new student admissions and seat reassignments.
+              Unblocking this desk will immediately restore it to <strong className="text-ok">Available</strong> status, making it open for new student enrollments and seat reassignments.
             </p>
           </div>
         ) : (
@@ -56,7 +56,7 @@ export function SeatMaintenanceModal({
             <div className="p-3 rounded-control bg-warn-tint border border-line text-warn text-caption flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-warn mt-0.5" />
               <span>
-                Blocking a desk prevents all new admissions and locks the desk across all shifts until unblocked.
+                Blocking a desk prevents all new enrollments and locks the desk across all shifts until unblocked.
               </span>
             </div>
 

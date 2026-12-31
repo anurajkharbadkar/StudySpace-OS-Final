@@ -46,7 +46,7 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
 
     fireEvent.click(quickActionsBtn);
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /New Admission/i }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /New Enrollment/i }).getAttribute("href")).toBe(
       "/admissions/new"
     );
 

@@ -106,6 +106,7 @@ type SubscriptionPatchBody =
       action: "UPDATE_BILLING_PROFILE";
       legalName?: string;
       gstin?: string;
+      billingState?: string;
       billingEmail?: string;
     }
   | {
@@ -460,6 +461,8 @@ export async function PATCH(request: Request) {
         case "UPDATE_BILLING_PROFILE": {
           const legalName = String(body.legalName ?? "").trim();
           const gstin = String(body.gstin ?? "").trim().toUpperCase();
+          const rawState = String(body.billingState ?? "").trim();
+          const billingState = rawState || (gstin ? gstin.slice(0, 2) : "");
           const billingEmail = String(body.billingEmail ?? "").trim();
 
           if (legalName.length < 2) {
@@ -474,6 +477,12 @@ export async function PATCH(request: Request) {
               { status: 400 }
             );
           }
+          if (billingState && !/^\d{2}$/.test(billingState)) {
+            return NextResponse.json(
+              { success: false, error: "Select a valid 2-digit GST state code." },
+              { status: 400 }
+            );
+          }
           if (billingEmail && !VALID_EMAIL_REGEX.test(billingEmail)) {
             return NextResponse.json(
               { success: false, error: "Enter a valid billing email address." },
@@ -483,7 +492,7 @@ export async function PATCH(request: Request) {
 
           nextState = {
             ...nextState,
-            billingProfile: { legalName, gstin, billingEmail },
+            billingProfile: { legalName, gstin, billingState, billingEmail },
           };
           message = "Billing & GST details saved.";
           auditDetails = `Updated SaaS billing profile (legalName=${legalName})`;

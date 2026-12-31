@@ -202,7 +202,7 @@ async function LibraryHubContent({
                       <h2 className="text-section font-semibold text-fg">{br.name}</h2>
                       <Badge variant={bandInfo.variant}>{bandInfo.text}</Badge>
                       {br.publicStatus === "PAUSED" && (
-                        <Badge variant="expiring">Admissions Paused</Badge>
+                        <Badge variant="expiring">Enrollments Paused</Badge>
                       )}
                     </div>
                     {br.address && (

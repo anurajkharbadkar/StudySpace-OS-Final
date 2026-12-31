@@ -971,7 +971,7 @@ export default function WaitlistPage() {
                     href={`/leads/${encodeURIComponent(selectedEntry.leadId)}`}
                     className="font-semibold text-accent hover:underline"
                   >
-                    Open Lead Profile
+                    Open Enquiry Profile
                   </Link>
                 </div>
               )}

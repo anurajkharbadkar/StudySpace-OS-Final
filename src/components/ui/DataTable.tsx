@@ -57,10 +57,26 @@ export function EntityCell({
   );
 }
 
-export function SeatPill({ seatCode }: { seatCode?: string | null }) {
+export function SeatPill({
+  seatCode,
+  archived = false,
+}: {
+  seatCode?: string | null;
+  archived?: boolean;
+}) {
   return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded-tag bg-sunken border border-line font-mono text-caption font-medium text-fg whitespace-nowrap">
-      {seatCode || "FLEX"}
+    <span
+      title={archived ? "Seat archived in an older floor layout — reassign to an active seat" : undefined}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-tag border font-mono text-caption font-medium whitespace-nowrap ${
+        archived
+          ? "bg-warn-bg border-warn/45 text-warn"
+          : "bg-sunken border-line text-fg"
+      }`}
+    >
+      <span>{seatCode || "FLEX"}</span>
+      {archived && (
+        <span className="font-sans text-overline font-semibold">Archived</span>
+      )}
     </span>
   );
 }

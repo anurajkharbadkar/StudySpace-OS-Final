@@ -85,7 +85,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
       : isPlatformAdmin
       ? [
           {
-            label: "Platform Console (Tenants & Leads)",
+            label: "Platform Console (Tenants & Enquiries)",
             icon: ShieldCheck,
             href: "/admin",
             category: "Navigation",
@@ -108,7 +108,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible: true,
           },
           {
-            label: "New Admission",
+            label: "New Enrollment",
             icon: UserPlus,
             href: "/admissions/new",
             category: "Actions",
@@ -136,14 +136,14 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible: true,
           },
           {
-            label: "Leads",
+            label: "Enquiries",
             icon: UserPlus,
             href: "/leads",
             category: "Navigation",
             visible: modules?.leads !== false && hasUserPermission("LEAD_VIEW"),
           },
           {
-            label: "Add Lead",
+            label: "Add Enquiry",
             icon: UserPlus,
             href: "/leads?quickAdd=1",
             category: "Actions",

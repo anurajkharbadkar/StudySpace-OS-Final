@@ -198,7 +198,7 @@ export default function AdmissionsQueuePage() {
     return (
       <AccessRestrictedCard
         title="Platform Admin Console Scope"
-        description="Pending self-admissions belong to individual library tenants."
+        description="Pending self-enrollments belong to individual library tenants."
         backHref="/admin"
         backLabel="Open Platform Console"
       />
@@ -208,8 +208,8 @@ export default function AdmissionsQueuePage() {
   if (authReady && !canAdmit) {
     return (
       <AccessRestrictedCard
-        title="Admissions Access Restricted"
-        description="You need Admission permission to review pending self-registrations."
+        title="Enrollments Access Restricted"
+        description="You need Enrollment permission to review pending self-registrations."
       />
     );
   }
@@ -249,7 +249,7 @@ export default function AdmissionsQueuePage() {
               }
             : {}),
           ...(action === "EXTEND" ? { extendHours: 24 } : {}),
-          ...(action === "REJECT" ? { reason: "Cancelled from admissions queue" } : {}),
+          ...(action === "REJECT" ? { reason: "Cancelled from enrollments queue" } : {}),
         }),
       });
       const json = (await res.json().catch(() => null)) as {
@@ -258,7 +258,7 @@ export default function AdmissionsQueuePage() {
         error?: string;
       } | null;
       if (!res.ok || !json?.success) {
-        showToast(json?.error || "Could not update pending admission.", "error");
+        showToast(json?.error || "Could not update pending enrollment.", "error");
         return;
       }
       if (action === "APPROVE") {
@@ -350,7 +350,7 @@ export default function AdmissionsQueuePage() {
       ],
       fab: canAdmit
         ? {
-            label: "New Admission",
+            label: "New Enrollment",
             onClick: () => setShowAdmissionSheet(true),
             hidden: showBulkImport || showShareLinkDrawer || showAdmissionSheet || Boolean(reviewItem),
           }
@@ -382,8 +382,8 @@ export default function AdmissionsQueuePage() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="admissions-header">
       <PageHeader
-        title="Admissions"
-        subtitle="Review submitted self-join applications, accept fees, and confirm admissions."
+        title="Enrollments"
+        subtitle="Review submitted self-join applications, accept fees, and confirm enrollments."
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
@@ -412,7 +412,7 @@ export default function AdmissionsQueuePage() {
 
         {pending.length > 0 && (
           <FilterChips
-            ariaLabel="Filter pending admissions"
+            ariaLabel="Filter pending enrollments"
             options={filterOptions}
             value={queueFilter}
             onChange={setQueueFilter}
@@ -428,7 +428,7 @@ export default function AdmissionsQueuePage() {
       ) : pending.length === 0 ? (
         <Section variant="card" className="text-center py-10 space-y-3">
           <p className="text-sm font-semibold text-fg">
-            No pending self-admissions right now
+            No pending self-enrollments right now
           </p>
           <p className="text-caption text-fg-3 max-w-md mx-auto">
             Students who register from your public branch showcase with Pay-at-Desk or UPI QR appear here with a temporary seat hold.
@@ -448,7 +448,7 @@ export default function AdmissionsQueuePage() {
               onClick={() => router.push("/admissions/new")}
             >
               <UserPlus className="w-4 h-4" />
-              <span>New Admission</span>
+              <span>New Enrollment</span>
             </Button>
           </div>
         </Section>
@@ -707,7 +707,7 @@ export default function AdmissionsQueuePage() {
       <Drawer
         isOpen={Boolean(reviewItem)}
         onClose={() => setReviewItem(null)}
-        title="Review Self-Admission Form"
+        title="Review Self-Enrollment Form"
         subtitle={
           reviewItem
             ? `${reviewItem.fullName} — ${reviewItem.studentCode}`
@@ -724,7 +724,7 @@ export default function AdmissionsQueuePage() {
                 className="w-full"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Accept Fees &amp; Confirm Admission</span>
+                <span>Accept Fees &amp; Confirm Enrollment</span>
               </Button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -876,7 +876,7 @@ export default function AdmissionsQueuePage() {
                 </div>
               )}
               <div className="flex justify-between pt-1.5 border-t border-line font-semibold text-sm text-fg">
-                <span>Total Admission Fee</span>
+                <span>Total Enrollment Fee</span>
                 <span className="tabular-nums">{formatPaise(reviewItem.feePaise)}</span>
               </div>
             </div>
@@ -884,7 +884,7 @@ export default function AdmissionsQueuePage() {
             {/* Desk Fee Acceptance & Confirmation */}
             <div className="p-3.5 rounded-control border border-line bg-surface space-y-3">
               <p className="font-semibold text-fg">
-                Accept Fees &amp; Confirm Admission
+                Accept Fees &amp; Confirm Enrollment
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>

@@ -65,9 +65,9 @@ export function LeadsSetupCard({
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.success) {
         setConfig(d.config);
-        showToast("Leads setup saved.", "success");
+        showToast("Enquiry setup saved.", "success");
       } else {
-        showToast(d.error || "Could not save Leads setup.", "error");
+        showToast(d.error || "Could not save Enquiry setup.", "error");
       }
     } finally {
       setSaving(false);
@@ -107,7 +107,7 @@ export function LeadsSetupCard({
   if (loading) {
     return (
       <Section variant="card">
-        <p className="text-caption text-fg-3">Loading Leads setup...</p>
+        <p className="text-caption text-fg-3">Loading Enquiry setup...</p>
       </Section>
     );
   }
@@ -121,7 +121,7 @@ export function LeadsSetupCard({
           <div className="flex items-center gap-2 text-fg">
             <Sparkles className="w-4 h-4 text-accent" />
             <div>
-              <h2 className="font-semibold text-sm">Leads Pipeline &amp; Playbooks</h2>
+              <h2 className="font-semibold text-sm">Enquiry Pipeline &amp; Playbooks</h2>
               <p className="text-caption text-fg-3">
                 Presets, guardrailed automation toggles, custom fields, and EN/HI/MR WhatsApp replies.
               </p>
@@ -130,7 +130,7 @@ export function LeadsSetupCard({
           {canConfigure && (
             <Button onClick={() => void handleSave()} disabled={saving}>
               <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "Saving..." : "Save Leads Setup"}</span>
+              <span>{saving ? "Saving..." : "Save Enquiry Setup"}</span>
             </Button>
           )}
         </div>
@@ -146,7 +146,7 @@ export function LeadsSetupCard({
                 {
                   id: "SIMPLE_DESK",
                   title: "Simple Desk",
-                  desc: "Lean 4-stage pipeline, creator owns lead, 2h callback.",
+                  desc: "Lean 4-stage pipeline, creator owns enquiry, 2h callback.",
                 },
                 {
                   id: "EXAM_SEASON",
@@ -198,7 +198,7 @@ export function LeadsSetupCard({
             <div className="p-3 rounded-control bg-accent-soft border border-line text-caption space-y-1">
               <p className="font-semibold text-fg">Live Dry-Run Impact Preview</p>
               <p className="text-fg-2 tabular-nums">
-                Cold leads matching {config.playbooks.staleAfterDays}d threshold:{" "}
+                Cold enquiries matching {config.playbooks.staleAfterDays}d threshold:{" "}
                 <strong>{dryRun.staleLeadsMatched.length}</strong> | Uncontacted new:{" "}
                 <strong>{dryRun.uncontactedNewLeads}</strong> | Visits in 24h:{" "}
                 <strong>{dryRun.upcomingVisits24h}</strong> | Active desk staff:{" "}
@@ -209,7 +209,7 @@ export function LeadsSetupCard({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-caption">
             <div>
-              <label className="block font-medium text-fg-2 mb-1">Auto-Assign New Leads</label>
+              <label className="block font-medium text-fg-2 mb-1">Auto-Assign New Enquiries</label>
               <SelectDropdown
                 className="w-full"
                 disabled={!canConfigure}
@@ -346,11 +346,11 @@ export function LeadsSetupCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-caption pt-1">
             {(
               [
-                ["autoCreateFirstTask", "Auto-create first callback task on new lead"],
-                ["staleAlertEnabled", "Alert on cold leads without recent activity"],
+                ["autoCreateFirstTask", "Auto-create first callback task on new enquiry"],
+                ["staleAlertEnabled", "Alert on cold enquiries without recent activity"],
                 ["visitReminderEnabled", "Highlight same-day scheduled visits"],
                 ["seatHoldExpiryAlertEnabled", "Alert before held seats expire"],
-                ["referralAutoRewardEnabled", "Auto-credit referrer on lead conversion"],
+                ["referralAutoRewardEnabled", "Auto-credit referrer on enquiry conversion"],
               ] as const
             ).map(([key, label]) => (
               <label
@@ -516,7 +516,7 @@ export function LeadsSetupCard({
 
         {/* Custom Quick-Add Fields */}
         <div className="pt-4 border-t border-line space-y-2.5 text-caption">
-          <p className="font-semibold text-fg">Custom Lead Fields</p>
+          <p className="text-fg font-semibold">Custom Enquiry Fields</p>
           <div className="flex flex-wrap gap-2">
             {config.customFields.map((cf) => (
               <div

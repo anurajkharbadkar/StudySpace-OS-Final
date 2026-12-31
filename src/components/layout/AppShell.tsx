@@ -225,7 +225,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           ) : isPlatformAdmin && !isAllowedPlatformRoute ? (
             <AccessRestrictedCard
               title="Platform Admin Console Scope"
-              description="Platform Admin accounts manage SaaS tenants and leads from the Platform Console rather than an individual library branch."
+              description="Platform Admin accounts manage SaaS tenants and enquiries from the Platform Console rather than an individual library branch."
               backHref="/admin"
               backLabel="Back to Platform Console"
             />

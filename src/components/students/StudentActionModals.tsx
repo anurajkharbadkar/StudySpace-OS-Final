@@ -514,7 +514,9 @@ export function EditStudentModal({
         )}
         <DriveMediaInput
           id="edit-student-avatar"
-          label="Student Photo (Google Drive link or image)"
+          layout="minimal"
+          label="Profile Photo"
+          optionalTag="(Optional)"
           value={avatarUrl}
           onChange={setAvatarUrl}
           acceptLocalFile
@@ -522,7 +524,9 @@ export function EditStudentModal({
         />
         <DriveMediaInput
           id="edit-student-kyc-doc"
-          label="ID Proof Document (Google Drive link, image, or PDF)"
+          layout="minimal"
+          label="ID Proof Document"
+          optionalTag="(Optional)"
           value={kycDocUrl}
           onChange={setKycDocUrl}
           acceptLocalFile

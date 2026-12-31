@@ -53,7 +53,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
           mr: "ॲक्शन इनबॉक्स व प्राधान्य कामे",
         },
         body: {
-          en: "Urgent dues, expiring passes, self-admissions, and open setup tasks appear here automatically so you act first.",
+          en: "Urgent dues, expiring passes, self-enrollments, and open setup tasks appear here automatically so you act first.",
           hi: "बाकी फीस, खत्म होते पास, नए आवेदन और अधूरे सेटअप कार्य यहाँ सबसे ऊपर दिखते हैं।",
           mr: "थकीत फी, संपणारे पास, नवीन अर्ज आणि अपूर्ण सेटअप कामे येथे प्राधान्याने दिसतात.",
         },
@@ -76,14 +76,14 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         id: "students-module",
         targetKey: "nav-students",
         title: {
-          en: "Students, admissions & passes",
-          hi: "छात्र, प्रवेश और पास",
-          mr: "विद्यार्थी, प्रवेश आणि पास",
+          en: "Students, enrollments & passes",
+          hi: "छात्र, नामांकन और पास",
+          mr: "विद्यार्थी, नोंदणी आणि पास",
         },
         body: {
-          en: "Admit new members in 4 quick steps, review self-join applications, pause or renew passes, and track dues.",
-          hi: "4 आसान चरणों में नया प्रवेश करें, ऑनलाइन आवेदन जांचें, पास रिन्यू करें और छात्र विवरण देखें।",
-          mr: "४ सोप्या टप्प्यांत प्रवेश नोंदवा, ऑनलाइन अर्ज तपासा आणि पास नूतनीकरण करा.",
+          en: "Enroll new members in 4 quick steps, review self-join applications, pause or renew passes, and track dues.",
+          hi: "4 आसान चरणों में नया नामांकन करें, ऑनलाइन आवेदन जांचें, पास रिन्यू करें और छात्र विवरण देखें।",
+          mr: "४ सोप्या टप्प्यांत नोंदणी करा, ऑनलाइन अर्ज तपासा आणि पास नूतनीकरण करा.",
         },
       },
       {
@@ -154,19 +154,19 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     version: 1,
     access: "ALL",
     title: {
-      en: "Admissions & online requests",
-      hi: "प्रवेश और ऑनलाइन आवेदन",
-      mr: "प्रवेश आणि ऑनलाइन अर्ज",
+      en: "Enrollments & online requests",
+      hi: "नामांकन और ऑनलाइन आवेदन",
+      mr: "नोंदणी आणि ऑनलाइन अर्ज",
     },
     intro: {
-      en: "Approve student self-admissions from your QR/join link and onboard walk-ins cleanly.",
-      hi: "QR/जॉइन लिंक से आए छात्र आवेदनों को मंज़ूरी दें और वॉक-इन प्रवेश पूरा करें।",
-      mr: "QR/जॉईन लिंकद्वारे आलेले प्रवेश अर्ज मंजूर करा आणि नवीन प्रवेश पूर्ण करा.",
+      en: "Approve student self-enrollments from your QR/join link and onboard walk-ins cleanly.",
+      hi: "QR/जॉइन लिंक से आए छात्र आवेदनों को मंज़ूरी दें और वॉक-इन नामांकन पूरा करें।",
+      mr: "QR/जॉईन लिंकद्वारे आलेले नोंदणी अर्ज मंजूर करा आणि नवीन नोंदणी पूर्ण करा.",
     },
     tips: [
       {
         id: "queue",
-        title: { en: "Desk intake & self-join queue", hi: "ऑनलाइन और डेस्क प्रवेश", mr: "ऑनलाइन आणि डेस्क प्रवेश" },
+        title: { en: "Desk intake & self-join queue", hi: "ऑनलाइन और डेस्क नामांकन", mr: "ऑनलाइन आणि डेस्क नोंदणी" },
         body: {
           en: "Verify UTR/screenshots and assign seats for self-registered students before activating their pass.",
           hi: "ऑनलाइन आए छात्रों का भुगतान जांचें और पास शुरू करने से पहले सीट आवंटित करें।",
@@ -178,9 +178,9 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "admissions-queue",
         title: { en: "Track pending approvals", hi: "लंबित आवेदन देखें", mr: "प्रलंबित अर्ज पहा" },
         body: {
-          en: "Filter pending payment verifications from completed admissions so no walk-in is kept waiting.",
-          hi: "लंबित भुगतान और पूरे हो चुके प्रवेश अलग देखें ताकि कोई आवेदन छूट न जाए।",
-          mr: "प्रलंबित पेमेंट आणि पूर्ण प्रवेश वेगळे पहा जेणेकरून कोणताही अर्ज राहणार नाही.",
+          en: "Filter pending payment verifications from completed enrollments so no walk-in is kept waiting.",
+          hi: "लंबित भुगतान और पूरे हो चुके नामांकन अलग देखें ताकि कोई आवेदन छूट न जाए।",
+          mr: "प्रलंबित पेमेंट आणि पूर्ण नोंदण्या वेगळ्या पहा जेणेकरून कोणताही अर्ज राहणार नाही.",
         },
       },
     ],
@@ -386,9 +386,9 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     access: "ALL",
     moduleKey: "leads",
     title: {
-      en: "Enquiries & Leads",
-      hi: "पूछताछ व लीड्स",
-      mr: "चौकश्या व लीड्स",
+      en: "Enquiries",
+      hi: "पूछताछ",
+      mr: "चौकश्या",
     },
     intro: {
       en: "Every walk-in, phone enquiry, and public page submission with follow-up reminders.",
@@ -398,7 +398,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     tips: [
       {
         id: "stage",
-        title: { en: "Turn visits into admissions", hi: "विज़िट को एडमिशन में बदलें", mr: "भेटीचे प्रवेशात रूपांतर करा" },
+        title: { en: "Turn visits into enrollments", hi: "विज़िट को नामांकन में बदलें", mr: "भेटीचे नोंदणीत रूपांतर करा" },
         body: {
           en: "Add walk-in enquiries or print your gate QR poster so visitors land straight in this pipeline.",
           hi: "वॉक-इन जोड़ें या गेट पर QR पोस्टर लगाएं ताकि हर विज़िटर की जानकारी सीधे यहाँ आए।",
@@ -408,11 +408,11 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       {
         id: "controls",
         targetKey: "leads-controls",
-        title: { en: "Filter hot leads & convert fast", hi: "हॉट लीड्स फ़िल्टर करें", mr: "महत्त्वाच्या लीड्स फिल्टर करा" },
+        title: { en: "Filter hot enquiries & convert fast", hi: "मुख्य पूछताछ फ़िल्टर करें", mr: "महत्त्वाच्या चौकश्या फिल्टर करा" },
         body: {
-          en: "Focus on overdue follow-ups and convert ready prospects into a student admission in one click.",
-          hi: "फॉलो-अप वाली पूछताछ को प्राथमिकता दें और तैयार छात्रों को एक क्लिक में प्रवेश दें।",
-          mr: "प्रलंबित फॉलो-अप तपासा आणि तयार विद्यार्थ्यांचा एका क्लिकमध्ये प्रवेश करा.",
+          en: "Focus on overdue follow-ups and convert ready prospects into a student enrollment in one click.",
+          hi: "फॉलो-अप वाली पूछताछ को प्राथमिकता दें और तैयार छात्रों को एक क्लिक में नामांकन करें।",
+          mr: "प्रलंबित फॉलो-अप तपासा आणि तयार विद्यार्थ्यांची एका क्लिकमध्ये नोंदणी करा.",
         },
       },
     ],
@@ -445,7 +445,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       {
         id: "convert",
         targetKey: "waitlist-controls",
-        title: { en: "Filter & promote to admission", hi: "सीट खाली होने पर प्रवेश दें", mr: "जागा होताच प्रवेश द्या" },
+        title: { en: "Filter & promote to enrollment", hi: "सीट खाली होने पर नामांकन करें", mr: "जागा होताच नोंदणी करा" },
         body: {
           en: "Search by shift or student and convert waitlisted entries directly when a seat vacates.",
           hi: "शिफ्ट के अनुसार सूची देखें और सीट खाली होते ही छात्र को सीधे प्रवेश में बदलें।",

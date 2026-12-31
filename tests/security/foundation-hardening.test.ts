@@ -25,6 +25,8 @@ describe("Foundation Hardening (F1, F6, F7, F8)", () => {
 
   it("derives seat occupancy per shift from memberships rather than static seat.status", () => {
     const seat = { id: "seat-1", status: "AVAILABLE" as const, type: "RESERVED" as const };
+    const farEnd = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    const soonEnd = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
     const students = [
       {
         id: "stu-1",
@@ -39,7 +41,7 @@ describe("Foundation Hardening (F1, F6, F7, F8)", () => {
           seatId: "seat-1",
           seatCode: "A1",
           startDate: "2026-12-01",
-          endDate: "2026-12-31",
+          endDate: farEnd,
           fee: 1000,
           paidAmount: 1000,
           balanceDue: 0,
@@ -50,6 +52,19 @@ describe("Foundation Hardening (F1, F6, F7, F8)", () => {
 
     expect(deriveSeatStatusForShift(seat, students, "MORN").status).toBe("OCCUPIED");
     expect(deriveSeatStatusForShift(seat, students, "EVEN").status).toBe("AVAILABLE");
+
+    // Passes ending within 7 days (even while status is ACTIVE/PENDING) surface as EXPIRING on map
+    const expiringStudents = [
+      {
+        ...students[0],
+        activeMembership: {
+          ...students[0].activeMembership,
+          endDate: soonEnd,
+          status: "PENDING" as const,
+        },
+      },
+    ];
+    expect(deriveSeatStatusForShift(seat, expiringStudents, "MORN").status).toBe("EXPIRING");
 
     const blockedSeat = { ...seat, status: "BLOCKED" as const };
     expect(deriveSeatStatusForShift(blockedSeat, students, "MORN").status).toBe("BLOCKED");

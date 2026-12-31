@@ -41,6 +41,7 @@ export interface SaasAddonDefinition {
 export interface TenantBillingProfile {
   legalName?: string;
   gstin?: string;
+  billingState?: string;
   billingEmail?: string;
 }
 
@@ -126,7 +127,7 @@ export const SAAS_PLANS: readonly SaasPlanDefinition[] = [
     highlights: [
       "1 branch, up to 70 seats (expandable at ₹10/seat)",
       "Visual floor map that stops shift double-bookings",
-      "Walk-in admissions and automatic renewal dues",
+      "Walk-in enrollments and automatic renewal dues",
       "Cash, UPI, and Card receipts + Digital ID cards",
       "Hide student phone numbers from front-desk staff",
     ],
@@ -146,7 +147,7 @@ export const SAAS_PLANS: readonly SaasPlanDefinition[] = [
       "1 branch, up to 120 seats (expandable at ₹10/seat)",
       "Lockers, automatic waitlist, and live QR gate check-in",
       "Daily cash note count with Owner PIN lock",
-      "Your own public library page for online admissions",
+      "Your own public library page for online enrollments",
       "Full attendance history and Excel/CSV exports",
     ],
   },

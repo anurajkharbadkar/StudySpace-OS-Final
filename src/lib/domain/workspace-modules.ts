@@ -81,9 +81,9 @@ export const WORKSPACE_MODULE_CATALOG: WorkspaceModuleDefinition[] = [
   },
   {
     key: "leads",
-    label: "Leads & Enquiries",
+    label: "Enquiries",
     description:
-      "Track walk-in enquiries, follow-up reminders, seat holds, and admissions pipeline.",
+      "Track walk-in enquiries, follow-up reminders, seat holds, and enrollments pipeline.",
     category: "operations",
     routes: ["/leads"],
   },
@@ -139,7 +139,7 @@ export const WORKSPACE_MODULE_CATALOG: WorkspaceModuleDefinition[] = [
     key: "publicPage",
     label: "Library Website",
     description:
-      "Share your library website, live seat availability, and self-admission form.",
+      "Share your library website, live seat availability, and self-enrollment form.",
     category: "portals",
     routes: ["/public-page"],
   },

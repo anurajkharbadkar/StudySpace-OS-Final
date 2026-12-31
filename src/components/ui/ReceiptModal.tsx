@@ -14,6 +14,7 @@ import {
 import { PaymentTransaction } from "@/types";
 import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { formatShortDateTime } from "@/lib/domain/formatters";
+import { LIBRARY_SAC_CODE, computeGstBreakupPaise } from "@/lib/domain/gst-invoice";
 import { buildReceiptWhatsAppLink } from "@/lib/whatsapp";
 import { useOptionalStudySpace } from "@/context/StudySpaceContext";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
@@ -36,6 +37,7 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
   const studySpace = useOptionalStudySpace();
   const students = studySpace?.students ?? [];
   const seats = studySpace?.seats ?? [];
+  const branches = studySpace?.branches ?? [];
   const currentTenantId = studySpace?.currentTenantId ?? "";
   const tenantMeta = studySpace?.tenantMeta ?? null;
   const [verifyQrSvg, setVerifyQrSvg] = useState<string>("");
@@ -90,6 +92,11 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
       s.seatCode === receipt.seatCode ||
       s.id === matchedStudent?.activeMembership?.seatId
   );
+  const matchedBranch =
+    branches.find((b) => b.id === matchedStudent?.branchId) ||
+    branches.find((b) => b.id === matchedSeat?.branchId) ||
+    branches.find((b) => b.isDefault) ||
+    branches[0];
   const libraryName =
     tenantMeta?.name ||
     (currentTenantId === "tenant-zenith"
@@ -104,6 +111,16 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
     receipt.balanceRemainingPaise !== undefined
       ? receipt.balanceRemainingPaise
       : rupeesToPaise(receipt.balanceRemaining);
+  const gstBreakup =
+    matchedBranch?.gstin &&
+    amountPaise > 0 &&
+    receipt.transactionType !== "REFUND"
+      ? computeGstBreakupPaise({
+          grossTotalPaise: amountPaise,
+          gstin: matchedBranch.gstin,
+          sacCode: LIBRARY_SAC_CODE,
+        })
+      : null;
 
   const whatsappUrl = buildReceiptWhatsAppLink({
     phone: receipt.studentPhone || matchedStudent?.phone || "",
@@ -350,8 +367,18 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
                 {libraryName}
               </h1>
               <p className="text-caption text-fg-3 mt-0.5">
-                Official Payment Receipt
+                {gstBreakup ? "Tax Invoice" : "Official Payment Receipt"}
               </p>
+              {gstBreakup && matchedBranch?.gstin && (
+                <p className="font-mono text-overline text-fg-3 mt-0.5">
+                  GSTIN {matchedBranch.gstin} | SAC {gstBreakup.sacCode}
+                </p>
+              )}
+              {gstBreakup && matchedBranch?.address && (
+                <p className="text-overline text-fg-3 mt-0.5">
+                  {matchedBranch.address}
+                </p>
+              )}
             </div>
 
             <div className="py-3 border-b border-dashed border-line-strong text-caption flex justify-between gap-2">
@@ -397,9 +424,35 @@ export function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
             </div>
 
             <div className="py-3 border-b border-dashed border-line-strong text-caption space-y-2">
+              {gstBreakup && (
+                <div className="space-y-1 pb-2 mb-1 border-b border-dashed border-line text-fg-2">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-fg-3">Taxable value</span>
+                    <span className="tabular-nums">
+                      {formatPaise(gstBreakup.taxableValuePaise)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-fg-3">
+                      CGST ({gstBreakup.cgstRatePercent}%)
+                    </span>
+                    <span className="tabular-nums">
+                      {formatPaise(gstBreakup.cgstPaise)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-fg-3">
+                      SGST ({gstBreakup.sgstRatePercent}%)
+                    </span>
+                    <span className="tabular-nums">
+                      {formatPaise(gstBreakup.sgstPaise)}
+                    </span>
+                  </div>
+                </div>
+              )}
               <div className="flex justify-between items-baseline text-sm pt-0.5">
                 <span className="font-semibold text-fg print:text-black">
-                  Amount paid
+                  {gstBreakup ? "Amount paid (Incl. GST)" : "Amount paid"}
                 </span>
                 <span className="tabular-nums font-bold text-base text-fg print:text-black">
                   {formatPaise(amountPaise)}

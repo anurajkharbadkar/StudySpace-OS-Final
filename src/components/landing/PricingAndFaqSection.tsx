@@ -61,9 +61,9 @@ const PRICING_TIERS: PricingTier[] = [
     ctaLabel: "Choose Starter",
     features: [
       "Floor map that stops shift double-bookings",
-      "Walk-in admissions and automatic renewal dues",
+      "Walk-in enrollments and automatic renewal dues",
       "UPI, Card, and Cash receipt tracking",
-      "Digital Student ID cards on every admission",
+      "Digital Student ID cards on every enrollment",
       "Hide student phone numbers from front-desk staff",
     ],
   },
@@ -156,7 +156,7 @@ const FAQS = [
   },
   {
     q: "Can parents check attendance or pay renewal dues for younger students?",
-    a: "Yes. Admissions for students under 18 include parent consent, and you can share a link letting parents check attendance or pay fees directly.",
+    a: "Yes. Enrollments for students under 18 include parent consent, and you can share a link letting parents check attendance or pay fees directly.",
   },
 ];
 
@@ -428,6 +428,10 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
             })}
           </div>
 
+          <p className="text-center text-caption text-fg-3">
+            All prices include 18% GST (SAC <span className="font-mono text-fg-2">998315</span>). Add your library GSTIN after signup for B2B Input Tax Credit invoices.
+          </p>
+
           {/* Horizontal Enterprise / Franchise Strip */}
           <div className="bg-sunken/50 border border-line rounded-card p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="space-y-1 max-w-2xl">
@@ -589,7 +593,7 @@ export function PricingAndFaqSection({ onSelectPlan }: PricingAndFaqSectionProps
               <p className="text-caption text-fg-2 max-w-sm leading-relaxed">
                 Built for Indian reading rooms and study libraries to manage
                 seats, shifts, daily cash, Digital ID cards, and online
-                admissions.
+                enrollments.
               </p>
             </div>
 

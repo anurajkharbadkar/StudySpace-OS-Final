@@ -55,9 +55,9 @@ describe("Leads & Helpdesk Separation + UI Flows", () => {
       </Wrapper>
     );
 
-    const leadsLink = screen.getByRole("link", { name: /^Leads$/i });
+    const enquiriesLink = screen.getByRole("link", { name: /^Enquiries$/i });
     const helpdeskLink = screen.getByRole("link", { name: /^Helpdesk$/i });
-    expect(leadsLink.getAttribute("href")).toBe("/leads");
+    expect(enquiriesLink.getAttribute("href")).toBe("/leads");
     expect(helpdeskLink.getAttribute("href")).toBe("/helpdesk");
     expect(screen.queryByRole("link", { name: /Helpdesk & Leads/i })).toBeNull();
   });
@@ -142,7 +142,7 @@ describe("Leads & Helpdesk Separation + UI Flows", () => {
     expect(screen.getByRole("button", { name: /^All/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Due now/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Add Lead/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Add Enquiry/i }));
     await waitFor(() => {
       expect(screen.getByLabelText(/Full Name/i)).toBeTruthy();
       expect(screen.getByLabelText(/Mobile Number/i)).toBeTruthy();

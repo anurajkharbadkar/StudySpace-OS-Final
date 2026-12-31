@@ -52,7 +52,7 @@ export function Step5ReviewEnact({
       <div className="border-b border-line pb-3">
         <h2 className="text-base font-semibold text-fg flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-accent" />
-          Review Dossier &amp; Enact Admission
+          Review Details &amp; Complete Enrollment
         </h2>
         <p className="text-caption text-fg-3 mt-0.5">
           Step 5: Verify intake dossier, lock target station, and generate printable thermal receipt.
@@ -198,7 +198,7 @@ export function Step5ReviewEnact({
             className="w-full"
           >
             <CheckCircle2 className="w-4 h-4" />
-            {isSubmitting ? "Enacting Admission..." : "Confirm & Commit Admission"}
+            {isSubmitting ? "Completing Enrollment..." : "Confirm & Complete Enrollment"}
           </Button>
         </div>
       )}

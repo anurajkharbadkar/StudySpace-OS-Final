@@ -54,16 +54,16 @@ describe("Dashboard Instant Range & Trend Metric Switching", () => {
     expect(res.status).toBe(200);
     const payload = (await res.json()) as DashboardPayload;
 
-    expect(payload.rangeSnapshots).toBeDefined();
-    expect(payload.rangeSnapshots?.today.trendPoints).toHaveLength(7);
-    expect(payload.rangeSnapshots?.["7d"].trendPoints).toHaveLength(7);
-    expect(payload.rangeSnapshots?.["30d"].trendPoints).toHaveLength(30);
-    expect(payload.rangeSnapshots?.today.tiles[0]?.subLabel).toBe("Today");
-    expect(payload.rangeSnapshots?.["7d"].tiles[0]?.subLabel).toBe("Last 7 days");
-    expect(payload.rangeSnapshots?.["30d"].tiles[0]?.subLabel).toBe("Last 30 days");
+    expect(payload.moduleStats).toBeDefined();
+    expect(payload.moduleStats?.payments?.collectionByRangePaise.today).toBeDefined();
+    expect(payload.moduleStats?.payments?.collectionByRangePaise["7d"]).toBeDefined();
+    expect(payload.moduleStats?.payments?.collectionByRangePaise["30d"]).toBeDefined();
+    expect(payload.analytics?.attendanceHeatmap?.byRange["7d"]).toBeDefined();
+    expect(payload.analytics?.attendanceHeatmap?.byRange["30d"]).toBeDefined();
+    expect(payload.analytics?.paymentMixByRange?.["30d"]).toBeDefined();
   });
 
-  it("switches Today/7D/30D and Attendance/Collection immediately without triggering extra GET /api/dashboard fetches", async () => {
+  it("switches Today/7D/30D and Needs action module filter immediately without triggering extra GET /api/dashboard fetches", async () => {
     const res = await dashboardGetHandler(
       new Request("http://localhost:3000/api/dashboard", {
         headers: {
@@ -103,36 +103,47 @@ describe("Dashboard Instant Range & Trend Metric Switching", () => {
       </Wrapper>
     );
 
-    const tab30d = await waitFor(() => screen.getByRole("tab", { name: "30D" }));
+    const navigatorGrid = await waitFor(() =>
+      screen.getByTestId("dashboard-module-navigator")
+    );
+    expect(navigatorGrid).toBeDefined();
+    expect(screen.getByText("Live Members")).toBeDefined();
+    expect(screen.getByText("Occupied Seats")).toBeDefined();
+    expect(screen.getByTestId("dashboard-analytics-section")).toBeDefined();
+    expect(screen.getByText("Library Analytics")).toBeDefined();
+    expect(screen.getByText("Peak Study Hours Heatmap")).toBeDefined();
+
+    const tab30d = screen.getByRole("tab", { name: "30D" });
     const callsAfterInitialLoad = dashboardGetCalls;
     expect(callsAfterInitialLoad).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(tab30d);
     expect(tab30d.getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText("30-day trend")).toBeDefined();
-    expect(screen.getAllByText("Last 30 days").length).toBeGreaterThan(0);
+    expect(screen.getByText("30-Day Collection")).toBeDefined();
 
     fireEvent.click(screen.getByRole("tab", { name: "7D" }));
     expect(screen.getByRole("tab", { name: "7D" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText("7-day trend")).toBeDefined();
-    expect(screen.getAllByText("Last 7 days").length).toBeGreaterThan(0);
+    expect(screen.getByText("7-Day Collection")).toBeDefined();
 
-    const collectionTab = screen.getByRole("tab", { name: "Collection" });
-    fireEvent.click(collectionTab);
-    expect(collectionTab.getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText(/total collected/i)).toBeDefined();
+    const attentionTab = screen.getByRole("tab", { name: /Needs action/i });
+    fireEvent.click(attentionTab);
+    expect(attentionTab.getAttribute("aria-selected")).toBe("true");
 
-    // Neither range switches nor trend metric switches triggered an extra GET /api/dashboard
+    const allTab = screen.getByRole("tab", { name: "All" });
+    fireEvent.click(allTab);
+    expect(allTab.getAttribute("aria-selected")).toBe("true");
+
+    // Neither range switches nor filter switches triggered an extra GET /api/dashboard
     expect(dashboardGetCalls).toBe(callsAfterInitialLoad);
 
-    // Header "+ New Admission" is a dropdown matching Students module (3 options + Self-Join modal)
-    const admissionMenuTrigger = screen.getByRole("button", { name: /New Admission/i });
+    // Header "+ New Enrollment" is a dropdown matching Students module (3 options + Self-Join modal)
+    const admissionMenuTrigger = screen.getByRole("button", { name: /New Enrollment/i });
     fireEvent.click(admissionMenuTrigger);
     expect(screen.getByRole("menuitem", { name: /Quick Walk-In/i })).toBeDefined();
     const selfJoinItem = screen.getByRole("menuitem", { name: /Send Self-Join Link/i });
     fireEvent.click(selfJoinItem);
     await waitFor(() => {
-      expect(screen.getByText(/Send Self-Admission Link/i)).toBeDefined();
+      expect(screen.getByText(/Send Self-Enrollment Link/i)).toBeDefined();
     });
   });
 });

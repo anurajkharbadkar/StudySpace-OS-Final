@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { LIBRARY_SAC_CODE, computeGstBreakupPaise } from "@/lib/domain/gst-invoice";
 import { Drawer } from "@/components/ui/Drawer";
 import { Dropdown } from "@/components/ui/Dropdown";
 import {
@@ -1162,12 +1163,20 @@ export function PublicBranchShowcaseClient({
                   {formatPaise(activePlan.totalIntakePaise)}
                 </span>
               </div>
-              {branch.gstin && (
-                <p className="text-overline text-fg-3">
-                  {t.gstNote} GSTIN:{" "}
-                  <span className="font-mono text-fg-2">{branch.gstin}</span>
-                </p>
-              )}
+              {branch.gstin && (() => {
+                const tax = computeGstBreakupPaise({
+                  grossTotalPaise: activePlan.totalIntakePaise,
+                  depositPaise: activePlan.depositPaise,
+                  gstin: branch.gstin,
+                  sacCode: LIBRARY_SAC_CODE,
+                });
+                return (
+                  <p className="text-overline text-fg-3">
+                    {t.gstNote} Includes 18% GST ({formatPaise(tax.totalTaxPaise)}) on fees. GSTIN{" "}
+                    <span className="font-mono text-fg-2">{branch.gstin}</span>
+                  </p>
+                );
+              })()}
             </div>
           )}
 
@@ -1764,7 +1773,7 @@ export function PublicBranchShowcaseClient({
 
           {/* Desktop Sticky Booking & Fee Summary Rail */}
           <aside
-            aria-label="Plan summary and admission"
+            aria-label="Plan summary and enrollment"
             className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6 lg:p-6 space-y-4"
           >
             <div className="p-5 rounded-card bg-surface border border-line space-y-4">
@@ -1824,12 +1833,20 @@ export function PublicBranchShowcaseClient({
                         {formatPaise(activePlan.totalIntakePaise)}
                       </span>
                     </div>
-                    {branch.gstin && (
-                      <p className="text-overline text-fg-3">
-                        {t.gstNote} GSTIN:{" "}
-                        <span className="font-mono text-fg-2">{branch.gstin}</span>
-                      </p>
-                    )}
+                    {branch.gstin && (() => {
+                      const tax = computeGstBreakupPaise({
+                        grossTotalPaise: activePlan.totalIntakePaise,
+                        depositPaise: activePlan.depositPaise,
+                        gstin: branch.gstin,
+                        sacCode: LIBRARY_SAC_CODE,
+                      });
+                      return (
+                        <p className="text-overline text-fg-3">
+                          {t.gstNote} Includes 18% GST ({formatPaise(tax.totalTaxPaise)}) on fees. GSTIN{" "}
+                          <span className="font-mono text-fg-2">{branch.gstin}</span>
+                        </p>
+                      );
+                    })()}
                   </div>
                 </>
               ) : (

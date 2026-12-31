@@ -80,7 +80,7 @@ export function evaluateMembershipLifecycle(
       graceDaysRemaining: 0,
       allowCheckIn: false,
       shouldReleaseSeat: false,
-      warningMessage: "Admission pending payment confirmation.",
+      warningMessage: "Enrollment pending payment confirmation.",
     };
   }
 

@@ -34,6 +34,7 @@ import type { PublicPageLocale } from "@/components/public/PublicBranchHeader";
 import { validateMinorGuardianConsent } from "@/lib/domain/dpdp";
 import { formatPaise } from "@/lib/money";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
+import { LIBRARY_SAC_CODE, computeGstBreakupPaise } from "@/lib/domain/gst-invoice";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
 import type { PublicBranchShowcase } from "@/lib/domain/public-branch";
 import type { MembershipPlan, SeatingType, Shift } from "@/types";
@@ -224,7 +225,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
     const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
       info?.libraryName || "StudySpace Library"
     )}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent(
-      `${info?.branch.code || "LIB"} Seat Admission`
+      `${info?.branch.code || "LIB"} Seat Enrollment`
     )}`;
     let active = true;
     renderQrSvg(upiUri, { width: 176 })
@@ -548,7 +549,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
         message: json.message || "Application submitted for desk confirmation.",
       });
     } catch {
-      setSubmitError("Network error while submitting admission form.");
+      setSubmitError("Network error while submitting enrollment form.");
     } finally {
       setSubmitting(false);
     }
@@ -593,10 +594,10 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
 
   const headerTitle =
     locale === "hi"
-      ? "प्रवेश आवेदन"
+      ? "नामांकन आवेदन"
       : locale === "mr"
-      ? "प्रवेश अर्ज"
-      : "Student Admission";
+      ? "नोंदणी अर्ज"
+      : "Student Enrollment";
 
   return (
     <div className="min-h-screen bg-page py-4 sm:py-5 px-3.5 sm:px-6 pb-24 lg:pb-14">
@@ -654,7 +655,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
         {isPausedOrEnquiryOnly ? (
           <Section variant="card" className="p-6 text-center space-y-3">
             <p className="text-section font-semibold text-fg">
-              Online Admissions Temporarily Paused
+              Online Enrollments Temporarily Paused
             </p>
             <p className="text-secondary text-fg-2">
               Submit an enquiry or visit the desk for current seat availability.
@@ -672,7 +673,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
             <div className="space-y-1">
               <h2 className="text-section font-semibold text-fg">
                 {result.paymentStatus === "PAID"
-                  ? "Admission Confirmed"
+                  ? "Enrollment Confirmed"
                   : "Application Submitted for Verification"}
               </h2>
               <p className="text-secondary text-fg-2 max-w-lg mx-auto">
@@ -1054,7 +1055,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                     )}
 
                     <div className="p-3.5 rounded-control bg-sunken border border-line text-caption text-fg-2">
-                      Student App access and your Digital ID Card remain locked until an operator checks your submitted form, accepts fees, and confirms your admission.
+                      Student App access and your Digital ID Card remain locked until an operator checks your submitted form, accepts fees, and confirms your enrollment.
                     </div>
                   </div>
                 )}
@@ -1195,6 +1196,28 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                       <span>Total Payable:</span>
                       <span className="tabular-nums">{formatPaise(totalIntakePaise)}</span>
                     </div>
+                    {sc?.branch.gstin && totalIntakePaise > depositPaise && (() => {
+                      const tax = computeGstBreakupPaise({
+                        grossTotalPaise: totalIntakePaise,
+                        depositPaise,
+                        gstin: sc.branch.gstin,
+                        sacCode: LIBRARY_SAC_CODE,
+                      });
+                      return (
+                        <div className="pt-1.5 text-overline text-fg-3 space-y-0.5 font-normal">
+                          <div className="flex justify-between gap-2 tabular-nums">
+                            <span>Includes 18% GST on fees (CGST {tax.cgstRatePercent}% + SGST {tax.sgstRatePercent}%)</span>
+                            <span>{formatPaise(tax.totalTaxPaise)}</span>
+                          </div>
+                          {depositPaise > 0 && (
+                            <p>Refundable security deposit is outside GST.</p>
+                          )}
+                          <p className="font-mono">
+                            GSTIN {sc.branch.gstin} | SAC {tax.sacCode}
+                          </p>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

@@ -56,7 +56,7 @@ export function Step4Commercials({
       upiId: "studyspace@upi",
       payeeName: "StudySpace Library",
       amountRupees: paiseToRupees(paidPaise),
-      transactionNote: `${plan.name} Admission`,
+      transactionNote: `${plan.name} Enrollment`,
     })
       .then((res) => {
         if (active) setUpiQrSvg(res.svg);

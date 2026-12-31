@@ -235,7 +235,7 @@ export function BulkImportLeadsDrawer({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Bulk CSV Lead Import"
+      title="Bulk CSV Enquiry Import"
       subtitle="Format per line: Name, Mobile, Source, Exam Goal, Notes"
       width="max-w-[480px]"
       mobileMode="sheet"
@@ -248,7 +248,7 @@ export function BulkImportLeadsDrawer({
         )}
         {result && (
           <div className="p-3 rounded-control bg-ok-bg text-ok text-caption font-medium">
-            Imported {result.createdCount} leads ({result.skippedDuplicate} duplicates skipped, {result.errorCount} invalid rows).
+            Imported {result.createdCount} enquiries ({result.skippedDuplicate} duplicates skipped, {result.errorCount} invalid rows).
           </div>
         )}
         <textarea
@@ -263,7 +263,7 @@ export function BulkImportLeadsDrawer({
           </Button>
           <Button disabled={busy} onClick={() => void handleImport()}>
             <Upload className="w-4 h-4" />
-            <span>{busy ? "Importing..." : "Import Leads"}</span>
+            <span>{busy ? "Importing..." : "Import Enquiries"}</span>
           </Button>
         </div>
       </div>

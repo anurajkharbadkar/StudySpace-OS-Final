@@ -32,10 +32,10 @@ const BENTO_PILLARS = [
   {
     id: "admissions",
     spanClass: "lg:col-span-5",
-    eyebrow: "2-Minute Desk Admissions",
-    title: "Instant admissions, ID uploads, and Digital ID cards",
+    eyebrow: "2-Minute Desk Enrollments",
+    title: "Instant enrollments, ID uploads, and Digital ID cards",
     description:
-      "Admit walk-ins or approve online registrations in seconds. Every student automatically receives a numbered fee receipt and a Digital Library ID Card.",
+      "Enroll walk-ins or approve online registrations in seconds. Every student automatically receives a numbered fee receipt and a Digital Library ID Card.",
     icon: IdCard,
     points: [
       "Flexible plan dates and split registration fees",
@@ -87,7 +87,7 @@ const GO_LIVE_STEPS = [
     timing: "Minutes 6 to 10",
     title: "Bring in existing students in bulk",
     detail:
-      "Upload your Excel or CSV student list cleanly—or add walk-in students directly through the guided admission form.",
+      "Upload your Excel or CSV student list cleanly—or add walk-in students directly through the guided enrollment form.",
     icon: FileSpreadsheet,
   },
   {
@@ -111,7 +111,7 @@ const ROLE_VIEWS = [
     role: "Front-Desk Staff",
     icon: Users,
     summary:
-      "Visual seat booking, 2-minute admissions, dues reminders, and masked phone numbers (******4321) by default.",
+      "Visual seat booking, 2-minute enrollments, dues reminders, and masked phone numbers (******4321) by default.",
   },
   {
     role: "Accountant / CA",

@@ -38,6 +38,15 @@ describe("StudySpace — Dashboard (Home) Engine, API, RBAC & Personalisation", 
     expect(fdData.focus.every((f) => f.amountPaise === undefined)).toBe(true);
     expect(fdData.monthEndSummary).toBeUndefined();
     expect(fdData.todaySummary).toBeUndefined();
+    expect(fdData.moduleStats?.payments).toBeUndefined();
+    expect(fdData.moduleStats?.expenses).toBeUndefined();
+    expect(fdData.moduleStats?.financeControls).toBeUndefined();
+    expect(fdData.moduleStats?.subscription).toBeUndefined();
+    expect(fdData.moduleStats?.dailyClosing.todayCashPaise).toBeUndefined();
+    expect(fdData.moduleStats?.seats.totalCount).toBeGreaterThan(0);
+    expect(fdData.analytics?.paymentMixByRange).toBeUndefined();
+    expect(fdData.analytics?.duesAgeingSummary).toBeUndefined();
+    expect(fdData.analytics?.seatTypeBreakdown).toBeDefined();
 
     // 2. Owner sees financial tiles and staff names in activity
     const ownerRes = await dashboardGetHandler(
@@ -56,6 +65,11 @@ describe("StudySpace — Dashboard (Home) Engine, API, RBAC & Personalisation", 
     expect(ownerData.tiles?.some((t) => t.id === "dues_outstanding")).toBe(true);
     expect(ownerData.todaySummary).toBeDefined();
     expect(ownerData.trend?.allowedMetrics).toEqual(["attendance", "collection"]);
+    expect(ownerData.moduleStats?.payments?.collectionByRangePaise["30d"]).toBeGreaterThanOrEqual(0);
+    expect(ownerData.moduleStats?.subscription?.maxSeats).toBeGreaterThan(0);
+    expect(ownerData.analytics?.paymentMixByRange?.["30d"]).toBeDefined();
+    expect(ownerData.analytics?.duesAgeingSummary).toBeDefined();
+    expect(ownerData.analytics?.attendanceHeatmap?.byRange["7d"].matrix.length).toBe(7);
 
     // 3. Custom per-user override granting financial view to a Front Desk user unlocks money tiles
     const db = await getDatabase();
@@ -228,6 +242,22 @@ describe("StudySpace — Dashboard (Home) Engine, API, RBAC & Personalisation", 
   });
 
   it("persists per-user tile choices, blocks unauthorized tiles and high-priority dismiss/snooze", async () => {
+    const db = await getDatabase();
+    const expiredStudent = db.students.find(
+      (s) => s.tenantId === "tenant-apex" && s.activeMembership
+    );
+    if (expiredStudent?.activeMembership) {
+      const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+      expiredStudent.activeMembership.endDate = threeDaysAgo;
+      const membershipRow = db.memberships?.find(
+        (m) => m.id === expiredStudent.activeMembership!.id
+      );
+      if (membershipRow && "endDate" in membershipRow) {
+        membershipRow.endDate = threeDaysAgo;
+      }
+      await saveDatabase(db);
+    }
+
     // Front Desk tries saving money tile -> 403
     const forbiddenTileRes = await dashboardPrefsHandler(
       new Request("http://localhost:3000/api/dashboard/preferences", {

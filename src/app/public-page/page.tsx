@@ -1121,7 +1121,7 @@ function PublicPageManagerInner() {
                       <p className="text-sm font-semibold text-fg">{branch.name}</p>
                       <p className="text-fg-2">
                         {qrTarget === "JOIN"
-                          ? "Scan to fill admission form, pick a seat, and submit"
+                          ? "Scan to fill enrollment form, pick a seat, and submit"
                           : qrTarget === "ENQUIRE"
                           ? "Scan to send a quick seat enquiry or book a visit"
                           : "Scan to view live shift seats, plans, rules & join online"}

@@ -185,7 +185,7 @@ export function DailyClosingDrawer({
           ) : (
             <div className="p-4 rounded-container bg-sunken border border-line text-secondary space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-fg-3">Cash Admissions / Renewals</span>
+                <span className="text-fg-3">Cash Enrollments / Renewals</span>
                 <span className="tabular-nums text-fg">
                   {formatPaise(expectedBreakdown.cashAdmissionsPaise)}
                 </span>

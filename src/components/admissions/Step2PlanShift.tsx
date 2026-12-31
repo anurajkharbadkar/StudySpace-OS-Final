@@ -149,52 +149,83 @@ export function Step2PlanShift({
                     onSelectShift(planShiftIds[0]);
                   }
                 }}
-                className={`!h-auto !p-3.5 !rounded-control !border !flex !flex-col !items-stretch !text-left !font-normal relative ${
+                className={`!h-full !min-h-0 !p-4 !rounded-control !border !flex !flex-col !items-stretch !justify-between !gap-3 !text-left !font-normal ${
                   isSelected
                     ? "!border-accent !bg-accent-soft ring-2 ring-accent/20"
                     : "!border-line hover:!border-line-strong !bg-surface"
                 }`}
               >
-                {isSelected && (
-                  <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center">
-                    <Check className="w-3 h-3" />
-                  </span>
-                )}
-                <div className="flex items-center gap-1.5 flex-wrap pr-6">
-                  <span className="font-semibold text-sm text-fg">{p.name}</span>
-                  {p.savePercent ? (
-                    <Badge variant="active">SAVE {p.savePercent}%</Badge>
-                  ) : null}
-                  {p.popular ? (
-                    <Badge variant="expiring">POPULAR</Badge>
-                  ) : null}
-                </div>
-                <p className="text-caption text-fg-3 mt-1 flex flex-wrap items-center gap-x-2">
-                  <span>{p.durationDays} days</span>
-                  <span>{p.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"}</span>
-                  {p.billingMode === "CALENDAR_MONTH" && <span>Calendar month</span>}
-                  {planShiftLabels && <span>{planShiftLabels}</span>}
-                </p>
-                <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-                  <span className="text-base font-semibold text-accent tabular-nums">
-                    {formatPaise(charge.feePaise)}
-                  </span>
-                  {charge.isProRated && (
-                    <span className="text-overline text-fg-3 line-through tabular-nums">
-                      {formatPaise(charge.baseFeePaise)}
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold text-sm text-fg leading-snug">
+                      {p.name}
                     </span>
-                  )}
-                  {(p.registrationFeePaise ?? 0) > 0 && (
-                    <span className="text-overline text-fg-3 tabular-nums">
-                      +{formatPaise(p.registrationFeePaise ?? 0)} reg.
+                    <span
+                      aria-hidden="true"
+                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                        isSelected
+                          ? "bg-accent text-on-accent"
+                          : "border border-transparent"
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3 h-3" />}
                     </span>
-                  )}
-                </div>
-                {(p.depositPaise ?? 0) > 0 && (
-                  <p className="text-overline text-fg-3 tabular-nums mt-0.5">
-                    Default deposit: {formatPaise(p.depositPaise ?? 0)}
+                  </div>
+
+                  <p className="text-caption text-fg-3 flex flex-wrap items-center gap-x-1.5">
+                    <span>{p.durationDays} days</span>
+                    <span>|</span>
+                    <span>{p.seatType === "ROTATIONAL" ? "Rotational" : "Reserved"}</span>
+                    {p.billingMode === "CALENDAR_MONTH" && (
+                      <>
+                        <span>|</span>
+                        <span>Calendar month</span>
+                      </>
+                    )}
                   </p>
-                )}
+
+                  {planShiftLabels && (
+                    <p className="text-overline text-fg-3 leading-snug line-clamp-2">
+                      {planShiftLabels}
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-line/60 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      <span className="text-base font-semibold text-accent tabular-nums">
+                        {formatPaise(charge.feePaise)}
+                      </span>
+                      {charge.isProRated && (
+                        <span className="text-overline text-fg-3 line-through tabular-nums">
+                          {formatPaise(charge.baseFeePaise)}
+                        </span>
+                      )}
+                      {(p.registrationFeePaise ?? 0) > 0 && (
+                        <span className="text-overline text-fg-3 tabular-nums">
+                          +{formatPaise(p.registrationFeePaise ?? 0)} reg.
+                        </span>
+                      )}
+                    </div>
+                    {(p.depositPaise ?? 0) > 0 && (
+                      <p className="text-overline text-fg-3 tabular-nums mt-0.5">
+                        Deposit: {formatPaise(p.depositPaise ?? 0)}
+                      </p>
+                    )}
+                  </div>
+
+                  {(p.savePercent || p.popular) && (
+                    <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                      {p.savePercent ? (
+                        <Badge variant="active">SAVE {p.savePercent}%</Badge>
+                      ) : null}
+                      {p.popular ? (
+                        <Badge variant="expiring">POPULAR</Badge>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
               </Button>
             );
           })}

@@ -30,7 +30,7 @@ export async function generateMetadata({
   if (!resolved || !resolved.ok) {
     return {
       title: "Study Library Showcase | StudySpace",
-      description: "Study library information, plans, and admissions.",
+      description: "Study library information, plans, and enrollments.",
       robots: { index: false, follow: false },
     };
   }

@@ -506,6 +506,12 @@ export default function StudentsDirectoryPage() {
     totalDuePaise,
   } = directoryStats;
 
+  const activeSeatIds = useMemo(
+    () =>
+      new Set(seats.filter((s) => s.isActive !== false).map((s) => s.id)),
+    [seats]
+  );
+
   const showStatusGroups = sortKey === "default";
   const statusGroupCounts = useMemo(() => {
     const counts = new Map<StudentMajorStatusKey, number>();
@@ -609,8 +615,8 @@ export default function StudentsDirectoryPage() {
       id: "pending-admissions",
       label:
         pendingAdmissionsCount > 0
-          ? `Admissions Queue (${pendingAdmissionsCount})`
-          : "Admissions Queue",
+          ? `Enrollments Queue (${pendingAdmissionsCount})`
+          : "Enrollments Queue",
       icon: ClipboardCheck,
       onClick: () => router.push("/admissions"),
     });
@@ -707,8 +713,8 @@ export default function StudentsDirectoryPage() {
       id: "pending-admissions",
       label:
         pendingAdmissionsCount > 0
-          ? `Pending Admissions (${pendingAdmissionsCount})`
-          : "Pending Admissions Queue",
+          ? `Pending Enrollments (${pendingAdmissionsCount})`
+          : "Pending Enrollments Queue",
       icon: ClipboardCheck,
       onClick: () => router.push("/admissions"),
     });
@@ -809,18 +815,18 @@ export default function StudentsDirectoryPage() {
         <DismissibleBanner
           tone="warn"
           storageKey={`dismiss_pending_admissions_${currentTenantId}_${pendingAdmissionsCount}`}
-          dismissLabel="Dismiss pending admissions notice"
+          dismissLabel="Dismiss pending enrollments notice"
           action={
             <Link
               href="/admissions"
               className="font-semibold text-accent hover:underline"
             >
-              Review in Admissions
+              Review in Enrollments
             </Link>
           }
         >
           <span>
-            <strong className="tabular-nums">{pendingAdmissionsCount}</strong> self-admission{" "}
+            <strong className="tabular-nums">{pendingAdmissionsCount}</strong> self-enrollment{" "}
             {pendingAdmissionsCount === 1 ? "request awaits" : "requests await"} desk approval or payment check.
           </span>
         </DismissibleBanner>
@@ -1349,6 +1355,15 @@ export default function StudentsDirectoryPage() {
                     const isUrgentTimeline =
                       (statusLabel === "Overdue" || statusLabel === "Expiring") &&
                       Boolean(student.activeMembership?.endDate);
+                    const isArchivedSeat = Boolean(
+                      student.activeMembership?.seatId &&
+                        student.activeMembership.seatId !== "ROTATIONAL" &&
+                        !activeSeatIds.has(student.activeMembership.seatId) &&
+                        !derived.isArchived &&
+                        student.activeMembership.status !== "EXPIRED" &&
+                        student.activeMembership.status !== "OVERDUE" &&
+                        !derived.relEnd.isExpired
+                    );
                     const displayStatusLabel = isUrgentTimeline
                       ? relEnd.compactLabel
                       : statusLabel;
@@ -1390,6 +1405,7 @@ export default function StudentsDirectoryPage() {
                         context={[
                           endContextLabel,
                           student.activeMembership?.planName || "No plan yet",
+                          isArchivedSeat ? "Archived seat" : null,
                         ]}
                         actionDotTone={
                           statusTone === "bad"
@@ -1557,7 +1573,18 @@ export default function StudentsDirectoryPage() {
                       </td>
 
                       <td className="py-2 px-4">
-                        <SeatPill seatCode={student.activeMembership?.seatCode} />
+                        <SeatPill
+                          seatCode={student.activeMembership?.seatCode}
+                          archived={Boolean(
+                            student.activeMembership?.seatId &&
+                              student.activeMembership.seatId !== "ROTATIONAL" &&
+                              !activeSeatIds.has(student.activeMembership.seatId) &&
+                              !derived.isArchived &&
+                              student.activeMembership.status !== "EXPIRED" &&
+                              student.activeMembership.status !== "OVERDUE" &&
+                              !derived.relEnd.isExpired
+                          )}
+                        />
                       </td>
 
                       <td className="py-2 px-4">
@@ -1713,7 +1740,7 @@ export default function StudentsDirectoryPage() {
               }
             : selectedStudent.status === "PENDING" && canAdmit
             ? {
-                label: "Review in Admissions",
+                label: "Review in Enrollments",
                 dotTone: "amber" as const,
                 onClick: () => {
                   setSelectedStudent(null);

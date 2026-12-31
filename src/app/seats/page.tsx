@@ -13,6 +13,7 @@ import {
   Building2,
   Lock,
   Clock,
+  AlertTriangle,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
@@ -56,6 +57,13 @@ const SeatMaintenanceModal = dynamic(
     ),
   { ssr: false }
 );
+const TransferSeatModal = dynamic(
+  () =>
+    import("@/components/students/StudentActionModals").then(
+      (m) => m.TransferSeatModal
+    ),
+  { ssr: false }
+);
 import { Section } from "@/components/ui/Section";
 import { SubpageHeader } from "@/components/ui/SubpageHeader";
 import { Button, buttonClasses } from "@/components/ui/Button";
@@ -67,6 +75,7 @@ import {
   deriveDefaultRoomLayoutFromSeats,
   formatZoneLabel,
 } from "@/lib/domain/seat-layout";
+import { findStudentsOnArchivedSeats } from "@/lib/domain/seat-occupancy";
 
 type QuickChipId =
   | "ALL"
@@ -145,6 +154,7 @@ function SeatMapContent() {
   const [inspectedSeatId, setInspectedSeatId] = useState<string | null>(null);
   const [isReassignOpen, setIsReassignOpen] = useState(false);
   const [isMaintenanceOpen, setIsMaintenanceOpen] = useState(false);
+  const [archivedTransferStudentId, setArchivedTransferStudentId] = useState<string | null>(null);
 
   const [layouts, setLayouts] = useState<RoomLayout[]>([]);
   const [floors, setFloors] = useState<number[]>([1]);
@@ -582,9 +592,23 @@ function SeatMapContent() {
   const canEditMap =
     hasUserPermission("SEAT_LAYOUT_EDIT") ||
     hasUserPermission("SETTINGS_MODIFY");
+  const canAllocateSeat = hasUserPermission("SEAT_ALLOCATE");
   const activeBranchSeatCount = branchFilteredSeats.filter(
     (s) => s.isActive !== false
   ).length;
+  const archivedSeatAssignments = useMemo(
+    () =>
+      findStudentsOnArchivedSeats(
+        students,
+        seats,
+        defaultBranchId,
+        currentBranchId
+      ),
+    [students, seats, defaultBranchId, currentBranchId]
+  );
+  const archivedTransferStudent = archivedTransferStudentId
+    ? archivedSeatAssignments.find((a) => a.student.id === archivedTransferStudentId)?.student ?? null
+    : null;
 
   useRegisterMobileActions(
     {
@@ -965,7 +989,53 @@ function SeatMapContent() {
           )}
         </Section>
       ) : (
-      <div data-guide="seats-grid">
+      <div data-guide="seats-grid" className="space-y-3">
+        {archivedSeatAssignments.length > 0 && (
+          <div
+            role="status"
+            className="rounded-control bg-warn-bg border border-warn/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-caption"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-semibold text-fg">
+                  {archivedSeatAssignments.length}{" "}
+                  {archivedSeatAssignments.length === 1
+                    ? "active member is on an archived seat"
+                    : "active members are on archived seats"}
+                </p>
+                <p className="text-fg-2 truncate">
+                  {archivedSeatAssignments
+                    .slice(0, 4)
+                    .map((a) => `${a.student.fullName} (${a.archivedSeatCode})`)
+                    .join(", ")}
+                  {archivedSeatAssignments.length > 4
+                    ? ` +${archivedSeatAssignments.length - 4} more`
+                    : ""}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {canAllocateSeat && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    setArchivedTransferStudentId(archivedSeatAssignments[0].student.id)
+                  }
+                >
+                  Reassign {archivedSeatAssignments[0].student.fullName.split(/\s+/)[0]}
+                </Button>
+              )}
+              <Link
+                href="/students?filter=needs_action"
+                className={buttonClasses({ variant: "ghost", size: "sm" })}
+              >
+                Review students
+              </Link>
+            </div>
+          </div>
+        )}
         <SeatGrid
           floor={selectedFloor}
           seats={floorSeats}
@@ -974,11 +1044,35 @@ function SeatMapContent() {
           roomFilter={roomFilter}
           typeFilter={typeFilter}
           zoneFilter={zoneFilter}
+          shifts={shiftsEnabled ? shifts : []}
+          students={students}
           selectedSeatId={inspectedSeatId || undefined}
           onSelectSeat={(seat) => setInspectedSeatId(seat.id)}
           isEditing={false}
         />
         </div>
+      )}
+
+      {archivedTransferStudent && (
+        <TransferSeatModal
+          isOpen={Boolean(archivedTransferStudent)}
+          onClose={() => setArchivedTransferStudentId(null)}
+          student={archivedTransferStudent}
+          students={students}
+          seats={seats}
+          onSubmit={async (newSeatId) => {
+            const res = await reassignSeat(archivedTransferStudent.id, newSeatId, {
+              reason: "Moved from archived floor seat to active seat map",
+            });
+            showToast(
+              res.message || "Seat assigned.",
+              res.success ? "success" : "error"
+            );
+            if (res.success) {
+              setArchivedTransferStudentId(null);
+            }
+          }}
+        />
       )}
 
       {/* Seat Details Drawer */}
@@ -988,6 +1082,8 @@ function SeatMapContent() {
           onClose={() => setInspectedSeatId(null)}
           seat={inspectedSeat}
           shift={currentShift}
+          shifts={shiftsEnabled ? shifts : []}
+          onSelectShift={shiftsEnabled ? (shiftId) => setSelectedShiftId(shiftId) : undefined}
           occupantStudent={occupantStudent}
           students={students}
           onOpenReassign={() => setIsReassignOpen(true)}
@@ -1180,6 +1276,14 @@ function SeatMapContent() {
                   <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-dashed border-line-strong bg-surface inline-block" />
                   Rotational
                 </span>
+                {shiftsEnabled && shifts.length > 1 && (
+                  <span className="inline-flex items-center gap-1.5 shrink-0">
+                    <span className="relative w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-line-strong bg-line inline-block">
+                      <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-2 h-0.5 rounded-pill bg-accent" />
+                    </span>
+                    Shared shifts
+                  </span>
+                )}
               </>
             )}
           </div>

@@ -24,7 +24,7 @@ const SAMPLE_ITEMS: FocusItem[] = [
     rule: "leads_new_uncontacted",
     priority: "high",
     count: 2,
-    title: "New leads waiting",
+    title: "New enquiries waiting",
     message: "2 new enquiries have not been contacted",
     actionLabel: "Call now",
     actionKind: "navigate",
@@ -68,7 +68,7 @@ describe("TodaysFocusSection", () => {
 
     expect(screen.getByText("8 open")).toBeDefined();
     expect(screen.getByText("Collect dues")).toBeDefined();
-    expect(screen.getByText("New leads waiting")).toBeDefined();
+    expect(screen.getByText("New enquiries waiting")).toBeDefined();
     expect(screen.getByText("Waitlist match")).toBeDefined();
     expect(screen.queryByText(/Action needed/i)).toBeNull();
 

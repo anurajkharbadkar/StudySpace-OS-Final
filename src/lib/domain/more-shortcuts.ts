@@ -89,7 +89,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "new_admission",
-    label: "New Admission",
+    label: "New Enrollment",
     description: "Register a student and assign a seat or shift",
     href: "/admissions/new",
     icon: Plus,
@@ -135,7 +135,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "admissions",
-    label: "Admissions",
+    label: "Enrollments",
     description: "Pending online approvals and walk-in applications",
     href: "/admissions",
     icon: ClipboardCheck,
@@ -181,7 +181,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "leads",
-    label: "Leads",
+    label: "Enquiries",
     description: "Walk-in enquiries and scheduled follow-ups",
     href: "/leads",
     icon: UserPlus,

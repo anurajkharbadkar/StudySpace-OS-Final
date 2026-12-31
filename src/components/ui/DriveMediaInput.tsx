@@ -11,6 +11,7 @@ import {
   Link2,
   Trash2,
   Upload,
+  User,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -47,9 +48,46 @@ interface DriveMediaInputProps {
   driveButtonLabel?: string;
   helperText?: string;
   compact?: boolean;
+  layout?: "row" | "profile" | "minimal";
 }
 
 const GOOGLE_DRIVE_URL = "https://drive.google.com/drive/my-drive";
+
+/**
+ * Validates size/type for a user-selected local image (or PDF) and converts it
+ * to a data URL for previewing and saving.
+ */
+function readValidatedLocalMediaFile(
+  file: File,
+  allowPdfLocalFile: boolean,
+  onSuccess: (dataUrl: string) => void,
+  onError: (message: string) => void
+) {
+  const allowedTypes = allowPdfLocalFile
+    ? ["image/png", "image/jpeg", "image/webp", "application/pdf"]
+    : ["image/png", "image/jpeg", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    onError(
+      allowPdfLocalFile
+        ? "Only PNG, JPEG, WebP, or PDF files are supported."
+        : "Only PNG, JPEG, or WebP images are supported."
+    );
+    return;
+  }
+  if (file.size > 1.5 * 1024 * 1024) {
+    onError(
+      "File must be under 1.5 MB (or attach larger files via Google Drive)."
+    );
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result === "string") {
+      onSuccess(reader.result);
+    }
+  };
+  reader.readAsDataURL(file);
+}
 
 /**
  * Shared portaled modal/bottom-sheet dialog for attaching or updating a Google Drive
@@ -162,31 +200,15 @@ export function DriveMediaDialog({
     setInlineError(null);
     const file = e.target.files?.[0];
     if (!file) return;
-    const allowedTypes = allowPdfLocalFile
-      ? ["image/png", "image/jpeg", "image/webp", "application/pdf"]
-      : ["image/png", "image/jpeg", "image/webp"];
-    if (!allowedTypes.includes(file.type)) {
-      setInlineError(
-        allowPdfLocalFile
-          ? "Only PNG, JPEG, WebP, or PDF files are supported."
-          : "Only PNG, JPEG, or WebP images are supported."
-      );
-      return;
-    }
-    if (file.size > 1.5 * 1024 * 1024) {
-      setInlineError(
-        "File must be under 1.5 MB (or attach larger files via Google Drive)."
-      );
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
+    readValidatedLocalMediaFile(
+      file,
+      allowPdfLocalFile,
+      (dataUrl) => {
         setFailedPreviewUrl(null);
-        setDraftUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+        setDraftUrl(dataUrl);
+      },
+      (msg) => setInlineError(msg)
+    );
   };
 
   const handleRemove = () => {
@@ -448,11 +470,14 @@ export function DriveMediaInput({
   driveButtonLabel = "Upload via Drive",
   helperText,
   compact = false,
+  layout = "row",
 }: DriveMediaInputProps) {
   const generatedId = useId();
   const inputId = id || generatedId;
+  const profileFileInputRef = useRef<HTMLInputElement | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   const isDataUrl = value.startsWith("data:");
   const isPdfDataUrl = value.startsWith("data:application/pdf");
@@ -493,6 +518,186 @@ export function DriveMediaInput({
       : previewShape === "banner"
       ? "w-14 h-9 rounded-tag"
       : "w-10 h-10 rounded-tag";
+
+  const handleProfileFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setLocalError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    readValidatedLocalMediaFile(
+      file,
+      allowPdfLocalFile,
+      (dataUrl) => {
+        setFailedPreviewUrl(null);
+        onChange(dataUrl);
+      },
+      (msg) => setLocalError(msg)
+    );
+  };
+
+  const handleClearMedia = () => {
+    setLocalError(null);
+    setFailedPreviewUrl(null);
+    if (profileFileInputRef.current) {
+      profileFileInputRef.current.value = "";
+    }
+    onChange("");
+  };
+
+  if (layout === "profile" || layout === "minimal") {
+    const isCircle = previewShape === "circle";
+    const minimalThumbClass = isCircle
+      ? "w-16 h-16 rounded-full"
+      : previewShape === "banner"
+      ? "w-20 h-14 rounded-tag"
+      : "w-14 h-14 rounded-tag";
+    const chooseLabel = allowPdfLocalFile
+      ? hasAttachedMedia
+        ? "Change File"
+        : "Choose File"
+      : hasAttachedMedia
+      ? "Change Image"
+      : "Choose Image";
+
+    return (
+      <div className="space-y-1.5 text-caption">
+        <div className="rounded-control border border-line bg-surface p-3.5 sm:p-4 flex items-center gap-4">
+          <div className="relative shrink-0">
+            <div
+              className={`${minimalThumbClass} border border-line bg-accent-soft/55 overflow-hidden flex items-center justify-center`}
+            >
+              {isPdfDataUrl ? (
+                <div className="flex flex-col items-center justify-center text-accent">
+                  <FileText className="w-5 h-5" strokeWidth={1.75} />
+                  <span className="text-overline font-semibold leading-none mt-0.5">
+                    PDF
+                  </span>
+                </div>
+              ) : normalizedUrl && !previewBroken ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={normalizedUrl}
+                  alt={label ? `${label} preview` : "Uploaded media preview"}
+                  referrerPolicy="no-referrer"
+                  onError={() => setFailedPreviewUrl(normalizedUrl)}
+                  className="w-full h-full object-cover"
+                />
+              ) : allowPdfLocalFile ? (
+                <FileText className="w-6 h-6 text-accent" strokeWidth={1.6} />
+              ) : (
+                <User className="w-8 h-8 text-accent" strokeWidth={1.6} />
+              )}
+            </div>
+
+            {hasAttachedMedia && !disabled && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearMedia}
+                aria-label={
+                  allowPdfLocalFile ? "Remove document" : "Remove profile photo"
+                }
+                data-testid={`${inputId}-remove`}
+                className="!absolute -top-1 -right-1 !w-6 !h-6 !min-h-0 !p-0 !rounded-full !border !border-line bg-surface !text-bad hover:!bg-bad-bg shadow-sm"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={2.25} />
+              </Button>
+            )}
+          </div>
+
+          <div className="min-w-0 space-y-2">
+            <div>
+              <label htmlFor={inputId} className="block text-secondary font-semibold text-fg">
+                {label || (allowPdfLocalFile ? "ID Proof Document" : "Profile Photo")}
+                {optionalTag && (
+                  <span className="ml-1 font-normal text-fg-3">{optionalTag}</span>
+                )}
+              </label>
+              {previewBroken && (
+                <p className="text-overline text-warn mt-0.5">
+                  Preview unavailable. Ensure the link is set to Anyone with the link (Viewer).
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {acceptLocalFile && (
+                <input
+                  ref={profileFileInputRef}
+                  type="file"
+                  accept={
+                    allowPdfLocalFile
+                      ? "image/png,image/jpeg,image/webp,application/pdf"
+                      : "image/png,image/jpeg,image/webp"
+                  }
+                  onChange={handleProfileFileChange}
+                  className="hidden"
+                  aria-label={`Choose file for ${cleanDialogTitle}`}
+                  data-testid={`${inputId}-file-input`}
+                />
+              )}
+
+              <Button
+                id={inputId}
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  acceptLocalFile
+                    ? profileFileInputRef.current?.click()
+                    : setDialogOpen(true)
+                }
+                data-testid={`${inputId}-choose`}
+                className="!bg-surface hover:!bg-sunken !border-line-strong !text-accent"
+              >
+                <Upload className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>{chooseLabel}</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                disabled={disabled}
+                onClick={() => setDialogOpen(true)}
+                data-testid={`${inputId}-drive-trigger`}
+                className="!text-caption !font-medium !text-fg-3 hover:!text-accent"
+              >
+                {hasAttachedMedia ? "Edit link" : "Or paste Drive link"}
+              </Button>
+            </div>
+
+            {localError && (
+              <p className="text-overline text-bad font-medium">{localError}</p>
+            )}
+          </div>
+        </div>
+
+        {helperText && (
+          <p className="text-overline text-fg-3">{helperText}</p>
+        )}
+
+        <DriveMediaDialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          title={cleanDialogTitle}
+          value={value}
+          onApply={(next) => {
+            setLocalError(null);
+            setFailedPreviewUrl(null);
+            onChange(next);
+          }}
+          placeholder={placeholder}
+          acceptLocalFile={acceptLocalFile}
+          allowPdfLocalFile={allowPdfLocalFile}
+          previewShape={previewShape}
+          driveButtonLabel={driveButtonLabel}
+          inputId={`${inputId}-dialog-url`}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-1.5 text-caption">

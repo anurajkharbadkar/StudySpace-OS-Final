@@ -97,11 +97,25 @@ export function Step1StudentKYC({
         <p className="text-caption text-fg-3 mt-0.5">
           {isQuickWalkIn
             ? "Fast name & mobile intake — missing photo, emergency contact, and KYC details will be prompted on the student profile later."
-            : "Required contact, photo, and exam goal upfront. KYC ID, address, and notes are optional."}
+            : "Name, mobile, and exam goal upfront. Profile photo, KYC ID, address, and notes are optional."}
         </p>
       </div>
 
       <div className="space-y-4 text-secondary">
+        {/* Profile Photo (featured upfront on full & self-join forms) */}
+        {!isQuickWalkIn && (
+          <DriveMediaInput
+            id="admissions-member-photo"
+            layout="profile"
+            label="Profile Photo"
+            optionalTag="(Optional)"
+            value={formData.avatarUrl || ""}
+            onChange={(next) => onChange({ avatarUrl: next || undefined })}
+            acceptLocalFile
+            previewShape="circle"
+          />
+        )}
+
         {/* 1. Full Name */}
         <div>
           <label className="block font-semibold text-fg mb-1">
@@ -246,18 +260,7 @@ export function Step1StudentKYC({
               </div>
             </div>
 
-            {/* 4. Member Photo (shown upfront) */}
-            <DriveMediaInput
-              id="admissions-member-photo"
-              label="Member Photo"
-              optionalTag="(Optional)"
-              value={formData.avatarUrl || ""}
-              onChange={(next) => onChange({ avatarUrl: next || undefined })}
-              acceptLocalFile
-              previewShape="circle"
-            />
-
-            {/* 5. Compact Optional KYC & Personal Details Disclosure */}
+            {/* 4. Compact Optional KYC & Personal Details Disclosure */}
             <div className="pt-2 border-t border-line">
               <Button
                 type="button"
@@ -322,6 +325,7 @@ export function Step1StudentKYC({
 
                   <DriveMediaInput
                     id="admissions-kyc-doc-url"
+                    layout="minimal"
                     label="ID Proof Document"
                     optionalTag="(Optional)"
                     value={formData.kycDocUrl || ""}
@@ -431,7 +435,7 @@ export function Step1StudentKYC({
                           className="mt-0.5 w-4 h-4 accent-accent"
                         />
                         <span>
-                          Guardian verified &amp; consented to admission and privacy notice (
+                          Guardian verified &amp; consented to enrollment and privacy notice (
                           {CURRENT_PRIVACY_NOTICE_VERSION}).
                         </span>
                       </label>

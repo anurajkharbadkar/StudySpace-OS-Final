@@ -79,7 +79,7 @@ describe("Theme & Language Switcher (in Settings) & Clean TopNavbar", () => {
 
     expect(screen.queryByText(/Role:/i)).toBeNull();
     expect(screen.queryByText("Terminal")).toBeNull();
-    expect(screen.queryByText("New Admission")).toBeNull();
+    expect(screen.queryByText("New Enrollment")).toBeNull();
     expect(screen.queryByTitle("Reset to fresh sample data")).toBeNull();
     expect(screen.queryByRole("group", { name: /Theme selector/i })).toBeNull();
     expect(screen.queryByRole("group", { name: /Language selector/i })).toBeNull();

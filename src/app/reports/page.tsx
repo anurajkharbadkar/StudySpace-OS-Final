@@ -26,6 +26,7 @@ import { formatPaise, rupeesToPaise } from "@/lib/money";
 import { extractIsoDatePart, formatShortDate } from "@/lib/domain/formatters";
 import { computeDuesAgeing } from "@/lib/domain/dues-ageing";
 import { computeMembershipMetrics } from "@/lib/domain/membership-metrics";
+import { computeSignedTaxRegisterRow } from "@/lib/domain/gst-invoice";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { downloadXlsx } from "@/lib/domain/xlsx-export";
 import type { LeadFunnelReport } from "@/lib/domain/student-leads";
@@ -191,6 +192,40 @@ export default function ReportsPage() {
     .sort((a, b) => b.month.localeCompare(a.month))
     .slice(0, 6);
 
+  const branchById = new Map((branches ?? []).map((b) => [b.id, b]));
+  const defaultBranch = (branches ?? []).find((b) => b.isDefault) || (branches ?? [])[0];
+  const resolvePaymentBranchGstin = (studentId: string) => {
+    const bId = studentBranchById.get(studentId);
+    const branch = (bId ? branchById.get(bId) : undefined) || defaultBranch;
+    return branch?.gstin?.trim().toUpperCase() || "";
+  };
+  const taxSummary = filteredPayments.reduce(
+    (acc, p) => {
+      const amtPaise = p.amountPaise ?? rupeesToPaise(p.amount);
+      const branchGstin = resolvePaymentBranchGstin(p.studentId);
+      const tax = computeSignedTaxRegisterRow({
+        amountPaise: amtPaise,
+        branchGstin,
+        transactionType: p.transactionType,
+      });
+      acc.grossPaise += tax.grossPaise;
+      acc.taxablePaise += tax.taxableValuePaise;
+      acc.cgstPaise += tax.cgstPaise;
+      acc.sgstPaise += tax.sgstPaise;
+      acc.totalTaxPaise += tax.totalTaxPaise;
+      if (branchGstin) acc.hasRegisteredBranch = true;
+      return acc;
+    },
+    {
+      grossPaise: 0,
+      taxablePaise: 0,
+      cgstPaise: 0,
+      sgstPaise: 0,
+      totalTaxPaise: 0,
+      hasRegisteredBranch: (branches ?? []).some((b) => Boolean(b.gstin?.trim())),
+    }
+  );
+
   const netBalancePaise = totalCollectionsPaise - totalExpensesPaise;
 
   const totalSeats = filteredSeats.length;
@@ -200,7 +235,58 @@ export default function ReportsPage() {
   }).length;
   const occupancyRate = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
 
-  const handleDownloadXlsx = (key: "students" | "payments" | "attendance" | "memberships") => {
+  const handleDownloadXlsx = (key: "students" | "payments" | "attendance" | "memberships" | "tax") => {
+    if (key === "tax") {
+      downloadXlsx("studyspace-gst-register.xlsx", "GST Tax Register", [
+        [
+          "Receipt No",
+          "Date",
+          "Supply Category",
+          "SAC Code",
+          "Place of Supply",
+          "Member Name",
+          "Transaction Type",
+          "Gross (INR)",
+          "Taxable Value (INR)",
+          "CGST Rate (%)",
+          "CGST (INR)",
+          "SGST Rate (%)",
+          "SGST (INR)",
+          "Total Tax (INR)",
+          "Payment Mode",
+          "Branch GSTIN",
+        ],
+        ...filteredPayments.map((p) => {
+          const amtPaise = p.amountPaise ?? rupeesToPaise(p.amount);
+          const branchGstin = resolvePaymentBranchGstin(p.studentId);
+          const txnType = p.transactionType || (amtPaise < 0 ? "REFUND" : "ADMISSION");
+          const tax = computeSignedTaxRegisterRow({
+            amountPaise: amtPaise,
+            branchGstin,
+            transactionType: txnType,
+          });
+          return [
+            p.receiptNo,
+            p.date,
+            tax.supplyCategory,
+            tax.sacCode,
+            tax.placeOfSupply,
+            p.studentName,
+            txnType,
+            Number((tax.grossPaise / 100).toFixed(2)),
+            Number((tax.taxableValuePaise / 100).toFixed(2)),
+            tax.cgstRatePercent,
+            Number((tax.cgstPaise / 100).toFixed(2)),
+            tax.sgstRatePercent,
+            Number((tax.sgstPaise / 100).toFixed(2)),
+            Number((tax.totalTaxPaise / 100).toFixed(2)),
+            p.method,
+            branchGstin,
+          ];
+        }),
+      ]);
+      return;
+    }
     if (key === "students") {
       downloadXlsx("studyspace-students.xlsx", "Students", [
         ["Student Code", "Full Name", "Phone", "Email", "Status", "Join Date", "Deposit (INR)", "Plan", "Shift", "Seat", "Balance Due (INR)"],
@@ -325,6 +411,13 @@ export default function ReportsPage() {
       description: "Pass status, plan, shift, seat, validity window, paid and balance due.",
       iconBg: "bg-warn-tint text-warn",
       allowed: hasUserPermission("CSV_EXPORT"),
+    },
+    {
+      key: "tax" as const,
+      title: "CA & GST Tax Register",
+      description: "SAC 998451 GSTR-1 invoice register with Taxable Value, CGST, SGST, and Credit Notes.",
+      iconBg: "bg-accent-soft text-accent",
+      allowed: hasUserPermission("REPORTS_FINANCIAL_VIEW"),
     },
   ];
 
@@ -473,7 +566,7 @@ export default function ReportsPage() {
           {
             label: "Gross Revenue",
             value: formatPaise(totalCollectionsPaise),
-            subLabel: "Admissions & renewals",
+            subLabel: "Enrollments & renewals",
             tone: "ok",
           },
           {
@@ -605,6 +698,17 @@ export default function ReportsPage() {
                           const a = document.createElement("a");
                           a.href = "/api/reports/memberships/export";
                           a.download = `studyspace-memberships-${todayIso}.csv`;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                        } else if (row.key === "tax") {
+                          const qs = new URLSearchParams();
+                          if (dateFrom) qs.set("startDate", dateFrom);
+                          if (dateTo) qs.set("endDate", dateTo);
+                          if (branchFilter) qs.set("branchId", branchFilter);
+                          const a = document.createElement("a");
+                          a.href = `/api/reports/tax/export${qs.toString() ? `?${qs.toString()}` : ""}`;
+                          a.download = `studyspace-gst-register-${todayIso}.csv`;
                           document.body.appendChild(a);
                           a.click();
                           a.remove();
@@ -757,6 +861,64 @@ export default function ReportsPage() {
           </div>
         </Section>
       )}
+      {/* GST Output Tax Liability Summary (Rule 46 / SAC 998451) */}
+      <Section variant="bleed">
+        <div className="px-4 sm:px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-fg">
+              GST Summary (SAC 998451)
+            </h2>
+            <p className="text-caption text-fg-3 mt-0.5">
+              {taxSummary.hasRegisteredBranch
+                ? "Inclusive 18% GST breakup across collected receipts and credit notes."
+                : "No branch GSTIN configured in Settings yet; receipts treat fees as GST-exempt (0%)."}
+            </p>
+          </div>
+          {!taxSummary.hasRegisteredBranch && (
+            <Link
+              href="/settings"
+              className={buttonClasses({ variant: "secondary", size: "sm" })}
+            >
+              Configure GSTIN in Settings
+            </Link>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-line bg-sunken text-caption tabular-nums">
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
+              Taxable Supply
+            </span>
+            <span className="text-sm font-semibold text-fg">
+              {formatPaise(taxSummary.taxablePaise)}
+            </span>
+          </div>
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
+              CGST (9%)
+            </span>
+            <span className="text-sm font-semibold text-fg">
+              {formatPaise(taxSummary.cgstPaise)}
+            </span>
+          </div>
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
+              SGST (9%)
+            </span>
+            <span className="text-sm font-semibold text-fg">
+              {formatPaise(taxSummary.sgstPaise)}
+            </span>
+          </div>
+          <div className="px-4 sm:px-6 py-3 flex flex-col gap-0.5">
+            <span className="text-overline font-semibold text-fg-3 uppercase tracking-wider">
+              Total Output GST
+            </span>
+            <span className="text-sm font-semibold text-accent">
+              {formatPaise(taxSummary.totalTaxPaise)}
+            </span>
+          </div>
+        </div>
+      </Section>
+
       </div>
       )}
 
@@ -768,7 +930,7 @@ export default function ReportsPage() {
           <div className="px-4 sm:px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-fg">
-                Lead Conversion &amp; Source Funnel
+                Enquiry Conversion &amp; Source Funnel
               </h2>
               <p className="text-caption text-fg-3 mt-0.5">
                 Enquiry velocity, conversion rate, source ROI, and lost reasons.
@@ -827,7 +989,7 @@ export default function ReportsPage() {
                       <div key={src.source} className="px-3 py-2 flex justify-between tabular-nums">
                         <span className="font-medium text-fg">{src.source}</span>
                         <span className="text-fg-2">
-                          {src.total} leads / {src.won} joined ({src.conversionPercent}%)
+                          {src.total} enquiries / {src.won} joined ({src.conversionPercent}%)
                         </span>
                       </div>
                     ))
@@ -896,7 +1058,7 @@ export default function ReportsPage() {
       {!leadReport && !analytics && (
         <Section variant="card" className="text-center py-8">
           <p className="text-caption text-fg-3">
-            Analytics and lead funnel insights will appear once attendance and enquiry records are available.
+            Analytics and enquiry funnel insights will appear once attendance and enquiry records are available.
           </p>
         </Section>
       )}

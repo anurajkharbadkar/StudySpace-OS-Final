@@ -418,7 +418,7 @@ export function ShiftsAndPlansCard({
       setPlanDrawerOpen(false);
       await onRefresh();
       showToast(
-        editingPlanId ? "Plan updated for new admissions & renewals." : "Plan added to catalog.",
+        editingPlanId ? "Plan updated for new enrollments & renewals." : "Plan added to catalog.",
         "success"
       );
     } catch {
@@ -1131,7 +1131,7 @@ export function ShiftsAndPlansCard({
         isOpen={planDrawerOpen}
         onClose={() => setPlanDrawerOpen(false)}
         title={editingPlanId ? "Edit Membership Plan" : "Add Membership Plan"}
-        subtitle="Applies to new admissions and future renewals."
+        subtitle="Applies to new enrollments and future renewals."
         mobileMode="fullscreen"
       >
         <form onSubmit={handleSavePlan} className="space-y-4 text-caption">
@@ -1363,7 +1363,7 @@ export function ShiftsAndPlansCard({
                 onChange={(e) => setPlanPopular(e.target.checked)}
                 className="w-4 h-4 accent-accent"
               />
-              <span>Highlight as Popular plan during admissions</span>
+              <span>Highlight as Popular plan during enrollments</span>
             </label>
           </div>
 

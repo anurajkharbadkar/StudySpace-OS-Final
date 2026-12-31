@@ -246,7 +246,7 @@ export function ActionInboxSection({
                     ? "Nothing urgent needs your attention right now."
                     : activeTab === "dues_renewals"
                       ? "No overdue fees or upcoming pass renewals in queue."
-                      : "No pending admissions, student requests, or ops alerts."}
+                      : "No pending enrollments, student requests, or ops alerts."}
                 </p>
               </div>
             </div>
@@ -281,12 +281,12 @@ export function ActionInboxSection({
                   <p className="text-secondary sm:text-row font-semibold text-fg tabular-nums leading-snug">
                     {pendingAdmissionsCount}{" "}
                     {pendingAdmissionsCount === 1
-                      ? "self-admission waiting for confirmation"
-                      : "self-admissions waiting for confirmation"}
+                      ? "self-enrollment waiting for confirmation"
+                      : "self-enrollments waiting for confirmation"}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-fg-3">
                     <span className="font-medium text-fg-2">
-                      Admissions queue
+                      Enrollments queue
                     </span>
                     <Badge variant="expiring" appearance="inline">
                       Review

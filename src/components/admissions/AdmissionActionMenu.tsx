@@ -26,7 +26,7 @@ export function AdmissionActionMenu({
   onSendSelfJoinLink,
   preselectSeatId,
   preselectShiftId,
-  label = "New Admission",
+  label = "New Enrollment",
   variant = "primary",
   size = "md",
   className = "",
@@ -141,7 +141,7 @@ export function AdmissionActionMenu({
               <UserPlus className="w-4 h-4 text-accent shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block text-caption font-semibold text-fg">
-                  New Admission
+                  New Enrollment
                 </span>
                 <span className="block text-overline text-fg-3 font-normal">
                   Full guided intake &amp; KYC
@@ -231,7 +231,7 @@ export function AdmissionOptionsSheet({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Start Admission"
+      title="Start Enrollment"
       subtitle="Choose how you want to onboard this student"
       mobileMode="sheet"
     >
@@ -251,7 +251,7 @@ export function AdmissionOptionsSheet({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-fg">
-              New Admission
+              New Enrollment
             </span>
             <span className="block text-caption text-fg-3 font-normal">
               Full intake wizard with photo, KYC &amp; receipt

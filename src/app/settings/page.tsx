@@ -375,7 +375,7 @@ export default function SettingsPage() {
       },
       {
         id: "leads",
-        label: "Leads Setup",
+        label: "Enquiry Setup",
         subtitle: "Pipeline stages, presets, playbooks & templates",
         icon: Sparkles,
         visible: canSetupLeads,
@@ -416,7 +416,7 @@ export default function SettingsPage() {
     library: "Library Details",
     branches: "Branches",
     plans: shiftsEnabled ? "Shifts & Plans" : "Fee Plans",
-    leads: "Leads Setup",
+    leads: "Enquiry Setup",
     staff: "Staff Directory",
     roles: "Roles & Permissions",
     security: "Security & PIN",
@@ -1028,9 +1028,9 @@ export default function SettingsPage() {
                       ["ended_not_renewed", "Ended without renewal (30d)"],
                       ["quiet_students", "Quiet students (no visits)"],
                       ["low_occupancy_shift", "Low shift occupancy alert"],
-                      ["lead_followups_due", "Lead follow-ups due today"],
+                      ["lead_followups_due", "Enquiry follow-ups due today"],
                       ["leads_new_uncontacted", "New enquiries waiting callback"],
-                      ["leads_going_cold", "Open leads going cold"],
+                      ["leads_going_cold", "Open enquiries going cold"],
                     ] as Array<[FocusRuleId, string]>
                   ).map(([ruleId, label]) => {
                     const enabled = focusRulesConfig.enabledRules?.[ruleId] !== false;
@@ -1248,8 +1248,8 @@ export default function SettingsPage() {
               <LeadsSetupCard canConfigure={canSetupLeads} showToast={showToast} />
             ) : (
               <AccessRestrictedCard
-                title="Leads Playbook Setup Restricted"
-                description="Pipeline stage and playbook configuration requires Leads Setup permission."
+                title="Enquiry Playbook Setup Restricted"
+                description="Pipeline stage and playbook configuration requires Enquiry Setup permission."
                 backHref="/settings"
                 backLabel="Back to Settings"
               />

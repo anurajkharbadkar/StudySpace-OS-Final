@@ -113,14 +113,14 @@ export function StudentAppAccessCard({
           Student App Locked Until Confirmation
         </p>
         <p className="text-caption text-fg-2 max-w-md mx-auto">
-          This admission is still pending desk review and fee collection. Confirm the admission in Admissions before allocating Student App access or activation links.
+          This enrollment is still pending desk review and fee collection. Confirm the enrollment in Enrollments before allocating Student App access or activation links.
         </p>
         <div className="pt-1">
           <a
             href="/admissions"
             className={buttonClasses({ variant: "secondary", size: "sm" })}
           >
-            Review in Admissions
+            Review in Enrollments
           </a>
         </div>
       </div>

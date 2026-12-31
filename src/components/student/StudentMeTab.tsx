@@ -746,7 +746,9 @@ export function StudentMeTab({
           </div>
           <DriveMediaInput
             id="student-me-avatar-url"
-            label="Profile Photo (Google Drive link or image)"
+            layout="minimal"
+            label="Profile Photo"
+            optionalTag="(Optional)"
             value={avatarInput}
             onChange={setAvatarInput}
             acceptLocalFile
@@ -755,7 +757,9 @@ export function StudentMeTab({
           {me.appConfig?.features.documentsUpload && (
             <DriveMediaInput
               id="student-me-doc-url"
-              label="Attach ID Proof / Document (Google Drive link, image, or PDF)"
+              layout="minimal"
+              label="ID Proof Document"
+              optionalTag="(Optional)"
               value={docUploadUrl}
               onChange={setDocUploadUrl}
               acceptLocalFile

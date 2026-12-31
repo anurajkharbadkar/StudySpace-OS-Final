@@ -68,7 +68,7 @@ describe("ActionInboxSection & TodayRegisterCard", () => {
       />
     );
 
-    expect(screen.getByText(/2 self-admissions waiting for confirmation/i)).toBeDefined();
+    expect(screen.getByText(/2 self-enrollments waiting for confirmation/i)).toBeDefined();
     expect(screen.getByText(/1 student portal request awaiting reply/i)).toBeDefined();
     expect(screen.getByText(/₹1,200 due from 2 students/i)).toBeDefined();
 
@@ -76,11 +76,11 @@ describe("ActionInboxSection & TodayRegisterCard", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Dues & Renewals/i }));
     expect(screen.getByText(/₹1,200 due from 2 students/i)).toBeDefined();
     expect(screen.getByText("Riya Sharma")).toBeDefined();
-    expect(screen.queryByText(/self-admissions waiting/i)).toBeNull();
+    expect(screen.queryByText(/self-enrollments waiting/i)).toBeNull();
 
     // Switch to Approvals & Ops tab
     fireEvent.click(screen.getByRole("tab", { name: /Approvals & Ops/i }));
-    expect(screen.getByText(/2 self-admissions waiting for confirmation/i)).toBeDefined();
+    expect(screen.getByText(/2 self-enrollments waiting for confirmation/i)).toBeDefined();
     expect(screen.getByText(/1 student still inside past shift/i)).toBeDefined();
     expect(screen.queryByText(/₹1,200 due from 2 students/i)).toBeNull();
   });

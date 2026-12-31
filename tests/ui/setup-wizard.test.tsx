@@ -243,7 +243,7 @@ describe("SetupWizardPage (/setup)", () => {
     // Step 9 replaces Gate QR / Library Website publish with clear plan upgrade prompts
     fireEvent.click(tabs[8]);
     expect(await screen.findByText(/90-second anti-proxy QR gate check-in unlocks on Growth/i)).toBeDefined();
-    expect(screen.getByText(/Live library website and self-admission link are included on Growth/i)).toBeDefined();
+    expect(screen.getByText(/Live library website and self-enrollment link are included on Growth/i)).toBeDefined();
   });
 
   it("shows multi-branch Scale controls when user opted for Scale (ENTERPRISE)", async () => {

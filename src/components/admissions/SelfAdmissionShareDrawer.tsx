@@ -94,7 +94,7 @@ export function SelfAdmissionShareDrawer({
 
   const messageText = [
     studentName.trim() ? `Hello ${studentName.trim()},` : "Hello,",
-    `Please fill your admission form, select your ${shiftsEnabled ? "seat & shift" : "seat"}, and submit KYC using this link for ${libraryLabel}${branchSuffix}:`,
+    `Please fill your enrollment form, select your ${shiftsEnabled ? "seat & shift" : "seat"}, and submit KYC using this link for ${libraryLabel}${branchSuffix}:`,
     fullUrl,
   ].join("\n\n");
 
@@ -107,7 +107,7 @@ export function SelfAdmissionShareDrawer({
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopied(true);
-      showToast("Self-admission link copied.", "success");
+      showToast("Self-enrollment link copied.", "success");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       showToast("Could not copy link automatically.", "error");
@@ -118,8 +118,8 @@ export function SelfAdmissionShareDrawer({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Send Self-Admission Link"
-      subtitle="Let the student fill their own KYC, select a seat, and submit admission."
+      title="Send Self-Enrollment Link"
+      subtitle="Let the student fill their own KYC, select a seat, and submit enrollment."
     >
       <div className="space-y-4 text-caption">
         {branch?.publicStatus && branch.publicStatus !== "PUBLISHED" && (
@@ -133,7 +133,7 @@ export function SelfAdmissionShareDrawer({
             <label className="block font-semibold text-fg mb-1">Branch</label>
             <SelectDropdown
               fullWidth
-              aria-label="Branch for self-admission link"
+              aria-label="Branch for self-enrollment link"
               value={selectedBranchId}
               onChange={(e) => setSelectedBranchId(e.target.value)}
             >
@@ -231,7 +231,7 @@ export function SelfAdmissionShareDrawer({
         <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-overline uppercase tracking-wider font-semibold text-fg-3">
-              Student Self-Admission Link
+              Student Self-Enrollment Link
             </span>
             <a
               href={joinPath}
@@ -261,7 +261,7 @@ export function SelfAdmissionShareDrawer({
             ) : (
               <Copy className="w-4 h-4 text-accent" />
             )}
-            <span>{copied ? "Link Copied" : "Copy Admission Link"}</span>
+            <span>{copied ? "Link Copied" : "Copy Enrollment Link"}</span>
           </Button>
 
           {whatsappUrl && (

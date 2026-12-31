@@ -23,7 +23,7 @@ const PROOF_METRICS = [
   {
     value: "15 min",
     label: "Switch from notebooks",
-    detail: "Bring your student list, set up rooms, and open admissions",
+    detail: "Bring your student list, set up rooms, and open enrollments",
   },
   {
     value: "3 Apps",
@@ -45,7 +45,7 @@ export function HeroSection({ onOpenLeadModal }: HeroSectionProps) {
             <p className="ss-hero-stagger-2 text-base sm:text-lg text-fg-2 max-w-2xl sm:mx-auto leading-relaxed">
               Replace paper registers, messy spreadsheets, and missed renewals.
               Manage seats, shifts, daily cash counts, Digital ID cards, and
-              online admissions in one place.
+              online enrollments in one place.
             </p>
           </div>
 

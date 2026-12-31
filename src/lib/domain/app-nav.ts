@@ -183,7 +183,7 @@ export function getAppNavItems(params: {
           : undefined,
     },
     {
-      name: "Admissions",
+      name: "Enrollments",
       description: "Pending online approvals, UPI holds, and walk-in desk",
       href: "/admissions",
       icon: ClipboardCheck,
@@ -196,7 +196,7 @@ export function getAppNavItems(params: {
           : undefined,
     },
     {
-      name: "Leads",
+      name: "Enquiries",
       description: "Walk-in enquiries, follow-up tasks, and conversions",
       href: "/leads",
       icon: UserPlus,
@@ -381,7 +381,7 @@ const DISABLED_MODULE_NAV_CATALOG: readonly DisabledModuleNavItem[] = [
   },
   {
     key: "leads",
-    name: "Leads",
+    name: "Enquiries",
     description: "Currently off — enable in Modules & Features",
     href: "/settings?section=modules",
     icon: UserPlus,

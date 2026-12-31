@@ -261,6 +261,45 @@ describe("AppShell chromeMode behavior", () => {
     expect(screen.getByRole("link", { name: /^Back$/i })).toBeDefined();
   });
 
+  it("scopes plans, layouts, and seats to one explicit target branch on /admissions/new when All Branches is selected", () => {
+    mockPathname.mockReturnValue("/admissions/new");
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ layouts: [] }),
+    }) as unknown as typeof fetch;
+    global.fetch = fetchSpy;
+
+    mockUseStudySpace.mockReturnValue({
+      ...baseContext,
+      currentBranchId: "ALL",
+      branches: [
+        ...baseContext.branches,
+        {
+          id: "branch-2",
+          tenantId: "tenant-apex",
+          name: "FC Road Branch",
+          code: "APX-02",
+          isActive: true,
+          seatNumberingMode: "ROW_COL",
+        },
+      ],
+    });
+
+    render(
+      <AppShell>
+        <NewAdmissionPage />
+      </AppShell>
+    );
+
+    expect(screen.getByText("Enrolling at Branch")).toBeDefined();
+    expect(fetchSpy).toHaveBeenCalledWith("/api/seats/layout?branchId=branch-1");
+
+    const branchSelect = screen.getByTestId("admissions-branch-select");
+    fireEvent.click(branchSelect);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /FC Road Branch/i }));
+    expect(fetchSpy).toHaveBeenCalledWith("/api/seats/layout?branchId=branch-2");
+  });
+
   it("keeps persistent library identity in TopNavbar, shows ProfileMenu on mobile Home, and swaps to 3-dot More actions on subpages", () => {
     mockPathname.mockReturnValue("/dashboard");
     const { rerender } = render(

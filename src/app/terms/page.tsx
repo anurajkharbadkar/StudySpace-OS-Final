@@ -72,13 +72,18 @@ export default function TermsOfServicePage() {
 
           <section>
             <h2 className="text-section font-semibold text-fg">
-              3. Subscriptions &amp; Billing
+              3. Subscriptions, GST &amp; Billing
             </h2>
             <p className="mt-2">
-              Paid SaaS plans, add-ons, and renewals are billed through
-              authorized payment partners in Indian Rupees (inclusive of
-              applicable taxes as displayed at checkout). Feature limits and
-              branch/seat quotas depend on your active subscription tier.
+              Paid SaaS plans (SAC <span className="font-mono text-fg">998315</span>),
+              seat top-ups, add-ons, and renewals are billed in Indian Rupees
+              inclusive of 18% GST through authorized payment partners.
+              Subscribing libraries that provide a valid 15-character GSTIN and
+              billing state receive Rule 46 compliant B2B Tax Invoices
+              (CGST 9% + SGST 9% intra-state, or IGST 18% inter-state) eligible
+              for Input Tax Credit. Reading rooms collecting student fees above
+              applicable statutory GST thresholds remain solely responsible for
+              configuring their branch GSTIN and remitting collected taxes.
             </p>
           </section>
 

@@ -5,6 +5,12 @@ import { StudySpaceProvider, useStudySpace } from '@/context/StudySpaceContext';
 import { Seat, Shift, Student } from '@/types';
 import { SeatFilterBar } from '@/components/seats/SeatFilterBar';
 import { SeatCard, getSeatZoneAndAmenities } from '@/components/seats/SeatCard';
+import {
+  deriveSeatStatusForShift,
+  findStudentsOnArchivedSeats,
+  getSeatMultiShiftSummaryMap,
+  getSeatShiftAllocations,
+} from '@/lib/domain/seat-occupancy';
 import { SeatGrid } from '@/components/seats/SeatGrid';
 import { SeatDetailModal } from '@/components/seats/SeatDetailModal';
 import { SeatReassignModal } from '@/components/seats/SeatReassignModal';
@@ -657,12 +663,291 @@ describe('Tier 1 & 2: Seat Management Workflow Tests', () => {
     const linkCta = screen.getByTestId('assign-seat-confirm-btn') as HTMLAnchorElement;
     expect(linkCta.getAttribute('href')).toContain('/admissions/new?preselectSeat=seat-15&preselectShift=shift-morning');
 
-    // Desk Amenities section starts collapsed and expands cleanly on click
-    const amenitiesToggle = screen.getByTestId('toggle-desk-amenities');
-    expect(amenitiesToggle.getAttribute('aria-expanded')).toBe('false');
+    // Desk Amenities section is removed completely
+    expect(screen.queryByTestId('toggle-desk-amenities')).toBeNull();
     expect(screen.queryByText('Power Socket')).toBeNull();
-    fireEvent.click(amenitiesToggle);
-    expect(amenitiesToggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('Power Socket')).toBeDefined();
+  });
+
+  it('[Regression] deriveSeatStatusForShift reflects Expiring from endDate/dues and findStudentsOnArchivedSeats detects archived assignments', () => {
+    const refToday = '2026-12-31';
+    const seatA04: Seat = {
+      id: 'seat-a04',
+      branchId: 'branch-1',
+      seatCode: 'A-04',
+      floor: 1,
+      type: 'RESERVED',
+      status: 'AVAILABLE',
+      isActive: true,
+    };
+    const archivedS003: Seat = {
+      id: 'seat-s003',
+      branchId: 'branch-1',
+      seatCode: 'S-003~A123',
+      floor: 1,
+      type: 'RESERVED',
+      status: 'AVAILABLE',
+      isActive: false,
+    };
+
+    const mockStudents: Student[] = [
+      {
+        id: 'stu-exp-date',
+        tenantId: 't1',
+        branchId: 'branch-1',
+        studentCode: 'APX-2001',
+        fullName: 'Arjun Ram',
+        phone: '9999999991',
+        email: '',
+        status: 'ACTIVE',
+        kycDocType: 'Aadhaar',
+        joinDate: '2026-12-23',
+        activeMembership: {
+          id: 'm1',
+          studentId: 'stu-exp-date',
+          planId: 'p1',
+          planName: '15-Day Sprint',
+          shiftId: 'shift-morning',
+          shiftName: 'Morning',
+          seatId: 'seat-a04',
+          seatCode: 'A-04',
+          startDate: '2026-12-23',
+          endDate: '2027-01-07',
+          fee: 750,
+          paidAmount: 750,
+          balanceDue: 0,
+          status: 'ACTIVE',
+        },
+      },
+      {
+        id: 'stu-arch',
+        tenantId: 't1',
+        branchId: 'branch-1',
+        studentCode: 'APX-2002',
+        fullName: 'Sneha Archived',
+        phone: '9999999992',
+        email: '',
+        status: 'ACTIVE',
+        kycDocType: 'Aadhaar',
+        joinDate: '2026-12-01',
+        activeMembership: {
+          id: 'm2',
+          studentId: 'stu-arch',
+          planId: 'p1',
+          planName: 'Monthly',
+          shiftId: 'shift-morning',
+          shiftName: 'Morning',
+          seatId: 'seat-s003',
+          seatCode: 'S-003',
+          startDate: '2026-12-01',
+          endDate: '2027-01-25',
+          fee: 1200,
+          paidAmount: 1200,
+          balanceDue: 0,
+          status: 'ACTIVE',
+        },
+      },
+    ];
+
+    expect(
+      deriveSeatStatusForShift(seatA04, mockStudents, 'shift-morning', undefined, {
+        todayIso: refToday,
+      }).status
+    ).toBe('EXPIRING');
+
+    const archivedRefs = findStudentsOnArchivedSeats(
+      mockStudents,
+      [seatA04, archivedS003],
+      'branch-1',
+      'branch-1'
+    );
+    expect(archivedRefs).toHaveLength(1);
+    expect(archivedRefs[0].student.id).toBe('stu-arch');
+    expect(archivedRefs[0].archivedSeatCode).toBe('S-003');
+  });
+
+  it('[Feature] Multi-shift seat sharing surfaces across SeatCard indicator and SeatDetailModal shift schedule', () => {
+    const farEnd = new Date(Date.now() + 25 * 86_400_000).toISOString().slice(0, 10);
+    const shiftMorning: Shift = {
+      id: 'shift-morn',
+      tenantId: 't1',
+      code: 'MORNING',
+      name: 'Morning Shift',
+      startTime: '06:00 AM',
+      endTime: '02:00 PM',
+    };
+    const shiftEvening: Shift = {
+      id: 'shift-eve',
+      tenantId: 't1',
+      code: 'EVENING',
+      name: 'Evening Shift',
+      startTime: '04:00 PM',
+      endTime: '10:00 PM',
+    };
+    const shiftFullDay: Shift = {
+      id: 'shift-full',
+      tenantId: 't1',
+      code: 'FULL_DAY',
+      name: 'Full Day Pass',
+      startTime: '06:00 AM',
+      endTime: '10:00 PM',
+    };
+
+    const seatShared: Seat = {
+      id: 'seat-shared-1',
+      branchId: 'b1',
+      seatCode: 'A-01',
+      floor: 1,
+      type: 'RESERVED',
+      status: 'OCCUPIED',
+      currentStudentId: 'stu-morn',
+      currentStudentName: 'Priya Sharma',
+    };
+    const seatSingleFull: Seat = {
+      id: 'seat-single-1',
+      branchId: 'b1',
+      seatCode: 'A-02',
+      floor: 1,
+      type: 'RESERVED',
+      status: 'OCCUPIED',
+      currentStudentId: 'stu-full',
+      currentStudentName: 'Anuraj K',
+    };
+
+    const studentsList: Student[] = [
+      {
+        id: 'stu-morn',
+        tenantId: 't1',
+        branchId: 'b1',
+        studentCode: 'APX-1',
+        fullName: 'Priya Sharma',
+        phone: '9990001111',
+        email: '',
+        status: 'ACTIVE',
+        kycDocType: 'Aadhaar',
+        joinDate: '2026-12-01',
+        activeMembership: {
+          id: 'm-morn',
+          studentId: 'stu-morn',
+          planId: 'p1',
+          planName: 'Monthly Pass',
+          shiftId: 'shift-morn',
+          shiftName: 'Morning Shift',
+          seatId: 'seat-shared-1',
+          seatCode: 'A-01',
+          startDate: '2026-12-01',
+          endDate: farEnd,
+          fee: 1200,
+          paidAmount: 1200,
+          balanceDue: 0,
+          status: 'ACTIVE',
+        },
+      },
+      {
+        id: 'stu-eve',
+        tenantId: 't1',
+        branchId: 'b1',
+        studentCode: 'APX-2',
+        fullName: 'Rohan Verma',
+        phone: '9990002222',
+        email: '',
+        status: 'ACTIVE',
+        kycDocType: 'Aadhaar',
+        joinDate: '2026-12-01',
+        activeMembership: {
+          id: 'm-eve',
+          studentId: 'stu-eve',
+          planId: 'p1',
+          planName: 'Monthly Pass',
+          shiftId: 'shift-eve',
+          shiftName: 'Evening Shift',
+          seatId: 'seat-shared-1',
+          seatCode: 'A-01',
+          startDate: '2026-12-01',
+          endDate: farEnd,
+          fee: 1200,
+          paidAmount: 1200,
+          balanceDue: 0,
+          status: 'ACTIVE',
+        },
+      },
+      {
+        id: 'stu-full',
+        tenantId: 't1',
+        branchId: 'b1',
+        studentCode: 'APX-3',
+        fullName: 'Anuraj K',
+        phone: '9990003333',
+        email: '',
+        status: 'ACTIVE',
+        kycDocType: 'Aadhaar',
+        joinDate: '2026-12-01',
+        activeMembership: {
+          id: 'm-full',
+          studentId: 'stu-full',
+          planId: 'p1',
+          planName: 'Full Day',
+          shiftId: 'shift-full',
+          shiftName: 'Full Day Pass',
+          seatId: 'seat-single-1',
+          seatCode: 'A-02',
+          startDate: '2026-12-01',
+          endDate: farEnd,
+          fee: 1800,
+          paidAmount: 1800,
+          balanceDue: 0,
+          status: 'ACTIVE',
+        },
+      },
+    ];
+
+    const multiMap = getSeatMultiShiftSummaryMap(
+      [seatShared, seatSingleFull],
+      studentsList,
+      [shiftMorning, shiftEvening, shiftFullDay]
+    );
+    expect(multiMap.has('seat-shared-1')).toBe(true);
+    expect(multiMap.get('seat-shared-1')?.distinctStudentCount).toBe(2);
+    // Single full-day holder does not trigger a "Shared (2+ students)" badge
+    expect(multiMap.has('seat-single-1')).toBe(false);
+
+    const schedule = getSeatShiftAllocations(seatShared, studentsList, [
+      shiftMorning,
+      shiftEvening,
+    ]);
+    expect(schedule.allocations[0].occupantName).toBe('Priya Sharma');
+    expect(schedule.allocations[1].occupantName).toBe('Rohan Verma');
+
+    render(
+      React.createElement(SeatCard, {
+        seat: seatShared,
+        multiShiftSummary: multiMap.get('seat-shared-1'),
+        onClick: vi.fn(),
+      })
+    );
+    expect(screen.getByTestId('seat-shared-indicator-A-01')).toBeDefined();
+    expect(screen.getByTestId('seat-card-A-01').getAttribute('title')).toContain('Shared (2)');
+
+    const handleSelectShift = vi.fn();
+    render(
+      React.createElement(SeatDetailModal, {
+        isOpen: true,
+        onClose: vi.fn(),
+        seat: seatShared,
+        shift: shiftMorning,
+        shifts: [shiftMorning, shiftEvening, shiftFullDay],
+        onSelectShift: handleSelectShift,
+        occupantStudent: studentsList[0],
+        students: studentsList,
+        onOpenReassign: vi.fn(),
+        onOpenMaintenance: vi.fn(),
+      })
+    );
+    expect(screen.getByTestId('desk-shift-schedule')).toBeDefined();
+    expect(screen.getByText('Shared (2 students)')).toBeDefined();
+    expect(screen.getByText('Rohan Verma')).toBeDefined();
+    expect(screen.getByText('Overlaps Morning Shift')).toBeDefined();
+
+    fireEvent.click(screen.getByTestId('desk-shift-option-shift-eve'));
+    expect(handleSelectShift).toHaveBeenCalledWith('shift-eve');
   });
 });

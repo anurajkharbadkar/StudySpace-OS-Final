@@ -97,6 +97,7 @@ export function resolveTenantSubscriptionState(
     billingProfile: {
       legalName: existing?.billingProfile?.legalName || tenant.name,
       gstin: existing?.billingProfile?.gstin || "",
+      billingState: existing?.billingProfile?.billingState || "",
       billingEmail: existing?.billingProfile?.billingEmail || tenant.email || "",
     },
     invoices,

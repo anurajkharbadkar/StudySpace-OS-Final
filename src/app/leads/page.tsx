@@ -171,7 +171,7 @@ function LeadsContent() {
       const res = await fetch(`/api/student-leads?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        setLoadError(data.error || "Failed to load leads.");
+        setLoadError(data.error || "Failed to load enquiries.");
         return;
       }
       setLeads(data.leads || []);
@@ -179,7 +179,7 @@ function LeadsContent() {
       if (data.config) setConfig(data.config);
       if (data.staffOptions) setStaffOptions(data.staffOptions);
     } catch {
-      setLoadError("Network error while loading leads.");
+      setLoadError("Network error while loading enquiries.");
     } finally {
       setLoading(false);
     }
@@ -223,7 +223,7 @@ function LeadsContent() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `studyspace-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `studyspace-enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }, [leads]);
@@ -248,7 +248,7 @@ function LeadsContent() {
     if (canExport) {
       items.push({
         id: "export-leads-csv",
-        label: "Export Leads CSV",
+        label: "Export Enquiries CSV",
         icon: Download,
         onClick: handleExportCsv,
       });
@@ -256,7 +256,7 @@ function LeadsContent() {
     if (canSetup) {
       items.push({
         id: "leads-setup",
-        label: "Leads Setup & Playbooks",
+        label: "Enquiry Setup & Playbooks",
         icon: Settings,
         onClick: () => router.push("/settings?section=leads"),
       });
@@ -269,7 +269,7 @@ function LeadsContent() {
       hideMobileSearch: true,
       fab: canCreate
         ? {
-            label: "Add Lead",
+            label: "Add Enquiry",
             onClick: () => setQuickAddOpen(true),
           }
         : null,
@@ -369,7 +369,7 @@ function LeadsContent() {
     });
     if (res.ok) {
       await fetchLeads();
-      showToast("Lead restored to pipeline.", "success");
+      showToast("Enquiry restored to pipeline.", "success");
     }
   };
 
@@ -385,10 +385,10 @@ function LeadsContent() {
   if (isPlatformAdmin || !canViewLeads) {
     return (
       <AccessRestrictedCard
-        title={isPlatformAdmin ? "Platform Console Scope" : "Leads Access Restricted"}
+        title={isPlatformAdmin ? "Platform Console Scope" : "Enquiries Access Restricted"}
         description={
           isPlatformAdmin
-            ? "Student leads are managed inside individual library tenant workspaces."
+            ? "Student enquiries are managed inside individual library tenant workspaces."
             : "Your role does not have LEAD_VIEW permission. Ask the owner to enable it in Settings."
         }
         backHref={isPlatformAdmin ? "/admin" : "/dashboard"}
@@ -407,15 +407,15 @@ function LeadsContent() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="leads-header">
         <PageHeader
-          title="Leads"
-          subtitle="Capture walk-ins and online enquiries, track follow-ups, and convert into admissions."
+          title="Enquiries"
+          subtitle="Capture walk-ins and online enquiries, track follow-ups, and convert into enrollments."
           hideOnMobile
           overflowItems={overflowItems}
           actions={
             canCreate ? (
               <Button onClick={() => setQuickAddOpen(true)}>
                 <UserPlus className="w-4 h-4" />
-                <span>Add Lead</span>
+                <span>Add Enquiry</span>
               </Button>
             ) : null
           }
@@ -427,7 +427,7 @@ function LeadsContent() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search name, phone tail, code, exam..."
-        filterAriaLabel="Filter leads"
+        filterAriaLabel="Filter enquiries"
         filterValue={filterKey}
         guidedFilterValue={
           searchParams.get("guide")
@@ -482,10 +482,10 @@ function LeadsContent() {
           },
         ]}
         resultCount={visibleLeads.length}
-        resultNoun={visibleLeads.length === 1 ? "lead" : "leads"}
+        resultNoun={visibleLeads.length === 1 ? "enquiry" : "enquiries"}
         sortOptions={[
           { key: "urgency", label: "Urgency" },
-          { key: "score_desc", label: "Lead score" },
+          { key: "score_desc", label: "Enquiry score" },
           { key: "newest", label: "Newest" },
           { key: "name_asc", label: "Name A-Z" },
         ]}
@@ -553,7 +553,7 @@ function LeadsContent() {
       ) : groupedLeads.length === 0 ? (
         <div className="py-12 px-4 text-center border border-line rounded-card bg-surface space-y-3">
           <p className="text-sm font-semibold text-fg">
-            {hasActiveFilters ? "No leads match these filters" : "No student enquiries yet"}
+            {hasActiveFilters ? "No enquiries match these filters" : "No student enquiries yet"}
           </p>
           <p className="text-caption text-fg-3 max-w-md mx-auto">
             {hasActiveFilters
@@ -578,7 +578,7 @@ function LeadsContent() {
                 {canCreate && (
                   <Button onClick={() => setQuickAddOpen(true)}>
                     <Plus className="w-4 h-4" />
-                    <span>Add First Lead</span>
+                    <span>Add First Enquiry</span>
                   </Button>
                 )}
                 <Button variant="secondary" onClick={() => setShareOpen(true)}>
@@ -767,7 +767,7 @@ function LeadsContent() {
         onOpenExistingLead={(existingId) => setSelectedLeadId(existingId)}
         onCreated={(lead, addAnother) => {
           void fetchLeads();
-          showToast(`Lead ${lead.fullName} (${lead.leadCode}) saved.`, "success");
+          showToast(`Enquiry ${lead.fullName} (${lead.leadCode}) saved.`, "success");
           if (addAnother) setQuickAddOpen(true);
         }}
       />
@@ -820,7 +820,7 @@ export default function LeadsPage() {
   return (
     <Suspense
       fallback={
-        <div className="py-12 text-center text-secondary text-fg-3">Loading leads...</div>
+        <div className="py-12 text-center text-secondary text-fg-3">Loading enquiries...</div>
       }
     >
       <LeadsContent />
