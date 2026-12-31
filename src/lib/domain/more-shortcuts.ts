@@ -8,12 +8,14 @@ import {
   CreditCard,
   Globe,
   Grid3X3,
+  HelpCircle,
   Inbox,
   LifeBuoy,
   ListChecks,
   Lock,
   Megaphone,
   Plus,
+  QrCode,
   Receipt,
   Settings,
   ShieldCheck,
@@ -135,7 +137,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "admissions",
-    label: "Enrollments",
+    label: "Enrollment Approvals",
     description: "Pending online approvals and walk-in applications",
     href: "/admissions",
     icon: ClipboardCheck,
@@ -269,6 +271,24 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
       !ctx.isPlatformAdmin &&
       modOn(ctx.modules, "publicPage") &&
       ctx.hasPermission("SETTINGS_MODIFY"),
+  },
+  {
+    id: "qr_links",
+    label: "QRs & Links",
+    description: "All library QR codes, portals, and shareable links",
+    href: "/links",
+    icon: QrCode,
+    tone: "accent",
+    isVisible: (ctx) => !ctx.isPlatformAdmin,
+  },
+  {
+    id: "need_help",
+    label: "Need Help",
+    description: "How-to guides, FAQs, and support contact",
+    href: "/need-help",
+    icon: HelpCircle,
+    tone: "neutral",
+    isVisible: (ctx) => !ctx.isPlatformAdmin,
   },
   {
     id: "student_app",

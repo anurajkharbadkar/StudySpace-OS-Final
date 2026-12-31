@@ -94,11 +94,6 @@ export function Step1StudentKYC({
           <User className="w-4 h-4 text-accent" />
           <span>{isQuickWalkIn ? "Walk-In Essentials" : "Student Details"}</span>
         </h2>
-        <p className="text-caption text-fg-3 mt-0.5">
-          {isQuickWalkIn
-            ? "Fast name & mobile intake — missing photo, emergency contact, and KYC details will be prompted on the student profile later."
-            : "Name, mobile, and exam goal upfront. Profile photo, KYC ID, address, and notes are optional."}
-        </p>
       </div>
 
       <div className="space-y-4 text-secondary">

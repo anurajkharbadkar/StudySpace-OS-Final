@@ -61,6 +61,7 @@ function NewAdmissionContent() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [rulesAccepted, setRulesAccepted] = useState<boolean>(true);
   const [allowSharedFamilyPhone, setAllowSharedFamilyPhone] = useState<boolean>(false);
   const [convertingLead, setConvertingLead] = useState<{
     id: string;
@@ -593,16 +594,9 @@ function NewAdmissionContent() {
 
       {/* Desktop Module Title */}
       <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg">
-            {admissionMode === "quick" ? "Quick Walk-In Enrollment" : "New Student Enrollment"}
-          </h1>
-          <p className="text-caption text-fg-3 mt-0.5">
-            {admissionMode === "quick"
-              ? "Fast walk-in essentials only — missing KYC and emergency details can be completed later on the profile."
-              : "Guided intake with visual floor-map seat locking and automatic receipt generation."}
-          </p>
-        </div>
+        <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg truncate">
+          {admissionMode === "quick" ? "Quick Walk-In Enrollment" : "New Student Enrollment"}
+        </h1>
         {admissionMode === "wizard" && (
           <Badge variant="active">Step {currentStep} of 5</Badge>
         )}
@@ -791,7 +785,8 @@ function NewAdmissionContent() {
               paidAmount={paidAmount}
               paymentMethod={paymentMethod}
               paymentRef={paymentRef}
-              onConfirmAdmission={handleFinalSubmit}
+              rulesAccepted={rulesAccepted}
+              onChangeRulesAccepted={setRulesAccepted}
               isSubmitting={isSubmitting}
             />
           )}
@@ -826,7 +821,10 @@ function NewAdmissionContent() {
               <Button
                 size="lg"
                 data-testid="admissions-submit-btn"
-                disabled={isSubmitting}
+                disabled={
+                  isSubmitting ||
+                  (admissionMode === "wizard" && currentStep === 5 && !rulesAccepted)
+                }
                 onClick={handleFinalSubmit}
                 className="flex-1 sm:flex-initial"
               >

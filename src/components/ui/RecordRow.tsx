@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "./Button";
 import { GuidingDot, type GuidingDotTone } from "./GuidingDot";
@@ -22,6 +22,7 @@ export interface RecordRowAction {
 export interface RecordRowProps {
   title: string;
   avatarText?: string;
+  avatarUrl?: string | null;
   twoLineTitle?: boolean;
   status?: RecordRowStatus | null;
   context?: Array<string | null | undefined | false>;
@@ -64,6 +65,7 @@ const KEY_TONE_STYLES: Record<NonNullable<RecordRowProps["keyTone"]>, string> = 
 export function RecordRow({
   title,
   avatarText,
+  avatarUrl,
   twoLineTitle = false,
   status,
   context = [],
@@ -79,7 +81,14 @@ export function RecordRow({
   showDivider = true,
   dataTestId,
 }: RecordRowProps) {
-  const hasAvatar = avatarText !== undefined;
+  const hasAvatar = avatarText !== undefined || Boolean(avatarUrl?.trim());
+  const normalizedAvatarUrl = avatarUrl?.trim() || "";
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [normalizedAvatarUrl]);
+
   const initials =
     avatarText && avatarText.trim() ? avatarText : deriveInitials(title);
   const cleanContext = context.filter(
@@ -125,12 +134,23 @@ export function RecordRow({
       )}
 
       {hasAvatar && (
-        <div
-          aria-hidden="true"
-          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-semibold text-caption sm:text-secondary shrink-0"
-        >
-          {initials}
-        </div>
+        normalizedAvatarUrl && !imgError ? (
+          <img
+            src={normalizedAvatarUrl}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-line shrink-0"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-semibold text-caption sm:text-secondary shrink-0"
+          >
+            {initials}
+          </div>
+        )
       )}
 
       <div className="min-w-0 flex flex-col gap-1 sm:gap-1.5">

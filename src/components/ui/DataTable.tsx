@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { Button } from "./Button";
 import { GuidingDot, type GuidingDotTone } from "./GuidingDot";
@@ -17,22 +17,42 @@ export function EntityCell({
   subtitle,
   code,
   showAvatar = false,
+  avatarUrl,
 }: {
   title: string;
   subtitle?: string | null;
   code?: string | null;
   /** Avatars appear only on people-centric modules (Students, Staff). */
   showAvatar?: boolean;
+  avatarUrl?: string | null;
 }) {
+  const normalizedAvatarUrl = avatarUrl?.trim() || "";
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [normalizedAvatarUrl]);
+
   return (
     <div className="flex items-center gap-3 min-w-0">
       {showAvatar && (
-        <span
-          aria-hidden="true"
-          className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-secondary font-semibold bg-sunken text-fg-2"
-        >
-          {deriveInitials(title)}
-        </span>
+        normalizedAvatarUrl && !imgError ? (
+          <img
+            src={normalizedAvatarUrl}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="w-9 h-9 rounded-full object-cover border border-line shrink-0"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-secondary font-semibold bg-sunken text-fg-2"
+          >
+            {deriveInitials(title)}
+          </span>
+        )
       )}
       <div className="min-w-0">
         <p className="font-semibold text-fg text-row leading-5 truncate group-hover:text-accent transition-colors duration-[120ms]">

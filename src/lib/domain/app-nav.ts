@@ -22,6 +22,8 @@ import {
   Banknote,
   Sparkles,
   Globe,
+  HelpCircle,
+  QrCode,
   Smartphone,
   Blocks,
 } from "lucide-react";
@@ -183,7 +185,7 @@ export function getAppNavItems(params: {
           : undefined,
     },
     {
-      name: "Enrollments",
+      name: "Enrollment Approvals",
       description: "Pending online approvals, UPI holds, and walk-in desk",
       href: "/admissions",
       icon: ClipboardCheck,
@@ -325,6 +327,14 @@ export function getAppNavItems(params: {
       visible: modOn("publicPage") && hasPermission("SETTINGS_MODIFY"),
     },
     {
+      name: "QRs & Links",
+      description: "All library QR posters, self-join, enquiry, and portal links",
+      href: "/links",
+      icon: QrCode,
+      group: "workspace",
+      visible: true,
+    },
+    {
       name: "Student App",
       description: "Student portal, QR check-in, in-app features & payments",
       href: "/student-app",
@@ -334,6 +344,14 @@ export function getAppNavItems(params: {
         modOn("studentApp") &&
         (hasPermission("STUDENT_APP_SETTINGS") ||
           hasPermission("SETTINGS_MODIFY")),
+    },
+    {
+      name: "Need Help",
+      description: "How-to guides, common questions, and support contact",
+      href: "/need-help",
+      icon: HelpCircle,
+      group: "workspace",
+      visible: !isPlatformAdmin,
     },
     {
       name: "Subscription",

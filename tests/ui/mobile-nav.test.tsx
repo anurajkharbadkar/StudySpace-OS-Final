@@ -110,7 +110,9 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
       "/notices",
       "/helpdesk",
       "/public-page",
+      "/links",
       "/student-app",
+      "/need-help",
       "/subscription",
       "/settings",
     ]);

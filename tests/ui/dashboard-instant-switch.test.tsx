@@ -109,6 +109,12 @@ describe("Dashboard Instant Range & Trend Metric Switching", () => {
     expect(navigatorGrid).toBeDefined();
     expect(screen.getByText("Live Members")).toBeDefined();
     expect(screen.getByText("Occupied Seats")).toBeDefined();
+    expect(screen.getByRole("link", { name: /Occupied Seats/i }).getAttribute("href")).toBe(
+      "/seats?status=OCCUPIED"
+    );
+    expect(
+      screen.getByRole("link", { name: /Expired Memberships/i }).getAttribute("href")
+    ).toBe("/students?filter=expired&guide=expired");
     expect(screen.getByTestId("dashboard-analytics-section")).toBeDefined();
     expect(screen.getByText("Library Analytics")).toBeDefined();
     expect(screen.getByText("Peak Study Hours Heatmap")).toBeDefined();
@@ -145,5 +151,74 @@ describe("Dashboard Instant Range & Trend Metric Switching", () => {
     await waitFor(() => {
       expect(screen.getByText(/Send Self-Enrollment Link/i)).toBeDefined();
     });
+  });
+
+  it("routes Occupied Seats, Expired Memberships, and all Expiring bucket KPI cards to exact target filters", async () => {
+    const res = await dashboardGetHandler(
+      new Request("http://localhost:3000/api/dashboard", {
+        headers: {
+          "x-tenant-id": "tenant-apex",
+          "x-user-role": "OWNER",
+          "x-user-id": "usr-apex-owner",
+        },
+      })
+    );
+    const basePayload = (await res.json()) as DashboardPayload;
+    if (!basePayload.moduleStats) {
+      throw new Error("Expected basePayload.moduleStats to be defined");
+    }
+    const payload: DashboardPayload = {
+      ...basePayload,
+      moduleStats: {
+        ...basePayload.moduleStats,
+        students: {
+          ...basePayload.moduleStats.students,
+          expiredCount: 5,
+          expiring1to3Count: 2,
+          expiring4to7Count: 3,
+          expiring8to15Count: 4,
+        },
+      },
+    };
+
+    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("/api/dashboard")) {
+        return new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <Wrapper>
+        <DashboardPage />
+      </Wrapper>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dashboard-module-navigator")).toBeDefined();
+    });
+
+    expect(screen.getByRole("link", { name: /Occupied Seats/i }).getAttribute("href")).toBe(
+      "/seats?status=OCCUPIED"
+    );
+    expect(
+      screen.getByRole("link", { name: /Expired Memberships/i }).getAttribute("href")
+    ).toBe("/students?filter=expired&guide=expired");
+    expect(
+      screen.getByRole("link", { name: /Expiring 1-3 Days/i }).getAttribute("href")
+    ).toBe("/students?filter=expiring_1_3&guide=expiring_1_3");
+    expect(
+      screen.getByRole("link", { name: /Expiring 4-7 Days/i }).getAttribute("href")
+    ).toBe("/students?filter=expiring_4_7&guide=expiring_4_7");
+    expect(
+      screen.getByRole("link", { name: /Expiring 8-15 Days/i }).getAttribute("href")
+    ).toBe("/students?filter=expiring_8_15&guide=expiring_8_15");
   });
 });

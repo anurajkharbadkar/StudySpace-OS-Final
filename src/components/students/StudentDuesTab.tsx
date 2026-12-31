@@ -243,6 +243,7 @@ export function StudentDuesTab({
                   key={item.studentId}
                   title={item.studentName}
                   avatarText={item.studentName.slice(0, 2).toUpperCase()}
+                  avatarUrl={matchedStudent?.avatarUrl}
                   status={{ tone: "bad", label: `Overdue ${item.bucket}` }}
                   context={[
                     item.studentCode,
@@ -324,6 +325,7 @@ export function StudentDuesTab({
                       <td className="py-2 px-4">
                         <EntityCell
                           showAvatar
+                          avatarUrl={matchedStudent?.avatarUrl}
                           title={item.studentName}
                           code={item.studentCode}
                           subtitle={item.phone}

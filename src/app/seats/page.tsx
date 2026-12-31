@@ -108,6 +108,15 @@ function SeatMapContent() {
   const setupParam = searchParams.get("setup") === "1";
   const tabParam = searchParams.get("tab");
   const branchParam = searchParams.get("branchId");
+  const statusParamRaw = (searchParams.get("status") || "").toUpperCase();
+  const statusParam: SeatStatusFilterType | null =
+    statusParamRaw === "ALL" ||
+    statusParamRaw === "AVAILABLE" ||
+    statusParamRaw === "OCCUPIED" ||
+    statusParamRaw === "EXPIRING" ||
+    statusParamRaw === "BLOCKED"
+      ? (statusParamRaw as SeatStatusFilterType)
+      : null;
 
   const {
     seats,
@@ -146,7 +155,15 @@ function SeatMapContent() {
   const layoutFetchBranchId =
     currentBranchId === "ALL" ? "ALL" : effectiveBranchId;
 
-  const [statusFilter, setStatusFilter] = useState<SeatStatusFilterType>("ALL");
+  const [statusFilter, setStatusFilter] = useState<SeatStatusFilterType>(
+    statusParam ?? "ALL"
+  );
+
+  useEffect(() => {
+    if (statusParam) {
+      setStatusFilter(statusParam);
+    }
+  }, [statusParam]);
   const [roomFilter, setRoomFilter] = useState<string>("ALL");
   const [typeFilter, setTypeFilter] = useState<"ALL" | SeatingType>("ALL");
   const [zoneFilter, setZoneFilter] = useState<"ALL" | SeatZone>("ALL");

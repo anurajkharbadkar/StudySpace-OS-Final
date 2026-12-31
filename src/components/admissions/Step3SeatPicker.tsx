@@ -167,9 +167,6 @@ export function Step3SeatPicker({
           Select {requiredSeatType === "ROTATIONAL" ? "Rotational Pool" : "Reserved Desk"}
           {shift?.name ? ` (${shift.name})` : ""}
         </h2>
-        <p className="text-caption text-fg-3 mt-0.5">
-          Tap an open green seat on the floor plan.
-        </p>
       </div>
 
       {error && (

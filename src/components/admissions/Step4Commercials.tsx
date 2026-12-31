@@ -76,9 +76,6 @@ export function Step4Commercials({
           <CreditCard className="w-5 h-5 text-brand" />
           Financial Commercials &amp; Payment Recording
         </h2>
-        <p className="text-secondary text-fg-2 mt-0.5">
-          Step 4: Auto-calculate plan subscription fees, security deposits, and record tenant receipt.
-        </p>
       </div>
 
       {/* Fee Calculation Breakdown Card */}

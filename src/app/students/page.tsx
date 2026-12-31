@@ -202,6 +202,9 @@ export default function StudentsDirectoryPage() {
     | "EXPIRED"
     | "LEFT"
     | "EXPIRING"
+    | "EXPIRING_1_3"
+    | "EXPIRING_4_7"
+    | "EXPIRING_8_15"
     | "DUES"
     | "QUIET"
   >("ALL");
@@ -228,6 +231,9 @@ export default function StudentsDirectoryPage() {
     | "EXPIRED"
     | "LEFT"
     | "EXPIRING"
+    | "EXPIRING_1_3"
+    | "EXPIRING_4_7"
+    | "EXPIRING_8_15"
     | "DUES"
     | "QUIET"
     | undefined
@@ -256,6 +262,9 @@ export default function StudentsDirectoryPage() {
         else if (f === "expired") setStatusFilter("EXPIRED");
         else if (f === "left" || f === "ended") setStatusFilter("LEFT");
         else if (f === "expiring") setStatusFilter("EXPIRING");
+        else if (f === "expiring_1_3") setStatusFilter("EXPIRING_1_3");
+        else if (f === "expiring_4_7") setStatusFilter("EXPIRING_4_7");
+        else if (f === "expiring_8_15") setStatusFilter("EXPIRING_8_15");
         else if (f === "quiet") setStatusFilter("QUIET");
 
         const guideTarget = g || f;
@@ -263,6 +272,9 @@ export default function StudentsDirectoryPage() {
         else if (guideTarget === "pending") setGuidedFilter("PENDING");
         else if (guideTarget === "expired") setGuidedFilter("EXPIRED");
         else if (guideTarget === "expiring") setGuidedFilter("EXPIRING");
+        else if (guideTarget === "expiring_1_3") setGuidedFilter("EXPIRING_1_3");
+        else if (guideTarget === "expiring_4_7") setGuidedFilter("EXPIRING_4_7");
+        else if (guideTarget === "expiring_8_15") setGuidedFilter("EXPIRING_8_15");
         else if (guideTarget === "quiet") setGuidedFilter("QUIET");
       }
     });
@@ -385,20 +397,33 @@ export default function StudentsDirectoryPage() {
         const balPaise = getStudentBalancePaise(s);
         const matchesStatus = (() => {
           if (statusFilter === "ALL") return true;
-          if (statusFilter === "EXPIRING") {
+          if (
+            statusFilter === "EXPIRING" ||
+            statusFilter === "EXPIRING_1_3" ||
+            statusFilter === "EXPIRING_4_7" ||
+            statusFilter === "EXPIRING_8_15"
+          ) {
             if (
               !s.activeMembership ||
+              s.status === "EXITED" ||
+              s.status === "INACTIVE" ||
+              s.status === "PENDING" ||
               s.status === "FROZEN" ||
               s.activeMembership.status === "PAUSED"
             ) {
               return false;
             }
             const endIso = extractIsoDatePart(s.activeMembership.endDate);
-            if (!endIso) return s.status === "EXPIRING";
+            if (!endIso) {
+              return statusFilter === "EXPIRING" ? s.status === "EXPIRING" : false;
+            }
             const daysLeft = diffCalendarDays(
               endIso,
               todayIso || getTodayIstDateString()
             );
+            if (statusFilter === "EXPIRING_1_3") return daysLeft >= 0 && daysLeft <= 3;
+            if (statusFilter === "EXPIRING_4_7") return daysLeft >= 4 && daysLeft <= 7;
+            if (statusFilter === "EXPIRING_8_15") return daysLeft >= 8 && daysLeft <= 15;
             return daysLeft >= 0 && daysLeft <= 7;
           }
           if (statusFilter === "QUIET") {
@@ -1132,6 +1157,9 @@ export default function StudentsDirectoryPage() {
                   | "EXPIRED"
                   | "LEFT"
                   | "EXPIRING"
+                  | "EXPIRING_1_3"
+                  | "EXPIRING_4_7"
+                  | "EXPIRING_8_15"
                   | "DUES"
                   | "QUIET";
                 setStatusFilter((prev) =>
@@ -1140,14 +1168,27 @@ export default function StudentsDirectoryPage() {
               }}
               chips={[
                 { value: "ALL", label: "All", count: students.length },
-                ...(statusFilter === "EXPIRING"
+                ...(statusFilter === "EXPIRING" ||
+                statusFilter === "EXPIRING_1_3" ||
+                statusFilter === "EXPIRING_4_7" ||
+                statusFilter === "EXPIRING_8_15"
                   ? [
                       {
-                        value: "EXPIRING",
-                        label: "Expiring 7d",
+                        value: statusFilter,
+                        label:
+                          statusFilter === "EXPIRING_1_3"
+                            ? "Expiring 1-3d"
+                            : statusFilter === "EXPIRING_4_7"
+                              ? "Expiring 4-7d"
+                              : statusFilter === "EXPIRING_8_15"
+                                ? "Expiring 8-15d"
+                                : "Expiring 7d",
                         count: filteredStudents.length,
-                        dotTone: "amber" as const,
-                        dotPulse: guidedFilter === "EXPIRING",
+                        dotTone:
+                          statusFilter === "EXPIRING_1_3"
+                            ? ("red" as const)
+                            : ("amber" as const),
+                        dotPulse: guidedFilter === statusFilter,
                       },
                     ]
                   : []),
@@ -1400,6 +1441,7 @@ export default function StudentsDirectoryPage() {
                         key={student.id}
                         showDivider={itemIdx > 0}
                         avatarText=""
+                        avatarUrl={student.avatarUrl}
                         title={student.fullName}
                         status={{ tone: statusTone, label: displayStatusLabel }}
                         context={[
@@ -1566,6 +1608,7 @@ export default function StudentsDirectoryPage() {
                       <td className="py-2 px-4">
                         <EntityCell
                           showAvatar
+                          avatarUrl={student.avatarUrl}
                           title={student.fullName}
                           code={student.studentCode}
                           subtitle={student.phone}

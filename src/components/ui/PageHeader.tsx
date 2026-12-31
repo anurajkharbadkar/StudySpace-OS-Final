@@ -111,7 +111,7 @@ export function PageHeader({
       </div>
 
       {(actions || overflowItems.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full sm:shrink-0">
           {actions}
           {overflowItems.length > 0 && (
             <div ref={triggerRef} className={hideOnMobile ? "hidden lg:block relative" : "relative"}>

@@ -86,11 +86,6 @@ export function Step2PlanShift({
           <Calendar className="w-5 h-5 text-accent" />
           {shiftsEnabled ? "Membership Plan & Operating Shift" : "Membership Plan"}
         </h2>
-        <p className="text-caption text-fg-3 mt-0.5">
-          {shiftsEnabled
-            ? "Step 2: Choose subscription duration and operational shift slot."
-            : "Step 2: Choose subscription duration pass."}
-        </p>
       </div>
 
       {/* Plan Selection */}

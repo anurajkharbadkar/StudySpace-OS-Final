@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, ShieldCheck, User, Calendar, MapPin, CreditCard } from "lucide-react";
+import { CheckCircle2, User, Calendar, MapPin, CreditCard } from "lucide-react";
 import { MembershipPlan, Shift, Seat, PaymentMethod } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { StudentKYCData, ACADEMIC_GOALS } from "./Step1StudentKYC";
@@ -18,7 +18,9 @@ interface Step5ReviewEnactProps {
   paidAmount: number;
   paymentMethod: PaymentMethod;
   paymentRef: string;
-  onConfirmAdmission: () => void;
+  rulesAccepted?: boolean;
+  onChangeRulesAccepted?: (next: boolean) => void;
+  onConfirmAdmission?: () => void;
   isSubmitting?: boolean;
 }
 
@@ -32,10 +34,17 @@ export function Step5ReviewEnact({
   paidAmount,
   paymentMethod,
   paymentRef,
+  rulesAccepted: controlledRulesAccepted,
+  onChangeRulesAccepted,
   onConfirmAdmission,
   isSubmitting = false,
 }: Step5ReviewEnactProps) {
-  const [rulesAccepted, setRulesAccepted] = useState(true);
+  const [internalRulesAccepted, setInternalRulesAccepted] = useState(true);
+  const rulesAccepted = controlledRulesAccepted ?? internalRulesAccepted;
+  const setRulesAccepted = (next: boolean) => {
+    if (onChangeRulesAccepted) onChangeRulesAccepted(next);
+    else setInternalRulesAccepted(next);
+  };
 
   const planCharge = computePlanAdmissionCharge({ plan, startDate });
   const registrationFeePaise = planCharge.registrationFeePaise ?? 0;
@@ -54,9 +63,6 @@ export function Step5ReviewEnact({
           <CheckCircle2 className="w-5 h-5 text-accent" />
           Review Details &amp; Complete Enrollment
         </h2>
-        <p className="text-caption text-fg-3 mt-0.5">
-          Step 5: Verify intake dossier, lock target station, and generate printable thermal receipt.
-        </p>
       </div>
 
       {/* Review Dossier Card */}
@@ -176,18 +182,7 @@ export function Step5ReviewEnact({
         </label>
       </div>
 
-      {/* Enactment Action Banner */}
-      <div className="p-4 rounded-control bg-accent-soft border border-accent/25 text-caption text-accent space-y-1">
-        <p className="font-semibold flex items-center gap-1.5">
-          <ShieldCheck className="w-4 h-4 text-accent" />
-          Atomic Enactment Contract:
-        </p>
-        <p className="text-fg-2">
-          Clicking below auto-generates student code <strong className="font-mono text-fg">APX-XXXX</strong>, locks Seat <strong className="font-mono text-fg">{seat.seatCode}</strong> to OCCUPIED, appends receipt <strong className="font-mono text-fg">APX-2026-XXX</strong>, and syncs to repository database.
-        </p>
-      </div>
-
-      {/* Enactment Submit Button inside Step 5 */}
+      {/* Enactment Submit Button (standalone usage only) */}
       {onConfirmAdmission && (
         <div className="pt-2">
           <Button
