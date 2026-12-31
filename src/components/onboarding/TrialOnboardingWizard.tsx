@@ -626,7 +626,7 @@ export function TrialOnboardingWizard({
                   </div>
                 )}
 
-                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-2 sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none">
+                <div className="sticky bottom-0 z-30 -mx-5 -mb-5 sm:-mx-7 sm:-mb-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-line rounded-b-container sm:static sm:mx-0 sm:mb-0 sm:px-0 sm:py-0 sm:pt-2 sm:rounded-none sm:bg-transparent sm:border-t-0">
                   <Button
                     type="button"
                     variant="primary"
@@ -778,7 +778,7 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-4 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none flex items-center justify-between gap-2.5">
+                <div className="sticky bottom-0 z-30 -mx-5 -mb-5 sm:-mx-7 sm:-mb-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-line rounded-b-container sm:static sm:mx-0 sm:mb-0 sm:px-0 sm:py-0 sm:pt-4 sm:rounded-none sm:bg-transparent flex items-center justify-between gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
@@ -943,7 +943,7 @@ export function TrialOnboardingWizard({
                   </div>
                 </div>
 
-                <div className="sticky bottom-0 z-30 -mx-5 sm:-mx-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-4 sm:bg-transparent sm:backdrop-blur-none sm:shadow-none flex items-center justify-between gap-2">
+                <div className="sticky bottom-0 z-30 -mx-5 -mb-5 sm:-mx-7 sm:-mb-7 px-5 sm:px-7 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-line rounded-b-container sm:static sm:mx-0 sm:mb-0 sm:px-0 sm:py-0 sm:pt-4 sm:rounded-none sm:bg-transparent flex items-center justify-between gap-2">
                   <Button
                     type="button"
                     variant="secondary"

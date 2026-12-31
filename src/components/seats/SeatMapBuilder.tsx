@@ -1137,7 +1137,7 @@ export function SeatMapBuilder({
                               <Lock className="w-3 h-3" />
                               <span>
                                 {rm.occupiedCount}{" "}
-                                {rm.occupiedCount === 1 ? "student" : "students"} seated
+                                {rm.occupiedCount === 1 ? "member" : "members"} seated
                               </span>
                             </Badge>
                             <span className="text-fg-3 tabular-nums">

@@ -242,9 +242,10 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     render(<Sidebar />);
 
     expect(screen.getByRole("group", { name: "Daily Operations" })).toBeDefined();
-    expect(screen.getByRole("group", { name: "Finance & Reports" })).toBeDefined();
+    expect(screen.getByRole("group", { name: "Finance" })).toBeDefined();
+    expect(screen.getByRole("group", { name: "Reports" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Portals & Support" })).toBeDefined();
-    expect(screen.getByRole("group", { name: "Account & Settings" })).toBeDefined();
+    expect(screen.getByRole("group", { name: "Primary shortcuts" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Current Shift" })).toBeNull();
     expect(screen.queryByText(/Occupancy Rate/i)).toBeNull();
   });

@@ -67,7 +67,7 @@ export const TRANSLATIONS: Record<SupportedLocale, TranslationDictionary> = {
   en: {
     nav: {
       home: "Home",
-      members: "Students",
+      members: "Members",
       seats: "Seats",
       money: "Money",
       more: "More",

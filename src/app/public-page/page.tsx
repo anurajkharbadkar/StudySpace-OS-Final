@@ -1055,7 +1055,7 @@ function PublicPageManagerInner() {
               </div>
             )}
 
-            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3 bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift lg:static lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:backdrop-blur-none lg:border-t-0 lg:shadow-none flex justify-end">
+            <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3 bg-surface border-t border-line lg:static lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-t-0 flex justify-end">
               <Button type="submit" variant="primary" size="lg" loading={saving} className="w-full sm:w-auto">
                 <Save className="w-4 h-4" />
                 <span>{saving ? "Saving..." : "Save Library Website Settings"}</span>

@@ -259,130 +259,138 @@ export function PublicBranchHeader({
           </div>
         )}
 
-        {/* Crisp Daylight Identity Band */}
-        <div className="relative px-4 sm:px-6 lg:px-8 pb-5">
-          <div className="-mt-8 relative z-10 inline-flex">
-            {showLogo ? (
-              <div className="w-16 h-16 rounded-card bg-surface border border-line ring-4 ring-surface overflow-hidden flex items-center justify-center">
-                <img
-                  src={showcase.logoUrl}
-                  alt={`${libraryName} logo`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setFailedLogoUrl(showcase.logoUrl || null)}
-                  className="w-full h-full object-cover"
-                />
+        {/* YouTube-style Channel Identity Row: Logo left, Details center, Actions right */}
+        <div className="px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 lg:gap-6">
+            {/* Left: Logo + Library Identity */}
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0 flex-1">
+              <div className="shrink-0">
+                {showLogo ? (
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-card bg-surface border border-line overflow-hidden flex items-center justify-center">
+                    <img
+                      src={showcase.logoUrl}
+                      alt={`${libraryName} logo`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedLogoUrl(showcase.logoUrl || null)}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-card bg-accent text-on-accent flex items-center justify-center font-display font-bold text-page-title sm:text-figure-xl">
+                    {monogram}
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="w-16 h-16 rounded-card bg-accent text-on-accent ring-4 ring-surface flex items-center justify-center font-display font-bold text-page-title">
-                {monogram}
-              </div>
-            )}
-          </div>
 
-          <div className="mt-3 space-y-2.5">
-            <div>
-              <h1 className="font-display text-figure-xl sm:text-3xl font-extrabold tracking-tight text-fg leading-tight">
-                {libraryName}
-              </h1>
-              {(() => {
-                const cleanedBranchName = branch.name
-                  .replace(
-                    new RegExp(
-                      `^${libraryName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[—–-]\\s*`,
-                      "i"
-                    ),
-                    ""
-                  )
-                  .trim();
-                if (
-                  !cleanedBranchName ||
-                  cleanedBranchName.toLowerCase() === libraryName.trim().toLowerCase()
-                ) {
-                  return null;
-                }
-                return (
-                  <p className="text-row font-semibold text-accent mt-0.5">
-                    {cleanedBranchName}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-figure-lg sm:text-figure-xl lg:text-3xl font-extrabold tracking-tight text-fg leading-tight truncate max-w-full">
+                    {libraryName}
+                  </h1>
+                  <Badge variant={isOpenNow ? "active" : "overdue"} dot>
+                    {isOpenNow ? t.openNow : t.closedNow}
+                  </Badge>
+                  {tenantVerified && (
+                    <span className="inline-flex items-center gap-1 min-h-6 px-2 rounded-pill text-overline font-semibold bg-sunken text-fg-2 border border-line">
+                      <CheckCircle2
+                        className="w-3.5 h-3.5 shrink-0 text-ok"
+                        strokeWidth={1.75}
+                      />
+                      <span>{t.verified}</span>
+                    </span>
+                  )}
+                </div>
+
+                {/* Branch + Timings */}
+                {(() => {
+                  const cleanedBranchName = branch.name
+                    .replace(
+                      new RegExp(
+                        `^${libraryName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[—–-]\\s*`,
+                        "i"
+                      ),
+                      ""
+                    )
+                    .trim();
+                  const showBranch =
+                    Boolean(cleanedBranchName) &&
+                    cleanedBranchName.toLowerCase() !== libraryName.trim().toLowerCase();
+                  if (!showBranch && !branch.openingHours) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption sm:text-secondary">
+                      {showBranch && (
+                        <span className="font-semibold text-accent">
+                          {cleanedBranchName}
+                        </span>
+                      )}
+                      {branch.openingHours && (
+                        <span className="inline-flex items-center gap-1.5 text-fg-2 tabular-nums">
+                          <Clock className="w-3.5 h-3.5 shrink-0 text-fg-3" strokeWidth={1.75} />
+                          <span>{branch.openingHours}</span>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {branch.address && (
+                  <p className="text-caption sm:text-secondary text-fg-2 flex items-start gap-1.5">
+                    <MapPin
+                      className="w-4 h-4 shrink-0 mt-0.5 text-fg-3"
+                      strokeWidth={1.75}
+                    />
+                    <span className="min-w-0 break-words">{branch.address}</span>
                   </p>
-                );
-              })()}
+                )}
+
+                {branch.publicBio && (
+                  <p className="text-caption sm:text-secondary text-fg-3 leading-relaxed max-w-2xl line-clamp-2">
+                    {branch.publicBio}
+                  </p>
+                )}
+              </div>
             </div>
 
-            {/* Clean status & hours pills */}
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={isOpenNow ? "active" : "overdue"} dot>
-                {isOpenNow ? t.openNow : t.closedNow}
-              </Badge>
-              {branch.openingHours && (
-                <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-medium bg-sunken text-fg-2 border border-line tabular-nums">
-                  <Clock className="w-3.5 h-3.5 shrink-0 text-fg-3" strokeWidth={1.75} />
-                  <span>{branch.openingHours}</span>
-                </span>
-              )}
-              {tenantVerified && (
-                <span className="inline-flex items-center gap-1.5 min-h-7 px-2.5 rounded-pill text-caption font-medium bg-sunken text-fg-2 border border-line">
-                  <CheckCircle2
-                    className="w-3.5 h-3.5 shrink-0 text-ok"
-                    strokeWidth={1.75}
-                  />
-                  <span>{t.verified}</span>
-                </span>
-              )}
-            </div>
-
-            {branch.address && (
-              <p className="text-secondary text-fg-2 flex items-start gap-1.5">
-                <MapPin
-                  className="w-4 h-4 shrink-0 mt-0.5 text-fg-3"
-                  strokeWidth={1.75}
-                />
-                <span>{branch.address}</span>
-              </p>
-            )}
-
-            {branch.publicBio && (
-              <p className="text-secondary text-fg-2 leading-relaxed max-w-2xl">
-                {branch.publicBio}
-              </p>
-            )}
-
+            {/* Right: Primary / Secondary CTAs & Starting Fee */}
             {(startingFeeLabel || primaryCta || secondaryCta) && (
-              <div className="pt-1 flex flex-wrap items-center gap-2.5">
-                {primaryCta &&
-                  (primaryCta.href ? (
-                    <Link
-                      href={primaryCta.href}
-                      className={buttonClasses({
-                        variant: "primary",
-                        size: "lg",
-                      })}
-                    >
-                      {primaryCta.label}
-                    </Link>
-                  ) : (
+              <div className="flex flex-col sm:flex-row lg:flex-col lg:items-end justify-center gap-2 shrink-0 pt-1 lg:pt-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {primaryCta &&
+                    (primaryCta.href ? (
+                      <Link
+                        href={primaryCta.href}
+                        className={buttonClasses({
+                          variant: "primary",
+                          size: "lg",
+                        })}
+                      >
+                        {primaryCta.label}
+                      </Link>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="lg"
+                        onClick={primaryCta.onClick}
+                      >
+                        {primaryCta.label}
+                      </Button>
+                    ))}
+                  {secondaryCta && (
                     <Button
                       type="button"
-                      variant="primary"
+                      variant="secondary"
                       size="lg"
-                      onClick={primaryCta.onClick}
+                      onClick={secondaryCta.onClick}
                     >
-                      {primaryCta.label}
+                      {secondaryCta.label}
                     </Button>
-                  ))}
-                {secondaryCta && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    onClick={secondaryCta.onClick}
-                  >
-                    {secondaryCta.label}
-                  </Button>
-                )}
+                  )}
+                </div>
                 {startingFeeLabel && (
                   <a
                     href="#plans"
-                    className="text-caption font-semibold text-accent hover:underline tabular-nums px-1"
+                    className="text-caption font-semibold text-accent hover:underline tabular-nums sm:px-1 lg:px-0"
                   >
                     {startingFeeLabel}
                   </a>

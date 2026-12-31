@@ -8,6 +8,7 @@ import {
   Grid3X3,
   KeyRound,
   Lock,
+  LockOpen,
   Plus,
   RefreshCw,
   Trash2,
@@ -590,6 +591,13 @@ export default function LockersPage() {
                 : lk.status === "ASSIGNED"
                 ? "Assigned"
                 : "Maint.";
+              const LockerIcon = isLost
+                ? KeyRound
+                : lk.status === "AVAILABLE"
+                ? LockOpen
+                : lk.status === "ASSIGNED"
+                ? Lock
+                : Wrench;
               const subLine =
                 lk.status === "ASSIGNED" && lk.assignedStudentName
                   ? lk.assignedStudentName
@@ -611,8 +619,15 @@ export default function LockersPage() {
                   className="!min-h-[76px] !h-auto !p-3 !rounded-control !border !border-line !bg-surface hover:!bg-sunken hover:!border-line-strong !text-left !flex !flex-col !items-stretch !justify-between !gap-1.5 !font-normal"
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
-                    <span className="font-mono text-sm font-semibold text-fg">
-                      {lk.lockerCode}
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <LockerIcon
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 shrink-0 ${statusToneClass}`}
+                        strokeWidth={1.75}
+                      />
+                      <span className="font-mono text-sm font-semibold text-fg">
+                        {lk.lockerCode}
+                      </span>
                     </span>
                     <span className={`text-caption font-medium shrink-0 ${statusToneClass}`}>
                       {statusText}

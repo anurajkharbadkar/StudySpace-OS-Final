@@ -25,6 +25,7 @@ import type {
 } from "@/types";
 import { SeatStatusFilterType } from "@/components/seats/SeatFilterBar";
 import { SeatGrid, SeatMapSkeleton } from "@/components/seats/SeatGrid";
+import { SeatLegend } from "@/components/seats/SeatLegend";
 import type {
   SeatMapCustomizerActions,
   SeatMapCustomizerState,
@@ -552,7 +553,7 @@ function SeatMapContent() {
       showToast(res.message, "success");
       setInspectedSeatId(targetSeatId);
     } else {
-      showToast(res.message || "Could not assign seat to student.", "error");
+      showToast(res.message || "Could not assign seat to member.", "error");
     }
     return res;
   };
@@ -1243,7 +1244,7 @@ function SeatMapContent() {
       {!(isEditing && activeBranchSeatCount === 0) && (
         <div
           data-testid="seat-legend-bar"
-          className={`fixed inset-x-0 lg:left-[72px] xl:left-[232px] lg:bottom-0 z-20 bg-surface border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
+          className={`fixed inset-x-0 lg:left-[72px] xl:left-[256px] lg:bottom-0 z-20 bg-surface border-t border-line px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 ${
             isEditing
               ? "bottom-0 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
               : "bottom-[calc(59px+env(safe-area-inset-bottom))]"
@@ -1266,42 +1267,9 @@ function SeatMapContent() {
                 </span>
               </>
             ) : (
-              <>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-ok/70 bg-surface inline-block" />
-                  Vacant
-                </span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-accent bg-accent inline-block" />
-                  Selected
-                </span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-line-strong bg-line inline-block" />
-                  Occupied
-                </span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="relative w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-warn/70 bg-warn-bg inline-block">
-                    <span className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-warn" />
-                  </span>
-                  Expiring
-                </span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-line-strong bg-surface seat-blocked-pattern inline-block" />
-                  Blocked
-                </span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-dashed border-line-strong bg-surface inline-block" />
-                  Rotational
-                </span>
-                {shiftsEnabled && shifts.length > 1 && (
-                  <span className="inline-flex items-center gap-1.5 shrink-0">
-                    <span className="relative w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-line-strong bg-line inline-block">
-                      <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-2 h-0.5 rounded-pill bg-accent" />
-                    </span>
-                    Shared shifts
-                  </span>
-                )}
-              </>
+              <SeatLegend
+                showSharedShifts={shiftsEnabled && shifts.length > 1}
+              />
             )}
           </div>
 

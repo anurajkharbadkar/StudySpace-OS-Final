@@ -151,7 +151,7 @@ export function StudentDuesTab({
       <ControlsRow
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search student, code, mobile, seat..."
+        searchPlaceholder="Search member, code, mobile, seat..."
         searchVariant="minimal"
         filterAriaLabel="Filter overdue duration"
         filterValue={bucketFilter}

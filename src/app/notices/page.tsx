@@ -250,7 +250,7 @@ export default function NoticesAndBroadcastsPage() {
       menuItems: [
         {
           id: "student-requests",
-          label: "Student Requests",
+          label: "Member Requests",
           icon: Inbox,
           onClick: () => router.push("/requests"),
         },
@@ -268,7 +268,7 @@ export default function NoticesAndBroadcastsPage() {
   const desktopOverflowItems: PageHeaderOverflowItem[] = [
     {
       id: "student-requests",
-      label: "Student Requests",
+      label: "Member Requests",
       icon: Inbox,
       onClick: () => router.push("/requests"),
     },
@@ -285,7 +285,7 @@ export default function NoticesAndBroadcastsPage() {
       <div data-guide="notices-header">
         <PageHeader
           title="Notices & Broadcasts"
-          subtitle="Send student portal notices and WhatsApp announcements."
+          subtitle="Send member portal notices and WhatsApp announcements."
           hideOnMobile
           overflowItems={desktopOverflowItems}
         />
@@ -362,7 +362,7 @@ export default function NoticesAndBroadcastsPage() {
                       setBroadcastAudience(v as typeof broadcastAudience)
                     }
                     options={[
-                      { value: "ALL", label: "All Active Students" },
+                      { value: "ALL", label: "All Active Members" },
                       { value: "EXPIRING", label: "Expiring Soon" },
                       { value: "OVERDUE", label: "Overdue" },
                       { value: "DUES", label: "Pending Dues" },

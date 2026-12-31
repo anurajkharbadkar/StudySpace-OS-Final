@@ -429,7 +429,7 @@ export function SeatMapCustomizer({
           (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
         ) {
           showToast(
-            "Cannot replace an occupied seat. Reassign student first.",
+            "Cannot replace an occupied seat. Reassign member first.",
             "warning"
           );
           return;
@@ -600,7 +600,7 @@ export function SeatMapCustomizer({
           (seatObj.status === "OCCUPIED" || seatObj.status === "EXPIRING")
         ) {
           showToast(
-            "Cannot remove an occupied seat. Reassign student first.",
+            "Cannot remove an occupied seat. Reassign member first.",
             "warning"
           );
           return;

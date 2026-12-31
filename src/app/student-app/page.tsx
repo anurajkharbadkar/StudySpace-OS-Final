@@ -35,13 +35,13 @@ export default function StudentAppModulePage() {
         },
         {
           id: "student-app-requests",
-          label: "Student Requests",
+          label: "Member Requests",
           icon: Inbox,
           onClick: () => router.push("/requests"),
         },
         {
           id: "student-app-open-portal",
-          label: "Open Student Portal",
+          label: "Open Member Portal",
           icon: ExternalLink,
           onClick: () => window.open("/student", "_blank", "noopener,noreferrer"),
         },
@@ -53,8 +53,8 @@ export default function StudentAppModulePage() {
   if (authReady && !canConfigure) {
     return (
       <AccessRestrictedCard
-        title="Student App Restricted"
-        description="Portal toggles, QR check-in rules, and payment gateway keys require Student App Settings permission."
+        title="Member App Restricted"
+        description="Portal toggles, QR check-in rules, and payment gateway keys require Member App Settings permission."
         backHref="/dashboard"
         backLabel="Back to Dashboard"
       />
@@ -65,8 +65,8 @@ export default function StudentAppModulePage() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="student-app-header">
       <PageHeader
-        title="Student App"
-        subtitle="Configure the student portal, QR check-in rules, in-app features, and payment options."
+        title="Member App"
+        subtitle="Configure the member portal, QR check-in rules, in-app features, and payment options."
         hideOnMobile
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -91,7 +91,7 @@ export default function StudentAppModulePage() {
               className={buttonClasses({ variant: "primary", size: "sm" })}
             >
               <ExternalLink className="w-4 h-4" />
-              <span>Open Student Portal</span>
+              <span>Open Member Portal</span>
             </Link>
           </div>
         }

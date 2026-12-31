@@ -31,9 +31,9 @@ interface HelpFaqItem {
 const DESK_FAQS: HelpFaqItem[] = [
   {
     id: "shared-seat-shifts",
-    question: "Can two students use the same seat on different shifts?",
+    question: "Can two members use the same seat on different shifts?",
     answer:
-      "Yes. Reserved seats are tracked per shift. If Morning Shift is occupied on Seat A-01, you can assign another student to Afternoon or Evening Shift on Seat A-01 as long as the shift timings do not overlap.",
+      "Yes. Reserved seats are tracked per shift. If Morning Shift is occupied on Seat A-01, you can assign another member to Afternoon or Evening Shift on Seat A-01 as long as the shift timings do not overlap.",
     actionLabel: "Open Seat Map",
     actionHref: "/seats",
   },
@@ -41,7 +41,7 @@ const DESK_FAQS: HelpFaqItem[] = [
     id: "self-join-approvals",
     question: "Where do online self-enrollments go for approval?",
     answer:
-      "Students who register through your Self-Enrollment link or QR poster appear in Enrollment Approvals until you verify payment and confirm their seat.",
+      "Members who register through your Self-Enrollment link or QR poster appear in Enrollment Approvals until you verify payment and confirm their seat.",
     actionLabel: "Open Enrollment Approvals",
     actionHref: "/admissions",
   },
@@ -49,7 +49,7 @@ const DESK_FAQS: HelpFaqItem[] = [
     id: "qrs-and-links",
     question: "Where can I find and print all library QR codes and links?",
     answer:
-      "Open QRs & Links from the sidebar to copy, open, share on WhatsApp, or print posters for Self-Enrollment, Walk-In Enquiry, Public Website, Student App Login, and the Gate Check-In QR.",
+      "Open QRs & Links from the sidebar to copy, open, share on WhatsApp, or print posters for Self-Enrollment, Walk-In Enquiry, Public Website, Member App Login, and the Gate Check-In QR.",
     actionLabel: "Open QRs & Links",
     actionHref: "/links",
   },
@@ -74,7 +74,7 @@ const DESK_FAQS: HelpFaqItem[] = [
 const GUIDE_ROUTE_MAP: Record<string, { label: string; href: string }> = {
   dashboard: { label: "Open Dashboard", href: "/dashboard" },
   seats: { label: "Open Seat Map", href: "/seats" },
-  students: { label: "Open Students", href: "/students" },
+  students: { label: "Open Members", href: "/students" },
   admissions: { label: "Open Enrollment Approvals", href: "/admissions" },
   payments: { label: "Open Payments", href: "/payments" },
   attendance: { label: "Open Gate Check-In", href: "/attendance" },
@@ -217,7 +217,7 @@ export default function NeedHelpPage() {
             <div className="min-w-0">
               <h2 className="text-row font-semibold text-fg">QRs &amp; Links</h2>
               <p className="text-caption text-fg-3 mt-0.5">
-                Copy or print Self-Enrollment, Enquiry, Student Portal, and Gate QRs.
+                Copy or print Self-Enrollment, Enquiry, Member Portal, and Gate QRs.
               </p>
             </div>
           </div>

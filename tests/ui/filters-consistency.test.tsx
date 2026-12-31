@@ -435,11 +435,11 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
     );
 
     const searchTrigger = await waitFor(() =>
-      screen.getByRole("button", { name: /Search student, code, mobile, seat/i })
+      screen.getByRole("button", { name: /Search member, code, mobile, seat/i })
     );
     fireEvent.click(searchTrigger);
     const searchInput = await waitFor(() =>
-      screen.getByPlaceholderText(/Search student, code, mobile, seat/i)
+      screen.getByPlaceholderText(/Search member, code, mobile, seat/i)
     );
     expect(searchInput).toBeTruthy();
     expect(screen.getByRole("button", { name: /30\+ days/i })).toBeTruthy();

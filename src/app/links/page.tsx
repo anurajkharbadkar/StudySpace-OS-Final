@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Building2,
   Check,
   Copy,
   ExternalLink,
@@ -13,7 +12,6 @@ import {
   QrCode,
   ShieldCheck,
   Smartphone,
-  UserPlus,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { Badge } from "@/components/ui/Badge";
@@ -22,6 +20,13 @@ import { SelectDropdown } from "@/components/ui/Dropdown";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { QrTerminalModal } from "@/components/attendance/QrTerminalModal";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
+import {
+  openAllQrPostersPrintWindow,
+  openQrPosterPrintWindow,
+  QR_PRINT_FORMAT_OPTIONS,
+  type QrPosterItem,
+  type QrPrintFormat,
+} from "@/lib/domain/qr-poster-print";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 interface LibraryLinkEntry {
@@ -34,20 +39,13 @@ interface LibraryLinkEntry {
   shareText?: string;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function QrLinkCard({
   entry,
   origin,
   libraryName,
   branchName,
+  qrSvg,
+  printFormat,
   copiedId,
   onCopy,
 }: {
@@ -55,60 +53,25 @@ function QrLinkCard({
   origin: string;
   libraryName: string;
   branchName?: string;
+  qrSvg: string;
+  printFormat: QrPrintFormat;
   copiedId: string | null;
   onCopy: (id: string, url: string, label: string) => void;
 }) {
   const Icon = entry.icon;
   const fullUrl = origin ? `${origin}${entry.path}` : entry.path;
-  const [qrSvg, setQrSvg] = useState<string>("");
-
-  useEffect(() => {
-    let active = true;
-    renderQrSvg(fullUrl, { width: 164, margin: 1 })
-      .then((svg) => {
-        if (active) setQrSvg(svg);
-      })
-      .catch(() => {
-        if (active) setQrSvg("");
-      });
-    return () => {
-      active = false;
-    };
-  }, [fullUrl]);
 
   const handlePrintPoster = () => {
-    if (typeof window === "undefined" || !qrSvg) return;
-    const printWin = window.open("", "_blank", "width=520,height=680");
-    if (!printWin) return;
-    const subtitle = branchName && branchName !== libraryName ? `${libraryName} — ${branchName}` : libraryName;
-    printWin.document.write(`<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${escapeHtml(entry.title)} — ${escapeHtml(libraryName)}</title>
-    <style>
-      body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 32px; color: #0f172a; text-align: center; }
-      .card { max-width: 400px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 16px; padding: 28px 24px; }
-      .brand { font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px; }
-      h1 { font-size: 22px; margin: 0 0 8px; }
-      p { font-size: 13px; color: #475569; margin: 0 0 20px; }
-      .qr { display: inline-flex; padding: 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; }
-      .url { margin-top: 16px; font-family: ui-monospace, monospace; font-size: 11px; color: #334155; word-break: break-all; }
-      @media print { body { padding: 16px; } }
-    </style>
-  </head>
-  <body>
-    <div class="card">
-      <div class="brand">${escapeHtml(subtitle)}</div>
-      <h1>${escapeHtml(entry.title)}</h1>
-      <p>${escapeHtml(entry.description)}</p>
-      <div class="qr">${qrSvg}</div>
-      <div class="url">${escapeHtml(fullUrl)}</div>
-    </div>
-    <script>window.onload = function(){ window.print(); };</script>
-  </body>
-</html>`);
-    printWin.document.close();
+    openQrPosterPrintWindow({
+      title: entry.title,
+      description: entry.description,
+      libraryName,
+      branchName,
+      qrSvg,
+      footerLabel: fullUrl,
+      badgeLabel: entry.badge?.label,
+      format: printFormat,
+    });
   };
 
   const isCopied = copiedId === entry.id;
@@ -213,7 +176,16 @@ function QrLinkCard({
 }
 
 export default function LibraryLinksAndQrsPage() {
-  const { branches, currentBranchId, tenantMeta, modules, showToast } = useStudySpace();
+  const {
+    branches,
+    currentBranchId,
+    currentTenantId,
+    currentRole,
+    sessionUser,
+    tenantMeta,
+    modules,
+    showToast,
+  } = useStudySpace();
 
   const activeBranches = useMemo(
     () => branches.filter((b) => b.isActive !== false),
@@ -228,8 +200,13 @@ export default function LibraryLinksAndQrsPage() {
       : activeBranches.find((b) => b.isDefault)?.id || activeBranches[0]?.id) || "";
 
   const [selectedBranchId, setSelectedBranchId] = useState(defaultBranchId);
+  const [printFormat, setPrintFormat] = useState<QrPrintFormat>("a4-poster");
+  const [qrSvgById, setQrSvgById] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showGateQrModal, setShowGateQrModal] = useState(false);
+  const [gatePosterToken, setGatePosterToken] = useState<string>("");
+  const [gatePosterSvg, setGatePosterSvg] = useState<string>("");
+  const [loadingGatePoster, setLoadingGatePoster] = useState<boolean>(false);
 
   useEffect(() => {
     if (defaultBranchId && !activeBranches.some((b) => b.id === selectedBranchId)) {
@@ -244,6 +221,55 @@ export default function LibraryLinksAndQrsPage() {
     .toLowerCase();
   const libraryName = tenantMeta?.name || branch?.name || "Study Library";
   const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const attendanceEnabled = modules?.attendance !== false;
+
+  useEffect(() => {
+    if (!attendanceEnabled) {
+      setGatePosterSvg("");
+      return;
+    }
+    let active = true;
+    setLoadingGatePoster(true);
+    const qs = new URLSearchParams({ poster: "static" });
+    if (branch?.id) qs.set("branchId", branch.id);
+    const headers: Record<string, string> = {};
+    if (!sessionUser?.authenticatedByCookie) {
+      if (currentTenantId) headers["x-tenant-id"] = currentTenantId;
+      headers["x-user-role"] = currentRole;
+      if (sessionUser?.id) headers["x-user-id"] = sessionUser.id;
+    }
+    fetch(`/api/attendance/qr-token?${qs.toString()}`, { headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(async (data) => {
+        if (!active || !data?.posterToken) return;
+        const tokenStr = String(data.posterToken);
+        const svg = await renderQrSvg(tokenStr, {
+          width: 164,
+          margin: 1,
+          errorCorrectionLevel: "M",
+        });
+        if (active) {
+          setGatePosterToken(tokenStr);
+          setGatePosterSvg(svg);
+        }
+      })
+      .catch(() => {
+        if (active) setGatePosterSvg("");
+      })
+      .finally(() => {
+        if (active) setLoadingGatePoster(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    attendanceEnabled,
+    branch?.id,
+    currentRole,
+    currentTenantId,
+    sessionUser?.authenticatedByCookie,
+    sessionUser?.id,
+  ]);
 
   const publicStatusBadge = (() => {
     if (modules?.publicPage === false) {
@@ -259,24 +285,15 @@ export default function LibraryLinksAndQrsPage() {
   })();
 
   const entries: LibraryLinkEntry[] = useMemo(() => {
-    const list: LibraryLinkEntry[] = [
+    return [
       {
         id: "self-join",
         title: "Self-Enrollment Form",
-        description: "Students choose a plan, shift, seat, and submit KYC directly.",
+        description: "Members choose a plan, shift, seat, and submit KYC directly.",
         path: `/b/${encodeURIComponent(branchSlug)}/join`,
         icon: QrCode,
         badge: publicStatusBadge,
         shareText: `Complete your enrollment and choose your seat at ${libraryName}:`,
-      },
-      {
-        id: "enquiry-form",
-        title: "Walk-In Enquiry Form",
-        description: "Capture walk-in visitor enquiries directly into Enquiries.",
-        path: `/b/${encodeURIComponent(branchSlug)}/enquire`,
-        icon: UserPlus,
-        badge: publicStatusBadge,
-        shareText: `Share your details to enquire about seats & plans at ${libraryName}:`,
       },
       {
         id: "branch-website",
@@ -287,30 +304,16 @@ export default function LibraryLinksAndQrsPage() {
         badge: publicStatusBadge,
         shareText: `Explore plans, facilities, and seat availability at ${libraryName}:`,
       },
+      {
+        id: "student-portal",
+        title: "Member App Login",
+        description: "Member portal for QR check-in, fee receipts, notices, and seat requests.",
+        path: "/student/login",
+        icon: Smartphone,
+        shareText: `Sign in to your ${libraryName} Member Portal:`,
+      },
     ];
-
-    if (tenantMeta?.code) {
-      list.push({
-        id: "library-directory",
-        title: "All Branches Directory",
-        description: "Single showcase page listing all active branches of your library.",
-        path: `/c/${encodeURIComponent(tenantMeta.code.toLowerCase())}`,
-        icon: Building2,
-        shareText: `View all branches of ${libraryName}:`,
-      });
-    }
-
-    list.push({
-      id: "student-portal",
-      title: "Student App Login",
-      description: "Student portal for QR check-in, fee receipts, notices, and seat requests.",
-      path: "/student/login",
-      icon: Smartphone,
-      shareText: `Sign in to your ${libraryName} Student Portal:`,
-    });
-
-    return list;
-  }, [branchSlug, libraryName, publicStatusBadge, tenantMeta?.code]);
+  }, [branchSlug, libraryName, publicStatusBadge]);
 
   const handleCopy = async (id: string, url: string, label: string) => {
     try {
@@ -325,11 +328,69 @@ export default function LibraryLinksAndQrsPage() {
     }
   };
 
+  useEffect(() => {
+    let active = true;
+    Promise.all(
+      entries.map(async (entry) => {
+        const fullUrl = origin ? `${origin}${entry.path}` : entry.path;
+        try {
+          const svg = await renderQrSvg(fullUrl, { width: 164, margin: 1 });
+          return [entry.id, svg] as const;
+        } catch {
+          return [entry.id, ""] as const;
+        }
+      })
+    ).then((pairs) => {
+      if (!active) return;
+      const next: Record<string, string> = {};
+      for (const [id, svg] of pairs) {
+        next[id] = svg;
+      }
+      setQrSvgById(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, [entries, origin]);
+
+  const allPrintableItems: QrPosterItem[] = useMemo(() => {
+    const items: QrPosterItem[] = entries
+      .filter((entry) => Boolean(qrSvgById[entry.id]))
+      .map((entry) => ({
+        title: entry.title,
+        description: entry.description,
+        qrSvg: qrSvgById[entry.id] || "",
+        footerLabel: origin ? `${origin}${entry.path}` : entry.path,
+        badgeLabel: entry.badge?.label,
+        scanHint: "Scan with phone camera",
+      }));
+    if (attendanceEnabled && gatePosterSvg) {
+      items.push({
+        title: "Gate Check-In QR Poster",
+        description:
+          "Fixed entrance QR poster scanned by members from the Member App.",
+        qrSvg: gatePosterSvg,
+        footerLabel: "Permanent Branch Gate Check-In Poster",
+        badgeLabel: "Fixed",
+        scanHint: "Scan from Member App",
+      });
+    }
+    return items;
+  }, [attendanceEnabled, entries, gatePosterSvg, origin, qrSvgById]);
+
+  const handlePrintAll = () => {
+    openAllQrPostersPrintWindow({
+      libraryName,
+      branchName: branch?.name,
+      items: allPrintableItems,
+    });
+  };
+
   return (
     <div className="space-y-5 lg:space-y-6">
       <PageHeader
         title="QRs & Links"
-        subtitle="All shareable library links, student portals, and printable QR posters in one place."
+        subtitle="All shareable library links, member portals, and printable QR posters in one place."
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
             {activeBranches.length > 1 && (
@@ -347,6 +408,26 @@ export default function LibraryLinksAndQrsPage() {
                 />
               </div>
             )}
+            <div className="w-auto min-w-0">
+              <SelectDropdown
+                aria-label="QR print format"
+                variant="compact"
+                value={printFormat}
+                onChange={(e) => setPrintFormat(e.target.value as QrPrintFormat)}
+                options={QR_PRINT_FORMAT_OPTIONS}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={allPrintableItems.length === 0}
+              onClick={handlePrintAll}
+              className="shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print All (1 Page)
+            </Button>
             <Link
               href="/public-page"
               className={buttonClasses({ variant: "secondary", size: "sm", className: "shrink-0" })}
@@ -357,43 +438,6 @@ export default function LibraryLinksAndQrsPage() {
           </div>
         }
       />
-
-      {/* Live Gate Check-In QR Terminal Banner Card */}
-      <section className="bg-surface rounded-card border border-line p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-tile bg-accent-soft text-accent flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-row font-semibold text-fg">
-                Gate Check-In QR Terminal
-              </h2>
-              <Badge variant="active">Rotating QR</Badge>
-            </div>
-            <p className="text-caption text-fg-3 mt-0.5">
-              Live anti-replay QR for the library entrance desk. Students scan from their Student App to mark attendance.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            onClick={() => setShowGateQrModal(true)}
-          >
-            <QrCode className="w-4 h-4" />
-            Open Gate QR
-          </Button>
-          <Link
-            href="/attendance"
-            className={buttonClasses({ variant: "secondary", size: "md" })}
-          >
-            Gate Check-In
-          </Link>
-        </div>
-      </section>
 
       {/* Public & Portal Links + QRs Grid */}
       <div
@@ -407,10 +451,98 @@ export default function LibraryLinksAndQrsPage() {
             origin={origin}
             libraryName={libraryName}
             branchName={branch?.name}
+            qrSvg={qrSvgById[entry.id] || ""}
+            printFormat={printFormat}
             copiedId={copiedId}
             onCopy={handleCopy}
           />
         ))}
+
+        {attendanceEnabled && (
+          <section className="bg-surface rounded-card border border-line p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-tile bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-row font-semibold text-fg leading-snug">
+                      Gate Check-In QR Poster
+                    </h2>
+                    <p className="text-caption text-fg-3 mt-0.5 leading-snug">
+                      Fixed entrance QR poster scanned by members from the Member App.
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="active">Fixed</Badge>
+              </div>
+
+              <div className="flex items-center justify-center py-3 px-4 rounded-control bg-sunken border border-line">
+                {gatePosterSvg ? (
+                  <div
+                    className="w-40 h-40 bg-white p-2 rounded-control border border-line [&>svg]:w-full [&>svg]:h-full"
+                    dangerouslySetInnerHTML={{ __html: gatePosterSvg }}
+                    aria-label="Gate Check-In QR Poster code"
+                  />
+                ) : (
+                  <div className="w-40 h-40 rounded-control bg-surface border border-line flex items-center justify-center text-caption text-fg-3">
+                    {loadingGatePoster ? "Generating QR..." : "Unavailable"}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-3 py-2 rounded-control bg-sunken border border-line font-mono text-caption text-fg-2 truncate select-all">
+                {gatePosterToken || "Permanent Branch Gate Poster"}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-line">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!gatePosterSvg}
+                onClick={() =>
+                  openQrPosterPrintWindow({
+                    title: "Gate Check-In QR Poster",
+                    description:
+                      "Scan this QR from your StudySpace Member App to mark arrival or exit at the library gate.",
+                    libraryName,
+                    branchName: branch?.name,
+                    qrSvg: gatePosterSvg,
+                    footerLabel: "Permanent Branch Gate Check-In Poster",
+                    badgeLabel: "Fixed",
+                    scanHint: "Scan from Member App",
+                    format: printFormat,
+                  })
+                }
+                className="flex-1"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowGateQrModal(true)}
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                Live 15s
+              </Button>
+
+              <Link
+                href="/attendance"
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open
+              </Link>
+            </div>
+          </section>
+        )}
       </div>
 
       <QrTerminalModal

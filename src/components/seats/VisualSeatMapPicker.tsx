@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatZoneLabel } from "@/lib/domain/seat-layout";
 import { formatCompactSeatNumber } from "@/components/seats/SeatCard";
+import { SeatLegend } from "@/components/seats/SeatLegend";
 import type { SeatingType, SeatZone } from "@/types";
 
 export interface VisualMapSeat {
@@ -77,27 +78,27 @@ const MapSeatTile = React.memo(function MapSeatTile({
   const borderStyle = isFlexible ? "border-dashed" : "border-solid";
 
   let tileClasses =
-    "!bg-surface !border-ok/70 !text-ok hover:!border-ok hover:!bg-ok-bg/40";
+    "!bg-surface !border-ok !text-ok hover:!bg-ok-bg/40";
   let statusTitle = "Vacant";
 
   if (isSelected) {
     tileClasses =
-      "!bg-accent !border-accent !text-on-accent ring-2 ring-accent/35 hover:!bg-accent-hover";
+      "!bg-ok-dot !border-ok-dot !text-on-accent ring-2 ring-ok-dot/35 hover:brightness-95";
     statusTitle = "Selected";
   } else if (!matchesPlanType) {
     tileClasses = "!bg-sunken !border-line !text-fg-3 opacity-50";
     statusTitle = `Requires ${isFlexible ? "Rotational" : "Reserved"} plan`;
   } else if (isBlocked) {
     tileClasses =
-      "!bg-surface !border-line-strong !text-fg-3 opacity-65 seat-blocked-pattern";
+      "!bg-sunken !border-line-strong !text-fg-3 opacity-75";
     statusTitle = seat.blockedReason ? `Blocked (${seat.blockedReason})` : "Maintenance";
   } else if (isHeld) {
     tileClasses = studentFacing
-      ? "!bg-line !border-line-strong !text-fg-3 opacity-65"
-      : "!bg-warn-bg !border-warn/60 !text-warn opacity-75";
+      ? "!bg-ink-2 !border-ink-2 !text-surface opacity-85"
+      : "!bg-lamp/25 !border-lamp !text-lamp-ink opacity-90";
     statusTitle = studentFacing ? "Unavailable" : "Held";
   } else if (isOccupied) {
-    tileClasses = "!bg-line !border-line-strong !text-fg-3 opacity-65";
+    tileClasses = "!bg-ink-2 !border-ink-2 !text-surface opacity-85";
     statusTitle = seat.occupiedLabel ? `Occupied (${seat.occupiedLabel})` : "Occupied";
   }
 
@@ -456,6 +457,10 @@ export function VisualSeatMapPicker({
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-caption text-fg-2 pt-0.5">
+        <SeatLegend showExpiring={false} />
       </div>
     </div>
   );

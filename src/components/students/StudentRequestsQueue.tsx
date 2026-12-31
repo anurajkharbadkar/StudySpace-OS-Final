@@ -55,7 +55,7 @@ function formatRequestPayload(req: QueueItem): string {
   if (req.type === "COMPLAINT") {
     return `${String(p.category || "Desk")}: ${String(p.message || "")}`;
   }
-  return String(p.details || p.reason || p.message || "Student request submitted.");
+  return String(p.details || p.reason || p.message || "Member request submitted.");
 }
 
 export function StudentRequestsQueue({
@@ -290,7 +290,7 @@ export function StudentRequestsQueue({
                     type="text"
                     value={declineReason}
                     onChange={(e) => setDeclineReason(e.target.value)}
-                    placeholder="Optional reason shown to student"
+                    placeholder="Optional reason shown to member"
                     className="w-full min-h-11 lg:min-h-9 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
                   />
                   <div className="flex gap-2">
@@ -319,7 +319,7 @@ export function StudentRequestsQueue({
                     type="text"
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Send a reply to the student..."
+                    placeholder="Send a reply to the member..."
                     className="w-full min-h-11 lg:min-h-9 px-3 rounded-control border border-line-strong bg-surface text-fg text-base lg:text-sm outline-none focus:border-accent"
                   />
                   <div className="flex gap-2">

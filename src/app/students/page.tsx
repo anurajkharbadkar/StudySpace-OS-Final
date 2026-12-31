@@ -177,13 +177,13 @@ export default function StudentsDirectoryPage() {
       });
       if (!res.ok) {
         const j = (await res.json().catch(() => null)) as { error?: string } | null;
-        showToast(j?.error || "Could not load sample students.", "info");
+        showToast(j?.error || "Could not load sample members.", "info");
         return;
       }
       await retryHydration();
-      showToast("Loaded 12 sample students for safe exploration.", "success");
+      showToast("Loaded 12 sample members for safe exploration.", "success");
     } catch {
-      showToast("Network error while loading sample students.", "error");
+      showToast("Network error while loading sample members.", "error");
     }
   };
 
@@ -290,7 +290,7 @@ export default function StudentsDirectoryPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           studentId: student.id,
-          reason: "Resumed from student directory",
+          reason: "Resumed from member directory",
         }),
       });
       const data = await res.json().catch(() => null);
@@ -314,7 +314,7 @@ export default function StudentsDirectoryPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        showToast(data?.error || "Could not mark student as left.", "error");
+        showToast(data?.error || "Could not mark member as left.", "error");
         return;
       }
       await retryHydration();
@@ -325,7 +325,7 @@ export default function StudentsDirectoryPage() {
         },
       });
     } catch {
-      showToast("Network error while updating student.", "error");
+      showToast("Network error while updating member.", "error");
     }
   };
 
@@ -338,13 +338,13 @@ export default function StudentsDirectoryPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        showToast(data?.error || "Could not restore student.", "error");
+        showToast(data?.error || "Could not restore member.", "error");
         return;
       }
       await retryHydration();
       showToast(`${student.fullName} restored to directory.`, "success");
     } catch {
-      showToast("Network error while restoring student.", "error");
+      showToast("Network error while restoring member.", "error");
     }
   };
 
@@ -565,7 +565,7 @@ export default function StudentsDirectoryPage() {
       balanceDuePaise,
     });
     if (!waUrl) {
-      showToast("Valid student mobile number is required for WhatsApp reminders.", "warning");
+      showToast("Valid member mobile number is required for WhatsApp reminders.", "warning");
       return;
     }
     window.open(waUrl, "_blank", "noopener,noreferrer");
@@ -591,7 +591,7 @@ export default function StudentsDirectoryPage() {
 
   const handleBulkRemind = async () => {
     if (needsActionList.length === 0) {
-      showToast("No students need reminders right now.", "info");
+      showToast("No members need reminders right now.", "info");
       return;
     }
     const res = await fetch("/api/reminders", {
@@ -608,7 +608,7 @@ export default function StudentsDirectoryPage() {
     });
     if (res.ok) {
       showToast(
-        `Logged WhatsApp reminders for ${needsActionList.length} student(s).`,
+        `Logged WhatsApp reminders for ${needsActionList.length} member(s).`,
         "success"
       );
       void handleSendWhatsAppReminder(needsActionList[0]);
@@ -651,8 +651,8 @@ export default function StudentsDirectoryPage() {
       id: "student-requests",
       label:
         pendingRequestsCount > 0
-          ? `Student Requests (${pendingRequestsCount})`
-          : "Student Requests",
+          ? `Member Requests (${pendingRequestsCount})`
+          : "Member Requests",
       icon: Inbox,
       onClick: () => router.push("/requests"),
     });
@@ -674,7 +674,7 @@ export default function StudentsDirectoryPage() {
   if (canExportCsv && canAdmit) {
     mobileMenuItems.push({
       id: "import-csv",
-      label: "Import Students CSV",
+      label: "Import Members CSV",
       icon: Upload,
       onClick: () => setShowBulkImport(true),
     });
@@ -682,7 +682,7 @@ export default function StudentsDirectoryPage() {
   if (canExportCsv) {
     mobileMenuItems.push({
       id: "export-csv",
-      label: "Export Students CSV",
+      label: "Export Members CSV",
       icon: Download,
       onClick: () => exportCsv("students"),
     });
@@ -749,8 +749,8 @@ export default function StudentsDirectoryPage() {
       id: "student-requests",
       label:
         pendingRequestsCount > 0
-          ? `Student Requests (${pendingRequestsCount})`
-          : "Student Requests",
+          ? `Member Requests (${pendingRequestsCount})`
+          : "Member Requests",
       icon: Inbox,
       onClick: () => router.push("/requests"),
     });
@@ -772,7 +772,7 @@ export default function StudentsDirectoryPage() {
   if (canExportCsv && canAdmit) {
     desktopOverflowItems.push({
       id: "import-csv",
-      label: "Import Students CSV",
+      label: "Import Members CSV",
       icon: Upload,
       onClick: () => setShowBulkImport(true),
     });
@@ -780,7 +780,7 @@ export default function StudentsDirectoryPage() {
   if (canExportCsv) {
     desktopOverflowItems.push({
       id: "export-csv",
-      label: "Export Students CSV",
+      label: "Export Members CSV",
       icon: Download,
       onClick: () => exportCsv("students"),
     });
@@ -797,7 +797,7 @@ export default function StudentsDirectoryPage() {
     <div className="space-y-4 lg:space-y-5">
       {/* Page Title & Minimal Actions (Desktop lg+; Mobile uses TopNavbar ⋯ + FAB) */}
       <PageHeader
-        title="Students"
+        title="Members"
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={
@@ -824,7 +824,7 @@ export default function StudentsDirectoryPage() {
       {fromSetup && (
         <div className="mb-3 rounded-control border border-line bg-surface px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-caption">
           <span className="text-fg-2">
-            Importing student records for library setup.
+            Importing member records for library setup.
           </span>
           <Link
             href="/setup?step=5"
@@ -892,7 +892,7 @@ export default function StudentsDirectoryPage() {
                 },
               ]}
               desktopItems={[
-                { label: "Active Students", value: activeRunningCount },
+                { label: "Active Members", value: activeRunningCount },
                 { label: "Expiring Soon", value: expiringCount, tone: expiringCount > 0 ? "warn" : "default" },
                 {
                   label: "Dues Pending",
@@ -900,7 +900,7 @@ export default function StudentsDirectoryPage() {
                   tone: totalDuePaise > 0 ? "bad" : "default",
                 },
               ]}
-              breakdownTitle="Student Seat & Plan Insights"
+              breakdownTitle="Member Seat & Plan Insights"
               breakdownContent={
                 students.length === 0
                   ? undefined
@@ -1090,7 +1090,7 @@ export default function StudentsDirectoryPage() {
                                   >
                                     <span className="text-left">
                                       <span className="block text-secondary font-medium text-bad">
-                                        Students with pending dues
+                                        Members with pending dues
                                       </span>
                                       <span className="block text-caption text-fg-3 tabular-nums">
                                         {duesAccountsCount} {duesAccountsCount === 1 ? "account" : "accounts"}
@@ -1116,14 +1116,14 @@ export default function StudentsDirectoryPage() {
             <div className="border-b border-line">
               <SegmentedControl<"directory" | "dues">
                 variant="underline"
-                ariaLabel="Students sections"
+                ariaLabel="Members sections"
                 value={activeTab}
                 onChange={(next) => {
                   setGuidedTab(undefined);
                   setActiveTab(next);
                 }}
                 options={[
-                  { value: "directory", label: "Students" },
+                  { value: "directory", label: "Members" },
                   {
                     value: "dues",
                     label:
@@ -1143,7 +1143,7 @@ export default function StudentsDirectoryPage() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search name, mobile, ID, seat..."
-              filterAriaLabel="Filter students"
+              filterAriaLabel="Filter members"
               filterValue={statusFilter}
               guidedFilterValue={guidedFilter}
               onFilterChange={(next) => {
@@ -1247,7 +1247,7 @@ export default function StudentsDirectoryPage() {
                 { value: "LEFT", label: "Left", count: leftCount },
               ]}
               resultCount={filteredStudents.length}
-              resultNoun={filteredStudents.length === 1 ? "student" : "students"}
+              resultNoun={filteredStudents.length === 1 ? "member" : "members"}
               sortValue={sortKey}
               defaultSortValue={defaultKey}
               onSortChange={setSortKey}
@@ -1295,14 +1295,14 @@ export default function StudentsDirectoryPage() {
               title={
                 searchQuery || statusFilter !== "ALL"
                   ? searchQuery.trim()
-                    ? `No students match '${searchQuery.trim()}'`
-                    : "No students match the selected filter."
-                  : "No students yet"
+                    ? `No members match '${searchQuery.trim()}'`
+                    : "No members match the selected filter."
+                  : "No members yet"
               }
               description={
                 searchQuery || statusFilter !== "ALL"
                   ? "Try clearing your search or status filter."
-                  : "Add your first student to assign a seat and pass, or import an existing CSV sheet."
+                  : "Add your first member to assign a seat and pass, or import an existing CSV sheet."
               }
               primaryAction={
                 searchQuery || statusFilter !== "ALL"
@@ -1315,7 +1315,7 @@ export default function StudentsDirectoryPage() {
                       },
                     }
                   : canAdmit
-                  ? { label: "Add student", href: "/admissions/new", icon: UserPlus }
+                  ? { label: "Add member", href: "/admissions/new", icon: UserPlus }
                   : undefined
               }
               secondaryAction={
@@ -1340,7 +1340,7 @@ export default function StudentsDirectoryPage() {
               tertiaryAction={
                 !searchQuery && statusFilter === "ALL" && students.length === 0 && isOwnerOrAdmin
                   ? {
-                      label: "Explore with 12 sample students",
+                      label: "Explore with 12 sample members",
                       variant: "link",
                       onClick: () => void handleLoadSampleFromEmpty(),
                     }
@@ -1491,7 +1491,7 @@ export default function StudentsDirectoryPage() {
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="h-10 bg-page sticky top-0 z-20 text-overline uppercase tracking-[0.06em] font-semibold text-fg-3 border-b border-line">
-                <th className="py-2 px-4">Student</th>
+                <th className="py-2 px-4">Member</th>
                 <th className="py-2 px-4">Seat</th>
                 <th className="py-2 px-4">{shiftsEnabled ? "Shift & Plan" : "Plan"}</th>
                 <th className="py-2 px-4">Status</th>
@@ -1509,14 +1509,14 @@ export default function StudentsDirectoryPage() {
                       title={
                         searchQuery || statusFilter !== "ALL"
                           ? searchQuery.trim()
-                            ? `No students match '${searchQuery.trim()}'`
-                            : "No students match the selected filter."
-                          : "No students yet"
+                            ? `No members match '${searchQuery.trim()}'`
+                            : "No members match the selected filter."
+                          : "No members yet"
                       }
                       description={
                         searchQuery || statusFilter !== "ALL"
                           ? "Try clearing your search or status filter."
-                          : "Add your first student to assign a seat and pass, or import an existing CSV sheet."
+                          : "Add your first member to assign a seat and pass, or import an existing CSV sheet."
                       }
                       primaryAction={
                         searchQuery || statusFilter !== "ALL"
@@ -1529,7 +1529,7 @@ export default function StudentsDirectoryPage() {
                               },
                             }
                           : canAdmit
-                          ? { label: "Add student", href: "/admissions/new", icon: UserPlus }
+                          ? { label: "Add member", href: "/admissions/new", icon: UserPlus }
                           : undefined
                       }
                       secondaryAction={
@@ -1554,7 +1554,7 @@ export default function StudentsDirectoryPage() {
                       tertiaryAction={
                         !searchQuery && statusFilter === "ALL" && students.length === 0 && isOwnerOrAdmin
                           ? {
-                              label: "Explore with 12 sample students",
+                              label: "Explore with 12 sample members",
                               variant: "link",
                               onClick: () => void handleLoadSampleFromEmpty(),
                             }
@@ -1886,7 +1886,7 @@ export default function StudentsDirectoryPage() {
         if (!isArchived && canAdmit) {
           secondaryActions.push({
             id: "edit-details",
-            label: "Edit student details",
+            label: "Edit member details",
             icon: Pencil,
             dotTone: missingDetails.length > 0 ? "amber" : undefined,
             dotPulse: missingDetails.length > 0,
@@ -1930,7 +1930,7 @@ export default function StudentsDirectoryPage() {
         if (isArchived && canAdmit) {
           secondaryActions.push({
             id: "restore-student",
-            label: "Restore student",
+            label: "Restore member",
             icon: RefreshCw,
             onClick: () => {
               const target = selectedStudent;
@@ -2061,7 +2061,7 @@ export default function StudentsDirectoryPage() {
               amt,
               method,
               refId,
-              "Dues collected from Students"
+              "Dues collected from Members"
             );
             showToast(
               res.message || "Payment recorded.",
@@ -2184,7 +2184,7 @@ export default function StudentsDirectoryPage() {
               return;
             }
             await retryHydration();
-            showToast("Student details updated.", "success");
+            showToast("Member details updated.", "success");
           }}
         />
       )}

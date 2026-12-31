@@ -388,7 +388,7 @@ function LeadsContent() {
         title={isPlatformAdmin ? "Platform Console Scope" : "Enquiries Access Restricted"}
         description={
           isPlatformAdmin
-            ? "Student enquiries are managed inside individual library tenant workspaces."
+            ? "Member enquiries are managed inside individual library tenant workspaces."
             : "Your role does not have LEAD_VIEW permission. Ask the owner to enable it in Settings."
         }
         backHref={isPlatformAdmin ? "/admin" : "/dashboard"}
@@ -553,7 +553,7 @@ function LeadsContent() {
       ) : groupedLeads.length === 0 ? (
         <div className="py-12 px-4 text-center border border-line rounded-card bg-surface space-y-3">
           <p className="text-sm font-semibold text-fg">
-            {hasActiveFilters ? "No enquiries match these filters" : "No student enquiries yet"}
+            {hasActiveFilters ? "No enquiries match these filters" : "No member enquiries yet"}
           </p>
           <p className="text-caption text-fg-3 max-w-md mx-auto">
             {hasActiveFilters

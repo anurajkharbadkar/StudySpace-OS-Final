@@ -76,7 +76,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         id: "students-module",
         targetKey: "nav-students",
         title: {
-          en: "Students, enrollments & passes",
+          en: "Members, enrollments & passes",
           hi: "छात्र, नामांकन और पास",
           mr: "विद्यार्थी, नोंदणी आणि पास",
         },
@@ -107,7 +107,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     version: 1,
     access: "ALL",
     title: {
-      en: "Student directory",
+      en: "Member directory",
       hi: "छात्र सूची",
       mr: "विद्यार्थी यादी",
     },
@@ -122,7 +122,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "students-controls",
         title: { en: "Find & filter quickly", hi: "नाम या फोन से खोजें", mr: "नाव किंवा फोनने शोधा" },
         body: {
-          en: "Search by student name, code, or phone, or tap Needs action to follow up on dues and expiring passes.",
+          en: "Search by member name, code, or phone, or tap Needs action to follow up on dues and expiring passes.",
           hi: "नाम, कोड या फोन से खोजें, या बकाया और खत्म होते पास देखने के लिए फिल्टर चुनें।",
           mr: "नाव, कोड किंवा फोनने शोधा, किंवा थकीत फी व संपणारे पास पाहण्यासाठी फिल्टर वापरा.",
         },
@@ -132,7 +132,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "students-add",
         title: { en: "Admit or import", hi: "नया प्रवेश या इम्पोर्ट", mr: "नवीन प्रवेश किंवा इम्पोर्ट" },
         body: {
-          en: "Add one student in 4 quick steps or import an existing Excel/CSV register cleanly.",
+          en: "Add one member in 4 quick steps or import an existing Excel/CSV register cleanly.",
           hi: "नया छात्र जोड़ें या अपनी पुरानी Excel/CSV सूची से छात्रों को सीधे अपलोड करें।",
           mr: "नवीन विद्यार्थी जोडा किंवा जुन्या Excel/CSV यादीतून थेट इम्पोर्ट करा.",
         },
@@ -142,7 +142,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "students-list",
         title: { en: "Open profile, pass & dues", hi: "प्रोफ़ाइल और बकाया खोलें", mr: "प्रोफाइल, पास व थकबाकी पहा" },
         body: {
-          en: "Tap any student row to collect balance dues, print a receipt, pause a pass, or send a WhatsApp reminder.",
+          en: "Tap any member row to collect balance dues, print a receipt, pause a pass, or send a WhatsApp reminder.",
           hi: "किसी भी छात्र पर टैप करके बाकी फीस लें, रसीद डाउनलोड करें या WhatsApp रिमाइंडर भेजें।",
           mr: "कोणत्याही विद्यार्थ्यावर टॅप करून बाकी फी भरा, पावती काढा किंवा WhatsApp रिमाइंडर पाठवा.",
         },
@@ -159,7 +159,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       mr: "नोंदणी आणि ऑनलाइन अर्ज",
     },
     intro: {
-      en: "Approve student self-enrollments from your QR/join link and onboard walk-ins cleanly.",
+      en: "Approve member self-enrollments from your QR/join link and onboard walk-ins cleanly.",
       hi: "QR/जॉइन लिंक से आए छात्र आवेदनों को मंज़ूरी दें और वॉक-इन नामांकन पूरा करें।",
       mr: "QR/जॉईन लिंकद्वारे आलेले नोंदणी अर्ज मंजूर करा आणि नवीन नोंदणी पूर्ण करा.",
     },
@@ -168,7 +168,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         id: "queue",
         title: { en: "Desk intake & self-join queue", hi: "ऑनलाइन और डेस्क नामांकन", mr: "ऑनलाइन आणि डेस्क नोंदणी" },
         body: {
-          en: "Verify UTR/screenshots and assign seats for self-registered students before activating their pass.",
+          en: "Verify UTR/screenshots and assign seats for self-registered members before activating their pass.",
           hi: "ऑनलाइन आए छात्रों का भुगतान जांचें और पास शुरू करने से पहले सीट आवंटित करें।",
           mr: "ऑनलाइन नोंदणी केलेल्या विद्यार्थ्यांची फी तपासा आणि पास सुरू करण्यापूर्वी सीट द्या.",
         },
@@ -262,7 +262,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "seats-grid",
         title: { en: "Tap any seat to act", hi: "सीट पर टैप करके कार्रवाई करें", mr: "सीटवर टॅप करून कृती करा" },
         body: {
-          en: "Assign an available seat, place a temporary hold, reassign a student, or mark maintenance.",
+          en: "Assign an available seat, place a temporary hold, reassign a member, or mark maintenance.",
           hi: "खाली सीट आवंटित करें, होल्ड लगाएं, सीट बदलें या मेंटेनेंस चिह्नित करें।",
           mr: "मोकळी सीट द्या, होल्ड ठेवा, विद्यार्थी बदला किंवा दुरुस्तीसाठी चिन्हांकित करा.",
         },
@@ -290,7 +290,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "attendance-checkin",
         title: { en: "Fast check-in & check-out", hi: "त्वरित चेक-इन और आउट", mr: "जलद चेक-इन व चेक-आउट" },
         body: {
-          en: "Students can scan the gate QR from their phone, or desk staff can mark check-in in one tap.",
+          en: "Members can scan the gate QR from their phone, or desk staff can mark check-in in one tap.",
           hi: "छात्र गेट QR स्कैन कर सकते हैं या डेस्क से एक टैप में चेक-इन दर्ज कर सकते हैं।",
           mr: "विद्यार्थी गेटवरील QR स्कॅन करू शकतात किंवा डेस्कवरून एका टॅपमध्ये नोंद करू शकतात.",
         },
@@ -410,7 +410,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "leads-controls",
         title: { en: "Filter hot enquiries & convert fast", hi: "मुख्य पूछताछ फ़िल्टर करें", mr: "महत्त्वाच्या चौकश्या फिल्टर करा" },
         body: {
-          en: "Focus on overdue follow-ups and convert ready prospects into a student enrollment in one click.",
+          en: "Focus on overdue follow-ups and convert ready prospects into a member enrollment in one click.",
           hi: "फॉलो-अप वाली पूछताछ को प्राथमिकता दें और तैयार छात्रों को एक क्लिक में नामांकन करें।",
           mr: "प्रलंबित फॉलो-अप तपासा आणि तयार विद्यार्थ्यांची एका क्लिकमध्ये नोंदणी करा.",
         },
@@ -428,7 +428,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       mr: "सीट प्रतीक्षा यादी",
     },
     intro: {
-      en: "Queue students waiting for a full shift or cabin and admit them the moment a seat opens.",
+      en: "Queue members waiting for a full shift or cabin and admit them the moment a seat opens.",
       hi: "भरी हुई शिफ्ट या केबिन के लिए प्रतीक्षारत छात्रों को जोड़ें और सीट खाली होते ही प्रवेश दें।",
       mr: "भरलेल्या शिफ्ट किंवा केबिनसाठी प्रतीक्षेत असलेले विद्यार्थी नोंदवा आणि जागा होताच प्रवेश द्या.",
     },
@@ -447,7 +447,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         targetKey: "waitlist-controls",
         title: { en: "Filter & promote to enrollment", hi: "सीट खाली होने पर नामांकन करें", mr: "जागा होताच नोंदणी करा" },
         body: {
-          en: "Search by shift or student and convert waitlisted entries directly when a seat vacates.",
+          en: "Search by shift or member and convert waitlisted entries directly when a seat vacates.",
           hi: "शिफ्ट के अनुसार सूची देखें और सीट खाली होते ही छात्र को सीधे प्रवेश में बदलें।",
           mr: "शिफ्टनुसार यादी पहा आणि जागा मोकळी होताच थेट प्रवेश पूर्ण करा.",
         },
@@ -502,16 +502,16 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       mr: "सूचना आणि रिमाइंडर्स",
     },
     intro: {
-      en: "Fee reminders, holiday announcements, and targeted alerts sent safely with student consent.",
+      en: "Fee reminders, holiday announcements, and targeted alerts sent safely with member consent.",
       hi: "फीस रिमाइंडर, छुट्टी की सूचनाएँ और सहमति के साथ सुरक्षित संदेश।",
       mr: "फी रिमाइंडर्स, सुट्ट्यांच्या सूचना आणि संमतीनुसार संदेश.",
     },
     tips: [
       {
         id: "broadcast",
-        title: { en: "Post to Student App feed", hi: "छात्र ऐप पर सूचना भेजें", mr: "विद्यार्थी ॲपवर सूचना पाठवा" },
+        title: { en: "Post to Member App feed", hi: "छात्र ऐप पर सूचना भेजें", mr: "विद्यार्थी ॲपवर सूचना पाठवा" },
         body: {
-          en: "Publish holiday, rule, or maintenance announcements straight to students' phones.",
+          en: "Publish holiday, rule, or maintenance announcements straight to members' phones.",
           hi: "छुट्टी, नियम या रखरखाव की ज़रूरी सूचनाएँ सीधे छात्रों के ऐप में भेजें।",
           mr: "सुट्टी, नियम किंवा देखभालीच्या सूचना थेट विद्यार्थ्यांच्या ॲपवर प्रकाशित करा.",
         },
@@ -539,16 +539,16 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       mr: "हेल्पडेस्क आणि तक्रारी",
     },
     intro: {
-      en: "Track student complaints, Wi-Fi/AC maintenance, and desk follow-ups in one place.",
+      en: "Track member complaints, Wi-Fi/AC maintenance, and desk follow-ups in one place.",
       hi: "छात्रों की शिकायतें, वाई-फाई/AC मरम्मत और डेस्क कार्य एक ही जगह संभालें।",
       mr: "विद्यार्थ्यांच्या तक्रारी, वाय-फाय/AC दुरुस्ती आणि डेस्क कामे एकाच ठिकाणी सांभाळा.",
     },
     tips: [
       {
         id: "header",
-        title: { en: "Log & resolve student issues", hi: "शिकायत दर्ज करें व हल करें", mr: "तक्रार नोंदवा व सोडवा" },
+        title: { en: "Log & resolve member issues", hi: "शिकायत दर्ज करें व हल करें", mr: "तक्रार नोंदवा व सोडवा" },
         body: {
-          en: "Capture maintenance or facility tickets raised at the desk or from the Student App.",
+          en: "Capture maintenance or facility tickets raised at the desk or from the Member App.",
           hi: "डेस्क या छात्र ऐप से आई किसी भी समस्या का टिकट यहाँ बनाएं और ट्रैक करें।",
           mr: "डेस्क किंवा विद्यार्थी ॲपवरून आलेली कोणतीही तक्रार येथे नोंदवा आणि ट्रॅक करा.",
         },
@@ -570,12 +570,12 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     version: 1,
     access: "ALL",
     title: {
-      en: "Student Requests",
+      en: "Member Requests",
       hi: "छात्र अनुरोध",
       mr: "विद्यार्थी विनंत्या",
     },
     intro: {
-      en: "Review pass pause, seat change, and renewal requests submitted by students.",
+      en: "Review pass pause, seat change, and renewal requests submitted by members.",
       hi: "छात्रों द्वारा भेजे गए पास पॉज़, सीट बदलने और रिन्यूअल अनुरोधों की समीक्षा करें।",
       mr: "विद्यार्थ्यांनी पाठवलेल्या पास पॉझ, सीट बदल आणि नूतनीकरण विनंत्या तपासा.",
     },
@@ -592,9 +592,9 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
       {
         id: "summary",
         targetKey: "requests-queue",
-        title: { en: "Clear pending student queue", hi: "लंबित अनुरोध देखें", mr: "प्रलंबित विनंत्या पहा" },
+        title: { en: "Clear pending member queue", hi: "लंबित अनुरोध देखें", mr: "प्रलंबित विनंत्या पहा" },
         body: {
-          en: "Check Pending vs Approved requests so students get fast responses on their app.",
+          en: "Check Pending vs Approved requests so members get fast responses on their app.",
           hi: "लंबित अनुरोधों को तुरंत निपटाएं ताकि छात्रों को ऐप पर समय पर अपडेट मिले।",
           mr: "प्रलंबित विनंत्या वेळेत निकाली काढा जेणेकरून विद्यार्थ्यांना त्वरित उत्तर मिळेल.",
         },
@@ -620,7 +620,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         id: "exports",
         title: { en: "Branch-wise CSVs & analytics", hi: "शाखा-वार रिपोर्ट और एक्सपोर्ट", mr: "शाखानिहाय अहवाल व एक्सपोर्ट" },
         body: {
-          en: "Filter by date or branch and export clean GST-ready fee, student, and attendance sheets.",
+          en: "Filter by date or branch and export clean GST-ready fee, member, and attendance sheets.",
           hi: "तारीख या शाखा चुनकर फीस, छात्र और उपस्थिति की शीट डाउनलोड करें।",
           mr: "तारीख किंवा शाखा निवडून फी, विद्यार्थी व उपस्थिती पत्रक डाउनलोड करा.",
         },
@@ -657,7 +657,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         id: "header",
         title: { en: "Publish your branch page", hi: "पब्लिक पेज लाइव करें", mr: "पब्लिक पेज लाइव्ह करा" },
         body: {
-          en: "Edit your headline, amenities, timings, and photo gallery links so local students trust and join.",
+          en: "Edit your headline, amenities, timings, and photo gallery links so local members trust and join.",
           hi: "सुविधाएँ, समय और फोटो लिंक जोड़कर पब्लिक लिंक को Google Maps व WhatsApp पर साझा करें।",
           mr: "सुविधा, वेळा आणि फोटो लिंक जोडून तुमचा पब्लिक लिंक WhatsApp व Google Maps वर शेअर करा.",
         },
@@ -670,12 +670,12 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     access: "OWNER_ONLY",
     moduleKey: "studentApp",
     title: {
-      en: "Student App Portal",
+      en: "Member App Portal",
       hi: "स्टूडेंट ऐप पोर्टल",
       mr: "विद्यार्थी ॲप पोर्टल",
     },
     intro: {
-      en: "Control what students see in their app: digital ID, QR check-in, online fees, and notices.",
+      en: "Control what members see in their app: digital ID, QR check-in, online fees, and notices.",
       hi: "तय करें कि छात्र ऐप में क्या दिखेगा: डिजिटल आईडी, QR चेक-इन, ऑनलाइन फीस और सूचनाएँ।",
       mr: "विद्यार्थी ॲपमध्ये काय दिसेल ते ठरवा: डिजिटल आयडी, QR चेक-इन, ऑनलाइन फी आणि सूचना.",
     },
@@ -684,7 +684,7 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
         id: "header",
         title: { en: "Enable self-service for members", hi: "छात्र सेल्फ-सर्विस चालू करें", mr: "विद्यार्थी सेल्फ-सर्व्हिस सुरू करा" },
         body: {
-          en: "Share your Student Portal link so members view passes, pay dues, and scan gate QR from mobile.",
+          en: "Share your Member Portal link so members view passes, pay dues, and scan gate QR from mobile.",
           hi: "पोर्टल लिंक साझा करें ताकि छात्र मोबाइल से अपना पास, रसीद और QR उपस्थिति देख सकें।",
           mr: "पोर्टल लिंक शेअर करा जेणेकरून विद्यार्थी मोबाईलवर पास, पावती व QR हजेरी पाहतील.",
         },
@@ -763,7 +763,7 @@ export const DESK_FIRST_DAY_JOBS: Array<{
 }> = [
   {
     id: "admit",
-    label: { en: "Admit a new student", hi: "नए छात्र का प्रवेश", mr: "नवीन विद्यार्थी प्रवेश" },
+    label: { en: "Admit a new member", hi: "नए छात्र का प्रवेश", mr: "नवीन विद्यार्थी प्रवेश" },
     href: "/admissions/new",
   },
   {
@@ -773,7 +773,7 @@ export const DESK_FIRST_DAY_JOBS: Array<{
   },
   {
     id: "checkin",
-    label: { en: "Check a student in / out", hi: "छात्र चेक-इन / आउट", mr: "चेक-इन / चेक-आउट करा" },
+    label: { en: "Check a member in / out", hi: "छात्र चेक-इन / आउट", mr: "चेक-इन / चेक-आउट करा" },
     href: "/attendance",
   },
   {
@@ -783,7 +783,7 @@ export const DESK_FIRST_DAY_JOBS: Array<{
   },
   {
     id: "find",
-    label: { en: "Find a student or seat", hi: "छात्र या सीट खोजें", mr: "विद्यार्थी किंवा सीट शोधा" },
+    label: { en: "Find a member or seat", hi: "छात्र या सीट खोजें", mr: "विद्यार्थी किंवा सीट शोधा" },
     href: "/students",
   },
 ];

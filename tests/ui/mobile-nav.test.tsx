@@ -25,7 +25,7 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
     render(<MobileBottomNav onMoreClick={onMoreClick} />);
 
     const homeLink = screen.getByRole("link", { name: /Home/i });
-    const membersLink = screen.getByRole("link", { name: /Students/i });
+    const membersLink = screen.getByRole("link", { name: /Members/i });
     const quickActionsBtn = screen.getByRole("button", { name: /Quick actions/i });
     const seatsLink = screen.getByRole("link", { name: /Seats/i });
     const moreLink = screen.getByRole("link", { name: /More/i });
@@ -269,5 +269,48 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
     // Gate Check-In has active check-ins (teal) but zero overstays, so no attention dot
     expect(screen.queryByTestId("nav-dot-attendance")).toBeNull();
     expect(screen.queryByTestId("nav-dot-dashboard")).toBeNull();
+
+    // Standalone top-level primary links + Library/Account + Logout render directly outside accordion groups
+    expect(screen.getByRole("link", { name: "Dashboard" }).getAttribute("href")).toBe("/dashboard");
+    expect(screen.getByRole("link", { name: "Seat Map" }).getAttribute("href")).toBe("/seats");
+    expect(screen.getByRole("link", { name: "Members" }).getAttribute("href")).toBe("/students");
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/settings?section=library");
+    expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
+    expect(screen.getByRole("link", { name: "QRs & Links" }).getAttribute("href")).toBe("/links");
+    expect(screen.getByRole("link", { name: "Subscription" }).getAttribute("href")).toBe("/subscription");
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
+    expect(screen.getByRole("link", { name: "Need Help" }).getAttribute("href")).toBe("/need-help");
+    expect(screen.getByRole("button", { name: "Logout" })).toBeDefined();
+
+    // Independent multi-open dropdown groups (/seats is top-level so groups start closed)
+    const opsTrigger = screen.getByRole("button", { name: /Daily Operations/i });
+    const financeTrigger = screen.getByRole("button", { name: /^Finance$/i });
+    const reportsTrigger = screen.getByRole("button", { name: /^Reports$/i });
+    const portalsTrigger = screen.getByRole("button", { name: /Portals & Support/i });
+    expect(opsTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(financeTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(reportsTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(portalsTrigger.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(opsTrigger);
+    fireEvent.click(financeTrigger);
+    expect(opsTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(financeTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(reportsTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(portalsTrigger.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(reportsTrigger);
+    expect(opsTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(financeTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(reportsTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: "Profit & Loss" }).getAttribute("href")).toBe(
+      "/reports/pnl"
+    );
+    expect(screen.getByRole("link", { name: "GST & Tax Register" }).getAttribute("href")).toBe(
+      "/reports/tax"
+    );
+    expect(screen.getByRole("link", { name: "Custom Report" }).getAttribute("href")).toBe(
+      "/reports/custom"
+    );
   });
 });

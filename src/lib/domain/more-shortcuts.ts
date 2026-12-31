@@ -128,8 +128,8 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "students",
-    label: "Students",
-    description: "Student profiles, passes, renewals, pauses, and dues",
+    label: "Members",
+    description: "Member profiles, passes, renewals, pauses, and dues",
     href: "/students",
     icon: Users,
     tone: "neutral",
@@ -226,7 +226,7 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   {
     id: "requests",
     label: "Requests",
-    description: "Student pass pauses, seat moves, and updates",
+    description: "Member pass pauses, seat moves, and updates",
     href: "/requests",
     icon: Inbox,
     tone: "warn",
@@ -292,8 +292,8 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
   },
   {
     id: "student_app",
-    label: "Student App",
-    description: "Student portal features, QR scan, and fees",
+    label: "Member App",
+    description: "Member portal features, QR scan, and fees",
     href: "/student-app",
     icon: Smartphone,
     tone: "neutral",

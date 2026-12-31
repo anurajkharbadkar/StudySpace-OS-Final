@@ -532,7 +532,7 @@ function EnquireContent({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 <span>{copy.consentLabel}</span>
               </label>
 
-              <div className="sticky bottom-0 z-30 -mx-4 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line rounded-b-card shadow-lift sm:static sm:mx-0 sm:px-0 sm:py-0 sm:rounded-none sm:bg-transparent sm:backdrop-blur-none sm:border-t-0 sm:shadow-none">
+              <div className="sticky bottom-0 z-30 -mx-4 -mb-4 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-line rounded-b-card sm:static sm:mx-0 sm:mb-0 sm:px-0 sm:py-0 sm:rounded-none sm:bg-transparent sm:border-t-0">
                 <Button type="submit" size="lg" className="w-full" disabled={submitting}>
                   {submitting ? copy.submittingLabel : copy.submitLabel}
                 </Button>

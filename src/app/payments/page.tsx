@@ -615,7 +615,7 @@ export default function PaymentsPage() {
                         <span className="text-left">
                           <span className="block text-secondary font-semibold text-bad">
                             {studentDuesMap.size}{" "}
-                            {studentDuesMap.size === 1 ? "student" : "students"} with pending dues
+                            {studentDuesMap.size === 1 ? "member" : "members"} with pending dues
                           </span>
                           <span className="block text-caption text-fg-2 tabular-nums">
                             {formatPaise(duesOutstandingTotalPaise)} outstanding
@@ -712,7 +712,7 @@ export default function PaymentsPage() {
                   }
                   description={
                     payments.length === 0
-                      ? "Fee collections and digital receipts will appear here as soon as you admit or collect from a student."
+                      ? "Fee collections and digital receipts will appear here as soon as you enroll or collect from a member."
                       : "Try clearing your search query or payment method filter."
                   }
                   primaryAction={
@@ -726,7 +726,7 @@ export default function PaymentsPage() {
                           },
                         }
                       : {
-                          label: students.length > 0 ? "Collect from a student" : "Admit first student",
+                          label: students.length > 0 ? "Collect from a member" : "Enroll first member",
                           href: students.length > 0 ? "/students" : "/admissions/new",
                           icon: IndianRupee,
                         }
@@ -853,7 +853,7 @@ export default function PaymentsPage() {
                           }
                           description={
                             payments.length === 0
-                              ? "Fee collections and digital receipts will appear here as soon as you admit or collect from a student."
+                              ? "Fee collections and digital receipts will appear here as soon as you enroll or collect from a member."
                               : "Try clearing your search query or payment method filter."
                           }
                           primaryAction={
@@ -867,7 +867,7 @@ export default function PaymentsPage() {
                                   },
                                 }
                               : {
-                                  label: students.length > 0 ? "Collect from a student" : "Admit first student",
+                                  label: students.length > 0 ? "Collect from a member" : "Enroll first member",
                                   href: students.length > 0 ? "/students" : "/admissions/new",
                                   icon: IndianRupee,
                                 }

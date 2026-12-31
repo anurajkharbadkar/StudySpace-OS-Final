@@ -111,30 +111,30 @@ export function SeatCard({
   );
 
   let heatStyles =
-    "!bg-surface !border-ok/70 !text-ok hover:!border-ok hover:!bg-ok-bg/40";
+    "!bg-surface !border-ok !text-ok hover:!bg-ok-bg/40";
   let statusText = "Vacant";
 
   if (isSelected) {
     heatStyles =
-      "!bg-accent !border-accent !text-on-accent hover:!bg-accent-hover ring-2 ring-accent/35 ring-offset-1";
+      "!bg-ok-dot !border-ok-dot !text-on-accent hover:brightness-95 ring-2 ring-ok-dot/35 ring-offset-1";
     statusText = isOccupied
       ? `Occupied (${seat.currentStudentName || "Selected"})`
       : "Selected";
   } else if (isOccupied) {
     heatStyles =
-      "!bg-line !border-line-strong !text-ink hover:!border-ink-3 hover:!bg-line";
+      "!bg-ink-2 !border-ink-2 !text-surface hover:opacity-90";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";
   } else if (isExpiring) {
     heatStyles =
-      "!bg-warn-bg !border-warn/70 !text-warn hover:!border-warn hover:brightness-95";
+      "!bg-lamp/25 !border-lamp !text-lamp-ink hover:brightness-95";
     statusText = seat.currentStudentName
       ? `Expiring (${seat.currentStudentName})`
       : "Expiring";
   } else if (isBlocked) {
     heatStyles =
-      "!bg-surface !border-line-strong !text-ink-3 hover:!bg-sunken seat-blocked-pattern";
+      "!bg-sunken !border-line-strong !text-ink-3 hover:brightness-95";
     statusText = seat.blockedReason
       ? `Blocked (${seat.blockedReason})`
       : "Blocked";

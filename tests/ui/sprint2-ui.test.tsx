@@ -88,17 +88,26 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     // Empty validation check
     fireEvent.click(screen.getByRole("button", { name: /Verify & Punch/i }));
     await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toMatch(/Student ID or Student Code/i);
+      expect(screen.getByRole("alert").textContent).toMatch(/Member ID or Member Code/i);
     });
 
     // Valid check-in scan
-    const input = screen.getByPlaceholderText(/Student ID or Code/i);
+    const input = screen.getByPlaceholderText(/Member ID or Code/i);
     fireEvent.change(input, { target: { value: "APX-1039" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify & Punch/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Checked in Kunal Mehra/i)).toBeTruthy();
     });
+
+    // Switch to Printed Gate Poster mode and confirm static SSBR poster renders
+    fireEvent.click(screen.getByRole("button", { name: /Printed Gate Poster/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("static-gate-qr-svg")).toBeDefined();
+      expect(container.textContent).toMatch(/SSBR:tenant-apex:/i);
+      expect(screen.getByRole("button", { name: /Print Poster/i })).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Live Screen QR/i }));
 
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -236,7 +245,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
       screen.getByRole("button", { name: /More actions/i })
     );
     fireEvent.click(stuMoreBtn);
-    expect(screen.getByRole("menuitem", { name: /Export Students CSV/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Export Members CSV/i })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /Pending Enrollments/i })).toBeTruthy();
     fireEvent.click(stuMoreBtn);
 

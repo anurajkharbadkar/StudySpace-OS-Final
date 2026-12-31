@@ -226,7 +226,7 @@ export function AttendanceLedgerTab({
           setSearchQuery(next);
           setVisibleLimit(PAGE_SIZE);
         }}
-        searchPlaceholder="Search student, seat, shift..."
+        searchPlaceholder="Search member, seat, shift..."
         filterAriaLabel="Filter attendance ledger events"
         filterValue={eventFilter}
         onFilterChange={(next) => {
@@ -272,7 +272,7 @@ export function AttendanceLedgerTab({
         sortOptions={[
           { key: "newest", label: "Newest first" },
           { key: "oldest", label: "Oldest first" },
-          { key: "name_asc", label: "Student (A-Z)" },
+          { key: "name_asc", label: "Member (A-Z)" },
           { key: "seat_number", label: "Seat number" },
         ]}
       />
@@ -593,7 +593,7 @@ export function AttendanceLedgerTab({
         primaryAction={
           selectedRecord
             ? {
-                label: "Open student profile",
+                label: "Open member profile",
                 tone: "primary",
                 onClick: () => {
                   const targetStudentId = selectedRecord.studentId;

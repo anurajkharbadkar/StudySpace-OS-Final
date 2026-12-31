@@ -264,7 +264,7 @@ export default function AttendanceTerminalPage() {
       overstayMinutes: session.overstayMinutes ?? 0,
     });
     if (!waUrl) {
-      showToast("Valid student phone number is required to send WhatsApp alert.", "warning");
+      showToast("Valid member phone number is required to send WhatsApp alert.", "warning");
       return;
     }
     window.open(waUrl, "_blank", "noopener,noreferrer");
@@ -563,7 +563,7 @@ export default function AttendanceTerminalPage() {
                       <div className="min-w-0">
                         <p className="text-row font-semibold text-bad">
                           {overstayingSessions.length}{" "}
-                          {overstayingSessions.length === 1 ? "student" : "students"} overstaying
+                          {overstayingSessions.length === 1 ? "member" : "members"} overstaying
                         </p>
                         <p className="text-caption text-fg-2 tabular-nums">
                           {criticalSessions.length > 0
@@ -1045,7 +1045,7 @@ export default function AttendanceTerminalPage() {
             ? [
                 {
                   id: "view-student-profile",
-                  label: "Open student profile",
+                  label: "Open member profile",
                   icon: UserCheck,
                   onClick: () => {
                     const id = selectedSession.studentId;

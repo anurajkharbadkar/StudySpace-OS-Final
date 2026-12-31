@@ -33,7 +33,7 @@ export function WhatsAppPreview({
         <p className="text-row font-semibold text-ink">{libraryName}</p>
         <p className="text-secondary text-ink-2">
           Received <span className="font-semibold text-ink tabular-nums">{amountText}</span> from{" "}
-          <span className="font-semibold text-ink">{studentName || "Student"}</span>.
+          <span className="font-semibold text-ink">{studentName || "Member"}</span>.
         </p>
         <p className="text-secondary text-ink-2 tabular-nums">
           Paid till {paidTillText} — Receipt{" "}

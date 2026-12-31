@@ -153,7 +153,7 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Copy Library Website link/i }));
     expect(writeTextMock).toHaveBeenCalledWith(expect.stringMatching(/\/b\/apex-main$/));
-    fireEvent.click(screen.getByRole("button", { name: /Copy Student App link/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy Member App link/i }));
     expect(writeTextMock).toHaveBeenCalledWith(expect.stringMatching(/\/student\/login$/));
 
     const profileLink = screen.getByRole("menuitem", { name: /My Profile & Password/i });

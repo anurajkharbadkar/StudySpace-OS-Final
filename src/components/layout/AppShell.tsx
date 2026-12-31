@@ -177,7 +177,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {/* Main Container offset by rail/sidebar width unless fullscreen */}
       <div
         className={`flex flex-col flex-1 min-w-0 ${
-          isFullscreen ? "" : "lg:pl-[72px] xl:pl-[232px]"
+          isFullscreen ? "" : "lg:pl-[72px] xl:pl-[256px]"
         }`}
       >
         {!isFullscreen && !isDetailSubpage && (

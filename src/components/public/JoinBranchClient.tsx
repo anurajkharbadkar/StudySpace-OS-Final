@@ -1061,7 +1061,7 @@ function JoinBranchInner({ branchCodeOrSlug }: { branchCodeOrSlug: string }) {
                 )}
 
                 {/* Navigation Footer (sticky on mobile/tablet so handlers stay reachable) */}
-                <div className="sticky bottom-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line rounded-b-container shadow-lift lg:static lg:mx-0 lg:px-0 lg:py-0 lg:pt-4 lg:rounded-none lg:bg-transparent lg:backdrop-blur-none lg:shadow-none flex items-center justify-between gap-2.5">
+                <div className="sticky bottom-0 z-30 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-line rounded-b-container lg:static lg:mx-0 lg:mb-0 lg:px-0 lg:py-0 lg:pt-4 lg:rounded-none lg:bg-transparent flex items-center justify-between gap-2.5">
                   {currentStep > 1 ? (
                     <Button type="button" variant="secondary" size="lg" onClick={handleBack}>
                       <ArrowLeft className="w-4 h-4" />

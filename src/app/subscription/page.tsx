@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SummaryStrip } from "@/components/ui/SummaryStrip";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Section } from "@/components/ui/Section";
 import { Badge } from "@/components/ui/Badge";
@@ -600,51 +599,6 @@ export default function SubscriptionPlansPage() {
           </Button>
         </div>
       )}
-
-      <div className="hidden lg:block">
-      <SummaryStrip
-        mainLabel="Current plan"
-        mainValue={currentPlan.name}
-        secondary={[
-          {
-            label: "monthly eq.",
-            value: formatWholeRupees(pricing.recurringMonthlyEquivalentPaise),
-          },
-          {
-            label: "seats",
-            value: `${usage.activeSeatsCount}/${usage.maxSeats}`,
-          },
-          {
-            label: "branches",
-            value: `${usage.activeBranchesCount}/${usage.maxBranches}`,
-          },
-        ]}
-        desktopItems={[
-          {
-            label: "Current Plan",
-            value: currentPlan.name,
-            tone: subscription.cancelAtPeriodEnd ? "warn" : "ok",
-          },
-          {
-            label:
-              subscription.billingCycle === "ANNUAL"
-                ? "Annual Eq. / Mo"
-                : subscription.billingCycle === "QUARTERLY"
-                ? "Quarterly Eq. / Mo"
-                : "Monthly Rate",
-            value: formatWholeRupees(pricing.recurringMonthlyEquivalentPaise),
-          },
-          {
-            label: "Seats Used",
-            value: `${usage.activeSeatsCount} / ${usage.maxSeats}`,
-          },
-          {
-            label: "Branches",
-            value: `${usage.activeBranchesCount} / ${usage.maxBranches}`,
-          },
-        ]}
-      />
-      </div>
 
       {/* Current Subscription Overview & Controls */}
       <Section variant="card" className="p-4 sm:p-5 space-y-5">

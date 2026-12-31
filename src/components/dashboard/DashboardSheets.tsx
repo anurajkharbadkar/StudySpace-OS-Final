@@ -56,7 +56,7 @@ const TILE_LABELS: Record<DashboardTileId, { title: string; subtitle: string }> 
   },
   inside_now: {
     title: "Inside now",
-    subtitle: "Live checked-in students right now",
+    subtitle: "Live checked-in members right now",
   },
   expiring_passes: {
     title: "Expiring passes",
@@ -68,7 +68,7 @@ const TILE_LABELS: Record<DashboardTileId, { title: string; subtitle: string }> 
   },
   new_admissions: {
     title: "New enrollments",
-    subtitle: "Students joined in selected range",
+    subtitle: "Members joined in selected range",
   },
 };
 
@@ -713,7 +713,7 @@ export function OverstayCheckOutSheet({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Students Still Inside"
+      title="Members Still Inside"
       subtitle="Check out active sessions directly or open the attendance terminal."
       mobileMode="sheet"
     >
@@ -790,7 +790,7 @@ export function QuickActionsSheet({
     if (id === "record_payment") {
       return { Icon: CreditCard, subtitle: "Collect fees, dues, or issue receipt" };
     }
-    return { Icon: CheckCircle2, subtitle: "Mark student entry or exit on floor" };
+    return { Icon: CheckCircle2, subtitle: "Mark member entry or exit on floor" };
   };
 
   const hasAddStudent = actions.some((a) => a.id === "add_student");

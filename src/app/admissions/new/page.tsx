@@ -360,7 +360,7 @@ function NewAdmissionContent() {
   const validateStep1 = () => {
     const errors: Record<string, string> = {};
     if (!kycData.fullName.trim() || kycData.fullName.trim().length < 2) {
-      errors.fullName = "Please enter student's full name (minimum 2 characters).";
+      errors.fullName = "Please enter member's full name (minimum 2 characters).";
     }
     const cleanPhone = kycData.phone.replace(/\D/g, "");
     if (cleanPhone.length < 10) {
@@ -518,7 +518,7 @@ function NewAdmissionContent() {
   };
 
   const stepperItems = [
-    { num: 1, label: "Student & KYC" },
+    { num: 1, label: "Member & KYC" },
     { num: 2, label: shiftsEnabled ? "Plan & Shift" : "Plan" },
     { num: 3, label: "Seat Locking" },
     { num: 4, label: "Commercials" },
@@ -595,7 +595,7 @@ function NewAdmissionContent() {
       {/* Desktop Module Title */}
       <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl leading-7 font-semibold tracking-tight text-fg truncate">
-          {admissionMode === "quick" ? "Quick Walk-In Enrollment" : "New Student Enrollment"}
+          {admissionMode === "quick" ? "Quick Walk-In Enrollment" : "New Member Enrollment"}
         </h1>
         {admissionMode === "wizard" && (
           <Badge variant="active">Step {currentStep} of 5</Badge>
@@ -792,7 +792,7 @@ function NewAdmissionContent() {
           )}
 
           {/* Stepper / Quick Submit Navigation Buttons (sticky on mobile/tablet) */}
-          <div className="sticky bottom-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface/95 backdrop-blur-sm border-t border-line shadow-lift lg:static lg:mx-0 lg:px-0 lg:py-0 lg:pt-4 lg:bg-transparent lg:backdrop-blur-none lg:shadow-none flex justify-between items-center gap-2.5">
+          <div className="sticky bottom-0 z-30 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 px-4 sm:px-6 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-surface border-t border-line rounded-b-container lg:static lg:mx-0 lg:mb-0 lg:px-0 lg:py-0 lg:pt-4 lg:rounded-none lg:bg-transparent flex justify-between items-center gap-2.5">
             {admissionMode === "wizard" && currentStep > 1 ? (
               <Button
                 variant="secondary"

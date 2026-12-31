@@ -48,7 +48,7 @@ const STEP_HINTS: Partial<Record<SetupStepId, string>> = {
   first_checkin: "Verify desk check-in or gate QR attendance",
   reminders: "Send fee due alerts with quiet-hours guard",
   team_invited: "Add desk operators with branch-scoped access",
-  gate_qr: "Download printable QR for student self check-in",
+  gate_qr: "Download printable QR for member self check-in",
   public_page: "Publish live shift availability and enquiry page",
 };
 

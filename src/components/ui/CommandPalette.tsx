@@ -129,7 +129,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible: true,
           },
           {
-            label: "Students",
+            label: "Members",
             icon: Users,
             href: "/students",
             category: "Navigation",
@@ -260,7 +260,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             placeholder={
               isPlatformAdmin
                 ? "Jump to Platform Console or Settings..."
-                : "Search students, seats (e.g. S-012), or pages..."
+                : "Search members, seats (e.g. S-012), or pages..."
             }
             className="w-full bg-transparent text-input text-ink placeholder:text-ink-3 focus:outline-none"
           />
@@ -285,7 +285,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
           {matchedStudents.length > 0 && (
             <div>
               <p className="text-overline uppercase tracking-[0.07em] text-ink-3 px-3 py-1 font-bold">
-                Students
+                Members
               </p>
               <div className="space-y-0.5">
                 {matchedStudents.map((s) => {

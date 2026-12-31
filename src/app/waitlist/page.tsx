@@ -488,7 +488,7 @@ export default function WaitlistPage() {
       <div data-guide="waitlist-header">
       <PageHeader
         title="Waitlist"
-        subtitle="Track students waiting for a seat and assign free spots quickly."
+        subtitle="Track members waiting for a seat and assign free spots quickly."
         hideOnMobile
         overflowItems={desktopOverflowItems}
         actions={

@@ -335,7 +335,7 @@ export default function AdmissionsQueuePage() {
           ? [
               {
                 id: "import-csv",
-                label: "Import Students CSV",
+                label: "Import Members CSV",
                 icon: Upload,
                 onClick: () => setShowBulkImport(true),
               },

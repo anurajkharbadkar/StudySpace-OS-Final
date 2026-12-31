@@ -54,7 +54,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "StudySpace — Operating System for Reading Rooms & Study Libraries",
     description:
-      "Run your study library: seats, students, fees and dues in one simple app.",
+      "Run your study library: seats, members, fees and dues in one simple app.",
     images: [
       {
         url: "/icons/og-image.png",
@@ -68,7 +68,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "StudySpace — Operating System for Reading Rooms & Study Libraries",
     description:
-      "Run your study library: seats, students, fees and dues in one simple app.",
+      "Run your study library: seats, members, fees and dues in one simple app.",
     images: ["/icons/og-image.png"],
   },
 };

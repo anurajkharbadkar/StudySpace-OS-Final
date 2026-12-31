@@ -478,7 +478,7 @@ export function EditStudentModal({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Student Details"
+      title="Edit Member Details"
       subtitle={student.studentCode}
     >
       <form

@@ -87,7 +87,7 @@ export function StudentAppSettingsCard({
         error?: string;
       } | null;
       if (!res.ok || !json?.success || !json.settings) {
-        throw new Error(json?.error || "Failed to load Student App settings.");
+        throw new Error(json?.error || "Failed to load Member App settings.");
       }
       setSettings(json.settings);
       setWifiInput((json.settings.allowedWifiSsids || []).join(", "));
@@ -100,7 +100,7 @@ export function StudentAppSettingsCard({
         if (erJson?.success) setErasureRequests(erJson.requests || []);
       }
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load Student App settings.");
+      setLoadError(err instanceof Error ? err.message : "Could not load Member App settings.");
     } finally {
       setLoading(false);
     }
@@ -138,13 +138,13 @@ export function StudentAppSettingsCard({
         error?: string;
       } | null;
       if (!res.ok || !json?.success || !json.settings) {
-        showToast(json?.error || "Failed to save Student App settings.", "error");
+        showToast(json?.error || "Failed to save Member App settings.", "error");
         return;
       }
       setSettings(json.settings);
       setKeySecretDraft("");
       setWebhookSecretDraft("");
-      showToast("Student App settings saved.", "success");
+      showToast("Member App settings saved.", "success");
     } catch {
       showToast("Network error while saving settings.", "error");
     } finally {
@@ -239,7 +239,7 @@ export function StudentAppSettingsCard({
       <div className="border-b border-line">
         <SegmentedControl
           variant="underline"
-          ariaLabel="Student App sections"
+          ariaLabel="Member App sections"
           value={activeTab}
           onChange={(v) => setActiveTab(v as "access" | "features" | "payments")}
           options={[
@@ -256,7 +256,7 @@ export function StudentAppSettingsCard({
             <div className="mb-3">
               <h3 className="text-section font-semibold text-fg">Access &amp; Recovery</h3>
               <p className="text-caption text-fg-3">
-                Students sign in with password after setting up via their 24h invite link. Configure Forgot-Password OTP channels below.
+                Members sign in with password after setting up via their 24h invite link. Configure Forgot-Password OTP channels below.
               </p>
             </div>
             <div className="space-y-4 text-secondary">
@@ -264,8 +264,8 @@ export function StudentAppSettingsCard({
                 checked={settings.enabled}
                 disabled={!canConfigure}
                 onChange={(checked) => setSettings({ ...settings, enabled: checked })}
-                label="Enable Student Portal"
-                description="Allow admitted students and linked guardians to sign in at /student."
+                label="Enable Member Portal"
+                description="Allow admitted members and linked guardians to sign in at /student."
                 onLabel="Enabled"
                 offLabel="Disabled"
               />
@@ -279,7 +279,7 @@ export function StudentAppSettingsCard({
                     type="text"
                     value={settings.disabledMessage || ""}
                     onChange={(e) => setSettings({ ...settings, disabledMessage: e.target.value })}
-                    placeholder="Student portal is temporarily unavailable."
+                    placeholder="Member portal is temporarily unavailable."
                     className={inputClass}
                   />
                 </div>
@@ -895,7 +895,7 @@ export function StudentAppSettingsCard({
           ) : (
             <Save className="w-4 h-4" />
           )}
-          <span>{saving ? "Saving..." : "Save Student App Settings"}</span>
+          <span>{saving ? "Saving..." : "Save Member App Settings"}</span>
         </Button>
       </div>
     </div>

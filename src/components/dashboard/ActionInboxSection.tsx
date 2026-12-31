@@ -246,7 +246,7 @@ export function ActionInboxSection({
                     ? "Nothing urgent needs your attention right now."
                     : activeTab === "dues_renewals"
                       ? "No overdue fees or upcoming pass renewals in queue."
-                      : "No pending enrollments, student requests, or ops alerts."}
+                      : "No pending enrollments, member requests, or ops alerts."}
                 </p>
               </div>
             </div>

@@ -187,11 +187,11 @@ export function StudentAppAccessCard({
         if (json.whatsappUrl) {
           setWhatsappLink(json.whatsappUrl);
         } else {
-          const msg = `Hi ${studentName}, tap this link to open your StudySpace Student App: ${fullUrl}`;
+          const msg = `Hi ${studentName}, tap this link to open your StudySpace Member App: ${fullUrl}`;
           setWhatsappLink(`https://wa.me/?text=${encodeURIComponent(msg)}`);
         }
       }
-      showToast(json.message || "Updated student app access.", "success");
+      showToast(json.message || "Updated member app access.", "success");
       setShowBlockInput(false);
       setBlockReason("");
       setShowGuardianForm(false);

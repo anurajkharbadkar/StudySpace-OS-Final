@@ -138,7 +138,7 @@ export function BulkImportModal({
       setPreview(null);
       onClose();
     } catch {
-      setErrorMsg("Network error while importing students.");
+      setErrorMsg("Network error while importing members.");
     } finally {
       setIsLoading(false);
     }
@@ -148,7 +148,7 @@ export function BulkImportModal({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Bulk Student CSV Import"
+      title="Bulk Member CSV Import"
       subtitle="Validate rows before committing to the library register."
       width="max-w-[560px]"
     >

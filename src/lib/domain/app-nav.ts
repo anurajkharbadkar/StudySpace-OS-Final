@@ -165,8 +165,8 @@ export function getAppNavItems(params: {
           : undefined,
     },
     {
-      name: locale === "en" ? "Students" : labels.members,
-      description: "Student profiles, passes, dues, renewals, and seat details",
+      name: locale === "en" ? "Members" : labels.members,
+      description: "Member profiles, passes, dues, renewals, and seat details",
       href: "/students",
       icon: Users,
       group: "operations",
@@ -281,7 +281,7 @@ export function getAppNavItems(params: {
         hasPermission("REPORTS_FINANCIAL_VIEW") || hasPermission("CSV_EXPORT"),
     },
     {
-      name: "Student Requests",
+      name: "Member Requests",
       description: "Pause, seat change, shift, and account deletion requests",
       href: "/requests",
       icon: Inbox,
@@ -297,7 +297,7 @@ export function getAppNavItems(params: {
     },
     {
       name: "Notices & Broadcasts",
-      description: "Student portal notices and WhatsApp announcements",
+      description: "Member portal notices and WhatsApp announcements",
       href: "/notices",
       icon: Megaphone,
       group: "workspace",
@@ -335,8 +335,8 @@ export function getAppNavItems(params: {
       visible: true,
     },
     {
-      name: "Student App",
-      description: "Student portal, QR check-in, in-app features & payments",
+      name: "Member App",
+      description: "Member portal, QR check-in, in-app features & payments",
       href: "/student-app",
       icon: Smartphone,
       group: "workspace",
@@ -455,7 +455,7 @@ const DISABLED_MODULE_NAV_CATALOG: readonly DisabledModuleNavItem[] = [
   },
   {
     key: "studentApp",
-    name: "Student App",
+    name: "Member App",
     description: "Currently off — enable in Modules & Features",
     href: "/settings?section=modules",
     icon: Smartphone,

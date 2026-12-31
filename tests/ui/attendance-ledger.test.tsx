@@ -261,7 +261,7 @@ describe("Attendance Ledger domain helpers & UI tab", () => {
     fireEvent.click(inspectBtn);
 
     const profileBtn = await waitFor(() =>
-      screen.getByRole("button", { name: /Open student profile/i })
+      screen.getByRole("button", { name: /Open member profile/i })
     );
     expect(screen.getByText(/att-ledger-1/i)).toBeTruthy();
     fireEvent.click(profileBtn);

@@ -96,7 +96,7 @@ describe("Action Guide & Guiding Dot Trail", () => {
       locale: "en",
       labels: {
         home: "Dashboard",
-        members: "Students",
+        members: "Members",
         seats: "Seat Map",
         attendance: "Gate Check-In",
         money: "Payments",

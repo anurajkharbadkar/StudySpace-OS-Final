@@ -1033,8 +1033,8 @@ export function computeDashboardPayload(params: {
       group: "Earn",
       label:
         onboarding?.currentSystem === "Excel / Sheets"
-          ? "Add or import first student"
-          : "Admit first student",
+          ? "Add or import first member"
+          : "Admit first member",
       weight: 15,
       estimateMinutes: 2,
       required: false,
@@ -1281,7 +1281,7 @@ export function computeDashboardPayload(params: {
         count: duesStudents.length,
         amountPaise: totalDuePaise,
         title: "Collect dues",
-        message: `${formatInrCompact(totalDuePaise)} due from ${duesStudents.length} ${duesStudents.length === 1 ? "student" : "students"}`,
+        message: `${formatInrCompact(totalDuePaise)} due from ${duesStudents.length} ${duesStudents.length === 1 ? "member" : "members"}`,
         actionLabel: "Collect",
         secondaryActionLabel: "Remind",
         actionKind: "collect_dues",
@@ -1329,7 +1329,7 @@ export function computeDashboardPayload(params: {
       priority: "high",
       count: overstaySessions.length,
       title: "Still inside",
-      message: `${overstaySessions.length} ${overstaySessions.length === 1 ? "student still" : "students still"} inside past ${isAfterClosing ? "closing" : "shift"}`,
+      message: `${overstaySessions.length} ${overstaySessions.length === 1 ? "member still" : "members still"} inside past ${isAfterClosing ? "closing" : "shift"}`,
       actionLabel: "Check out",
       actionKind: "check_out",
       link: "/attendance?filter=overstay&guide=overstay",
@@ -1445,7 +1445,7 @@ export function computeDashboardPayload(params: {
           count: endedUnrenewed.length,
           ...(canViewFinancials ? { amountPaise: missedValuePaise } : {}),
           title: "Unrenewed passes",
-          message: `${endedUnrenewed.length} ${endedUnrenewed.length === 1 ? "student" : "students"} ended without renewal`,
+          message: `${endedUnrenewed.length} ${endedUnrenewed.length === 1 ? "member" : "members"} ended without renewal`,
           actionLabel: "Review",
           actionKind: "navigate",
           link: "/students?filter=needs_action&guide=needs_action",
@@ -1484,7 +1484,7 @@ export function computeDashboardPayload(params: {
           priority: "low",
           count: quietList.length,
           title: "Quiet members",
-          message: `${quietList.length} ${quietList.length === 1 ? "student has" : "students have"} not visited in ${quietStudentDays}d`,
+          message: `${quietList.length} ${quietList.length === 1 ? "member has" : "members have"} not visited in ${quietStudentDays}d`,
           actionLabel: "Review",
           actionKind: "navigate",
           link: "/students?filter=quiet&guide=quiet",
@@ -1981,7 +1981,7 @@ export function computeDashboardPayload(params: {
             : log.action === "CHECK_OUT" || log.action === "QR_SCAN_CHECK_OUT"
               ? "Check-out"
               : log.action === "ADMISSION"
-                ? "New student"
+                ? "New member"
                 : log.action.replace(/_/g, " ");
 
     const tone: DashboardActivityItem["tone"] =
@@ -2060,7 +2060,7 @@ export function computeDashboardPayload(params: {
   // 8. Quick actions (By permission)
   const quickActions: DashboardQuickAction[] = [];
   if (contextHasPermission(sec, "ADMISSION_CREATE")) {
-    quickActions.push({ id: "add_student", label: "Add student", href: "/admissions/new" });
+    quickActions.push({ id: "add_student", label: "Add member", href: "/admissions/new" });
   }
   if (modules.leads && contextHasPermission(sec, "LEAD_CREATE")) {
     quickActions.push({ id: "add_lead", label: "Add enquiry", href: "/leads?quickAdd=1" });

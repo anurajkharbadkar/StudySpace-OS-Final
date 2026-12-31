@@ -24,8 +24,23 @@ export async function GET(request?: Request) {
     const modBlocked = requireModuleEnabled(db, context.tenantId, "attendance");
     if (modBlocked) return modBlocked;
 
-    const posterMode = request ? new URL(request.url).searchParams.get("poster") : null;
-    const branchId = context.defaultBranchId || "DEFAULT";
+    const reqUrl = request ? new URL(request.url) : null;
+    const posterMode = reqUrl ? reqUrl.searchParams.get("poster") : null;
+    const requestedBranchId = reqUrl?.searchParams.get("branchId")?.trim() || "";
+    const tenantBranches = (db.branches || []).filter(
+      (b) => b.tenantId === context.tenantId && b.isActive !== false
+    );
+    const branchLocked = context.branchAccessMode === "LOCKED";
+    const resolvedBranch =
+      (!branchLocked && requestedBranchId
+        ? tenantBranches.find((b) => b.id === requestedBranchId)
+        : undefined) ||
+      (context.defaultBranchId
+        ? tenantBranches.find((b) => b.id === context.defaultBranchId)
+        : undefined) ||
+      tenantBranches.find((b) => b.isDefault) ||
+      tenantBranches[0];
+    const branchId = resolvedBranch?.id || context.defaultBranchId || "DEFAULT";
 
     if (posterMode === "daily" || posterMode === "static") {
       const posterToken =
@@ -38,6 +53,7 @@ export async function GET(request?: Request) {
           posterMode,
           posterToken,
           tenantId: context.tenantId,
+          branchId,
           generatedAt: new Date().toISOString(),
         },
         { status: 200, headers: { "Cache-Control": "no-store" } }

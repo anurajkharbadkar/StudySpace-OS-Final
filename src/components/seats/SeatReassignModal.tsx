@@ -92,8 +92,8 @@ export function SeatReassignModal({
     <Drawer
       isOpen={isOpen}
       onClose={onClose}
-      title="Reassign Student Seat"
-      subtitle="Move student to another vacant desk atomically."
+      title="Reassign Member Seat"
+      subtitle="Move member to another vacant desk atomically."
       width="max-w-[480px]"
     >
       <div className="space-y-5">
@@ -108,9 +108,9 @@ export function SeatReassignModal({
         {/* Current Allocation Snapshot */}
         <div className="p-3.5 rounded-control bg-sunken border border-line space-y-2 text-caption">
           <div className="flex justify-between items-center">
-            <span className="text-fg-3 font-medium">Current Student:</span>
+            <span className="text-fg-3 font-medium">Current Member:</span>
             <span className="font-semibold text-fg">
-              {student?.fullName || currentSeat.currentStudentName || "Assigned Student"}
+              {student?.fullName || currentSeat.currentStudentName || "Assigned Member"}
             </span>
           </div>
           <div className="flex justify-between items-center">

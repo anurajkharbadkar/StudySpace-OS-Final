@@ -73,7 +73,7 @@ export function MobileBottomNav({
       list.push({
         id: "new_admission",
         label: "New Enrollment",
-        description: "Enroll a student and assign a seat or shift",
+        description: "Enroll a member and assign a seat or shift",
         href: "/admissions/new",
         icon: Plus,
       });

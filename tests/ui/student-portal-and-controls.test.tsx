@@ -303,7 +303,7 @@ describe("Student App Portal UI, EN/HI/MR Localization & Staff Controls", () => 
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Enable Student Portal/i)).toBeDefined();
+      expect(screen.getByText(/Enable Member Portal/i)).toBeDefined();
       expect(screen.getByText(/Aarav Sharma/i)).toBeDefined();
     });
 

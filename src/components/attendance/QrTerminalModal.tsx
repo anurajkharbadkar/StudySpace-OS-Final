@@ -8,11 +8,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Printer,
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { renderQrSvg } from "@/lib/domain/qr-svg";
+import { openQrPosterPrintWindow } from "@/lib/domain/qr-poster-print";
 import { Button } from "@/components/ui/Button";
 import { fieldControlClasses } from "@/components/ui/Field";
 
@@ -38,14 +40,36 @@ export function QrTerminalModal({ isOpen, onClose }: QrTerminalModalProps) {
 }
 
 function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
-  const { currentTenantId, currentRole, sessionUser, refreshAttendance, showToast } =
-    useStudySpace();
+  const {
+    currentTenantId,
+    currentBranchId,
+    branches,
+    tenantMeta,
+    currentRole,
+    sessionUser,
+    refreshAttendance,
+    showToast,
+  } = useStudySpace();
 
+  const [displayMode, setDisplayMode] = useState<"live" | "static">("live");
   const [tokenData, setTokenData] = useState<QrTokenPayload | null>(null);
   const [svgMarkup, setSvgMarkup] = useState<string>("");
   const [secondsLeft, setSecondsLeft] = useState<number>(15);
   const [isLoadingToken, setIsLoadingToken] = useState<boolean>(true);
   const [tokenError, setTokenError] = useState<string | null>(null);
+  const [staticPosterToken, setStaticPosterToken] = useState<string>("");
+  const [staticPosterSvg, setStaticPosterSvg] = useState<string>("");
+  const [isLoadingPoster, setIsLoadingPoster] = useState<boolean>(false);
+  const [posterError, setPosterError] = useState<string | null>(null);
+
+  const activeBranches = branches.filter((b) => b.isActive !== false);
+  const targetBranch =
+    (currentBranchId && currentBranchId !== "ALL"
+      ? activeBranches.find((b) => b.id === currentBranchId)
+      : undefined) ||
+    activeBranches.find((b) => b.isDefault) ||
+    activeBranches[0];
+  const targetBranchId = targetBranch?.id || "";
 
   // Interactive scan verification state
   const [studentInput, setStudentInput] = useState<string>("");
@@ -150,6 +174,39 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
     }
   }, [buildHeaders, currentTenantId]);
 
+  const fetchStaticPoster = useCallback(async () => {
+    setIsLoadingPoster(true);
+    setPosterError(null);
+    try {
+      const qs = new URLSearchParams({ poster: "static" });
+      if (targetBranchId) qs.set("branchId", targetBranchId);
+      const res = await fetch(`/api/attendance/qr-token?${qs.toString()}`, {
+        headers: buildHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.posterToken) {
+        throw new Error(data.error || `Failed to load gate poster (HTTP ${res.status})`);
+      }
+      const svg = await renderQrSvg(String(data.posterToken), {
+        width: 220,
+        margin: 1,
+        errorCorrectionLevel: "M",
+      });
+      setStaticPosterToken(String(data.posterToken));
+      setStaticPosterSvg(svg);
+    } catch (err: unknown) {
+      setPosterError(err instanceof Error ? err.message : "Failed to load static gate poster.");
+    } finally {
+      setIsLoadingPoster(false);
+    }
+  }, [buildHeaders, targetBranchId]);
+
+  useEffect(() => {
+    if (displayMode === "static" && !staticPosterSvg && !isLoadingPoster) {
+      void fetchStaticPoster();
+    }
+  }, [displayMode, staticPosterSvg, isLoadingPoster, fetchStaticPoster]);
+
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -192,7 +249,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
 
     const trimmed = studentInput.trim();
     if (!trimmed) {
-      setScanError("Please enter a Student ID or Student Code before verifying.");
+      setScanError("Please enter a Member ID or Member Code before verifying.");
       return;
     }
 
@@ -291,8 +348,120 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
 
-        {/* QR Token Display Area (Loading / Error / Success states) */}
-        {isLoadingToken && !tokenData ? (
+        {/* Mode Toggle: Live Screen QR vs Printable Gate Poster */}
+        <div className="inline-flex items-center w-full gap-1 bg-sunken p-1 rounded-control border border-line text-caption">
+          <Button
+            type="button"
+            variant={displayMode === "live" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => setDisplayMode("live")}
+            className={`flex-1 !min-h-8 !rounded-tag !text-caption ${
+              displayMode === "live"
+                ? "!bg-surface !text-fg !border-line !font-semibold"
+                : "!border-transparent !text-fg-2 hover:!text-fg"
+            }`}
+          >
+            Live Screen QR (15s)
+          </Button>
+          <Button
+            type="button"
+            variant={displayMode === "static" ? "secondary" : "ghost"}
+            size="sm"
+            onClick={() => setDisplayMode("static")}
+            className={`flex-1 !min-h-8 !rounded-tag !text-caption ${
+              displayMode === "static"
+                ? "!bg-surface !text-fg !border-line !font-semibold"
+                : "!border-transparent !text-fg-2 hover:!text-fg"
+            }`}
+          >
+            Printed Gate Poster
+          </Button>
+        </div>
+
+        {/* QR Token Display Area (Static Gate Poster or Live Screen QR) */}
+        {displayMode === "static" ? (
+          isLoadingPoster ? (
+            <div
+              aria-busy="true"
+              className="p-8 rounded-card bg-sunken border border-line flex flex-col items-center justify-center space-y-3 animate-pulse"
+            >
+              <div className="w-44 h-44 rounded-control bg-line" />
+              <div className="h-4 w-48 rounded-tag bg-line" />
+            </div>
+          ) : posterError ? (
+            <div className="p-5 rounded-card bg-bad-bg border border-bad/25 space-y-3">
+              <div className="flex items-start gap-2.5 text-bad text-secondary">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+                <div>
+                  <p className="font-semibold">Poster QR Unavailable</p>
+                  <p className="mt-0.5">{posterError}</p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="danger"
+                size="md"
+                onClick={() => void fetchStaticPoster()}
+              >
+                <RefreshCw className="w-4 h-4" strokeWidth={1.75} />
+                Retry
+              </Button>
+            </div>
+          ) : (
+            <div className="p-4 sm:p-5 rounded-card bg-sunken border border-line flex flex-col items-center space-y-3.5 text-center">
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full text-caption">
+                <span className="inline-flex items-center gap-1.5 font-medium text-ok bg-ok-bg px-2.5 py-1 rounded-full whitespace-nowrap">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                  <span>Permanent Gate Poster</span>
+                </span>
+                {targetBranch?.name && (
+                  <span className="text-caption font-medium text-fg-2 truncate">
+                    {targetBranch.name}
+                  </span>
+                )}
+              </div>
+
+              {staticPosterSvg && (
+                <div
+                  data-testid="static-gate-qr-svg"
+                  className="p-3 bg-white rounded-card border border-line"
+                  dangerouslySetInnerHTML={{ __html: staticPosterSvg }}
+                />
+              )}
+
+              <p className="text-caption text-fg-3">
+                Print and place at the library entrance. Students scan this from the Student App to check in or out.
+              </p>
+
+              <div className="w-full pt-3 border-t border-line flex items-center justify-between gap-3">
+                <span className="text-caption font-mono tabular-nums text-fg-3 min-w-0 truncate">
+                  {staticPosterToken}
+                </span>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={!staticPosterSvg}
+                  onClick={() =>
+                    openQrPosterPrintWindow({
+                      title: "Gate Check-In QR Poster",
+                      description:
+                        "Scan this QR from your StudySpace Member App to mark arrival or exit at the library gate.",
+                      libraryName: tenantMeta?.name || targetBranch?.name || "Study Library",
+                      branchName: targetBranch?.name,
+                      qrSvg: staticPosterSvg,
+                      footerLabel: "Permanent Branch Gate Check-In Poster",
+                    })
+                  }
+                  className="shrink-0 whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>Print Poster</span>
+                </Button>
+              </div>
+            </div>
+          )
+        ) : isLoadingToken && !tokenData ? (
           <div
             data-testid="qr-loading-skeleton"
             aria-busy="true"
@@ -444,7 +613,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
                 setStudentInput(e.target.value);
                 if (scanError) setScanError(null);
               }}
-              placeholder="Enter Student ID or Code (e.g. APX-1039)"
+              placeholder="Enter Member ID or Code (e.g. APX-1039)"
               className={fieldControlClasses({ className: "flex-1 font-mono tabular-nums" })}
             />
             <Button

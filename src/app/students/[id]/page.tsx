@@ -237,7 +237,7 @@ export default function StudentDetailPage() {
         }
         const data = await res.json().catch(() => null);
         if (!res.ok || !data?.student) {
-          throw new Error(data?.error || "Failed to load student details.");
+          throw new Error(data?.error || "Failed to load member details.");
         }
         const payload: StudentDetailPayload = {
           ...data,
@@ -263,7 +263,7 @@ export default function StudentDetailPage() {
           setDetail(cached);
         } else {
           setFetchError(
-            err instanceof Error ? err.message : "Failed to load student."
+            err instanceof Error ? err.message : "Failed to load member."
           );
         }
       } finally {
@@ -341,7 +341,7 @@ export default function StudentDetailPage() {
       menuItems: [
         {
           id: "open-student-actions",
-          label: "Student Actions",
+          label: "Member Actions",
           onClick: () => setShowActionsSheet(true),
         },
       ],
@@ -539,13 +539,13 @@ export default function StudentDetailPage() {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      showToast(data?.error || "Failed to update student.", "error");
+      showToast(data?.error || "Failed to update member.", "error");
       return;
     }
     setShowArchiveConfirm(false);
     await syncAllViews();
     showToast(
-      restore ? "Student restored." : "Student marked as left.",
+      restore ? "Member restored." : "Member marked as left.",
       "success",
       !restore
         ? {
@@ -770,17 +770,17 @@ export default function StudentDetailPage() {
         <div className="w-12 h-12 rounded-container bg-sunken text-fg-3 flex items-center justify-center mx-auto">
           <UserX className="w-6 h-6" />
         </div>
-        <h1 className="text-sheet-title font-semibold text-fg">Student not found</h1>
+        <h1 className="text-sheet-title font-semibold text-fg">Member not found</h1>
         <p className="text-caption text-fg-3">
           {fetchError ||
-            "This student record does not exist or belongs to a different library."}
+            "This member record does not exist or belongs to a different library."}
         </p>
         <Link
           href="/students"
           className={buttonClasses({ variant: "primary", size: "lg" })}
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Students
+          Back to Members
         </Link>
       </div>
     );
@@ -908,8 +908,8 @@ export default function StudentDetailPage() {
         <div className="px-4 py-3 rounded-control bg-sunken border border-line flex items-center justify-between gap-3 text-caption text-fg-2">
           <span className="font-semibold">
             {student.status === "EXITED"
-              ? "This student is marked as left."
-              : `This student record is archived (${student.status}).`}
+              ? "This member is marked as left."
+              : `This member record is archived (${student.status}).`}
           </span>
           {canAdmit && !isOffline && (
             <Button
@@ -928,8 +928,8 @@ export default function StudentDetailPage() {
       <SubpageHeader
         bleed="default"
         backHref="/students"
-        backAriaLabel="Back to Students"
-        title="Student"
+        backAriaLabel="Back to Members"
+        title="Member"
         compactTitle={student.fullName}
         compactBadge={
           <span
@@ -957,7 +957,7 @@ export default function StudentDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-0 lg:gap-6 items-start">
         {/* Left Summary Header */}
         <section
-          aria-label="Student summary"
+          aria-label="Member summary"
           className="-mx-3.5 sm:mx-0 bg-surface lg:border lg:rounded-card border-line px-3.5 pt-2.5 pb-3.5 sm:p-5 space-y-3"
         >
           {/* Who Row */}
@@ -1149,7 +1149,7 @@ export default function StudentDetailPage() {
           <div className="sticky top-12 sm:top-14 z-10 bg-surface/95 backdrop-blur-md border-b border-line px-2 sm:px-4">
             <SegmentedControl
               variant="underline"
-              ariaLabel="Student sections"
+              ariaLabel="Member sections"
               value={activeTab}
               onChange={(v) => setActiveTab(v)}
               className="gap-3 sm:gap-4!"
@@ -2287,7 +2287,7 @@ export default function StudentDetailPage() {
               return;
             }
             await syncAllViews();
-            showToast("Student details updated.", "success", {
+            showToast("Member details updated.", "success", {
               label: "Undo",
               onClick: () => {
                 void fetch(`/api/students/${encodeURIComponent(student.id)}`, {
@@ -2482,7 +2482,7 @@ export default function StudentDetailPage() {
           detail.locker
             ? `. Note: Locker ${detail.locker.lockerCode} (${
                 detail.locker.keyStatus === "WITH_STUDENT"
-                  ? "key with student"
+                  ? "key with member"
                   : detail.locker.keyStatus
               }) will also be released.`
             : ""

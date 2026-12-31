@@ -601,7 +601,7 @@ export function SeatDetailModal({
                 <SelectDropdown
                   fullWidth
                   data-testid="assign-seat-member-select"
-                  aria-label="Select member or add new student"
+                  aria-label="Select member or add new member"
                   value={selectedAssignee}
                   onChange={(e) => {
                     setSelectedAssignee(e.target.value);

@@ -437,10 +437,10 @@ export function ProfileMenu({
                     variant="ghost"
                     size="icon"
                     onClick={() =>
-                      void handleCopyPath("student", "/student/login", "Student App")
+                      void handleCopyPath("student", "/student/login", "Member App")
                     }
-                    aria-label="Copy Student App link"
-                    title="Copy Student App link"
+                    aria-label="Copy Member App link"
+                    title="Copy Member App link"
                     className="!w-9 !h-9 lg:!w-8 lg:!h-8 !p-0 !border-0 !rounded-seat-sm !text-fg-3 hover:!text-fg hover:!bg-sunken shrink-0"
                   >
                     {copiedKey === "student" ? (

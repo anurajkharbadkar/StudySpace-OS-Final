@@ -84,7 +84,7 @@ export default function StudentRequestsPage() {
     return (
       <AccessRestrictedCard
         title="Platform Admin Console Scope"
-        description="Student app requests belong to individual library tenants."
+        description="Member app requests belong to individual library tenants."
         backHref="/admin"
         backLabel="Open Platform Console"
       />
@@ -94,8 +94,8 @@ export default function StudentRequestsPage() {
   if (authReady && !canViewRequests && !canManagePrivacy) {
     return (
       <AccessRestrictedCard
-        title="Student Requests Access Restricted"
-        description="You need Student App visibility permission to review member requests."
+        title="Member Requests Access Restricted"
+        description="You need Member App visibility permission to review member requests."
       />
     );
   }
@@ -123,7 +123,7 @@ export default function StudentRequestsPage() {
       } else {
         showToast(
           action === "APPROVE"
-            ? "Student PII anonymized while preserving tax receipts."
+            ? "Member PII anonymized while preserving tax receipts."
             : "Erasure request declined.",
           action === "APPROVE" ? "success" : "info"
         );
@@ -183,8 +183,8 @@ export default function StudentRequestsPage() {
     <div className="space-y-4 lg:space-y-5">
       <div data-guide="requests-header">
       <PageHeader
-        title="Student Requests"
-        subtitle="Review pause, seat change, shift, and account deletion requests from the student portal."
+        title="Member Requests"
+        subtitle="Review pause, seat change, shift, and account deletion requests from the member portal."
         hideOnMobile
         overflowItems={desktopOverflowItems}
       />

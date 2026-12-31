@@ -215,7 +215,7 @@ export function FinanceControlsPanel({
                   value={utrStudentId}
                   onChange={(e) => setUtrStudentId(e.target.value)}
                   options={[
-                    { value: "", label: "Select student..." },
+                    { value: "", label: "Select member..." },
                     ...students.slice(0, 60).map((s) => ({
                       value: s.id,
                       label: `${s.fullName} (${s.studentCode})`,
