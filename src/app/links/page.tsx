@@ -271,7 +271,7 @@ export default function LibraryLinksAndQrsPage() {
     sessionUser?.id,
   ]);
 
-  const publicStatusBadge = (() => {
+  const publicStatusBadge = useMemo(() => {
     if (modules?.publicPage === false) {
       return { label: "Website Off", variant: "neutral" as const };
     }
@@ -282,7 +282,7 @@ export default function LibraryLinksAndQrsPage() {
       return { label: "Paused", variant: "expiring" as const };
     }
     return { label: "Draft", variant: "neutral" as const };
-  })();
+  }, [branch?.publicStatus, modules?.publicPage]);
 
   const entries: LibraryLinkEntry[] = useMemo(() => {
     return [
