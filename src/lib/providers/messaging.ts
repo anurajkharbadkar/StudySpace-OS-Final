@@ -165,6 +165,11 @@ export function buildMetaTemplatePayload(input: SendMessageInput): {
       input.params.shiftName || "Shift",
       input.params.overstayMinutes || "0",
     ];
+  } else if (normalizedTemplate === "GENERAL_REMINDER") {
+    orderedValues = [
+      input.params.library || "StudySpace Library",
+      input.params.body || input.bodyText || "Notice from your library",
+    ];
   } else {
     const vals = Object.values(input.params).filter((v) => String(v).trim() !== "");
     orderedValues = vals.length > 0 ? vals.map(String) : [input.bodyText || "Notice"];

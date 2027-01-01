@@ -103,8 +103,11 @@ export async function POST(request: Request) {
           library: libraryName,
           amount: formatPaise(Math.max(0, duePaise)),
           seat: matchedStudent.activeMembership?.seatCode || "desk",
+          shiftName: matchedStudent.activeMembership?.shiftName || "Shift",
+          overstayMinutes: "15",
           endDate,
           daysLeft: "3",
+          body: `${kind} reminder for ${matchedStudent.fullName}`,
         };
         const bodyText = renderNotificationTemplateText({
           template,
