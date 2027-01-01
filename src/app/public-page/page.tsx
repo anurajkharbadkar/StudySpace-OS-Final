@@ -397,7 +397,7 @@ function PublicPageManagerInner() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
+        title="Access Restricted"
         description="Public branch pages belong to individual library tenants."
         backHref="/settings"
         backLabel="Open Settings"

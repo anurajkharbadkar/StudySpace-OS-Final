@@ -197,7 +197,7 @@ export default function AdmissionsQueuePage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
+        title="Access Restricted"
         description="Pending self-enrollments belong to individual library tenants."
         backHref="/settings"
         backLabel="Open Settings"

@@ -179,6 +179,21 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
     );
     expect(expRes.status).toBe(401);
 
+    // Reject even a non-revoked PLATFORM_ADMIN session cookie on the hosted app
+    const adminCookie = signSessionToken({
+      userId: "usr-platform-admin",
+      tenantId: "tenant-apex",
+      role: "PLATFORM_ADMIN",
+      userName: "Platform Admin",
+      tokenVersion: 0,
+    });
+    const adminCookieRes = await getAttendanceHandler(
+      new Request("http://localhost:3000/api/attendance", {
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(adminCookie)}` },
+      })
+    );
+    expect(adminCookieRes.status).toBe(401);
+
     // Also verify LOCKER_MANAGE is enforced on PATCH /api/lockers when revoked via override
     const db = await getDatabase();
     const recp = (db.users ?? []).find((u) => u.id === "usr-apex-recp");
@@ -283,6 +298,6 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
         }),
       })
     );
-    expect(adminLoginRes.status).toBe(403);
+    expect(adminLoginRes.status).toBe(401);
   });
 });

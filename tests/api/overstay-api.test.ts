@@ -161,6 +161,9 @@ describe('Epic 2.1: Attendance & Server-Authoritative Overstay API', () => {
     );
     expect(crossTenantCheckIn.status).toBe(403);
 
+    const apexShift = db.shifts.find(
+      (sh) => sh.id === apexStu.activeMembership?.shiftId || sh.name === apexStu.activeMembership?.shiftName
+    );
     const checkInRes = await checkInPostHandler(
       new Request('http://localhost:3000/api/attendance/check-in', {
         method: 'POST',
@@ -169,7 +172,10 @@ describe('Epic 2.1: Attendance & Server-Authoritative Overstay API', () => {
           'x-tenant-id': 'tenant-apex',
           'x-user-role': 'FRONT_DESK_OPERATOR',
         },
-        body: JSON.stringify({ studentId: 'stu-7' }),
+        body: JSON.stringify({
+          studentId: 'stu-7',
+          timestamp: apexShift?.startTime || '09:00 AM',
+        }),
       })
     );
     expect(checkInRes.status).toBe(200);

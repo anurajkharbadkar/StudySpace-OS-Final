@@ -18,7 +18,11 @@ import {
   resolveShiftWindow,
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
-import { validateAttendanceCheckIn } from "@/lib/domain/attendance-validation";
+import {
+  validateAttendanceCheckIn,
+  validateAttendanceCheckOut,
+} from "@/lib/domain/attendance-validation";
+import { getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
 import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { AttendanceRecord, ActiveSession } from "@/types";
 
@@ -77,15 +81,36 @@ export async function POST(request: Request) {
         }
       }
 
+      const effectiveRequestedBranchId =
+        context.branchAccessMode === "LOCKED" && context.defaultBranchId
+          ? context.defaultBranchId
+          : typeof body.branchId === "string" &&
+            body.branchId.trim().length > 0 &&
+            body.branchId.trim() !== "ALL"
+          ? body.branchId.trim()
+          : undefined;
+
       const rawToken = typeof body.token === "string" ? body.token : "";
-      const verification = verifyQrToken(rawToken, context.tenantId);
+      const verification = verifyQrToken(
+        rawToken,
+        context.tenantId,
+        Date.now(),
+        undefined,
+        effectiveRequestedBranchId
+      );
 
       if (!verification.valid) {
-        if (verification.reason === "TENANT_MISMATCH") {
+        if (
+          verification.reason === "TENANT_MISMATCH" ||
+          verification.reason === "BRANCH_MISMATCH"
+        ) {
           return NextResponse.json(
             {
               success: false,
-              error: "Forbidden: QR token belongs to another tenant.",
+              error:
+                verification.reason === "BRANCH_MISMATCH"
+                  ? "Forbidden: QR token belongs to another branch."
+                  : "Forbidden: QR token belongs to another tenant.",
               reason: verification.reason,
             },
             { status: 403 }
@@ -176,14 +201,21 @@ export async function POST(request: Request) {
           );
         }
 
+        const resolvedBranchCheckId =
+          verification.branchId && verification.branchId !== "DEFAULT"
+            ? verification.branchId
+            : effectiveRequestedBranchId;
+        const shiftsEnabled =
+          getTenantExtensionMeta(db, effectiveTenantId).shiftsEnabled !== false;
+
         const gate = validateAttendanceCheckIn({
           student,
           checkInDate: todayIst,
           branches: db.branches,
           shifts: db.shifts,
           seats: db.seats,
-          requestedBranchId:
-            typeof body.branchId === "string" ? body.branchId : undefined,
+          requestedBranchId: resolvedBranchCheckId,
+          shiftsEnabled,
         });
         if (!gate.allowed || !student.activeMembership) {
           return NextResponse.json(
@@ -321,6 +353,23 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { success: false, error: "No active check-in session found for this student." },
           { status: 404 }
+        );
+      }
+
+      const resolvedBranchCheckOutId =
+        verification.branchId && verification.branchId !== "DEFAULT"
+          ? verification.branchId
+          : effectiveRequestedBranchId;
+      const checkOutGate = validateAttendanceCheckOut({
+        student,
+        branches: db.branches,
+        seats: db.seats,
+        requestedBranchId: resolvedBranchCheckOutId,
+      });
+      if (!checkOutGate.allowed) {
+        return NextResponse.json(
+          { success: false, error: checkOutGate.error || "Check-out denied." },
+          { status: checkOutGate.httpStatus }
         );
       }
 

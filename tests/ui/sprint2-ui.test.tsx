@@ -62,10 +62,15 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
   it("QrTerminalModal renders rotating SVG QR, 1..15s tabular countdown, aria-label='Close', and verifies scans", async () => {
     const db = await getDatabase();
     const stu7 = db.students.find((s) => s.id === "stu-7");
+    const fullShift = db.shifts.find((sh) => sh.code === "FULL");
     if (stu7 && stu7.activeMembership) {
       stu7.status = "ACTIVE";
       stu7.activeMembership.status = "ACTIVE";
       stu7.activeMembership.endDate = istDateOffset(20);
+      if (fullShift) {
+        stu7.activeMembership.shiftId = fullShift.id;
+        stu7.activeMembership.shiftName = fullShift.name;
+      }
     }
     db.activeSessions = db.activeSessions.filter((s) => s.studentId !== "stu-7");
     await saveDatabase(db);

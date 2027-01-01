@@ -89,7 +89,7 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
       cookieMatch.slice(SESSION_COOKIE_NAME.length + 1)
     );
     const session = verifySessionToken(token);
-    if (!session) {
+    if (!session || session.role === "PLATFORM_ADMIN") {
       return {
         tenantId: "",
         userId: "anonymous",
@@ -108,8 +108,7 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
       userName: session.userName,
       role: session.role,
       canonicalRole: session.role,
-      isOwnerOrAdmin:
-        session.role === "LIBRARY_OWNER" || session.role === "PLATFORM_ADMIN",
+      isOwnerOrAdmin: session.role === "LIBRARY_OWNER",
       isAuthorized: true,
       tokenVersion: session.tokenVersion ?? 0,
       mustChangePassword: Boolean(session.mustChangePassword),
@@ -117,7 +116,7 @@ export function getSecurityContext(request?: Request): RequestSecurityContext {
       defaultBranchId: session.defaultBranchId ?? null,
       branchAccessMode:
         session.branchAccessMode ??
-        (session.role === "LIBRARY_OWNER" || session.role === "PLATFORM_ADMIN"
+        (session.role === "LIBRARY_OWNER"
           ? "MULTI_BRANCH"
           : "LOCKED"),
       permissionOverrides: sanitizePermissionOverrides(session.permissionOverrides),

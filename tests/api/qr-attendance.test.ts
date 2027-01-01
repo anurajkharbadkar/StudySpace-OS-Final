@@ -16,10 +16,15 @@ describe('Epic 2.2: Dynamic Rotating QR Token & Scan API', () => {
     await resetDatabase();
     const db = await getDatabase();
     const stu7 = db.students.find((s) => s.id === 'stu-7');
+    const fullShift = db.shifts.find((sh) => sh.code === 'FULL');
     if (stu7 && stu7.activeMembership) {
       stu7.status = 'ACTIVE';
       stu7.activeMembership.status = 'ACTIVE';
       stu7.activeMembership.endDate = istDateWithOffset(20);
+      if (fullShift) {
+        stu7.activeMembership.shiftId = fullShift.id;
+        stu7.activeMembership.shiftName = fullShift.name;
+      }
     }
     db.activeSessions = db.activeSessions.filter((s) => s.studentId !== 'stu-7');
     await saveDatabase(db);

@@ -177,7 +177,7 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     expect(screen.queryByRole("link", { name: /^Dashboard$/i })).toBeNull();
     expect(screen.queryByText(/Current Shift/i)).toBeNull();
     expect(screen.queryByText(/Secret Library Dashboard/i)).toBeNull();
-    expect(screen.getByText(/Local Admin Console Only/i)).toBeDefined();
+    expect(screen.getByText(/Access Restricted/i)).toBeDefined();
   });
 
   it("hides expected Cash Drawer and Total Collected amounts on PaymentsPage in blind closing mode", () => {

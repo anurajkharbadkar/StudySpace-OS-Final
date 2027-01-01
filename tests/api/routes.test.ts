@@ -141,10 +141,16 @@ describe('Milestone S1.2: Granular REST Route Handlers Integration Test Suite', 
       db.activeSessions = (db.activeSessions || []).filter((sess) => sess.studentId !== student.id);
       await saveDatabase(db);
 
+      const matchedShift = db.shifts.find(
+        (sh) => sh.id === student.activeMembership?.shiftId || sh.name === student.activeMembership?.shiftName
+      );
       const req = new Request('http://localhost:3000/api/attendance/check-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentId: student.id }),
+        body: JSON.stringify({
+          studentId: student.id,
+          timestamp: matchedShift?.startTime || '09:00 AM',
+        }),
       });
 
       const res = await checkInPostHandler(req);

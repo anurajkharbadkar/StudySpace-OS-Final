@@ -208,8 +208,8 @@ export default function ExpensesPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
-        description="Platform administration runs strictly on the local Admin Console rather than the hosted library branch app."
+        title="Access Restricted"
+        description="Expense entries require a library branch account."
         backHref="/settings"
         backLabel="Open Settings"
       />

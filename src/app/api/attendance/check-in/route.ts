@@ -5,10 +5,12 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import {
   calculateSessionOverstay,
+  parseTimeToMinutes,
   resolveShiftWindow,
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
 import { validateAttendanceCheckIn } from "@/lib/domain/attendance-validation";
+import { getTenantExtensionMeta } from "@/lib/domain/tenant-meta";
 import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { AttendanceRecord, ActiveSession } from "@/types";
 
@@ -97,13 +99,36 @@ export async function POST(request: Request) {
           ? date.trim()
           : getIstTodayDate();
 
+      const effectiveRequestedBranchId =
+        context.branchAccessMode === "LOCKED" && context.defaultBranchId
+          ? context.defaultBranchId
+          : typeof branchId === "string" &&
+            branchId.trim().length > 0 &&
+            branchId.trim() !== "ALL"
+          ? branchId.trim()
+          : undefined;
+
+      let explicitNowMinutes: number | undefined;
+      if (typeof timestamp === "string" && timestamp.trim().length > 0) {
+        try {
+          explicitNowMinutes = parseTimeToMinutes(timestamp.trim());
+        } catch {
+          explicitNowMinutes = undefined;
+        }
+      }
+
+      const shiftsEnabled =
+        getTenantExtensionMeta(db, effectiveTenantId).shiftsEnabled !== false;
+
       const gate = validateAttendanceCheckIn({
         student,
         checkInDate: currentDate,
         branches: db.branches,
         shifts: db.shifts,
         seats: db.seats,
-        requestedBranchId: typeof branchId === "string" ? branchId : undefined,
+        requestedBranchId: effectiveRequestedBranchId,
+        shiftsEnabled,
+        ...(explicitNowMinutes !== undefined ? { nowMinutes: explicitNowMinutes } : {}),
       });
       if (!gate.allowed || !student.activeMembership) {
         return NextResponse.json(

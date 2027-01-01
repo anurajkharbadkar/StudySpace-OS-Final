@@ -327,7 +327,7 @@ export default function WaitlistPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
+        title="Access Restricted"
         description="Seat waitlists belong to individual library tenants."
         backHref="/settings"
         backLabel="Open Settings"

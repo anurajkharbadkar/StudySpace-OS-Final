@@ -222,8 +222,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </div>
           ) : isPlatformAdmin && !isAllowedPlatformRoute ? (
             <AccessRestrictedCard
-              title="Local Admin Console Only"
-              description="Platform administration runs strictly on the local Admin Console and is disabled on the hosted workspace."
+              title="Access Restricted"
+              description="This section requires a library branch account."
               backHref="/settings"
               backLabel="Open Settings"
             />

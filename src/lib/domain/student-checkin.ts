@@ -18,7 +18,11 @@ import {
   calculateSessionOverstay,
   parseTimeToMinutes,
 } from "./overstay";
-import { validateAttendanceCheckIn } from "./attendance-validation";
+import {
+  validateAttendanceCheckIn,
+  validateAttendanceCheckOut,
+} from "./attendance-validation";
+import { getTenantExtensionMeta } from "./tenant-meta";
 
 export function getIstTodayDateString(nowMs = Date.now()): string {
   return new Date(nowMs + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
@@ -165,13 +169,20 @@ export function verifyStudentCheckInTokenOrCode(params: {
     };
   }
 
-  const liveRes = verifyQrToken(qrText, tenantId, nowMs);
+  const liveRes = verifyQrToken(qrText, tenantId, nowMs, undefined, studentBranchId);
   if (!liveRes.valid) {
     if (liveRes.reason === "TENANT_MISMATCH") {
       return {
         valid: false,
         statusCode: 403,
         error: "That QR code belongs to a different library.",
+      };
+    }
+    if (liveRes.reason === "BRANCH_MISMATCH") {
+      return {
+        valid: false,
+        statusCode: 403,
+        error: "That QR code belongs to another branch.",
       };
     }
     if (liveRes.reason === "EXPIRED") {
@@ -188,7 +199,15 @@ export function verifyStudentCheckInTokenOrCode(params: {
     };
   }
 
-  return { valid: true, modeUsed: "LIVE_QR", scannedBranchId: studentBranchId, statusCode: 200 };
+  return {
+    valid: true,
+    modeUsed: "LIVE_QR",
+    scannedBranchId:
+      liveRes.branchId && liveRes.branchId !== "DEFAULT"
+        ? liveRes.branchId
+        : studentBranchId,
+    statusCode: 200,
+  };
 }
 
 export function verifySecondCheckFactor(params: {
@@ -367,6 +386,21 @@ export function performStudentCheckInOrOut(params: {
   );
 
   if (existingSession) {
+    const checkOutGate = validateAttendanceCheckOut({
+      student,
+      branches: db.branches,
+      seats: db.seats,
+      requestedBranchId: codeCheck.scannedBranchId,
+    });
+    if (!checkOutGate.allowed) {
+      return {
+        ok: false,
+        statusCode: checkOutGate.httpStatus,
+        actionRequired: "CONTACT_DESK",
+        error: checkOutGate.error || "Check-out denied.",
+      };
+    }
+
     const matchedShift = db.shifts.find(
       (sh) =>
         (sh.tenantId || "tenant-apex") === tenantId &&
@@ -438,7 +472,10 @@ export function performStudentCheckInOrOut(params: {
     };
   }
 
-  // Validate pass lifecycle, dues beyond grace, paused state, and blocked status (ST-F04)
+  // Validate pass lifecycle, dues beyond grace, paused state, blocked status, branch, and strict shift hours
+  const istNow = new Date(nowMs + IST_OFFSET_MINUTES * 60_000);
+  const nowMinutes = istNow.getUTCHours() * 60 + istNow.getUTCMinutes();
+  const shiftsEnabled = getTenantExtensionMeta(db, tenantId).shiftsEnabled !== false;
   const gate = validateAttendanceCheckIn({
     student,
     checkInDate: istToday,
@@ -446,6 +483,8 @@ export function performStudentCheckInOrOut(params: {
     shifts: db.shifts,
     seats: db.seats,
     requestedBranchId: codeCheck.scannedBranchId,
+    shiftsEnabled,
+    nowMinutes,
   });
 
   if (!gate.allowed || !student.activeMembership) {

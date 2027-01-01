@@ -113,7 +113,7 @@ describe("Sprint 6: Staff Management & Platform Admin Console", () => {
         }),
       })
     );
-    expect(adminLoginRes.status).toBe(403);
+    expect(adminLoginRes.status).toBe(401);
 
     const ownExportRes = await exportOwnTenant(
       new Request("http://localhost/api/tenants/export", {

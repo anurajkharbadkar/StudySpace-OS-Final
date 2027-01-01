@@ -8,6 +8,7 @@ import {
   resolveShiftWindow,
   IST_OFFSET_MINUTES,
 } from "@/lib/domain/overstay";
+import { validateAttendanceCheckOut } from "@/lib/domain/attendance-validation";
 import { requireModuleEnabled } from "@/lib/domain/module-guard";
 import type { AttendanceRecord } from "@/types";
 
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const { studentId, timestamp, date } = body;
+      const { studentId, timestamp, date, branchId } = body;
 
       if (!studentId || typeof studentId !== "string" || studentId.trim().length === 0) {
         return NextResponse.json(
@@ -103,6 +104,28 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { success: false, error: "No active check-in session found for this student." },
           { status: 404 }
+        );
+      }
+
+      const effectiveRequestedBranchId =
+        context.branchAccessMode === "LOCKED" && context.defaultBranchId
+          ? context.defaultBranchId
+          : typeof branchId === "string" &&
+            branchId.trim().length > 0 &&
+            branchId.trim() !== "ALL"
+          ? branchId.trim()
+          : undefined;
+
+      const checkOutGate = validateAttendanceCheckOut({
+        student,
+        branches: db.branches,
+        seats: db.seats,
+        requestedBranchId: effectiveRequestedBranchId,
+      });
+      if (!checkOutGate.allowed) {
+        return NextResponse.json(
+          { success: false, error: checkOutGate.error || "Check-out denied." },
+          { status: checkOutGate.httpStatus }
         );
       }
 

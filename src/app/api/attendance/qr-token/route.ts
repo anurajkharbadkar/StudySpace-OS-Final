@@ -60,7 +60,12 @@ export async function GET(request?: Request) {
       );
     }
 
-    const issued = generateQrToken(context.tenantId);
+    const issued = generateQrToken(
+      context.tenantId,
+      Date.now(),
+      undefined,
+      branchId !== "DEFAULT" ? branchId : undefined
+    );
     const checkInCode = generateReceptionCheckInCode(
       context.tenantId,
       branchId

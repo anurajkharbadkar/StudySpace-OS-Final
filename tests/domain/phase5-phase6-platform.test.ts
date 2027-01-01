@@ -91,7 +91,14 @@ describe("Phase 5 & 6: Offline Queue, Analytics, Helpdesk, Messaging Wallet, Fea
     const db = await getDatabase();
     const active = db.students.find((s) => s.status === "ACTIVE" && s.activeMembership);
     expect(active).toBeDefined();
-    active!.activeMembership!.endDate = "2026-12-31";
+    const fullShift = db.shifts.find(
+      (sh) => (sh.tenantId || "tenant-apex") === (active!.tenantId || "tenant-apex") && sh.code === "FULL"
+    );
+    active!.activeMembership!.endDate = "2099-12-31";
+    if (fullShift) {
+      active!.activeMembership!.shiftId = fullShift.id;
+      active!.activeMembership!.shiftName = fullShift.name;
+    }
     await saveDatabase(db);
 
     const doorRes = await doorPostHandler(

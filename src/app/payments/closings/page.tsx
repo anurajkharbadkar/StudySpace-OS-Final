@@ -216,7 +216,7 @@ export default function DailyCashClosingsPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
+        title="Access Restricted"
         description="Daily cash closings belong to individual library tenants."
         backHref="/settings"
         backLabel="Open Settings"

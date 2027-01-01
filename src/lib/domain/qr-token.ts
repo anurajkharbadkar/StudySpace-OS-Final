@@ -18,6 +18,7 @@ export type QrRejectionReason =
 export interface GeneratedQrToken {
   token: string;
   tenantId: string;
+  branchId?: string;
   windowIndex: number;
   expiresInSeconds: number;
   windowSeconds: number;
@@ -28,6 +29,7 @@ export interface VerifyQrTokenResult {
   reason?: QrRejectionReason;
   windowUsed?: number;
   tenantId?: string;
+  branchId?: string;
 }
 
 /**
@@ -57,13 +59,15 @@ export function computeQrWindowIndex(nowMs: number = Date.now()): number {
 }
 
 /**
- * Generates a tenant-scoped HMAC-SHA256 rotating QR token (`${tenantId}:${windowIndex}:${hmacHex}`)
- * valid for the current 15-second window (plus 1 prior window tolerance on verification).
+ * Generates a tenant/branch-scoped HMAC-SHA256 rotating QR token valid for the current 15s window.
+ * Emits 4-part `${tenantId}:${branchId}:${windowIndex}:${hmacHex}` when `branchId` is provided,
+ * or 3-part `${tenantId}:${windowIndex}:${hmacHex}` for tenant-wide tokens.
  */
 export function generateQrToken(
   tenantId: string,
   nowMs: number = Date.now(),
-  secret?: string
+  secret?: string,
+  branchId?: string
 ): GeneratedQrToken {
   if (
     typeof tenantId !== "string" ||
@@ -77,13 +81,19 @@ export function generateQrToken(
   }
 
   const cleanTenantId = tenantId.trim();
+  const cleanBranchId =
+    typeof branchId === "string" && branchId.trim().length > 0 && !branchId.includes(":")
+      ? branchId.trim()
+      : undefined;
   const unixSec = Math.floor(nowMs / 1000);
   const windowIndex = Math.floor(unixSec / QR_WINDOW_SECONDS);
   const elapsedInWindow =
     ((unixSec % QR_WINDOW_SECONDS) + QR_WINDOW_SECONDS) % QR_WINDOW_SECONDS;
   const expiresInSeconds = QR_WINDOW_SECONDS - elapsedInWindow;
 
-  const payload = `${cleanTenantId}:${windowIndex}`;
+  const payload = cleanBranchId
+    ? `${cleanTenantId}:${cleanBranchId}:${windowIndex}`
+    : `${cleanTenantId}:${windowIndex}`;
   const signature = crypto
     .createHmac("sha256", getQrSigningSecret(secret))
     .update(payload)
@@ -92,6 +102,7 @@ export function generateQrToken(
   return {
     token: `${payload}:${signature}`,
     tenantId: cleanTenantId,
+    ...(cleanBranchId ? { branchId: cleanBranchId } : {}),
     windowIndex,
     expiresInSeconds,
     windowSeconds: QR_WINDOW_SECONDS,
@@ -99,14 +110,15 @@ export function generateQrToken(
 }
 
 /**
- * Verifies a rotating QR token against an expected tenant ID using constant-time HMAC comparison.
+ * Verifies a rotating QR token against an expected tenant ID (and optional branch ID) using constant-time HMAC comparison.
  * Accepts window `W` (current) and `W - 1` (15s grace window tolerance).
  */
 export function verifyQrToken(
   token: string,
   expectedTenantId: string,
   nowMs: number = Date.now(),
-  secret?: string
+  secret?: string,
+  expectedBranchId?: string
 ): VerifyQrTokenResult {
   if (
     typeof token !== "string" ||
@@ -117,11 +129,22 @@ export function verifyQrToken(
   }
 
   const parts = token.trim().split(":");
-  if (parts.length !== 3) {
+  let tokenTenantId = "";
+  let tokenBranchId: string | undefined;
+  let windowStr = "";
+  let sigHex = "";
+
+  if (parts.length === 3) {
+    [tokenTenantId, windowStr, sigHex] = parts;
+  } else if (parts.length === 4) {
+    [tokenTenantId, tokenBranchId, windowStr, sigHex] = parts;
+    if (!tokenBranchId) {
+      return { valid: false, reason: "MALFORMED" };
+    }
+  } else {
     return { valid: false, reason: "MALFORMED" };
   }
 
-  const [tokenTenantId, windowStr, sigHex] = parts;
   if (
     tokenTenantId.length === 0 ||
     !/^\d+$/.test(windowStr) ||
@@ -134,9 +157,13 @@ export function verifyQrToken(
     return { valid: false, reason: "TENANT_MISMATCH" };
   }
 
+  const signedPayload = tokenBranchId
+    ? `${tokenTenantId}:${tokenBranchId}:${windowStr}`
+    : `${tokenTenantId}:${windowStr}`;
+
   const expectedSig = crypto
     .createHmac("sha256", getQrSigningSecret(secret))
-    .update(`${tokenTenantId}:${windowStr}`)
+    .update(signedPayload)
     .digest("hex");
 
   const expectedBuf = Buffer.from(expectedSig, "hex");
@@ -147,6 +174,22 @@ export function verifyQrToken(
     !crypto.timingSafeEqual(expectedBuf, actualBuf)
   ) {
     return { valid: false, reason: "INVALID_SIGNATURE" };
+  }
+
+  if (
+    expectedBranchId &&
+    expectedBranchId.trim() &&
+    expectedBranchId.trim() !== "ALL" &&
+    tokenBranchId &&
+    tokenBranchId !== "DEFAULT" &&
+    tokenBranchId !== expectedBranchId.trim()
+  ) {
+    return {
+      valid: false,
+      reason: "BRANCH_MISMATCH",
+      tenantId: tokenTenantId,
+      branchId: tokenBranchId,
+    };
   }
 
   const windowIndex = Number(windowStr);
@@ -164,6 +207,7 @@ export function verifyQrToken(
     valid: true,
     windowUsed: windowIndex,
     tenantId: tokenTenantId,
+    ...(tokenBranchId ? { branchId: tokenBranchId } : {}),
   };
 }
 
@@ -206,9 +250,9 @@ export function verifyReceptionCheckInCode(
   if (normalized.length !== 6) {
     return { valid: false, reason: "MALFORMED" };
   }
-  const branchCandidates = Array.from(
-    new Set([expectedBranchId?.trim(), "DEFAULT"].filter((b): b is string => Boolean(b)))
-  );
+  const branchCandidates = expectedBranchId?.trim()
+    ? [expectedBranchId.trim()]
+    : ["DEFAULT"];
   const unixSec = Math.floor(nowMs / 1000);
   const currentWindow = Math.floor(unixSec / CHECKIN_CODE_WINDOW_SECONDS);
   const candidateWindows = [currentWindow, currentWindow - 1];

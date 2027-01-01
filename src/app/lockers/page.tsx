@@ -283,7 +283,7 @@ export default function LockersPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
+        title="Access Restricted"
         description="Lockers and storage keys belong to individual library tenants."
         backHref="/settings"
         backLabel="Open Settings"

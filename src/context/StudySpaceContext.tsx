@@ -908,7 +908,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     const asyncWork = fetch("/api/attendance/check-in", {
       method: "POST",
       headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ studentId }),
+      body: JSON.stringify({
+        studentId,
+        ...(currentBranchId && currentBranchId !== "ALL"
+          ? { branchId: currentBranchId }
+          : {}),
+      }),
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -995,7 +1000,12 @@ export function StudySpaceProvider({ children }: { children: React.ReactNode }) 
     const asyncWork = fetch("/api/attendance/check-out", {
       method: "POST",
       headers: buildSecurityHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ studentId }),
+      body: JSON.stringify({
+        studentId,
+        ...(currentBranchId && currentBranchId !== "ALL"
+          ? { branchId: currentBranchId }
+          : {}),
+      }),
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));

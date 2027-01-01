@@ -470,8 +470,8 @@ export default function SubscriptionPlansPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
-        description="Tenant SaaS plans and billing overrides are managed per workspace inside the local Admin Console."
+        title="Access Restricted"
+        description="Subscription billing is managed per library workspace."
         backHref="/settings"
         backLabel="Open Settings"
       />

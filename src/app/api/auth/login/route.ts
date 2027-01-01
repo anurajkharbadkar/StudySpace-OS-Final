@@ -110,11 +110,8 @@ export async function POST(request: Request) {
     const canonicalRole = normalizeCanonicalRole(user.role);
     if (canonicalRole === "PLATFORM_ADMIN") {
       return NextResponse.json(
-        {
-          error:
-            "Platform Admin sign-in is disabled on the hosted app. Use the local Admin Console.",
-        },
-        { status: 403 }
+        { error: "Invalid email or password." },
+        { status: 401 }
       );
     }
 

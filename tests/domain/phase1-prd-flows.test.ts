@@ -84,6 +84,7 @@ describe("Phase 1 PRD Domain & Business Rules Regression Suite", () => {
       branches: baseBranches,
       shifts: baseShifts,
       seats: baseSeats,
+      nowMinutes: 9 * 60,
     });
     expect(denied.allowed).toBe(false);
     expect(denied.httpStatus).toBe(403);
@@ -108,6 +109,7 @@ describe("Phase 1 PRD Domain & Business Rules Regression Suite", () => {
       branches: baseBranches,
       shifts: baseShifts,
       seats: baseSeats,
+      nowMinutes: 9 * 60,
     });
     expect(allowedGrace.allowed).toBe(true);
     expect(allowedGrace.graceDueWarning).toBe(true);

@@ -536,8 +536,8 @@ export function ReportsWorkspace({
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
-        description="Platform administration runs strictly on the local Admin Console rather than the hosted library branch app."
+        title="Access Restricted"
+        description="Financial reports and exports require a library branch account."
         backHref="/settings"
         backLabel="Open Settings"
       />

@@ -83,7 +83,7 @@ export default function StudentRequestsPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Local Admin Console Only"
+        title="Access Restricted"
         description="Member app requests belong to individual library tenants."
         backHref="/settings"
         backLabel="Open Settings"

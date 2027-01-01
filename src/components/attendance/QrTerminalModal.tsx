@@ -130,7 +130,12 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
       setTokenError(null);
     }
     try {
-      const res = await fetch("/api/attendance/qr-token", {
+      const qs = new URLSearchParams();
+      if (targetBranchId) qs.set("branchId", targetBranchId);
+      const tokenUrl = qs.toString()
+        ? `/api/attendance/qr-token?${qs.toString()}`
+        : "/api/attendance/qr-token";
+      const res = await fetch(tokenUrl, {
         headers: buildHeaders(),
       });
       const data = await res.json().catch(() => ({}));
@@ -172,7 +177,7 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
       setIsLoadingToken(false);
       isFetchingRef.current = false;
     }
-  }, [buildHeaders, currentTenantId]);
+  }, [buildHeaders, currentTenantId, targetBranchId]);
 
   const fetchStaticPoster = useCallback(async () => {
     setIsLoadingPoster(true);
@@ -260,7 +265,12 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
     try {
       let activeToken = tokenData?.token || "";
       if (!activeToken) {
-        const tokenRes = await fetch("/api/attendance/qr-token", {
+        const qs = new URLSearchParams();
+        if (targetBranchId) qs.set("branchId", targetBranchId);
+        const tokenUrl = qs.toString()
+          ? `/api/attendance/qr-token?${qs.toString()}`
+          : "/api/attendance/qr-token";
+        const tokenRes = await fetch(tokenUrl, {
           headers: buildHeaders(),
         });
         const tokenJson = await tokenRes.json().catch(() => ({}));
@@ -273,9 +283,12 @@ function QrTerminalModalContent({ onClose }: { onClose: () => void }) {
       }
 
       const isStudentCode = /^[A-Za-z]+-\d+/.test(trimmed) && !trimmed.startsWith("stu-");
-      const bodyPayload = isStudentCode
-        ? { token: activeToken, studentCode: trimmed, action: scanAction }
-        : { token: activeToken, studentId: trimmed, action: scanAction };
+      const bodyPayload = {
+        ...(isStudentCode
+          ? { token: activeToken, studentCode: trimmed, action: scanAction }
+          : { token: activeToken, studentId: trimmed, action: scanAction }),
+        ...(targetBranchId ? { branchId: targetBranchId } : {}),
+      };
 
       const res = await fetch("/api/attendance/qr-scan", {
         method: "POST",
