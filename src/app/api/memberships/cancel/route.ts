@@ -4,6 +4,11 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, assertTenantIsolation } from "@/lib/auth";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
+import {
+  precheckRouteIdempotency,
+  recordDbIdempotency,
+  replayDbIdempotency,
+} from "@/lib/db/idempotency";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import { paiseToRupees, rupeesToPaise } from "@/lib/money";
 import type { PastMembership, PaymentMethod, PaymentTransaction } from "@/types";
@@ -36,6 +41,14 @@ export async function POST(request: Request) {
         );
       }
 
+      const idem = await precheckRouteIdempotency(
+        request,
+        body,
+        context.tenantId,
+        "MEMBERSHIP_CANCEL"
+      );
+      if (idem.replay) return idem.replay;
+
       const studentId = typeof body.studentId === "string" ? body.studentId.trim() : "";
       const reason = typeof body.reason === "string" ? body.reason.trim() : "";
       const refundAmountPaise =
@@ -59,6 +72,13 @@ export async function POST(request: Request) {
       }
 
       const db = await getDatabase();
+      const dbReplay = replayDbIdempotency(
+        db,
+        context.tenantId,
+        "MEMBERSHIP_CANCEL",
+        idem.key
+      );
+      if (dbReplay) return dbReplay;
       const student = db.students.find((s) => s.id === studentId);
       if (!student || !student.activeMembership) {
         return NextResponse.json(
@@ -134,7 +154,12 @@ export async function POST(request: Request) {
       if (refundAmountPaise > 0) {
         const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
         const prefix = tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-        const receiptNo = allocateReceiptNumberInDb(db, prefix);
+        const receiptNo = allocateReceiptNumberInDb(
+          db,
+          prefix,
+          new Date().getFullYear(),
+          effectiveTenantId
+        );
 
         const method =
           typeof body.method === "string" &&
@@ -184,12 +209,21 @@ export async function POST(request: Request) {
         reason,
       });
 
-      await saveDatabase(db);
-      return NextResponse.json({
+      const responseBody = {
         success: true,
         refundPayment,
         message: `Cancelled membership for ${student.fullName}. Seat ${mem.seatCode} released.`,
-      });
+      };
+      recordDbIdempotency(
+        db,
+        context.tenantId,
+        "MEMBERSHIP_CANCEL",
+        idem.key,
+        200,
+        responseBody
+      );
+      await saveDatabase(db);
+      return NextResponse.json(responseBody);
     } catch (err: unknown) {
       return NextResponse.json(
         {

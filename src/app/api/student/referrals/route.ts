@@ -42,8 +42,8 @@ export async function GET(request: Request) {
       createdAt: r.createdAt,
     }));
 
-  const branchCode = branch?.code || "APX";
-  const sharePath = `/join/${encodeURIComponent(branchCode)}?ref=${encodeURIComponent(student.studentCode)}`;
+  const branchKey = branch?.slug || branch?.code || "APX";
+  const sharePath = `/join/${encodeURIComponent(branchKey)}?ref=${encodeURIComponent(student.studentCode)}`;
 
   return NextResponse.json({
     success: true,

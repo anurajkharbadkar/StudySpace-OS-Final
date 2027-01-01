@@ -632,10 +632,11 @@ export function PublicBranchShowcaseClient({
     setSheetError(null);
     setSheetBusy(true);
     try {
+      const branchKey = branch.slug || branch.id || branch.code;
       const endpoint =
         sheetMode === "WAITLIST"
-          ? `/api/join/${encodeURIComponent(branch.code)}/waitlist`
-          : `/api/enquire/${encodeURIComponent(branch.code)}`;
+          ? `/api/join/${encodeURIComponent(branchKey)}/waitlist`
+          : `/api/enquire/${encodeURIComponent(branchKey)}`;
 
       const compiledNotes =
         sheetMode === "ENQUIRY"

@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/session";
 import { normalizeCanonicalRole } from "@/lib/auth";
 import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
+import { resolveTenantBySlugOrCode } from "@/lib/domain/tenant-identifiers";
 
 export async function POST(request: Request) {
   try {
@@ -51,18 +52,27 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     let resolvedTenantId = body.tenantId?.trim() || undefined;
     if (!resolvedTenantId && rawTenantCode) {
-      const matchedTenant = (db.tenants ?? []).find(
-        (t) =>
-          t.id.toUpperCase() === rawTenantCode ||
-          t.receiptPrefix.toUpperCase() === rawTenantCode
+      const resolved = resolveTenantBySlugOrCode(
+        db.tenants ?? [],
+        rawTenantCode,
+        { includeSuspended: true }
       );
-      if (!matchedTenant) {
+      if (resolved.ambiguous) {
+        return NextResponse.json(
+          {
+            error:
+              "Multiple libraries share this code. Use your unique Library Code or sign in without it.",
+          },
+          { status: 409 }
+        );
+      }
+      if (!resolved.tenant) {
         return NextResponse.json(
           { error: "Invalid email or password." },
           { status: 401 }
         );
       }
-      resolvedTenantId = matchedTenant.id;
+      resolvedTenantId = resolved.tenant.id;
     }
 
     const loginDigits = email.replace(/\D/g, "");

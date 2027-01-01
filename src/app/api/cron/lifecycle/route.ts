@@ -11,6 +11,7 @@ import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
 import { isSampleRecord } from "@/lib/domain/sample-data";
 import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
+import { logInfo, resolveRequestId } from "@/lib/observability/logger";
 import type { ActiveMembership, AuditLog, DailyBranchSummary } from "@/types";
 
 function getIstTodayDate(): string {
@@ -45,6 +46,8 @@ function mapLifecycleToActiveMembershipStatus(
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
+  const requestId = resolveRequestId(request);
   if (!isCronAuthorized(request)) {
     return NextResponse.json(
       { success: false, error: "Unauthorized cron invocation." },
@@ -415,6 +418,18 @@ export async function POST(request: Request) {
   db.otpChallenges = (db.otpChallenges ?? []).filter((c) => Date.parse(c.sentAt) > otpCutoffMs);
   db.notificationLogs = (db.notificationLogs ?? []).filter((l) => Date.parse(l.sentAt) > logCutoffMs);
 
+  // Prune expired distributed RateLimitBucket rows from Postgres if configured
+  if (!process.env.VITEST && process.env.NODE_ENV !== "test" && process.env.DATABASE_URL?.trim()) {
+    try {
+      const { getPrismaClient } = await import("@/lib/db/prisma-tenant");
+      await getPrismaClient().$executeRaw`
+        DELETE FROM "RateLimitBucket" WHERE "expiresAt" < NOW()
+      `;
+    } catch {
+      // Best-effort cleanup
+    }
+  }
+
   const hasAppMutations =
     expiryRemindersSent > 0 ||
     slaFlaggedCount > 0 ||
@@ -430,7 +445,7 @@ export async function POST(request: Request) {
     await saveDatabase(db);
   }
 
-  return NextResponse.json({
+  const summaryPayload = {
     success: true,
     referenceDate,
     transitioned,
@@ -442,7 +457,16 @@ export async function POST(request: Request) {
     reconciliationFlaggedCount,
     minorTurned18Count,
     prunedDocsCount,
+  };
+  logInfo("cron.lifecycle.completed", {
+    requestId,
+    route: "/api/cron/lifecycle",
+    latencyMs: Date.now() - startedAt,
+    transitioned,
+    seatsReleased,
+    summariesWritten,
   });
+  return NextResponse.json(summaryPayload);
 }
 
 export async function GET(request: Request) {

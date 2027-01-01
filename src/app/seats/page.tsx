@@ -1086,9 +1086,14 @@ function SeatMapContent() {
               res.message || "Seat assigned.",
               res.success ? "success" : "error"
             );
-            if (res.success) {
-              setArchivedTransferStudentId(null);
+            if (!res.success) {
+              return {
+                success: false,
+                error: res.message || "Seat assignment failed.",
+              };
             }
+            setArchivedTransferStudentId(null);
+            return { success: true };
           }}
         />
       )}

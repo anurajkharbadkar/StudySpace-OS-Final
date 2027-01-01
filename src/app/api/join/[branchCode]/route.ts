@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import {
   createConsentRecord,
   CURRENT_PRIVACY_NOTICE_VERSION,
@@ -10,6 +11,8 @@ import {
 import { allocateStudentCodeInDb } from "@/lib/domain/receipt-sequence";
 import {
   createActivationLinkInDb,
+  extractClientIp,
+  hashIpAddress,
   normalizeIndianPhone,
   parseCookieFromRequest,
   verifyJoinVerifiedToken,
@@ -128,6 +131,15 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ branchCode: string }> }
 ) {
+  const ipHash = hashIpAddress(extractClientIp(request));
+  const ipRate = await checkDistributedRateLimit(`join-submit:${ipHash}`, 20, 15 * 60_000);
+  if (!ipRate.allowed) {
+    return NextResponse.json(
+      { success: false, error: "Too many enrollment attempts. Please wait a few minutes." },
+      { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } }
+    );
+  }
+
   const { branchCode } = await context.params;
   const code = decodeURIComponent(branchCode).trim().toUpperCase();
 
@@ -336,7 +348,7 @@ export async function POST(
     }
 
     const prefix = branch.receiptPrefix || tenant?.receiptPrefix || branch.code;
-    const studentCode = allocateStudentCodeInDb(db, prefix);
+    const studentCode = allocateStudentCodeInDb(db, prefix, branch.tenantId);
     const todayIst = getTodayIstDateString();
     const startDate =
       body.startDate && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate) && body.startDate >= todayIst

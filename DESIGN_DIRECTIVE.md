@@ -48,7 +48,7 @@ Every colour is a token. No screen uses a raw hex value, and no component carrie
 | `ink-3` (`--fg-3`) | #5B6B7D | #94A3B8 | Captions, hints, meta lines |
 | `line` | #E2E8F0 | #273549 | Hairlines between rows, card borders |
 | `line-strong` | #8496AB | #55667B | Borders of inputs, switches and unselected chips |
-| `accent` | #0F766E | #2DD4BF | Primary button, links, active tab, selected state |
+| `accent` | #0F766E | #14B8A6 | Primary button, links, active tab, selected state |
 | `on-accent` | #FFFFFF | #04201C | Text on the accent fill |
 | `accent-soft` | #E6F7F5 | #113236 | Selected chip, intro card, free seat |
 | `lamp` | #F2B04C | #F2B04C | Progress spark, spotlight ring, ending-soon seat, setup chip |

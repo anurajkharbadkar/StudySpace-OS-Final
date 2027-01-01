@@ -14,6 +14,7 @@ import {
   verifyStudentPassword,
 } from "@/lib/student-auth";
 import { enforceStudentDeviceAdmission } from "@/lib/student-device-guard";
+import { resolveBranchTenantIdsScope } from "@/lib/domain/tenant-identifiers";
 import type { Student } from "@/types";
 
 export async function POST(request: Request) {
@@ -65,17 +66,17 @@ export async function POST(request: Request) {
     return await withRouteMutex(async () => {
       const db = await getDatabase();
 
-      let scopedTenantId = body?.tenantId?.trim() || "";
-      if (!scopedTenantId && body?.branchCode?.trim()) {
-        const bCode = body.branchCode.trim().toUpperCase();
-        const branch = (db.branches || []).find(
-          (b) => b.code.toUpperCase() === bCode || b.id.toUpperCase() === bCode
-        );
-        if (branch) scopedTenantId = branch.tenantId;
-      }
+      const explicitTenantId = body?.tenantId?.trim() || "";
+      const scopedTenantIds = explicitTenantId
+        ? new Set([explicitTenantId])
+        : body?.branchCode?.trim()
+          ? resolveBranchTenantIdsScope(db.branches || [], body.branchCode)
+          : null;
 
       const candidates = db.students.filter((s) => {
-        if (scopedTenantId && (s.tenantId || "tenant-apex") !== scopedTenantId) return false;
+        if (scopedTenantIds && !scopedTenantIds.has(s.tenantId || "tenant-apex")) {
+          return false;
+        }
         if (s.status === "BLOCKED" || s.status === "PENDING" || s.studentAppBlocked) return false;
         if (isPhoneQuery && normalizeIndianPhone(s.phone) === cleanPhone) return true;
         if (s.studentCode.toUpperCase() === codeQuery) return true;

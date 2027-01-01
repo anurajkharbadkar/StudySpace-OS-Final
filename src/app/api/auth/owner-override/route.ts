@@ -9,7 +9,7 @@ import {
   signOwnerOverrideToken,
   verifyPassword,
 } from "@/lib/auth/session";
-import { checkRateLimit } from "@/lib/domain/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { AuditLog } from "@/types";
@@ -119,7 +119,11 @@ export async function POST(request: Request) {
 
   const clientIp =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const rate = checkRateLimit(`owner-pin:${sec.tenantId}:${clientIp}`, 5, 15 * 60 * 1000);
+  const rate = await checkDistributedRateLimit(
+    `owner-pin:${sec.tenantId}:${clientIp}`,
+    5,
+    15 * 60 * 1000
+  );
   if (!rate.allowed) {
     return NextResponse.json(
       { error: `Too many PIN attempts. Try again in ${rate.retryAfterSeconds}s.` },

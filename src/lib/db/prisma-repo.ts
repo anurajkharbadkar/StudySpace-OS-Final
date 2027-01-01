@@ -384,7 +384,7 @@ function buildTenantPayload(t: Tenant) {
   return {
     id: t.id,
     name: t.name,
-    slug: t.id,
+    slug: t.slug?.trim().toLowerCase() || t.id,
     code: t.code || "",
     address: t.address || "",
     phone: t.phone || "",
@@ -428,6 +428,7 @@ function buildBranchPayload(b: Branch) {
     tenantId: b.tenantId,
     name: b.name,
     code: b.code,
+    slug: b.slug?.trim().toLowerCase() || null,
     address: b.address || "",
     phone: b.phone || "",
     mapUrl: b.mapUrl || "",
@@ -1371,6 +1372,7 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
     const t: Tenant = {
       id: row.id,
       name: row.name,
+      ...(row.slug && row.slug !== row.id ? { slug: row.slug } : {}),
       code: row.code || row.receiptPrefix || "LIB",
       ...(row.address ? { address: row.address } : {}),
       ...(row.phone ? { phone: row.phone } : {}),
@@ -1477,12 +1479,16 @@ export async function loadDatabaseFromPrisma(): Promise<StudySpaceDatabase | nul
           )
         ) as FocusRulesConfig)
       : undefined;
+    const hydratedBranchSlug =
+      ((row as { slug?: string | null }).slug || rawPublicConfig?.slug || "")
+        .trim()
+        .toLowerCase() || undefined;
     const b: Branch = {
       id: row.id,
       tenantId: row.tenantId,
       name: row.name,
       code: row.code,
-      ...(rawPublicConfig?.slug ? { slug: rawPublicConfig.slug } : {}),
+      ...(hydratedBranchSlug ? { slug: hydratedBranchSlug } : {}),
       ...(Array.isArray(rawPublicConfig?.previousSlugs) && rawPublicConfig.previousSlugs.length > 0
         ? { previousSlugs: rawPublicConfig.previousSlugs }
         : {}),
@@ -2805,10 +2811,21 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
     value: number;
   }> = [];
   if (tenants.length > 0 && data.counters) {
-    for (const [counterKey, value] of Object.entries(data.counters.receipts ?? {})) {
+    const resolveCounterTenant = (counterKey: string): Tenant | undefined => {
+      // Tenant-scoped keys are formatted as "<tenantId>:<prefix>:<year>" or "<tenantId>:<prefix>"
+      const matchedByTenantId = tenants.find((t) =>
+        counterKey.startsWith(`${t.id}:`)
+      );
+      if (matchedByTenantId) return matchedByTenantId;
       const prefix = counterKey.split(":")[0] || "";
-      const ownerTenant =
-        tenants.find((t) => t.receiptPrefix === prefix || t.code === prefix) ?? tenants[0];
+      const prefixMatches = tenants.filter(
+        (t) => t.receiptPrefix === prefix || t.code === prefix
+      );
+      return prefixMatches.length === 1 ? prefixMatches[0] : tenants[0];
+    };
+
+    for (const [counterKey, value] of Object.entries(data.counters.receipts ?? {})) {
+      const ownerTenant = resolveCounterTenant(counterKey);
       if (!ownerTenant) continue;
       counterPayloads.push({
         id: `REC:${ownerTenant.id}:${counterKey}`,
@@ -2819,9 +2836,7 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
       });
     }
     for (const [counterKey, value] of Object.entries(data.counters.studentCodes ?? {})) {
-      const prefix = counterKey.split(":")[0] || "";
-      const ownerTenant =
-        tenants.find((t) => t.receiptPrefix === prefix || t.code === prefix) ?? tenants[0];
+      const ownerTenant = resolveCounterTenant(counterKey);
       if (!ownerTenant) continue;
       counterPayloads.push({
         id: `STU:${ownerTenant.id}:${counterKey}`,
@@ -2983,6 +2998,10 @@ export async function saveDatabaseToPrisma(data: StudySpaceDatabase): Promise<vo
 
   await prisma.$transaction(
     async (tx: Prisma.TransactionClient) => {
+      // Cross-instance serverless lock so concurrent Vercel lambdas serialize Postgres commits cleanly
+      if (typeof (tx as { $executeRaw?: unknown }).$executeRaw === "function") {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(78421001)`;
+      }
       // 1. Delete children before parents
       if (dFocusEvents.toDelete.length > 0 && "focusEvent" in tx && tx.focusEvent) {
         await tx.focusEvent.deleteMany({ where: { id: { in: dFocusEvents.toDelete } } });

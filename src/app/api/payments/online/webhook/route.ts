@@ -6,10 +6,13 @@ import { getPaymentGatewaySecret, verifyGatewayWebhookSignature } from "@/lib/do
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { decryptSecret } from "@/lib/security/secret-box";
+import { logInfo, logWarn, resolveRequestId } from "@/lib/observability/logger";
 import { paiseToRupees } from "@/lib/money";
 import type { PaymentTransaction } from "@/types";
 
 export async function POST(request: Request) {
+  const requestId = resolveRequestId(request);
   return withRouteMutex(async () => {
     const rawBody = await request.text();
     const signature =
@@ -47,13 +50,18 @@ export async function POST(request: Request) {
       db.students.find((s) => s.id === payload.studentId)?.tenantId ||
       "tenant-apex";
 
-    // Resolve tenant-configured webhook secret first, falling back to platform secret
+    // Resolve tenant-configured encrypted webhook secret first, falling back to platform secret
     const settings = getStudentAppSettings(db, effectiveTenantId);
     const tenantSecret = settings.paymentGateway.webhookSecretEnc
-      ? Buffer.from(settings.paymentGateway.webhookSecretEnc, "base64").toString("utf8")
+      ? decryptSecret(settings.paymentGateway.webhookSecretEnc)
       : getPaymentGatewaySecret();
 
     if (!verifyGatewayWebhookSignature(rawBody, signature, tenantSecret)) {
+      logWarn("payments.webhook.invalid_signature", {
+        requestId,
+        route: "/api/payments/online/webhook",
+        tenantId: effectiveTenantId,
+      });
       return NextResponse.json(
         { success: false, error: "Invalid payment gateway webhook signature." },
         { status: 401 }
@@ -119,7 +127,12 @@ export async function POST(request: Request) {
 
     const tenant = (db.tenants || []).find((t) => t.id === effectiveTenantId);
     const prefix = tenant?.receiptPrefix || tenant?.code || "LIB";
-    const receiptNo = allocateReceiptNumberInDb(db, prefix);
+    const receiptNo = allocateReceiptNumberInDb(
+      db,
+      prefix,
+      new Date().getFullYear(),
+      effectiveTenantId
+    );
 
     const paidPaise = Math.round(payload.amountPaise);
     const prevDuePaise = student.activeMembership?.balanceDuePaise ?? 0;
@@ -170,6 +183,13 @@ export async function POST(request: Request) {
     });
 
     await saveDatabase(db);
+    logInfo("payments.webhook.settled", {
+      requestId,
+      route: "/api/payments/online/webhook",
+      tenantId: effectiveTenantId,
+      paymentId: payment.id,
+      amountPaise: paidPaise,
+    });
     return NextResponse.json({ success: true, payment }, { status: 201 });
   });
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit } from "@/lib/domain/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { LeadRequest } from "@/types";
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       request.headers.get("x-real-ip")?.trim() ||
       "local";
 
-    const rate = checkRateLimit(`lead:${clientIp}`, 8, 15 * 60 * 1000);
+    const rate = await checkDistributedRateLimit(`lead:${clientIp}`, 8, 15 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
         {

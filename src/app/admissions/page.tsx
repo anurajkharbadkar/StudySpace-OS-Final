@@ -759,6 +759,8 @@ export default function AdmissionsQueuePage() {
                 <img
                   src={reviewItem.avatarUrl}
                   alt={reviewItem.fullName}
+                  loading="lazy"
+                  decoding="async"
                   className="w-12 h-12 rounded-full object-cover border border-line shrink-0"
                 />
               ) : (

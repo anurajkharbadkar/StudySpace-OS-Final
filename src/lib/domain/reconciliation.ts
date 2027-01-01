@@ -1,5 +1,6 @@
 import type { Branch, StudySpaceDatabase, Tenant } from "@/types";
 import { rupeesToPaise } from "@/lib/money";
+import { allocateUniqueBranchSlug } from "./tenant-identifiers";
 
 export interface FinancialSnapshot {
   tenantId: string;
@@ -25,12 +26,21 @@ export function defaultBranchIdForTenant(tenantId: string): string {
   return `branch-${tenantId}-main`;
 }
 
-export function buildDefaultBranchForTenant(tenant: Tenant): Branch {
+export function buildDefaultBranchForTenant(
+  tenant: Tenant,
+  existingBranches: Branch[] = []
+): Branch {
+  const slug = allocateUniqueBranchSlug({
+    branches: existingBranches,
+    tenantSlug: tenant.slug || tenant.name || tenant.code || tenant.id,
+    branchNameOrCode: "main",
+  });
   return {
     id: defaultBranchIdForTenant(tenant.id),
     tenantId: tenant.id,
     name: `${tenant.name} — Main Branch`,
     code: `${tenant.code || "MAIN"}-01`,
+    slug,
     address: tenant.address || "",
     phone: tenant.phone || "",
     openingHours: "06:00 AM - 11:00 PM",
@@ -113,7 +123,7 @@ export function backfillDefaultBranches(db: StudySpaceDatabase): {
       existing = branches.find((b) => b.tenantId === tenant.id);
     }
     if (!existing) {
-      existing = buildDefaultBranchForTenant(tenant);
+      existing = buildDefaultBranchForTenant(tenant, branches);
       branches.push(existing);
       branchesCreated++;
     }

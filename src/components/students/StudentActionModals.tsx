@@ -20,6 +20,58 @@ import type {
   Student,
 } from "@/types";
 
+export type ModalSubmitResult =
+  | void
+  | boolean
+  | { success: boolean; error?: string };
+
+function didModalSubmitSucceed(result: ModalSubmitResult): {
+  ok: boolean;
+  error?: string;
+} {
+  if (result === false) return { ok: false };
+  if (typeof result === "object" && result !== null && "success" in result) {
+    return { ok: result.success, error: result.error };
+  }
+  return { ok: true };
+}
+
+async function runModalSubmit(
+  action: () => Promise<ModalSubmitResult>,
+  setBusy: (value: boolean) => void,
+  setSubmitError: (msg: string | null) => void,
+  onClose: () => void,
+  fallbackError: string,
+  networkError: string
+) {
+  setSubmitError(null);
+  setBusy(true);
+  try {
+    const outcome = didModalSubmitSucceed(await action());
+    if (!outcome.ok) {
+      setSubmitError(outcome.error || fallbackError);
+      return;
+    }
+    onClose();
+  } catch (err) {
+    setSubmitError(err instanceof Error ? err.message : networkError);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function InlineSubmitError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <div
+      role="alert"
+      className="px-3.5 py-2.5 rounded-control bg-bad-tint border border-bad/25 text-caption text-bad"
+    >
+      {error}
+    </div>
+  );
+}
+
 export function CollectDuesModal({
   isOpen,
   onClose,
@@ -29,7 +81,11 @@ export function CollectDuesModal({
   isOpen: boolean;
   onClose: () => void;
   student: Student;
-  onSubmit: (amount: number, method: PaymentMethod, refId: string) => Promise<void>;
+  onSubmit: (
+    amount: number,
+    method: PaymentMethod,
+    refId: string
+  ) => Promise<ModalSubmitResult>;
 }) {
   const dueRupees = paiseToRupees(
     student.activeMembership?.balanceDuePaise ??
@@ -39,6 +95,7 @@ export function CollectDuesModal({
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [refId, setRefId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   return (
     <Drawer
@@ -52,16 +109,18 @@ export function CollectDuesModal({
           e.preventDefault();
           const amt = Number(amount);
           if (!Number.isFinite(amt) || amt <= 0) return;
-          setBusy(true);
-          try {
-            await onSubmit(amt, method, refId);
-            onClose();
-          } finally {
-            setBusy(false);
-          }
+          await runModalSubmit(
+            () => onSubmit(amt, method, refId),
+            setBusy,
+            setSubmitError,
+            onClose,
+            "Could not record payment.",
+            "Network error — payment was not recorded."
+          );
         }}
         className="space-y-4 text-secondary"
       >
+        <InlineSubmitError error={submitError} />
         <div>
           <label className="block font-medium text-fg mb-1.5">
             Amount (₹)
@@ -144,7 +203,7 @@ export function RenewPlanModal({
     paidAmount: number,
     method: PaymentMethod,
     refId: string
-  ) => Promise<void>;
+  ) => Promise<ModalSubmitResult>;
 }) {
   const defaultPlan =
     plans.find((p) => p.id === student.activeMembership?.planId) || plans[0];
@@ -172,6 +231,7 @@ export function RenewPlanModal({
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [refId, setRefId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   return (
     <Drawer
@@ -183,23 +243,26 @@ export function RenewPlanModal({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
-          try {
-            await onSubmit(
-              planId,
-              shiftId,
-              seatId,
-              Number(paidAmount) || 0,
-              method,
-              refId
-            );
-            onClose();
-          } finally {
-            setBusy(false);
-          }
+          await runModalSubmit(
+            () =>
+              onSubmit(
+                planId,
+                shiftId,
+                seatId,
+                Number(paidAmount) || 0,
+                method,
+                refId
+              ),
+            setBusy,
+            setSubmitError,
+            onClose,
+            "Could not renew plan.",
+            "Network error — plan renewal was not saved."
+          );
         }}
         className="space-y-4 text-secondary"
       >
+        <InlineSubmitError error={submitError} />
         <div>
           <label className="block font-medium text-fg mb-1.5">Plan</label>
           <SelectDropdown
@@ -333,7 +396,7 @@ export function TransferSeatModal({
   students?: Student[];
   seats: Seat[];
   shifts?: Shift[];
-  onSubmit: (newSeatId: string) => Promise<void>;
+  onSubmit: (newSeatId: string) => Promise<ModalSubmitResult>;
 }) {
   const availableSeats = seats.filter((s) => {
     if (s.id === student.activeMembership?.seatId) return false;
@@ -351,6 +414,7 @@ export function TransferSeatModal({
   });
   const [newSeatId, setNewSeatId] = useState(availableSeats[0]?.id || "");
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   return (
     <Drawer
@@ -363,16 +427,18 @@ export function TransferSeatModal({
         onSubmit={async (e) => {
           e.preventDefault();
           if (!newSeatId) return;
-          setBusy(true);
-          try {
-            await onSubmit(newSeatId);
-            onClose();
-          } finally {
-            setBusy(false);
-          }
+          await runModalSubmit(
+            () => onSubmit(newSeatId),
+            setBusy,
+            setSubmitError,
+            onClose,
+            "Could not transfer seat.",
+            "Network error — seat was not transferred."
+          );
         }}
         className="space-y-4 text-secondary"
       >
+        <InlineSubmitError error={submitError} />
         <div>
           <label className="block font-medium text-fg mb-1.5">
             Target Available Seat
@@ -431,7 +497,7 @@ export function EditStudentModal({
     notes: string;
     avatarUrl?: string;
     kycDocUrl?: string;
-  }) => Promise<void>;
+  }) => Promise<ModalSubmitResult>;
 }) {
   const existingIdDoc = (student.documents ?? []).find((d) => d.kind === "ID_PROOF");
   const [fullName, setFullName] = useState(student.fullName);
@@ -451,6 +517,7 @@ export function EditStudentModal({
   const [avatarUrl, setAvatarUrl] = useState(student.avatarUrl || "");
   const [kycDocUrl, setKycDocUrl] = useState(existingIdDoc?.dataUrl || "");
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const missingDetails = getMissingStudentDetails({
     ...student,
@@ -484,29 +551,32 @@ export function EditStudentModal({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
-          try {
-            await onSubmit({
-              fullName,
-              phone,
-              email,
-              emergencyContact,
-              address,
-              kycDocType,
-              examTarget,
-              dateOfBirth,
-              gender,
-              notes,
-              ...(avatarUrl !== (student.avatarUrl || "") ? { avatarUrl } : {}),
-              ...(kycDocUrl !== (existingIdDoc?.dataUrl || "") ? { kycDocUrl } : {}),
-            });
-            onClose();
-          } finally {
-            setBusy(false);
-          }
+          await runModalSubmit(
+            () =>
+              onSubmit({
+                fullName,
+                phone,
+                email,
+                emergencyContact,
+                address,
+                kycDocType,
+                examTarget,
+                dateOfBirth,
+                gender,
+                notes,
+                ...(avatarUrl !== (student.avatarUrl || "") ? { avatarUrl } : {}),
+                ...(kycDocUrl !== (existingIdDoc?.dataUrl || "") ? { kycDocUrl } : {}),
+              }),
+            setBusy,
+            setSubmitError,
+            onClose,
+            "Could not update member details.",
+            "Network error — changes were not saved."
+          );
         }}
         className="space-y-3 text-secondary"
       >
+        <InlineSubmitError error={submitError} />
         {guideMissing && missingDetails.length > 0 && (
           <div className="px-3.5 py-2.5 rounded-control bg-warn-bg/50 border border-warn/25 text-caption text-fg">
             Add <strong>{missingDetails.map((d) => d.label.toLowerCase()).join(", ")}</strong> below to finish this profile.
@@ -726,10 +796,11 @@ export function AssignLockerModal({
   isOpen: boolean;
   onClose: () => void;
   availableLockers: Locker[];
-  onAssign: (lockerId: string) => Promise<void>;
+  onAssign: (lockerId: string) => Promise<ModalSubmitResult>;
 }) {
   const [lockerId, setLockerId] = useState(availableLockers[0]?.id || "");
   const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   return (
     <Drawer
@@ -742,16 +813,18 @@ export function AssignLockerModal({
         onSubmit={async (e) => {
           e.preventDefault();
           if (!lockerId) return;
-          setBusy(true);
-          try {
-            await onAssign(lockerId);
-            onClose();
-          } finally {
-            setBusy(false);
-          }
+          await runModalSubmit(
+            () => onAssign(lockerId),
+            setBusy,
+            setSubmitError,
+            onClose,
+            "Could not assign locker.",
+            "Network error — locker was not assigned."
+          );
         }}
         className="space-y-4 text-secondary"
       >
+        <InlineSubmitError error={submitError} />
         <div>
           <label className="block font-medium text-fg mb-1.5">
             Available Locker

@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const SESSION_COOKIE_NAME = "studyspace_session";
+const STUDENT_SESSION_COOKIE_NAME = "studyspace_student_session";
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 const PUBLIC_PATHS = new Set([
   "/",
@@ -18,9 +20,96 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/google/select-tenant",
   "/api/health",
   "/api/leads",
+  "/api/cron/lifecycle",
   "/api/subscription/webhook",
+  "/api/payments/online/webhook",
+  "/api/door-access/webhook",
   "/api/whatsapp/webhook",
 ]);
+
+const CSRF_EXEMPT_PREFIXES = [
+  "/api/cron/",
+  "/api/subscription/webhook",
+  "/api/payments/online/webhook",
+  "/api/door-access/webhook",
+  "/api/whatsapp/webhook",
+  "/api/auth/google/callback",
+];
+
+function normalizeOriginValue(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    // Note: WhatWG URL.origin returns "null" for custom schemes like capacitor:// or ionic://
+    if (parsed.protocol === "capacitor:" || parsed.protocol === "ionic:") {
+      return `${parsed.protocol}//${parsed.host.toLowerCase()}`;
+    }
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.origin.toLowerCase();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function buildAllowedOriginSet(request: Request, url: URL): Set<string> {
+  const allowed = new Set<string>([
+    url.origin.toLowerCase(),
+    "capacitor://localhost",
+    "ionic://localhost",
+    "https://localhost",
+  ]);
+  const hostHeader =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host")?.trim();
+  const protoHeader = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (hostHeader) {
+    if (protoHeader) {
+      allowed.add(`${protoHeader.toLowerCase()}://${hostHeader.toLowerCase()}`);
+    }
+    allowed.add(`https://${hostHeader.toLowerCase()}`);
+    allowed.add(`http://${hostHeader.toLowerCase()}`);
+  }
+  for (const envUrl of [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.CAPACITOR_SERVER_URL,
+  ]) {
+    const normalized = envUrl ? normalizeOriginValue(envUrl) : null;
+    if (normalized) allowed.add(normalized);
+  }
+  return allowed;
+}
+
+function passesCsrfOriginCheck(
+  request: Request,
+  url: URL,
+  hasBrowserSessionCookie: boolean
+): boolean {
+  const method = request.method.toUpperCase();
+  if (!STATE_CHANGING_METHODS.has(method)) return true;
+  if (!url.pathname.startsWith("/api/")) return true;
+  if (!hasBrowserSessionCookie) return true;
+  if (CSRF_EXEMPT_PREFIXES.some((p) => url.pathname.startsWith(p))) return true;
+
+  const allowed = buildAllowedOriginSet(request, url);
+  const originHeader = request.headers.get("origin")?.trim();
+  if (originHeader) {
+    if (originHeader === "null") return false;
+    const normalized = normalizeOriginValue(originHeader);
+    return normalized ? allowed.has(normalized) : false;
+  }
+
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite === "cross-site") return false;
+
+  const refererHeader = request.headers.get("referer")?.trim();
+  if (refererHeader) {
+    const normalized = normalizeOriginValue(refererHeader);
+    return normalized ? allowed.has(normalized) : false;
+  }
+
+  return true;
+}
 
 function getEdgeSessionSecret(): string {
   const secret =
@@ -83,6 +172,23 @@ export async function evaluateMiddlewareAuth(
 ): Promise<NextResponse> {
   const url = new URL(request.url);
   const pathname = url.pathname;
+  const incomingReqId = request.headers.get("x-request-id")?.trim() || "";
+  const requestId = /^[a-zA-Z0-9._-]{8,64}$/.test(incomingReqId)
+    ? incomingReqId
+    : crypto.randomUUID();
+  const forwardHeaders = new Headers(request.headers);
+  forwardHeaders.set("x-request-id", requestId);
+
+  const nextWithReqId = () => {
+    const res = NextResponse.next({ request: { headers: forwardHeaders } });
+    res.headers.set("x-request-id", requestId);
+    return res;
+  };
+  const jsonWithReqId = (body: Record<string, unknown>, status: number) => {
+    const res = NextResponse.json(body, { status });
+    res.headers.set("x-request-id", requestId);
+    return res;
+  };
 
   const runtimeNodeEnv = options.nodeEnv ?? process.env.NODE_ENV;
   const isProd = runtimeNodeEnv === "production";
@@ -92,6 +198,25 @@ export async function evaluateMiddlewareAuth(
   const enforce =
     options.enforceAuth ??
     (!isTest || process.env.AUTH_ENFORCE === "true");
+
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`));
+
+  const token = match
+    ? decodeURIComponent(match.slice(SESSION_COOKIE_NAME.length + 1))
+    : "";
+
+  const hasBrowserSessionCookie =
+    Boolean(token) || cookieHeader.includes(`${STUDENT_SESSION_COOKIE_NAME}=`);
+  if (!passesCsrfOriginCheck(request, url, hasBrowserSessionCookie)) {
+    return jsonWithReqId(
+      { error: "Forbidden: cross-site request blocked." },
+      403
+    );
+  }
 
   // Always allow static assets, PWA files, and public endpoints
   if (
@@ -118,45 +243,37 @@ export async function evaluateMiddlewareAuth(
     pathname.startsWith("/api/student/") ||
     PUBLIC_PATHS.has(pathname)
   ) {
-    return NextResponse.next();
+    return nextWithReqId();
   }
-
-  const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader
-    .split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`));
-
-  const token = match
-    ? decodeURIComponent(match.slice(SESSION_COOKIE_NAME.length + 1))
-    : "";
 
   const isValid = token ? await verifySessionCookieEdge(token) : false;
 
   // Lock down /api/reset in production, and block unauthenticated /api/data
   if (isProd && (pathname === "/api/reset" || (pathname === "/api/data" && !isValid))) {
-    return NextResponse.json(
+    return jsonWithReqId(
       { error: "Forbidden: legacy data/reset endpoints are disabled in production." },
-      { status: 403 }
+      403
     );
   }
 
   if (!enforce) {
-    return NextResponse.next();
+    return nextWithReqId();
   }
 
   if (!isValid) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json(
+      return jsonWithReqId(
         { error: "Unauthorized: valid session cookie required." },
-        { status: 401 }
+        401
       );
     }
     const loginUrl = new URL("/login", url.origin);
-    return NextResponse.redirect(loginUrl);
+    const redirectRes = NextResponse.redirect(loginUrl);
+    redirectRes.headers.set("x-request-id", requestId);
+    return redirectRes;
   }
 
-  return NextResponse.next();
+  return nextWithReqId();
 }
 
 export async function middleware(request: NextRequest) {

@@ -73,7 +73,12 @@ export async function settlePaymentOrderInDb(params: {
 
   const tenant = (db.tenants || []).find((t) => t.id === tenantId);
   const prefix = tenant?.receiptPrefix || tenant?.code || "LIB";
-  const receiptNo = allocateReceiptNumberInDb(db, prefix);
+  const receiptNo = allocateReceiptNumberInDb(
+    db,
+    prefix,
+    new Date().getFullYear(),
+    tenantId
+  );
   const nowIso = new Date().toISOString();
   const todayIso = nowIso.slice(0, 10);
   const paidPaise = order.amountPaise;

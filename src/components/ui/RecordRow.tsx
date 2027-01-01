@@ -139,6 +139,8 @@ export function RecordRow({
             src={normalizedAvatarUrl}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-line shrink-0"

@@ -3,6 +3,7 @@ import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { authorizeRequest, contextHasPermission } from "@/lib/auth";
 import { getStudentAppSettings, upsertStudentAppSettings } from "@/lib/domain/tenant-meta";
+import { encryptSecret } from "@/lib/security/secret-box";
 import type { StudentAppSettings } from "@/types";
 
 function sanitizeSettingsForStaff(s: StudentAppSettings) {
@@ -157,18 +158,27 @@ export async function PATCH(request: Request) {
           }
         : {}),
       ...(body.paymentGateway
-        ? {
-            paymentGateway: {
-              ...existing.paymentGateway,
-              ...body.paymentGateway,
-              keySecretEnc: body.paymentGateway.keySecret
-                ? Buffer.from(body.paymentGateway.keySecret.trim(), "utf8").toString("base64")
-                : existing.paymentGateway.keySecretEnc,
-              webhookSecretEnc: body.paymentGateway.webhookSecret
-                ? Buffer.from(body.paymentGateway.webhookSecret.trim(), "utf8").toString("base64")
-                : existing.paymentGateway.webhookSecretEnc,
-            },
-          }
+        ? (() => {
+            const {
+              keySecret: rawKeySecret,
+              webhookSecret: rawWebhookSecret,
+              ...safeGatewayPatch
+            } = body.paymentGateway;
+            return {
+              paymentGateway: {
+                ...existing.paymentGateway,
+                ...safeGatewayPatch,
+                keySecretEnc:
+                  rawKeySecret && rawKeySecret.trim()
+                    ? encryptSecret(rawKeySecret)
+                    : existing.paymentGateway.keySecretEnc,
+                webhookSecretEnc:
+                  rawWebhookSecret && rawWebhookSecret.trim()
+                    ? encryptSecret(rawWebhookSecret)
+                    : existing.paymentGateway.webhookSecretEnc,
+              },
+            };
+          })()
         : {}),
     };
 

@@ -239,9 +239,8 @@ function PublicPageManagerInner() {
     .toLowerCase();
   const showcasePath = `/b/${encodeURIComponent(branchSlug)}`;
   const joinPath = `/b/${encodeURIComponent(branchSlug)}/join`;
-  const hubPath = tenantMeta?.code
-    ? `/c/${encodeURIComponent(tenantMeta.code.toLowerCase())}`
-    : "";
+  const hubSlug = (tenantMeta?.slug || tenantMeta?.code || "").trim().toLowerCase();
+  const hubPath = hubSlug ? `/c/${encodeURIComponent(hubSlug)}` : "";
 
   useEffect(() => {
     if (!qrDrawerOpen || !branch) {
@@ -834,6 +833,8 @@ function PublicPageManagerInner() {
                                 <img
                                   src={previewUrl}
                                   alt={photo.caption || `Preview ${idx + 1}`}
+                                  loading="lazy"
+                                  decoding="async"
                                   referrerPolicy="no-referrer"
                                   onError={() =>
                                     setFailedPreviewUrls((prev) => ({

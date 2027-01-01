@@ -135,22 +135,33 @@ export async function POST(request: Request) {
 
     let sentCount = 0;
     let skippedCount = 0;
+    const CONCURRENCY = 10;
 
-    for (const st of matchingStudents) {
-      const res = await dispatchStudentNotification({
-        db,
-        tenantId: sec.tenantId,
-        student: st,
-        event: "STAFF_BROADCAST",
-        template: "STAFF_BROADCAST",
-        title,
-        fields: { body: message },
-        isServiceEvent: !isMarketing && filter === "DUES",
-        allowMarketing: isMarketing,
-        preferredChannel: body?.channel || "WHATSAPP",
-      });
-      if (res.sentExternal || res.sentInApp) sentCount++;
-      else skippedCount++;
+    for (let i = 0; i < matchingStudents.length; i += CONCURRENCY) {
+      const batch = matchingStudents.slice(i, i + CONCURRENCY);
+      const settled = await Promise.allSettled(
+        batch.map((st) =>
+          dispatchStudentNotification({
+            db,
+            tenantId: sec.tenantId,
+            student: st,
+            event: "STAFF_BROADCAST",
+            template: "STAFF_BROADCAST",
+            title,
+            fields: { body: message },
+            isServiceEvent: !isMarketing && filter === "DUES",
+            allowMarketing: isMarketing,
+            preferredChannel: body?.channel || "WHATSAPP",
+          })
+        )
+      );
+      for (const item of settled) {
+        if (item.status === "fulfilled" && (item.value.sentExternal || item.value.sentInApp)) {
+          sentCount++;
+        } else {
+          skippedCount++;
+        }
+      }
     }
 
     appendAuditLog(db, {

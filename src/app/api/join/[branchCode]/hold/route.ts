@@ -7,6 +7,7 @@ import {
   UNAVAILABLE_PUBLIC_PAGE_MESSAGE,
 } from "@/lib/domain/public-branch";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import {
   createSeatHoldRecord,
   isSeatHeldForShift,
@@ -48,6 +49,15 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ branchCode: string }> }
 ) {
+  const ipHash = hashIpAddress(extractClientIp(request));
+  const ipRate = await checkDistributedRateLimit(`join-hold:${ipHash}`, 25, 15 * 60_000);
+  if (!ipRate.allowed) {
+    return NextResponse.json(
+      { success: false, error: "Too many seat hold attempts. Please wait a few minutes." },
+      { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } }
+    );
+  }
+
   const { branchCode } = await context.params;
   const code = decodeURIComponent(branchCode || "").trim().toUpperCase();
 

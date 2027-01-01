@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { logError, logWarn, resolveRequestId } from "@/lib/observability/logger";
 import {
   getCashfreeConfig,
   parseCashfreeWebhookEvent,
@@ -32,6 +33,7 @@ export async function HEAD() {
 }
 
 export async function POST(request: Request) {
+  const requestId = resolveRequestId(request);
   const rawBody = await request.text();
   const signature = request.headers.get("x-webhook-signature");
   const timestamp = request.headers.get("x-webhook-timestamp");
@@ -51,7 +53,9 @@ export async function POST(request: Request) {
     secretKey: cfg.webhookSecret,
   });
   if (!validSig) {
-    console.warn("Cashfree webhook rejected: signature check failed", {
+    logWarn("subscription.webhook.invalid_signature", {
+      requestId,
+      route: "/api/subscription/webhook",
       hasSig: Boolean(signature),
       hasTs: Boolean(timestamp),
       bodyLen: rawBody.length,
@@ -159,7 +163,11 @@ export async function POST(request: Request) {
         { status: 200 }
       );
     } catch (err) {
-      console.error("POST /api/subscription/webhook error:", err);
+      logError("subscription.webhook.failed", {
+        requestId,
+        route: "/api/subscription/webhook",
+        error: err,
+      });
       return NextResponse.json(
         { success: false, error: "Webhook processing failed." },
         { status: 500 }

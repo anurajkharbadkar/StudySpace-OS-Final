@@ -41,6 +41,8 @@ export function EntityCell({
             src={normalizedAvatarUrl}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="w-9 h-9 rounded-full object-cover border border-line shrink-0"

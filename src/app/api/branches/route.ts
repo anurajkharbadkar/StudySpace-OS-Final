@@ -19,6 +19,10 @@ import {
   normalizePublicImageUrl,
   validatePublicBranchSlug,
 } from "@/lib/domain/public-branch-catalog";
+import {
+  allocateUniqueBranchSlug,
+  checkBranchSlugCollision,
+} from "@/lib/domain/tenant-identifiers";
 import { checkBranchCreationQuota } from "@/lib/domain/subscription-plans";
 import { getCashfreeConfig } from "@/lib/domain/cashfree";
 
@@ -35,21 +39,6 @@ const VALID_ACOUSTIC_MODES = new Set<AcousticZoneMode>([
   "AUDIO_EARPHONES",
   "DISCUSSION",
 ]);
-
-function checkSlugCollision(
-  branches: Branch[],
-  candidateSlug: string,
-  ignoreBranchId?: string
-): Branch | undefined {
-  const lower = candidateSlug.toLowerCase();
-  return branches.find((b) => {
-    if (b.id === ignoreBranchId) return false;
-    if ((b.slug || "").toLowerCase() === lower) return true;
-    return (b.previousSlugs || []).some(
-      (p) => p.slug.toLowerCase() === lower && isPreviousSlugActive(p.changedAt)
-    );
-  });
-}
 
 function sanitizeSafetyProofs(
   input: unknown,
@@ -278,16 +267,25 @@ export async function POST(request: Request) {
       }
     }
 
-    const slugCheck = validatePublicBranchSlug(body?.slug || code);
-    if (!slugCheck.ok) {
-      return NextResponse.json({ error: slugCheck.error }, { status: 400 });
-    }
-    const nextSlug = slugCheck.slug;
-    if (nextSlug && checkSlugCollision(branches, nextSlug)) {
-      return NextResponse.json(
-        { error: `Public slug '${nextSlug}' is already in use by another branch.` },
-        { status: 409 }
-      );
+    let nextSlug: string | undefined;
+    if (typeof body?.slug === "string" && body.slug.trim()) {
+      const slugCheck = validatePublicBranchSlug(body.slug);
+      if (!slugCheck.ok) {
+        return NextResponse.json({ error: slugCheck.error }, { status: 400 });
+      }
+      nextSlug = slugCheck.slug;
+      if (nextSlug && checkBranchSlugCollision(branches, nextSlug)) {
+        return NextResponse.json(
+          { error: `Public slug '${nextSlug}' is already in use by another branch.` },
+          { status: 409 }
+        );
+      }
+    } else {
+      nextSlug = allocateUniqueBranchSlug({
+        branches,
+        tenantSlug: tenant?.slug || tenant?.name || tenant?.code || sec.tenantId,
+        branchNameOrCode: name || code,
+      });
     }
 
     const reopeningDate =
@@ -469,19 +467,35 @@ export async function PATCH(request: Request) {
     const nextRules = body.publicRules !== undefined ? sanitizeStringList(body.publicRules, 15, 220) : before.publicRules;
     const nextPhotos = body.photos !== undefined ? sanitizePhotos(body.photos) : before.photos;
 
+    const tenantForSlug = (db.tenants ?? []).find((t) => t.id === sec.tenantId);
     let nextSlug = before.slug;
     if (body.slug !== undefined) {
-      const slugCheck = validatePublicBranchSlug(body.slug || before.code);
-      if (!slugCheck.ok) {
-        return NextResponse.json({ error: slugCheck.error }, { status: 400 });
+      if (body.slug.trim()) {
+        const slugCheck = validatePublicBranchSlug(body.slug);
+        if (!slugCheck.ok) {
+          return NextResponse.json({ error: slugCheck.error }, { status: 400 });
+        }
+        nextSlug = slugCheck.slug;
+      } else {
+        nextSlug = allocateUniqueBranchSlug({
+          branches,
+          tenantSlug:
+            tenantForSlug?.slug || tenantForSlug?.name || tenantForSlug?.code || sec.tenantId,
+          branchNameOrCode: body.name?.trim() || before.name || before.code,
+          ignoreBranchId: before.id,
+        });
       }
-      nextSlug = slugCheck.slug;
     } else if (!nextSlug) {
-      const fallbackCheck = validatePublicBranchSlug(before.code);
-      nextSlug = fallbackCheck.ok ? fallbackCheck.slug : undefined;
+      nextSlug = allocateUniqueBranchSlug({
+        branches,
+        tenantSlug:
+          tenantForSlug?.slug || tenantForSlug?.name || tenantForSlug?.code || sec.tenantId,
+        branchNameOrCode: body.name?.trim() || before.name || before.code,
+        ignoreBranchId: before.id,
+      });
     }
 
-    if (nextSlug && checkSlugCollision(branches, nextSlug, before.id)) {
+    if (nextSlug && checkBranchSlugCollision(branches, nextSlug, before.id)) {
       return NextResponse.json(
         { error: `Public slug '${nextSlug}' is already in use by another branch.` },
         { status: 409 }

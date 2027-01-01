@@ -7,6 +7,7 @@ import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
 import { computeAvailabilityBand } from "@/lib/domain/public-branch";
 import { normalizePublicImageUrl } from "@/lib/domain/public-branch-catalog";
+import { resolveTenantBySlugOrCode } from "@/lib/domain/tenant-identifiers";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { sortShiftsChronologically } from "@/lib/domain/shift-collision";
 import { Badge } from "@/components/ui/Badge";
@@ -15,16 +16,12 @@ import { Section } from "@/components/ui/Section";
 import { formatWholeRupees } from "@/lib/money";
 
 async function loadLibraryHub(librarySlug: string) {
-  const query = decodeURIComponent(librarySlug || "").trim().toLowerCase();
   const db = await getDatabase();
 
-  const tenant = (db.tenants || []).find(
-    (t) =>
-      t.status !== "SUSPENDED" &&
-      (t.code.toLowerCase() === query ||
-        t.id.toLowerCase() === query ||
-        t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === query)
-  );
+  const resolved = resolveTenantBySlugOrCode(db.tenants || [], librarySlug, {
+    allowNameMatch: true,
+  });
+  const tenant = resolved.tenant;
   if (!tenant) return null;
 
   const branches = (db.branches || []).filter(
@@ -166,6 +163,8 @@ async function LibraryHubContent({
                 <img
                   src={logoUrl}
                   alt={`${hub.tenant.name} logo`}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />

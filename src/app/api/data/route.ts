@@ -180,6 +180,7 @@ export async function GET(request: Request) {
         ? {
             id: currentTenant.id,
             name: currentTenant.name,
+            slug: currentTenant.slug,
             code: currentTenant.code,
             receiptPrefix: currentTenant.receiptPrefix,
             bannerUrl: currentTenant.bannerUrl,

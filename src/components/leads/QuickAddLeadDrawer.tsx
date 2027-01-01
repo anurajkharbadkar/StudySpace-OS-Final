@@ -175,6 +175,8 @@ export function QuickAddLeadDrawer({
       resetForm();
       onCreated(saved, addAnother);
       if (!addAnother) onClose();
+    } catch {
+      setError("Network error — could not reach the server. Your details are still here.");
     } finally {
       setSubmitting(false);
     }

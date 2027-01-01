@@ -10,6 +10,8 @@ import {
   upsertIdempotencyRecord,
 } from "@/lib/db";
 import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
+import { isPostgresConfigured } from "@/lib/db/adapter";
+import { getPrismaClient, withPrismaRetry } from "@/lib/db/prisma-tenant";
 import { rupeesToPaise, paiseToRupees } from "@/lib/money";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
@@ -28,6 +30,7 @@ import {
 import type {
   PaymentTransaction,
   PaymentMethod,
+  PaymentTransactionType,
   PastMembership,
   ActiveMembership,
 } from "@/types";
@@ -46,12 +49,85 @@ export async function GET(request?: Request) {
       );
     }
     const context = auth.context;
+    const url = request ? new URL(request.url) : null;
+    const rawLimit = url?.searchParams.get("limit");
+    const rawOffset = url?.searchParams.get("offset");
+    const hasPagination = rawLimit !== null || rawOffset !== null;
+    const limit = Math.min(500, Math.max(1, Number(rawLimit || "200") || 200));
+    const offset = Math.max(0, Number(rawOffset || "0") || 0);
+
+    // Direct bounded SQL query when Postgres is active and pagination is requested
+    if (
+      hasPagination &&
+      !process.env.VITEST &&
+      process.env.NODE_ENV !== "test" &&
+      isPostgresConfigured()
+    ) {
+      const prisma = getPrismaClient();
+      const [rows, totalCount] = await Promise.all([
+        withPrismaRetry(() =>
+          prisma.payment.findMany({
+            where: { tenantId: context.tenantId },
+            orderBy: { recordedAt: "desc" },
+            take: limit,
+            skip: offset,
+          })
+        ),
+        withPrismaRetry(() =>
+          prisma.payment.count({ where: { tenantId: context.tenantId } })
+        ),
+      ]);
+      const payments: PaymentTransaction[] = rows.map((row) => ({
+        id: row.id,
+        tenantId: row.tenantId,
+        receiptNo: row.receiptNo,
+        studentId: row.studentId,
+        studentName: row.studentName,
+        studentPhone: row.studentPhone,
+        amount: paiseToRupees(row.amountPaise),
+        amountPaise: row.amountPaise,
+        balanceRemaining: paiseToRupees(row.balanceRemainingPaise),
+        balanceRemainingPaise: row.balanceRemainingPaise,
+        method: row.method,
+        transactionType: row.transactionType as PaymentTransactionType,
+        ...(row.originalPaymentId ? { originalPaymentId: row.originalPaymentId } : {}),
+        ...(row.idempotencyKey ? { idempotencyKey: row.idempotencyKey } : {}),
+        ...(row.refId ? { refId: row.refId } : {}),
+        date:
+          row.recordedAt instanceof Date
+            ? row.recordedAt.toISOString()
+            : String(row.recordedAt),
+        ...(row.notes ? { notes: row.notes } : {}),
+        planName: row.planName,
+        seatCode: row.seatCode,
+      }));
+      return NextResponse.json({
+        success: true,
+        tenantId: context.tenantId,
+        payments,
+        pagination: {
+          totalCount,
+          limit,
+          offset,
+          hasMore: offset + payments.length < totalCount,
+        },
+      });
+    }
 
     const db = await getTenantDatabase(context.tenantId, { readonly: true });
+    const allPayments = db.payments || [];
+    const effectiveLimit = hasPagination ? limit : Math.min(allPayments.length, 1000);
+    const payments = allPayments.slice(offset, offset + effectiveLimit);
     return NextResponse.json({
       success: true,
       tenantId: context.tenantId,
-      payments: db.payments || [],
+      payments,
+      pagination: {
+        totalCount: allPayments.length,
+        limit: effectiveLimit,
+        offset,
+        hasMore: offset + payments.length < allPayments.length,
+      },
     });
   } catch (error: unknown) {
     return NextResponse.json(
@@ -528,7 +604,12 @@ export async function POST(request: Request) {
       const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
       const receiptPrefix =
         tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-      const receiptNo = allocateReceiptNumberInDb(db, receiptPrefix);
+      const receiptNo = allocateReceiptNumberInDb(
+        db,
+        receiptPrefix,
+        new Date().getFullYear(),
+        effectiveTenantId
+      );
 
       const resolvedMethod = (method as PaymentMethod) || "CASH";
       const transactionType = isRenewal ? "RENEWAL" : "DUES";

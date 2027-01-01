@@ -139,7 +139,7 @@ export async function POST(request: Request) {
     attachStudentSessionCookie(res, token, body?.sharedDevice ? 60 * 60 * 12 : undefined);
     attachStudentDeviceCookie(res, deviceId);
     res.cookies.set(STUDENT_DEVICE_PREF_COOKIE_NAME, `${target.tenantId}:${student.id}`, {
-      httpOnly: false,
+      httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",

@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
+import { NextResponse } from "next/server";
 import { isPostgresConfigured } from "@/lib/db/adapter";
 import { createTenantPrismaClient } from "@/lib/db/prisma-tenant";
 import {
   getDatabase,
   saveDatabase,
+  extractIdempotencyKey,
   findIdempotencyRecord,
   upsertIdempotencyRecord,
 } from "@/lib/db";
+import type { StudySpaceDatabase } from "@/types";
 
 export interface CachedIdempotentResponse {
   statusCode: number;
@@ -109,4 +112,62 @@ export async function saveIdempotentResponse(
     responseBody,
   });
   await saveDatabase(db);
+}
+
+/**
+ * Extracts `Idempotency-Key` (header or JSON body) and performs a fast PostgreSQL
+ * lookup before loading full snapshots when Postgres is active.
+ */
+export async function precheckRouteIdempotency(
+  request: Request,
+  body: Record<string, unknown> | null | undefined,
+  tenantId: string,
+  operation: string
+): Promise<{ key: string | null; replay: NextResponse | null }> {
+  const key = extractIdempotencyKey(request, body);
+  if (!key) return { key: null, replay: null };
+  const fastCached = await getFastPostgresIdempotentResponse(tenantId, operation, key);
+  if (fastCached) {
+    return {
+      key,
+      replay: NextResponse.json(fastCached.responseBody, { status: fastCached.statusCode }),
+    };
+  }
+  return { key, replay: null };
+}
+
+/**
+ * Checks the loaded `db` snapshot for an existing idempotency record matching `key`.
+ */
+export function replayDbIdempotency(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  operation: string,
+  key: string | null | undefined
+): NextResponse | null {
+  if (!key) return null;
+  const cached = findIdempotencyRecord(db, tenantId, operation, key);
+  if (!cached) return null;
+  return NextResponse.json(cached.responseBody, { status: cached.statusCode });
+}
+
+/**
+ * Records a successful route mutation's idempotent response onto `db` prior to `saveDatabase(db)`.
+ */
+export function recordDbIdempotency(
+  db: StudySpaceDatabase,
+  tenantId: string,
+  operation: string,
+  key: string | null | undefined,
+  statusCode: number,
+  responseBody: Record<string, unknown>
+): void {
+  if (!key) return;
+  upsertIdempotencyRecord(db, {
+    tenantId,
+    scope: operation,
+    key,
+    statusCode,
+    responseBody,
+  });
 }

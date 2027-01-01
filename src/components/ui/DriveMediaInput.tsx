@@ -19,6 +19,7 @@ import {
   extractGoogleDriveFileId,
   normalizePublicImageUrl,
 } from "@/lib/domain/public-branch-catalog";
+import { optimizeUploadedMediaToDataUrl } from "@/lib/media/image-optimizer";
 
 export interface DriveMediaDialogProps {
   open: boolean;
@@ -54,14 +55,15 @@ interface DriveMediaInputProps {
 const GOOGLE_DRIVE_URL = "https://drive.google.com/drive/my-drive";
 
 /**
- * Validates size/type for a user-selected local image (or PDF) and converts it
- * to a data URL for previewing and saving.
+ * Validates size/type for a user-selected local image (or PDF) and optimizes images
+ * to resized WebP data URLs before persisting.
  */
 function readValidatedLocalMediaFile(
   file: File,
   allowPdfLocalFile: boolean,
   onSuccess: (dataUrl: string) => void,
-  onError: (message: string) => void
+  onError: (message: string) => void,
+  maxDimension = 1280
 ) {
   const allowedTypes = allowPdfLocalFile
     ? ["image/png", "image/jpeg", "image/webp", "application/pdf"]
@@ -80,13 +82,9 @@ function readValidatedLocalMediaFile(
     );
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    if (typeof reader.result === "string") {
-      onSuccess(reader.result);
-    }
-  };
-  reader.readAsDataURL(file);
+  void optimizeUploadedMediaToDataUrl(file, { maxDimension })
+    .then((dataUrl) => onSuccess(dataUrl))
+    .catch(() => onError("Failed to process selected file."));
 }
 
 /**
@@ -200,6 +198,7 @@ export function DriveMediaDialog({
     setInlineError(null);
     const file = e.target.files?.[0];
     if (!file) return;
+    const maxEdge = previewShape === "circle" || previewShape === "square" ? 512 : 1280;
     readValidatedLocalMediaFile(
       file,
       allowPdfLocalFile,
@@ -207,7 +206,8 @@ export function DriveMediaDialog({
         setFailedPreviewUrl(null);
         setDraftUrl(dataUrl);
       },
-      (msg) => setInlineError(msg)
+      (msg) => setInlineError(msg),
+      maxEdge
     );
   };
 
@@ -523,6 +523,7 @@ export function DriveMediaInput({
     setLocalError(null);
     const file = e.target.files?.[0];
     if (!file) return;
+    const maxEdge = previewShape === "circle" || previewShape === "square" ? 512 : 1280;
     readValidatedLocalMediaFile(
       file,
       allowPdfLocalFile,
@@ -530,7 +531,8 @@ export function DriveMediaInput({
         setFailedPreviewUrl(null);
         onChange(dataUrl);
       },
-      (msg) => setLocalError(msg)
+      (msg) => setLocalError(msg),
+      maxEdge
     );
   };
 

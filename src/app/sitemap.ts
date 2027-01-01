@@ -41,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     for (const tenant of db.tenants || []) {
       if ((branchesByTenant.get(tenant.id) || 0) >= 2) {
-        const libSlug = (tenant.code || tenant.id).toLowerCase();
+        const libSlug = (tenant.slug || tenant.code || tenant.id).toLowerCase();
         entries.push({
           url: `${baseUrl}/c/${encodeURIComponent(libSlug)}`,
           changeFrequency: "daily",

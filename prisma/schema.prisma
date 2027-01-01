@@ -79,6 +79,8 @@ model Tenant {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
+  @@index([code])
+
   branches           Branch[]
   seats              Seat[]
   shifts             Shift[]
@@ -134,6 +136,7 @@ model Branch {
   tenantId           String
   name               String
   code               String
+  slug               String?  @unique
   address            String   @default("")
   phone              String   @default("")
   mapUrl             String   @default("")
@@ -770,4 +773,13 @@ model LeadTask {
   @@index([tenantId, status, dueAt])
   @@index([tenantId, leadId])
   @@index([tenantId, assignedStaffId, status])
+}
+
+model RateLimitBucket {
+  key            String   @id
+  timestampsJson String   @default("[]")
+  expiresAt      DateTime
+  updatedAt      DateTime @default(now())
+
+  @@index([expiresAt])
 }

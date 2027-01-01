@@ -512,6 +512,12 @@ function NewAdmissionContent() {
       } else {
         setValidationError(res.message || "Failed to complete enrollment.");
       }
+    } catch (err) {
+      setValidationError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Network error — could not complete enrollment. Your entries are preserved."
+      );
     } finally {
       setIsSubmitting(false);
     }

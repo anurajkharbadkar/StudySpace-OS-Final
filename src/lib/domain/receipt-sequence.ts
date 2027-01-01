@@ -116,11 +116,18 @@ export type GenerateReceiptOptions = {
 };
 
 export function allocateReceiptNumberInDb(
-  db: { counters?: { receipts?: Record<string, number>; studentCodes?: Record<string, number> }; payments: Array<{ receiptNo: string }> },
+  db: {
+    counters?: { receipts?: Record<string, number>; studentCodes?: Record<string, number> };
+    payments: Array<{ receiptNo: string; tenantId?: string }>;
+  },
   prefix = "APX",
-  year = new Date().getFullYear()
+  year = new Date().getFullYear(),
+  tenantId?: string
 ): string {
-  const counterKey = `${prefix}:${year}`;
+  const cleanTenantId = tenantId?.trim();
+  const counterKey = cleanTenantId
+    ? `${cleanTenantId}:${prefix}:${year}`
+    : `${prefix}:${year}`;
   if (!db.counters) {
     db.counters = { receipts: {}, studentCodes: {} };
   }
@@ -130,6 +137,9 @@ export function allocateReceiptNumberInDb(
   if (db.counters.receipts[counterKey] === undefined) {
     let maxFound = 0;
     for (const payment of db.payments) {
+      if (cleanTenantId && (payment.tenantId || "tenant-apex") !== cleanTenantId) {
+        continue;
+      }
       const parsed = parseReceiptNumber(payment.receiptNo);
       if (parsed && parsed.prefix === prefix && parsed.year === year) {
         if (parsed.sequence > maxFound) maxFound = parsed.sequence;
@@ -143,10 +153,15 @@ export function allocateReceiptNumberInDb(
 }
 
 export function allocateStudentCodeInDb(
-  db: { counters?: { receipts?: Record<string, number>; studentCodes?: Record<string, number> }; students: Array<{ studentCode: string }> },
-  prefix = "APX"
+  db: {
+    counters?: { receipts?: Record<string, number>; studentCodes?: Record<string, number> };
+    students: Array<{ studentCode: string; tenantId?: string }>;
+  },
+  prefix = "APX",
+  tenantId?: string
 ): string {
-  const counterKey = prefix;
+  const cleanTenantId = tenantId?.trim();
+  const counterKey = cleanTenantId ? `${cleanTenantId}:${prefix}` : prefix;
   if (!db.counters) {
     db.counters = { receipts: {}, studentCodes: {} };
   }
@@ -156,6 +171,9 @@ export function allocateStudentCodeInDb(
   if (db.counters.studentCodes[counterKey] === undefined) {
     let maxFound = 1000;
     for (const student of db.students) {
+      if (cleanTenantId && (student.tenantId || "tenant-apex") !== cleanTenantId) {
+        continue;
+      }
       const parsed = parseStudentCode(student.studentCode);
       if (parsed && parsed.prefix === prefix) {
         if (parsed.sequence > maxFound) maxFound = parsed.sequence;

@@ -407,9 +407,9 @@ export async function POST(request: Request) {
       const tenantRecord = (db.tenants || []).find((t) => t.id === context.tenantId);
       const codePrefix =
         tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-      const studentCode = allocateStudentCodeInDb(db, codePrefix);
+      const studentCode = allocateStudentCodeInDb(db, codePrefix, context.tenantId);
       const year = new Date(startDate).getFullYear();
-      const receiptNo = allocateReceiptNumberInDb(db, codePrefix, year);
+      const receiptNo = allocateReceiptNumberInDb(db, codePrefix, year, context.tenantId);
 
       const studentId = `stu-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;
       const membershipId = `mem-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`;

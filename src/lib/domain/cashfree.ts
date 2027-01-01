@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
+import { logWarn } from "@/lib/observability/logger";
 
 export type CashfreeMode = "sandbox" | "production";
 
@@ -152,32 +154,36 @@ export async function createCashfreeOrder(
   }
 
   const orderAmount = formatPaiseForCashfree(input.amountPaise);
-  const res = await fetch(`${config.baseUrl}/orders`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-version": config.apiVersion,
-      "x-client-id": config.appId,
-      "x-client-secret": config.secretKey,
+  const res = await fetchWithTimeout(
+    `${config.baseUrl}/orders`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-version": config.apiVersion,
+        "x-client-id": config.appId,
+        "x-client-secret": config.secretKey,
+      },
+      body: JSON.stringify({
+        order_id: input.orderId,
+        order_amount: orderAmount,
+        order_currency: "INR",
+        customer_details: {
+          customer_id: input.customerId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "tenant_owner",
+          customer_name: input.customerName.trim().slice(0, 100) || "Library Owner",
+          customer_email: input.customerEmail.trim() || "billing@studyspace.in",
+          customer_phone: normalizeCashfreePhone(input.customerPhone),
+        },
+        order_meta: {
+          return_url: input.returnUrl,
+          ...(input.notifyUrl ? { notify_url: input.notifyUrl } : {}),
+        },
+        ...(input.orderNote ? { order_note: input.orderNote.slice(0, 200) } : {}),
+        ...(input.orderTags ? { order_tags: input.orderTags } : {}),
+      }),
     },
-    body: JSON.stringify({
-      order_id: input.orderId,
-      order_amount: orderAmount,
-      order_currency: "INR",
-      customer_details: {
-        customer_id: input.customerId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "tenant_owner",
-        customer_name: input.customerName.trim().slice(0, 100) || "Library Owner",
-        customer_email: input.customerEmail.trim() || "billing@studyspace.in",
-        customer_phone: normalizeCashfreePhone(input.customerPhone),
-      },
-      order_meta: {
-        return_url: input.returnUrl,
-        ...(input.notifyUrl ? { notify_url: input.notifyUrl } : {}),
-      },
-      ...(input.orderNote ? { order_note: input.orderNote.slice(0, 200) } : {}),
-      ...(input.orderTags ? { order_tags: input.orderTags } : {}),
-    }),
-  });
+    { timeoutMs: 8000 }
+  );
 
   const payload = (await res.json().catch(() => ({}))) as {
     cf_order_id?: string | number;
@@ -188,6 +194,11 @@ export async function createCashfreeOrder(
   };
 
   if (!res.ok || !payload.payment_session_id) {
+    logWarn("cashfree.create_order_failed", {
+      status: res.status,
+      orderId: input.orderId,
+      mode: config.mode,
+    });
     throw new Error(
       payload.message || `Cashfree order creation failed (HTTP ${res.status}).`
     );
@@ -212,7 +223,7 @@ export async function fetchCashfreeOrderStatus(
     throw new Error("Cashfree API credentials (CASHFREE_APP_ID / CASHFREE_SECRET_KEY) are not configured.");
   }
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${config.baseUrl}/orders/${encodeURIComponent(orderId)}`,
     {
       method: "GET",
@@ -221,7 +232,8 @@ export async function fetchCashfreeOrderStatus(
         "x-client-id": config.appId,
         "x-client-secret": config.secretKey,
       },
-    }
+    },
+    { timeoutMs: 8000, maxRetries: 2, baseRetryDelayMs: 250 }
   );
 
   const payload = (await res.json().catch(() => ({}))) as {

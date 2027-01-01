@@ -138,7 +138,8 @@ export interface FocusEvent {
 export interface Tenant {
   id: string; // e.g. "tenant-apex"
   name: string; // "Apex Study Library"
-  code: string; // "APX"
+  slug?: string; // globally unique public hub slug, e.g. "apex-study-library"
+  code: string; // globally unique short code, e.g. "APX"
   address?: string;
   phone?: string;
   email?: string;

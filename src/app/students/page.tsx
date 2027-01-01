@@ -2067,8 +2067,15 @@ export default function StudentsDirectoryPage() {
               res.message || "Payment recorded.",
               res.success ? "success" : "error"
             );
+            if (!res.success) {
+              return {
+                success: false,
+                error: res.message || "Could not record payment.",
+              };
+            }
             if (res.receipt) setActiveReceipt(res.receipt);
             await retryHydration();
+            return { success: true };
           }}
         />
       )}
@@ -2097,8 +2104,15 @@ export default function StudentsDirectoryPage() {
               res.message || "Plan renewed.",
               res.success ? "success" : "error"
             );
+            if (!res.success) {
+              return {
+                success: false,
+                error: res.message || "Could not renew plan.",
+              };
+            }
             if (res.receipt) setActiveReceipt(res.receipt);
             await retryHydration();
+            return { success: true };
           }}
         />
       )}
@@ -2116,7 +2130,14 @@ export default function StudentsDirectoryPage() {
               res.message || "Seat changed.",
               res.success ? "success" : "error"
             );
+            if (!res.success) {
+              return {
+                success: false,
+                error: res.message || "Seat transfer failed.",
+              };
+            }
             await retryHydration();
+            return { success: true };
           }}
         />
       )}
@@ -2170,21 +2191,29 @@ export default function StudentsDirectoryPage() {
           student={editTarget.student}
           guideMissing={Boolean(editTarget.guideMissing)}
           onSubmit={async (payload) => {
-            const res = await fetch(
-              `/api/students/${encodeURIComponent(editTarget.student.id)}`,
-              {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
+            try {
+              const res = await fetch(
+                `/api/students/${encodeURIComponent(editTarget.student.id)}`,
+                {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(payload),
+                }
+              );
+              const data = await res.json().catch(() => null);
+              if (!res.ok) {
+                const msg = data?.error || "Update failed.";
+                showToast(msg, "error");
+                return { success: false, error: msg };
               }
-            );
-            const data = await res.json().catch(() => null);
-            if (!res.ok) {
-              showToast(data?.error || "Update failed.", "error");
-              return;
+              await retryHydration();
+              showToast("Member details updated.", "success");
+              return { success: true };
+            } catch {
+              const msg = "Network error — could not save member details.";
+              showToast(msg, "error");
+              return { success: false, error: msg };
             }
-            await retryHydration();
-            showToast("Member details updated.", "success");
           }}
         />
       )}

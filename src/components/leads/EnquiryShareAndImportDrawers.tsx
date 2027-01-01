@@ -36,7 +36,7 @@ export function EnquiryShareDrawer({
         activeBranches.find((b) => b.id === defaultBranchId) ||
         activeBranches.find((b) => b.isDefault) ||
         activeBranches[0];
-      if (def) setSelectedCode(def.code);
+      if (def) setSelectedCode(def.slug || def.code);
     }
   }, [activeBranches, defaultBranchId, selectedCode]);
 

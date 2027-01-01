@@ -5,6 +5,11 @@ import { authorizeRequest } from "@/lib/auth";
 import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import {
+  precheckRouteIdempotency,
+  recordDbIdempotency,
+  replayDbIdempotency,
+} from "@/lib/db/idempotency";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
 import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
@@ -112,7 +117,7 @@ export async function PATCH(request: Request) {
   const sec = auth.context;
 
   return withRouteMutex(async () => {
-    const body = (await request.json().catch(() => null)) as {
+    const body = (await request.json().catch(() => null)) as ({
       studentId?: string;
       action?: "APPROVE" | "REJECT" | "EXTEND";
       paymentMethod?: PaymentMethod;
@@ -122,7 +127,8 @@ export async function PATCH(request: Request) {
       extendHours?: number;
       reason?: string;
       notes?: string;
-    } | null;
+      idempotencyKey?: string;
+    }) | null;
 
     if (!body?.studentId || !body.action) {
       return NextResponse.json(
@@ -131,7 +137,22 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const idem = await precheckRouteIdempotency(
+      request,
+      body as Record<string, unknown>,
+      sec.tenantId,
+      "PENDING_ADMISSION"
+    );
+    if (idem.replay) return idem.replay;
+
     const db = await getDatabase();
+    const dbReplay = replayDbIdempotency(
+      db,
+      sec.tenantId,
+      "PENDING_ADMISSION",
+      idem.key
+    );
+    if (dbReplay) return dbReplay;
     const student = (db.students || []).find(
       (s) => s.id === body.studentId && (s.tenantId || "tenant-apex") === sec.tenantId
     );
@@ -170,12 +191,14 @@ export async function PATCH(request: Request) {
         entityId: student.id,
         details: `Extended pending admission hold for ${student.fullName} (${student.studentCode}) by +${hours}h until ${nextExpiry}`,
       });
-      await saveDatabase(db);
-      return NextResponse.json({
+      const extBody = {
         success: true,
         action: "EXTEND",
         pendingExpiresAt: nextExpiry,
-      });
+      };
+      recordDbIdempotency(db, sec.tenantId, "PENDING_ADMISSION", idem.key, 200, extBody);
+      await saveDatabase(db);
+      return NextResponse.json(extBody);
     }
 
     if (body.action === "REJECT") {
@@ -227,8 +250,10 @@ export async function PATCH(request: Request) {
         entityId: student.id,
         details: `Rejected pending self-admission ${student.studentCode}: ${body.reason?.trim() || "Desk declined"}`,
       });
+      const rejectBody = { success: true, action: "REJECT", student };
+      recordDbIdempotency(db, sec.tenantId, "PENDING_ADMISSION", idem.key, 200, rejectBody);
       await saveDatabase(db);
-      return NextResponse.json({ success: true, action: "REJECT", student });
+      return NextResponse.json(rejectBody);
     }
 
     // APPROVE
@@ -328,7 +353,7 @@ export async function PATCH(request: Request) {
       const remainingBalancePaise = Math.max(0, totalDuePaise - requestedCollected);
 
       if (requestedCollected > 0 || totalDuePaise > 0) {
-        receiptNo = allocateReceiptNumberInDb(db, prefix);
+        receiptNo = allocateReceiptNumberInDb(db, prefix, new Date().getFullYear(), sec.tenantId);
         const payment: PaymentTransaction = {
           id: `pay-desk-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
           tenantId: sec.tenantId,
@@ -412,13 +437,15 @@ export async function PATCH(request: Request) {
         receiptNo ? ` (Receipt ${receiptNo})` : ""
       }`,
     });
-    await saveDatabase(db);
-
-    return NextResponse.json({
+    const approveBody = {
       success: true,
       action: "APPROVE",
       student,
       ...(receiptNo ? { receiptNo } : {}),
-    });
+    };
+    recordDbIdempotency(db, sec.tenantId, "PENDING_ADMISSION", idem.key, 200, approveBody);
+    await saveDatabase(db);
+
+    return NextResponse.json(approveBody);
   });
 }

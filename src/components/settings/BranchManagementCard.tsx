@@ -276,9 +276,9 @@ export function BranchManagementCard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {tenantMeta?.code && branches.filter((b) => b.isActive).length >= 2 && (
+          {(tenantMeta?.slug || tenantMeta?.code) && branches.filter((b) => b.isActive).length >= 2 && (
             <Link
-              href={`/c/${encodeURIComponent(tenantMeta.code.toLowerCase())}`}
+              href={`/c/${encodeURIComponent((tenantMeta.slug || tenantMeta.code).toLowerCase())}`}
               prefetch={false}
               target="_blank"
               className={buttonClasses({ variant: "secondary", size: "md" })}

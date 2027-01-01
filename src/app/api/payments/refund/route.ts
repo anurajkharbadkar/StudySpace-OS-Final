@@ -241,7 +241,12 @@ export async function POST(request: Request) {
       const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
       const receiptPrefix =
         tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-      const receiptNo = allocateReceiptNumberInDb(db, receiptPrefix);
+      const receiptNo = allocateReceiptNumberInDb(
+        db,
+        receiptPrefix,
+        new Date().getFullYear(),
+        effectiveTenantId
+      );
 
       const originalPaymentId =
         typeof body.originalPaymentId === "string" && body.originalPaymentId.trim()

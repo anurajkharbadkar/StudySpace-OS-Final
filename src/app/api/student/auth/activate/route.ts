@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { appendAuditLog, getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import {
   attachStudentDeviceCookie,
   attachStudentSessionCookie,
   createDbStudentSession,
+  extractClientIp,
   hashActivationToken,
+  hashIpAddress,
   hashStudentPassword,
   normalizeIndianPhone,
   revokeAllStudentSessionsInDb,
@@ -14,6 +17,15 @@ import {
 import { enforceStudentDeviceAdmission } from "@/lib/student-device-guard";
 
 export async function GET(request: Request) {
+  const ipHash = hashIpAddress(extractClientIp(request));
+  const ipRate = await checkDistributedRateLimit(`activate-get:${ipHash}`, 30, 10 * 60_000);
+  if (!ipRate.allowed) {
+    return NextResponse.json(
+      { success: false, error: "Too many activation link attempts. Please wait a few minutes." },
+      { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const rawToken = searchParams.get("token")?.trim() || "";
   if (!rawToken) {
@@ -69,6 +81,15 @@ export async function GET(request: Request) {
  * Consumes an activation / password-setup or join handoff token to create a verified StudentSession.
  */
 export async function POST(request: Request) {
+  const ipHash = hashIpAddress(extractClientIp(request));
+  const ipRate = await checkDistributedRateLimit(`activate-post:${ipHash}`, 20, 10 * 60_000);
+  if (!ipRate.allowed) {
+    return NextResponse.json(
+      { success: false, error: "Too many activation attempts. Please wait before retrying." },
+      { status: 429, headers: { "Retry-After": String(ipRate.retryAfterSeconds) } }
+    );
+  }
+
   const body = (await request.json().catch(() => null)) as {
     token?: string;
     phoneConfirm?: string;

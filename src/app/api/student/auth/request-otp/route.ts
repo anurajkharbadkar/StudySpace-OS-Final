@@ -5,6 +5,7 @@ import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
 import { isSampleRecord } from "@/lib/domain/sample-data";
+import { resolveBranchTenantIdsScope } from "@/lib/domain/tenant-identifiers";
 import {
   buildNotificationLogEntry,
   dispatchOtpWithChannelFallback,
@@ -85,15 +86,13 @@ export async function POST(request: Request) {
     return await withRouteMutex(async () => {
       const db = await getDatabase();
 
-      // Resolve optional library scope from branchCode or tenantId
-      let scopedTenantId = body?.tenantId?.trim() || "";
-      if (!scopedTenantId && body?.branchCode?.trim()) {
-        const bCode = body.branchCode.trim().toUpperCase();
-        const branch = (db.branches || []).find(
-          (b) => b.code.toUpperCase() === bCode || b.id.toUpperCase() === bCode
-        );
-        if (branch) scopedTenantId = branch.tenantId;
-      }
+      // Resolve optional library scope from branchCode/slug or tenantId
+      const explicitTenantId = body?.tenantId?.trim() || "";
+      const scopedTenantIds = explicitTenantId
+        ? new Set([explicitTenantId])
+        : body?.branchCode?.trim()
+          ? resolveBranchTenantIdsScope(db.branches || [], body.branchCode)
+          : null;
 
       // Enforce 30-second resend cooldown on latest unused challenge
       const latestActive = (db.otpChallenges || []).find(
@@ -116,11 +115,11 @@ export async function POST(request: Request) {
       // Match active students AND verified guardians across tenant scope
       const studentMatches = db.students.filter((s) => {
         if (isSampleRecord(s)) return false;
-        if (scopedTenantId && (s.tenantId || "tenant-apex") !== scopedTenantId) return false;
+        if (scopedTenantIds && !scopedTenantIds.has(s.tenantId || "tenant-apex")) return false;
         return normalizeIndianPhone(s.phone) === phone;
       });
       const guardianMatches = (db.guardianLinks || []).filter((g) => {
-        if (scopedTenantId && g.tenantId !== scopedTenantId) return false;
+        if (scopedTenantIds && !scopedTenantIds.has(g.tenantId)) return false;
         return normalizeIndianPhone(g.phone) === phone;
       });
 
@@ -160,8 +159,12 @@ export async function POST(request: Request) {
       const primaryStudent =
         activeStudentMatches.find((s) => s.status === "ACTIVE" || s.status === "EXPIRING") ||
         activeStudentMatches[0];
+      const singleScopedTenantId =
+        scopedTenantIds && scopedTenantIds.size === 1
+          ? Array.from(scopedTenantIds)[0]
+          : undefined;
       const primaryTenantId =
-        scopedTenantId ||
+        singleScopedTenantId ||
         primaryStudent?.tenantId ||
         guardianMatches[0]?.tenantId ||
         "tenant-apex";
@@ -193,7 +196,7 @@ export async function POST(request: Request) {
         phone,
         code,
         channel: delivery.channelUsed,
-        tenantId: scopedTenantId || undefined,
+        tenantId: singleScopedTenantId,
         ipHash,
         providerMessageId: delivery.providerId,
       });
@@ -232,7 +235,7 @@ export async function POST(request: Request) {
 
       const cookieToken = createOtpChallengeToken(
         phone,
-        scopedTenantId || undefined,
+        singleScopedTenantId,
         undefined,
         challenge.id
       );

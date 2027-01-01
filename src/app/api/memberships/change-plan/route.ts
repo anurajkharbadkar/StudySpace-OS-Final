@@ -11,6 +11,11 @@ import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
 import { computeProRataPlanChange } from "@/lib/domain/membership-metrics";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
+import {
+  precheckRouteIdempotency,
+  recordDbIdempotency,
+  replayDbIdempotency,
+} from "@/lib/db/idempotency";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import {
   ensureFullDayShiftForTenant,
@@ -51,6 +56,14 @@ export async function POST(request: Request) {
         );
       }
 
+      const idem = await precheckRouteIdempotency(
+        request,
+        body,
+        context.tenantId,
+        "MEMBERSHIP_CHANGE_PLAN"
+      );
+      if (idem.replay) return idem.replay;
+
       const studentId = typeof body.studentId === "string" ? body.studentId.trim() : "";
       const newPlanId = typeof body.newPlanId === "string" ? body.newPlanId.trim() : "";
       const newShiftId = typeof body.newShiftId === "string" ? body.newShiftId.trim() : "";
@@ -82,6 +95,13 @@ export async function POST(request: Request) {
       }
 
       const db = await getDatabase();
+      const dbReplay = replayDbIdempotency(
+        db,
+        context.tenantId,
+        "MEMBERSHIP_CHANGE_PLAN",
+        idem.key
+      );
+      if (dbReplay) return dbReplay;
       const student = db.students.find((s) => s.id === studentId);
       if (!student || !student.activeMembership) {
         return NextResponse.json(
@@ -260,7 +280,12 @@ export async function POST(request: Request) {
       if (paidAmountPaise > 0) {
         const tenantRecord = (db.tenants || []).find((t) => t.id === effectiveTenantId);
         const prefix = tenantRecord?.receiptPrefix || tenantRecord?.code || "LIB";
-        const receiptNo = allocateReceiptNumberInDb(db, prefix);
+        const receiptNo = allocateReceiptNumberInDb(
+          db,
+          prefix,
+          new Date().getFullYear(),
+          effectiveTenantId
+        );
 
         const method =
           typeof body.method === "string" &&
@@ -312,14 +337,23 @@ export async function POST(request: Request) {
         },
       });
 
-      await saveDatabase(db);
-      return NextResponse.json({
+      const responseBody = {
         success: true,
         membership: updatedMembership,
         proRata,
         receipt,
         message: `Updated pass for ${student.fullName} to ${plan.name} (${shift.name}).`,
-      });
+      };
+      recordDbIdempotency(
+        db,
+        context.tenantId,
+        "MEMBERSHIP_CHANGE_PLAN",
+        idem.key,
+        200,
+        responseBody
+      );
+      await saveDatabase(db);
+      return NextResponse.json(responseBody);
     } catch (err: unknown) {
       return NextResponse.json(
         {

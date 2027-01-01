@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
-import { checkRateLimit } from "@/lib/domain/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import {
   authenticateStudentRequest,
   requiresFreshOtpStepUp,
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "No App PIN configured." }, { status: 400 });
     }
 
-    const rl = checkRateLimit(`student-pin:${student.id}`, 5, 5 * 60_000);
+    const rl = await checkDistributedRateLimit(`student-pin:${student.id}`, 5, 5 * 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         {

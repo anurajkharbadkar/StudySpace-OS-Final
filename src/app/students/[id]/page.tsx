@@ -967,6 +967,8 @@ export default function StudentDetailPage() {
                 <img
                   src={student.avatarUrl}
                   alt={student.fullName}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-14 h-14 rounded-full object-cover border border-line shrink-0"
                 />
@@ -2168,12 +2170,14 @@ export default function StudentDetailPage() {
           onSubmit={async (amount, method, refId) => {
             const res = await recordPayment(student.id, amount, method, refId);
             if (!res.success) {
-              showToast(res.message || "Payment failed.", "error");
-              return;
+              const msg = res.message || "Payment failed.";
+              showToast(msg, "error");
+              return { success: false, error: msg };
             }
             await syncAllViews();
             if (res.receipt) setActiveReceipt(res.receipt);
             showToast(`Collected ${formatPaise(rupeesToPaise(amount))}`, "success");
+            return { success: true };
           }}
         />
       )}
@@ -2206,12 +2210,14 @@ export default function StudentDetailPage() {
               refId
             );
             if (!res.success) {
-              showToast(res.message || "Renewal failed.", "error");
-              return;
+              const msg = res.message || "Renewal failed.";
+              showToast(msg, "error");
+              return { success: false, error: msg };
             }
             await syncAllViews();
             if (res.receipt) setActiveReceipt(res.receipt);
             showToast("Renewed membership.", "success");
+            return { success: true };
           }}
         />
       )}
@@ -2227,8 +2233,9 @@ export default function StudentDetailPage() {
             const prevSeatId = activeMembership?.seatId;
             const res = await reassignSeat(student.id, newSeatId);
             if (!res.success) {
-              showToast(res.message || "Seat transfer failed.", "error");
-              return;
+              const msg = res.message || "Seat transfer failed.";
+              showToast(msg, "error");
+              return { success: false, error: msg };
             }
             await syncAllViews();
             showToast(
@@ -2245,6 +2252,7 @@ export default function StudentDetailPage() {
                   }
                 : undefined
             );
+            return { success: true };
           }}
         />
       )}
@@ -2273,30 +2281,38 @@ export default function StudentDetailPage() {
               fullName: student.fullName,
               notes: student.notes || "",
             };
-            const res = await fetch(
-              `/api/students/${encodeURIComponent(student.id)}`,
-              {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-              }
-            );
-            const data = await res.json().catch(() => null);
-            if (!res.ok) {
-              showToast(data?.error || "Update failed.", "error");
-              return;
-            }
-            await syncAllViews();
-            showToast("Member details updated.", "success", {
-              label: "Undo",
-              onClick: () => {
-                void fetch(`/api/students/${encodeURIComponent(student.id)}`, {
+            try {
+              const res = await fetch(
+                `/api/students/${encodeURIComponent(student.id)}`,
+                {
                   method: "PATCH",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify(before),
-                }).then(() => syncAllViews());
-              },
-            });
+                  body: JSON.stringify(payload),
+                }
+              );
+              const data = await res.json().catch(() => null);
+              if (!res.ok) {
+                const msg = data?.error || "Update failed.";
+                showToast(msg, "error");
+                return { success: false, error: msg };
+              }
+              await syncAllViews();
+              showToast("Member details updated.", "success", {
+                label: "Undo",
+                onClick: () => {
+                  void fetch(`/api/students/${encodeURIComponent(student.id)}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(before),
+                  }).then(() => syncAllViews());
+                },
+              });
+              return { success: true };
+            } catch {
+              const msg = "Network error — could not update member details.";
+              showToast(msg, "error");
+              return { success: false, error: msg };
+            }
           }}
         />
       )}
@@ -2307,21 +2323,30 @@ export default function StudentDetailPage() {
           onClose={() => setShowLockerModal(false)}
           availableLockers={availableLockers}
           onAssign={async (lockerId) => {
-            const res = await fetch("/api/lockers", {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                lockerId,
-                action: "ASSIGN",
-                studentId: student.id,
-              }),
-            });
-            if (!res.ok) {
-              showToast("Locker assignment failed.", "error");
-              return;
+            try {
+              const res = await fetch("/api/lockers", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  lockerId,
+                  action: "ASSIGN",
+                  studentId: student.id,
+                }),
+              });
+              const data = await res.json().catch(() => null);
+              if (!res.ok) {
+                const msg = data?.error || "Locker assignment failed.";
+                showToast(msg, "error");
+                return { success: false, error: msg };
+              }
+              await syncAllViews();
+              showToast("Locker assigned.", "success");
+              return { success: true };
+            } catch {
+              const msg = "Network error — could not assign locker.";
+              showToast(msg, "error");
+              return { success: false, error: msg };
             }
-            await syncAllViews();
-            showToast("Locker assigned.", "success");
           }}
         />
       )}

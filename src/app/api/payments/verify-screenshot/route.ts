@@ -81,7 +81,12 @@ export async function POST(request: Request) {
 
     const tenant = (db.tenants || []).find((t) => t.id === sec.tenantId);
     const prefix = tenant?.receiptPrefix || tenant?.code || "LIB";
-    const receiptNo = allocateReceiptNumberInDb(db, prefix);
+    const receiptNo = allocateReceiptNumberInDb(
+      db,
+      prefix,
+      new Date().getFullYear(),
+      sec.tenantId
+    );
 
     const prevDue = student.activeMembership?.balanceDuePaise ?? 0;
     const nextDue = Math.max(0, prevDue - amountPaise);

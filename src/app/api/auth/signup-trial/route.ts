@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getDatabase, saveDatabase } from "@/lib/db";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
-import { checkRateLimit } from "@/lib/domain/rate-limit";
+import { checkDistributedRateLimit } from "@/lib/domain/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   hashPassword,
@@ -41,6 +41,11 @@ import {
   type ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
 import { getTodayIstDateString } from "@/lib/domain/formatters";
+import {
+  allocateUniqueBranchSlug,
+  allocateUniqueTenantCode,
+  allocateUniqueTenantSlug,
+} from "@/lib/domain/tenant-identifiers";
 import type {
   AuditLog,
   Branch,
@@ -197,7 +202,7 @@ export async function POST(request: Request) {
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip")?.trim() ||
     "local";
-  const rate = checkRateLimit(`trial-signup:${clientIp}`, 5, 15 * 60 * 1000);
+  const rate = await checkDistributedRateLimit(`trial-signup:${clientIp}`, 5, 15 * 60 * 1000);
   if (!rate.allowed) {
     return NextResponse.json(
       {
@@ -229,21 +234,27 @@ export async function POST(request: Request) {
       );
     }
 
-    const slug = libraryName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 18) || "library";
-    const suffix = Math.random().toString(36).slice(2, 6);
-    const tenantId = `tenant-${slug}-${suffix}`;
     const receiptPrefix = deriveReceiptPrefix(libraryName);
+    const tenantSlug = allocateUniqueTenantSlug(
+      db.tenants ?? [],
+      libraryName,
+      city
+    );
+    const tenantCode = allocateUniqueTenantCode(db.tenants ?? [], receiptPrefix);
+    const suffix = crypto.randomBytes(2).toString("hex");
+    let tenantId = `tenant-${tenantSlug.slice(0, 18)}-${suffix}`;
+    const existingTenantIds = new Set((db.tenants ?? []).map((t) => t.id));
+    while (existingTenantIds.has(tenantId)) {
+      tenantId = `tenant-${tenantSlug.slice(0, 16)}-${crypto.randomBytes(3).toString("hex")}`;
+    }
     const now = new Date();
     const todayIso = getTodayIstDateString();
 
     const newTenant: Tenant = {
       id: tenantId,
       name: libraryName,
-      code: receiptPrefix,
+      slug: tenantSlug,
+      code: tenantCode,
       address: city,
       phone: rawPhone,
       email,
@@ -254,16 +265,12 @@ export async function POST(request: Request) {
       createdAt: now.toISOString().slice(0, 10),
     };
 
-    const usedSlugs = new Set(
-      (db.branches || [])
-        .map((b) => (b.slug || b.code || "").trim().toLowerCase())
-        .filter(Boolean)
-    );
-    const baseBranchSlug = `${slug}-main`;
-    const mainBranchSlug = !usedSlugs.has(baseBranchSlug)
-      ? baseBranchSlug
-      : `${slug}-${suffix}`;
-    const mainBranchCode = `${receiptPrefix}-01`;
+    const mainBranchSlug = allocateUniqueBranchSlug({
+      branches: db.branches ?? [],
+      tenantSlug,
+      branchNameOrCode: "main",
+    });
+    const mainBranchCode = `${tenantCode}-01`;
 
     const mainBranch: Branch = {
       id: `branch-${tenantId}-main`,
@@ -507,6 +514,8 @@ export async function POST(request: Request) {
             }
           : {}),
         tenantId,
+        tenantSlug,
+        tenantCode,
         receiptPrefix,
         redirectTo: cfOrderPayload ? "/subscription" : "/setup",
       },

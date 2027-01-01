@@ -469,7 +469,7 @@ export function PublicBranchHeader({
               {t.branchesLabel} ({branchDirectory.length})
             </p>
             <Link
-              href={`/c/${encodeURIComponent(showcase.tenantCode.toLowerCase())}`}
+              href={`/c/${encodeURIComponent((showcase.tenantSlug || showcase.tenantCode).toLowerCase())}`}
               prefetch={false}
               className="text-caption font-semibold text-accent hover:underline"
             >

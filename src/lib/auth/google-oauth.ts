@@ -7,7 +7,9 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from "@/lib/auth/session";
-import type { BranchAccessMode, CanonicalUserRole, UserRole } from "@/types";
+import { resolveTenantBySlugOrCode } from "@/lib/domain/tenant-identifiers";
+import { fetchWithTimeout } from "@/lib/http/fetch-with-timeout";
+import type { BranchAccessMode, CanonicalUserRole, Tenant, UserRole } from "@/types";
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "studyspace_google_oauth";
 export const GOOGLE_SIGNUP_CONTEXT_COOKIE = "studyspace_google_signup";
@@ -370,19 +372,23 @@ export async function exchangeAndVerifyGoogleCode(params: {
   clientId: string;
   clientSecret: string;
 }): Promise<VerifiedGoogleIdentity> {
-  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code: params.code,
-      client_id: params.clientId,
-      client_secret: params.clientSecret,
-      redirect_uri: params.redirectUri,
-      grant_type: "authorization_code",
-      code_verifier: params.codeVerifier,
-    }).toString(),
-    cache: "no-store",
-  });
+  const tokenRes = await fetchWithTimeout(
+    "https://oauth2.googleapis.com/token",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: params.code,
+        client_id: params.clientId,
+        client_secret: params.clientSecret,
+        redirect_uri: params.redirectUri,
+        grant_type: "authorization_code",
+        code_verifier: params.codeVerifier,
+      }).toString(),
+      cache: "no-store",
+    },
+    { timeoutMs: 7000 }
+  );
 
   const tokenData = (await tokenRes.json().catch(() => ({}))) as {
     id_token?: string;
@@ -402,7 +408,11 @@ export async function exchangeAndVerifyGoogleCode(params: {
   // Verify the ID token cryptographically via Google's tokeninfo endpoint
   const verifyUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
   verifyUrl.searchParams.set("id_token", tokenData.id_token);
-  const infoRes = await fetch(verifyUrl.toString(), { cache: "no-store" });
+  const infoRes = await fetchWithTimeout(
+    verifyUrl.toString(),
+    { cache: "no-store" },
+    { timeoutMs: 7000, maxRetries: 1 }
+  );
   const info = (await infoRes.json().catch(() => ({}))) as Record<
     string,
     unknown
@@ -494,22 +504,45 @@ export async function findStaffAccountsByEmail(params: {
 
     let resolvedTenantId = explicitTenantId;
     if (!resolvedTenantId && normalizedCode) {
-      const matchedTenant = await withPrismaRetry(() =>
-        prisma.tenant.findFirst({
+      const candidateTenants = await withPrismaRetry(() =>
+        prisma.tenant.findMany({
           where: {
             OR: [
               { id: { equals: normalizedCode, mode: "insensitive" } },
-              { receiptPrefix: { equals: normalizedCode, mode: "insensitive" } },
+              { slug: { equals: normalizedCode, mode: "insensitive" } },
               { code: { equals: normalizedCode, mode: "insensitive" } },
+              { receiptPrefix: { equals: normalizedCode, mode: "insensitive" } },
             ],
           },
-          select: { id: true },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            code: true,
+            receiptPrefix: true,
+            status: true,
+          },
         })
       );
-      if (!matchedTenant) {
+      const resolved = resolveTenantBySlugOrCode(
+        candidateTenants.map((t) => ({
+          id: t.id,
+          name: t.name,
+          ...(t.slug ? { slug: t.slug } : {}),
+          code: t.code,
+          receiptPrefix: t.receiptPrefix,
+          status: t.status as Tenant["status"],
+          subscriptionPlan: "PRO",
+          timezone: "Asia/Kolkata",
+          createdAt: "",
+        })),
+        normalizedCode,
+        { includeSuspended: true }
+      );
+      if (!resolved.tenant) {
         return { accounts: [], invalidTenantCode: true };
       }
-      resolvedTenantId = matchedTenant.id;
+      resolvedTenantId = resolved.tenant.id;
     }
 
     const pgUsers = await withPrismaRetry(() =>
@@ -581,7 +614,7 @@ export async function findStaffAccountsByEmail(params: {
           u.branchAccessMode === "MULTI_BRANCH" ? "MULTI_BRANCH" : "LOCKED",
         permissionOverrides,
         tenantName: tenant?.name || "Study Library",
-        tenantCode: tenant?.receiptPrefix || tenant?.code || u.tenantId,
+        tenantCode: tenant?.code || tenant?.receiptPrefix || u.tenantId,
       };
     });
 
@@ -591,16 +624,15 @@ export async function findStaffAccountsByEmail(params: {
   const db = await getDatabase({ readonly: true });
   let resolvedTenantId = explicitTenantId;
   if (!resolvedTenantId && normalizedCode) {
-    const matchedTenant = (db.tenants ?? []).find(
-      (t) =>
-        t.id.toUpperCase() === normalizedCode ||
-        t.receiptPrefix.toUpperCase() === normalizedCode ||
-        (t.code || "").toUpperCase() === normalizedCode
+    const resolved = resolveTenantBySlugOrCode(
+      db.tenants ?? [],
+      normalizedCode,
+      { includeSuspended: true }
     );
-    if (!matchedTenant) {
+    if (!resolved.tenant) {
       return { accounts: [], invalidTenantCode: true };
     }
-    resolvedTenantId = matchedTenant.id;
+    resolvedTenantId = resolved.tenant.id;
   }
 
   const tenantMap = new Map((db.tenants ?? []).map((t) => [t.id, t]));
@@ -626,7 +658,7 @@ export async function findStaffAccountsByEmail(params: {
         branchAccessMode: u.branchAccessMode,
         permissionOverrides: u.permissionOverrides,
         tenantName: tenant?.name || "Study Library",
-        tenantCode: tenant?.receiptPrefix || tenant?.code || u.tenantId,
+        tenantCode: tenant?.code || tenant?.receiptPrefix || u.tenantId,
       };
     });
 

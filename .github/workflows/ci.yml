@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Token Lint, Tests, Security & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm exec prisma generate
+
+      - name: TypeScript type check
+        run: pnpm exec tsc --noEmit
+
+      - name: Design token lint
+        run: pnpm lint:tokens
+
+      - name: Run full Vitest suite
+        run: pnpm test
+
+      - name: Verify no committed secrets or env files
+        run: |
+          if [ -n "$(git ls-files '.env' '.env.*' '*.pem' ':!.env.example')" ]; then
+            echo "Forbidden env/key file is tracked in git!"
+            exit 1
+          fi
+          if git grep -n -E "(sk_live_|rk_live_|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|postgres\.[a-z0-9]{20})" -- src/ prisma/ .env.example; then
+            echo "Potential hardcoded secret detected!"
+            exit 1
+          fi
+
+      - name: Production dependency audit (report)
+        run: |
+          pnpm audit --prod --audit-level=high || true
+
+      - name: Production Next.js build check
+        env:
+          NODE_ENV: production
+          NEXT_TELEMETRY_DISABLED: "1"
+          DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci?schema=public"
+          DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci?schema=public"
+          SESSION_SECRET: "ci-build-only-placeholder-secret-32chars"
+          QR_TOKEN_SECRET: "ci-build-only-placeholder-qr-sec-32ch"
+          SECRET_ENCRYPTION_KEY: "ci-build-only-placeholder-enc-key-32"
+          CRON_SECRET: "ci-build-only-placeholder-cron-secret"
+          NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+        run: pnpm build

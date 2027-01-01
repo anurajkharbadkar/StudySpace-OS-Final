@@ -110,6 +110,7 @@ export interface PublicFreeSeatOption {
 
 export interface PublicBranchShowcase {
   libraryName: string;
+  tenantSlug?: string;
   tenantCode: string;
   tenantVerified: boolean;
   bannerUrl?: string;
@@ -200,41 +201,53 @@ export function findBranchAndRedirectBySlugOrCode(
 ): {
   branch?: Branch;
   redirectToSlug?: string;
+  ambiguous?: boolean;
 } {
   const query = decodeURIComponent(slugOrCode || "").trim().toLowerCase();
   if (!query) return {};
 
-  const direct =
-    (db.branches || []).find(
-      (b) => b.isActive !== false && (b.slug || "").toLowerCase() === query
-    ) ||
-    (db.branches || []).find(
-      (b) => b.isActive !== false && b.id.toLowerCase() === query
-    ) ||
-    (db.branches || []).find(
-      (b) => b.isActive !== false && b.code.toLowerCase() === query
-    ) ||
-    (db.branches || []).find(
-      (b) => b.isActive !== false && b.isDefault && b.receiptPrefix.toLowerCase() === query
-    );
+  const activeBranches = (db.branches || []).filter((b) => b.isActive !== false);
 
-  if (direct) {
-    return { branch: direct };
+  // 1. Globally unique public slug or primary branch ID
+  const directByUnique =
+    activeBranches.find((b) => (b.slug || "").trim().toLowerCase() === query) ||
+    activeBranches.find((b) => b.id.toLowerCase() === query);
+
+  if (directByUnique) {
+    return { branch: directByUnique };
   }
 
-  // Check active 12-month previousSlugs rename redirects (C10)
-  const renamed = (db.branches || []).find(
-    (b) =>
-      b.isActive !== false &&
-      (b.previousSlugs || []).some(
-        (p) => p.slug.toLowerCase() === query && isPreviousSlugActive(p.changedAt)
-      )
+  // 2. Active 12-month previousSlugs rename redirects (C10)
+  const renamed = activeBranches.find((b) =>
+    (b.previousSlugs || []).some(
+      (p) => p.slug.toLowerCase() === query && isPreviousSlugActive(p.changedAt)
+    )
   );
   if (renamed) {
     return {
       branch: renamed,
       redirectToSlug: (renamed.slug || renamed.code).toLowerCase(),
     };
+  }
+
+  // 3. Unambiguous branch code fallback (fail closed if multiple libraries share APX-01)
+  const codeMatches = activeBranches.filter((b) => b.code.toLowerCase() === query);
+  if (codeMatches.length === 1) {
+    return { branch: codeMatches[0] };
+  }
+  if (codeMatches.length > 1) {
+    return { ambiguous: true };
+  }
+
+  // 4. Unambiguous default-branch receiptPrefix fallback
+  const prefixMatches = activeBranches.filter(
+    (b) => b.isDefault && b.receiptPrefix.toLowerCase() === query
+  );
+  if (prefixMatches.length === 1) {
+    return { branch: prefixMatches[0] };
+  }
+  if (prefixMatches.length > 1) {
+    return { ambiguous: true };
   }
 
   return {};
@@ -734,6 +747,7 @@ export function resolvePublicBranchShowcase(params: {
     ok: true,
     showcase: {
       libraryName: appSettings.branding.displayName || tenant?.name || branch.name,
+      tenantSlug: tenant?.slug || tenant?.code || tenant?.id || branch.receiptPrefix || branch.code,
       tenantCode: tenant?.code || branch.receiptPrefix || branch.code,
       tenantVerified,
       ...(normalizedBannerUrl ? { bannerUrl: normalizedBannerUrl } : {}),
