@@ -550,9 +550,9 @@ function NewAdmissionContent() {
             Platform Admin accounts manage SaaS tenants from the Platform Console rather than admitting library students.
           </p>
         </div>
-        <Button onClick={() => router.push("/admin")}>
+        <Button onClick={() => router.push("/settings")}>
           <ArrowLeft className="w-4 h-4" />
-          Back to Platform Console
+          Open Settings
         </Button>
       </div>
     );

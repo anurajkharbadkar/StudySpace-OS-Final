@@ -547,7 +547,9 @@ export async function findStaffAccountsByEmail(params: {
     );
     const tenantMap = new Map(tenants.map((t) => [t.id, t]));
 
-    const accounts: MatchedStaffAccount[] = pgUsers.map((u) => {
+    const accounts: MatchedStaffAccount[] = pgUsers
+      .filter((u) => String(u.role) !== "PLATFORM_ADMIN")
+      .map((u) => {
       const tenant = tenantMap.get(u.tenantId);
       let permissionOverrides: Record<string, boolean> | undefined;
       try {
@@ -606,6 +608,7 @@ export async function findStaffAccountsByEmail(params: {
     .filter(
       (u) =>
         u.email.toLowerCase() === normalizedEmail &&
+        String(u.role) !== "PLATFORM_ADMIN" &&
         (!resolvedTenantId || u.tenantId === resolvedTenantId)
     )
     .map((u) => {
@@ -663,6 +666,6 @@ export function applyStaffSessionCookie(
 
   return {
     canonicalRole,
-    redirectTo: canonicalRole === "PLATFORM_ADMIN" ? "/admin" : "/dashboard",
+    redirectTo: "/dashboard",
   };
 }

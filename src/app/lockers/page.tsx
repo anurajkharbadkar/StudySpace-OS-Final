@@ -283,10 +283,10 @@ export default function LockersPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Platform Admin Console Scope"
+        title="Local Admin Console Only"
         description="Lockers and storage keys belong to individual library tenants."
-        backHref="/admin"
-        backLabel="Open Platform Console"
+        backHref="/settings"
+        backLabel="Open Settings"
       />
     );
   }

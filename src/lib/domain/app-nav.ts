@@ -109,14 +109,6 @@ export function getAppNavItems(params: {
   if (isPlatformAdmin) {
     return [
       {
-        name: "Platform Console",
-        description: "Manage library tenants, plans, and platform diagnostics",
-        href: "/admin",
-        icon: ShieldCheck,
-        group: "platform",
-        visible: true,
-      },
-      {
         name: "Settings",
         description: "Platform configuration and account preferences",
         href: "/settings",

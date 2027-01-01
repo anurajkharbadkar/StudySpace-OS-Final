@@ -69,10 +69,10 @@ export default function FinanceControlsPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Platform Admin Console Scope"
+        title="Local Admin Console Only"
         description="Finance controls belong to individual library tenants."
-        backHref="/admin"
-        backLabel="Open Platform Console"
+        backHref="/settings"
+        backLabel="Open Settings"
       />
     );
   }

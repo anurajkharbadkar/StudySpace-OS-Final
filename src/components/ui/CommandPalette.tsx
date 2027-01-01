@@ -85,13 +85,6 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
       : isPlatformAdmin
       ? [
           {
-            label: "Platform Console (Tenants & Enquiries)",
-            icon: ShieldCheck,
-            href: "/admin",
-            category: "Navigation",
-            visible: true,
-          },
-          {
             label: "Account & Preferences (Settings)",
             icon: Settings,
             href: "/settings",

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { authorizeRequest, requireRole } from "@/lib/auth";
 import { getTenantDatabase } from "@/lib/db";
 
+/**
+ * Allows a verified LIBRARY_OWNER to export their own tenant's workspace archive.
+ * Cross-tenant platform exports belong exclusively to the local Admin Console.
+ */
 export async function GET(request: Request) {
   const auth = await authorizeRequest(request);
   if (!auth.authorized) {
@@ -11,7 +15,7 @@ export async function GET(request: Request) {
     );
   }
   const sec = auth.context;
-  const roleCheck = requireRole(sec, ["LIBRARY_OWNER", "PLATFORM_ADMIN"]);
+  const roleCheck = requireRole(sec, ["LIBRARY_OWNER"]);
   if (!roleCheck.authorized) {
     return NextResponse.json(
       { error: roleCheck.error ?? "Forbidden" },
@@ -21,24 +25,19 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const requestedTenantId = searchParams.get("tenantId")?.trim();
-  const targetTenantId =
-    sec.canonicalRole === "PLATFORM_ADMIN" && requestedTenantId
-      ? requestedTenantId
-      : sec.tenantId;
-
-  if (requestedTenantId && requestedTenantId !== sec.tenantId && sec.canonicalRole !== "PLATFORM_ADMIN") {
+  if (requestedTenantId && requestedTenantId !== sec.tenantId) {
     return NextResponse.json(
       { error: "Access Denied: Cross-tenant export is forbidden." },
       { status: 403 }
     );
   }
 
-  const tenantDb = await getTenantDatabase(targetTenantId);
+  const tenantDb = await getTenantDatabase(sec.tenantId);
 
   return NextResponse.json({
     success: true,
     exportedAt: new Date().toISOString(),
-    tenantId: targetTenantId,
+    tenantId: sec.tenantId,
     data: {
       branches: tenantDb.branches ?? [],
       seats: tenantDb.seats,
@@ -52,7 +51,7 @@ export async function GET(request: Request) {
       dailyClosings: tenantDb.dailyClosings,
       consentRecords: tenantDb.consentRecords ?? [],
       auditLogs: (tenantDb.auditLogs ?? []).filter(
-        (a) => (a.tenantId || "tenant-apex") === targetTenantId
+        (a) => (a.tenantId || "tenant-apex") === sec.tenantId
       ),
     },
   });

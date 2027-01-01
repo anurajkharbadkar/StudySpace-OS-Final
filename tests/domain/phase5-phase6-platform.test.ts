@@ -7,7 +7,7 @@ import {
 import { GET as analyticsGetHandler } from "@/app/api/reports/analytics/route";
 import { POST as helpdeskPostHandler, GET as helpdeskGetHandler } from "@/app/api/helpdesk/route";
 import { POST as messagingPostHandler } from "@/app/api/messaging/dispatch/route";
-import { POST as flagsPostHandler, GET as flagsGetHandler } from "@/app/api/admin/feature-flags/route";
+import { getTenantExtensionMeta, setTenantExtensionMeta } from "@/lib/domain/tenant-meta";
 import { POST as doorPostHandler } from "@/app/api/door-access/webhook/route";
 import { POST as referralPostHandler } from "@/app/api/referrals/route";
 
@@ -75,22 +75,16 @@ describe("Phase 5 & 6: Offline Queue, Analytics, Helpdesk, Messaging Wallet, Fea
     expect(msgJson.costPaise).toBe(200);
     expect(msgJson.creditWalletPaise).toBe(49800);
 
-    const flagSet = await flagsPostHandler(
-      new Request("http://localhost:3000/api/admin/feature-flags", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-tenant-id": "tenant-apex", "x-user-role": "PLATFORM_ADMIN" },
-        body: JSON.stringify({ tenantId: "tenant-apex", featureFlags: { aiRetentionInsights: true } }),
-      })
-    );
-    expect(flagSet.status).toBe(200);
+    const db = await getDatabase();
+    setTenantExtensionMeta(db, "tenant-apex", (prev) => ({
+      ...prev,
+      featureFlags: { ...(prev.featureFlags || {}), aiRetentionInsights: true },
+    }));
+    await saveDatabase(db);
 
-    const flagGet = await flagsGetHandler(
-      new Request("http://localhost:3000/api/admin/feature-flags?tenantId=tenant-apex", {
-        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "OWNER" },
-      })
-    );
-    const flagJson = (await flagGet.json()) as { featureFlags: Record<string, boolean> };
-    expect(flagJson.featureFlags.aiRetentionInsights).toBe(true);
+    const reloaded = await getDatabase();
+    const meta = getTenantExtensionMeta(reloaded, "tenant-apex");
+    expect(meta.featureFlags?.aiRetentionInsights).toBe(true);
   });
 
   it("P2: verifies door access webhook and creates student referral records", async () => {

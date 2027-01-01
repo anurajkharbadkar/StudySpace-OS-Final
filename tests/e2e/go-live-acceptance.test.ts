@@ -5,7 +5,7 @@ import { POST as refundPostHandler } from "@/app/api/payments/refund/route";
 import { POST as admissionsPostHandler } from "@/app/api/admissions/route";
 import { GET as reportsGetHandler } from "@/app/api/reports/route";
 import { GET as vacantSeatsGetHandler } from "@/app/api/seats/vacant/route";
-import { GET as tenantExportGetHandler } from "@/app/api/admin/tenants/export/route";
+import { GET as tenantExportGetHandler } from "@/app/api/tenants/export/route";
 import { POST as branchesPostHandler } from "@/app/api/branches/route";
 import { evaluateMembershipLifecycle } from "@/lib/domain/membership-lifecycle";
 import { parseAndValidateStudentCsv } from "@/lib/domain/bulk-import";
@@ -17,7 +17,7 @@ import { generateUpiQrSvg } from "@/lib/domain/upi-qr";
 describe("PRD Section 18 — 9 Go-Live Acceptance Tests", () => {
   it("1. Cross-tenant isolation: user of Library A cannot read or export Library B data", async () => {
     const res = await tenantExportGetHandler(
-      new Request("http://localhost:3000/api/admin/tenants/export?tenantId=tenant-zenith", {
+      new Request("http://localhost:3000/api/tenants/export?tenantId=tenant-zenith", {
         headers: {
           "x-tenant-id": "tenant-apex",
           "x-user-role": "LIBRARY_OWNER",
@@ -184,7 +184,7 @@ describe("PRD Section 18 — 9 Go-Live Acceptance Tests", () => {
 
   it("7. Backup/export (ADM-06) and financial snapshot reconciliation succeed with 0 variance", async () => {
     const exportRes = await tenantExportGetHandler(
-      new Request("http://localhost:3000/api/admin/tenants/export", {
+      new Request("http://localhost:3000/api/tenants/export", {
         headers: {
           "x-tenant-id": "tenant-apex",
           "x-user-role": "LIBRARY_OWNER",

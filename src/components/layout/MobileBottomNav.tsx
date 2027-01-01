@@ -147,10 +147,7 @@ export function MobileBottomNav({
     : undefined;
 
   const leftTabs = isPlatformAdmin
-    ? [
-        { label: "Console", href: "/admin", icon: ShieldCheck },
-        { label: "Settings", href: "/settings", icon: Settings },
-      ]
+    ? [{ label: "Settings", href: "/settings", icon: Settings }]
     : [
         { label: t.nav.home, href: "/dashboard", icon: LayoutDashboard },
         {

@@ -124,9 +124,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }, [toast]);
   const isAllowedPlatformRoute =
     Boolean(pathname) &&
-    (pathname.startsWith("/admin") ||
-      pathname.startsWith("/settings") ||
-      pathname.startsWith("/more"));
+    (pathname.startsWith("/settings") || pathname.startsWith("/more"));
   const requiresSubscriptionPayment =
     authReady &&
     !isPlatformAdmin &&
@@ -224,10 +222,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </div>
           ) : isPlatformAdmin && !isAllowedPlatformRoute ? (
             <AccessRestrictedCard
-              title="Platform Admin Console Scope"
-              description="Platform Admin accounts manage SaaS tenants and enquiries from the Platform Console rather than an individual library branch."
-              backHref="/admin"
-              backLabel="Back to Platform Console"
+              title="Local Admin Console Only"
+              description="Platform administration runs strictly on the local Admin Console and is disabled on the hosted workspace."
+              backHref="/settings"
+              backLabel="Open Settings"
             />
           ) : requiresSubscriptionPayment && !isBillingAllowedRoute ? (
             <AccessRestrictedCard

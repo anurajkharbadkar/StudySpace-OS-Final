@@ -69,7 +69,6 @@ export const DEFAULT_PINNED_SHORTCUT_ORDER: readonly string[] = [
 ];
 
 export const DEFAULT_PLATFORM_ADMIN_SHORTCUTS: readonly string[] = [
-  "platform_hq",
   "settings",
 ];
 
@@ -79,16 +78,6 @@ const modOn = (
 ) => modules?.[key] !== false;
 
 export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
-  {
-    id: "platform_hq",
-    label: "Platform HQ",
-    description: "Manage library tenants, plans, and diagnostics",
-    href: "/admin",
-    icon: ShieldCheck,
-    tone: "accent",
-    platformAdminOnly: true,
-    isVisible: (ctx) => ctx.isPlatformAdmin,
-  },
   {
     id: "new_admission",
     label: "New Enrollment",
@@ -337,9 +326,7 @@ export const VALID_MORE_SHORTCUT_IDS = new Set<string>(
   MORE_SHORTCUT_CATALOG.map((item) => item.id)
 );
 
-export const PLATFORM_ADMIN_ONLY_SHORTCUT_IDS = new Set<string>(
-  MORE_SHORTCUT_CATALOG.filter((item) => item.platformAdminOnly).map((item) => item.id)
-);
+export const PLATFORM_ADMIN_ONLY_SHORTCUT_IDS = new Set<string>(["platform_hq"]);
 
 export function getAvailableMoreShortcuts(
   ctx: MoreShortcutContext

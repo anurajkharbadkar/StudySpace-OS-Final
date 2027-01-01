@@ -261,12 +261,7 @@ export async function GET(request: Request) {
     }
 
     const targetAccount = activeAccounts[0];
-    const dashboardUrl = new URL(
-      normalizeCanonicalRole(targetAccount.role) === "PLATFORM_ADMIN"
-        ? "/admin"
-        : "/dashboard",
-      origin
-    );
+    const dashboardUrl = new URL("/dashboard", origin);
     const response = NextResponse.redirect(dashboardUrl);
     response.headers.set("Cache-Control", "no-store");
     clearOAuthStateCookie(response);

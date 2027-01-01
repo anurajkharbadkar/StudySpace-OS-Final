@@ -470,10 +470,10 @@ export default function SubscriptionPlansPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Platform Admin Console Scope"
-        description="Tenant SaaS plans and billing overrides are managed per workspace inside the Platform Console."
-        backHref="/admin"
-        backLabel="Back to Platform Console"
+        title="Local Admin Console Only"
+        description="Tenant SaaS plans and billing overrides are managed per workspace inside the local Admin Console."
+        backHref="/settings"
+        backLabel="Open Settings"
       />
     );
   }

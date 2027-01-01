@@ -337,29 +337,17 @@ export function ProfileMenu({
                 <span>My Profile &amp; Password</span>
               </Link>
 
-              {isPlatformAdmin ? (
-                <Link
-                  href="/admin"
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className={menuLinkClass}
-                >
-                  <ShieldCheck className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
-                  <span>Platform Console</span>
-                </Link>
-              ) : (
-                <Link
-                  href="/settings"
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className={menuLinkClass}
-                >
-                  <Settings className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
-                  <span>
-                    {canModifySettings ? "Library Settings" : "Settings"}
-                  </span>
-                </Link>
-              )}
+              <Link
+                href="/settings"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={menuLinkClass}
+              >
+                <Settings className="w-4 h-4 text-fg-3 shrink-0" strokeWidth={1.75} />
+                <span>
+                  {canModifySettings ? "Library Settings" : "Settings"}
+                </span>
+              </Link>
 
               {canModifySettings && (
                 <Link

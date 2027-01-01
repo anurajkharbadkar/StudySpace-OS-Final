@@ -108,8 +108,18 @@ export async function POST(request: Request) {
     }
 
     const canonicalRole = normalizeCanonicalRole(user.role);
+    if (canonicalRole === "PLATFORM_ADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "Platform Admin sign-in is disabled on the hosted app. Use the local Admin Console.",
+        },
+        { status: 403 }
+      );
+    }
+
     const defaultBranchAccess =
-      canonicalRole === "LIBRARY_OWNER" || canonicalRole === "PLATFORM_ADMIN"
+      canonicalRole === "LIBRARY_OWNER"
         ? "MULTI_BRANCH"
         : "LOCKED";
     const branchAccessMode = user.branchAccessMode ?? defaultBranchAccess;
@@ -128,7 +138,7 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({
       success: true,
-      redirectTo: canonicalRole === "PLATFORM_ADMIN" ? "/admin" : "/dashboard",
+      redirectTo: "/dashboard",
       user: {
         id: user.id,
         tenantId: user.tenantId,

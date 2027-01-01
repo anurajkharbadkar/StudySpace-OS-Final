@@ -21,7 +21,6 @@ import { SeatGrid } from "@/components/seats/SeatGrid";
 import AttendanceTerminalPage from "@/app/attendance/page";
 import LeadsPage from "@/app/leads/page";
 import { StudentDuesTab } from "@/components/students/StudentDuesTab";
-import PlatformAdminPage from "@/app/admin/page";
 import { getDatabase, resetDatabase, saveDatabase } from "@/lib/db";
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import type { RoomLayout, Seat, Student } from "@/types";
@@ -36,14 +35,6 @@ function Wrapper({ children }: { children: React.ReactNode }) {
       </LanguageProvider>
     </ThemeProvider>
   );
-}
-
-function AdminRoleSetter() {
-  const { setCurrentRole } = useStudySpace();
-  React.useEffect(() => {
-    setCurrentRole("PLATFORM_ADMIN");
-  }, [setCurrentRole]);
-  return null;
 }
 
 describe("Cross-Screen Filters Consistency & Regression Suite", () => {
@@ -450,119 +441,6 @@ describe("Cross-Screen Filters Consistency & Regression Suite", () => {
         screen.getAllByText(/No overdue accounts match these filters|No pending dues right now/i)
           .length
       ).toBeGreaterThan(0);
-    });
-  });
-
-  it("PlatformAdminPage filters both tenants and callback leads via search and status chips", async () => {
-    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes("/api/admin/tenants")) {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            tenants: [
-              {
-                id: "t-1",
-                name: "Apex Study Hall",
-                code: "APX",
-                status: "ACTIVE",
-                subscriptionPlan: "PRO",
-                receiptPrefix: "APX",
-                seatsCount: 80,
-                studentsCount: 40,
-                staffCount: 3,
-              },
-              {
-                id: "t-2",
-                name: "Zenith Library",
-                code: "ZNT",
-                status: "SUSPENDED",
-                subscriptionPlan: "BASIC",
-                receiptPrefix: "ZNT",
-                seatsCount: 40,
-                studentsCount: 10,
-                staffCount: 1,
-              },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      if (url.includes("/api/leads")) {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            leads: [
-              {
-                id: "lr-1",
-                type: "DEMO_CALLBACK",
-                fullName: "Neha Deshmukh",
-                phone: "+91 98220 11223",
-                libraryName: "Scholars Point",
-                city: "Pune",
-                seatCount: "50-100",
-                planInterest: "PRO",
-                status: "NEW",
-                createdAt: "2026-12-01T10:00:00.000Z",
-              },
-              {
-                id: "lr-2",
-                type: "TRIAL_SIGNUP",
-                fullName: "Vikram Joshi",
-                phone: "+91 98220 44556",
-                libraryName: "Vidya Kendra",
-                city: "Nagpur",
-                seatCount: "100+",
-                planInterest: "ENTERPRISE",
-                status: "CONVERTED",
-                createdAt: "2026-11-28T10:00:00.000Z",
-              },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      return new Response(
-        JSON.stringify({
-          status: "ok",
-          uptimeSeconds: 100,
-          latencyMs: 5,
-          database: { mode: "json", status: "ok" },
-          memory: { heapUsedMb: 42 },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    });
-
-    render(
-      <Wrapper>
-        <AdminRoleSetter />
-        <PlatformAdminPage />
-      </Wrapper>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText(/Apex Study Hall/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Zenith Library/i).length).toBeGreaterThan(0);
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /^Suspended/i }));
-    await waitFor(() => {
-      expect(screen.getAllByText(/Zenith Library/i).length).toBeGreaterThan(0);
-      expect(screen.queryByText(/Apex Study Hall/i)).toBeNull();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /Requests & Enquiries/i }));
-    await waitFor(() => {
-      expect(screen.getAllByText(/Scholars Point/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/Vidya Kendra/i).length).toBeGreaterThan(0);
-    });
-
-    const leadSearchInput = screen.getByPlaceholderText(/Search library, contact, city, phone/i);
-    fireEvent.change(leadSearchInput, { target: { value: "98220 44556" } });
-    await waitFor(() => {
-      expect(screen.getAllByText(/Vidya Kendra/i).length).toBeGreaterThan(0);
-      expect(screen.queryByText(/Scholars Point/i)).toBeNull();
     });
   });
 });

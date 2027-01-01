@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/domain/rate-limit";
 import { getDatabase, saveDatabase } from "@/lib/db";
-import { authorizeRequest } from "@/lib/auth";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import type { LeadRequest } from "@/types";
 
@@ -172,50 +171,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-}
-
-export async function GET(request: Request) {
-  const auth = await authorizeRequest(request, "TENANT_MANAGE");
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
-  const db = await getDatabase();
-  return NextResponse.json({
-    success: true,
-    leads: db.leads ?? [],
-  });
-}
-
-export async function PATCH(request: Request) {
-  const auth = await authorizeRequest(request, "TENANT_MANAGE");
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
-  const body = (await request.json().catch(() => null)) as {
-    id?: string;
-    status?: LeadRequest["status"];
-  } | null;
-
-  const validStatuses = new Set(["NEW", "CONTACTED", "CONVERTED", "ARCHIVED"]);
-  if (!body?.id || !body.status || !validStatuses.has(body.status)) {
-    return NextResponse.json(
-      { error: "Valid lead id and status are required." },
-      { status: 400 }
-    );
-  }
-
-  return withRouteMutex(async () => {
-    const db = await getDatabase();
-    const leads = db.leads ?? [];
-    const idx = leads.findIndex((l) => l.id === body.id);
-    if (idx === -1) {
-      return NextResponse.json({ error: "Request not found." }, { status: 404 });
-    }
-    leads[idx] = { ...leads[idx], status: body.status! };
-    db.leads = leads;
-    await saveDatabase(db);
-    return NextResponse.json({ success: true, lead: leads[idx] });
-  });
 }

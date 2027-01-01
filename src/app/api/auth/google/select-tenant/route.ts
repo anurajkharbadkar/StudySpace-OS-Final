@@ -73,13 +73,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const expectedRedirect =
-      normalizeCanonicalRole(matched.role) === "PLATFORM_ADMIN"
-        ? "/admin"
-        : "/dashboard";
     const response = NextResponse.json({
       success: true,
-      redirectTo: expectedRedirect,
+      redirectTo: "/dashboard",
     });
 
     applyStaffSessionCookie(response, matched);

@@ -163,7 +163,7 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Platform Console instead of Library Settings / Public Page / Help for PLATFORM_ADMIN", () => {
+  it("shows Settings instead of Library Settings / Public Page / Help / Platform Console for PLATFORM_ADMIN", () => {
     render(
       <ThemeProvider>
         <LanguageProvider>
@@ -182,7 +182,8 @@ describe("Header ProfileMenu & Clean Sidebar", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open profile menu" }));
-    expect(screen.getByRole("menuitem", { name: /Platform Console/i })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: /Platform Console/i })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^Settings$/i })).toBeDefined();
     expect(screen.queryByRole("menuitem", { name: /Subscription & Plans/i })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Library Settings/i })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Library Website/i })).toBeNull();

@@ -50,7 +50,7 @@ describe("More Shortcuts domain & editable UI", () => {
       hasPermission: () => true,
       modules: {},
     });
-    expect(adminAvailable.map((s) => s.id)).toEqual(["platform_hq", "settings"]);
+    expect(adminAvailable.map((s) => s.id)).toEqual(["settings"]);
   });
 
   it("preserves user order, deduplicates, strips revoked shortcuts, and falls back cleanly", () => {

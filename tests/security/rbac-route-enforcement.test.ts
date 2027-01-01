@@ -7,13 +7,13 @@ import { GET as getStudentsExportHandler } from "@/app/api/reports/students/expo
 import { GET as getAttendanceExportHandler } from "@/app/api/reports/attendance/export/route";
 import { GET as getPrivacyHandler } from "@/app/api/students/privacy/route";
 import { POST as postBranchesHandler } from "@/app/api/branches/route";
-import { GET as getAdminTenantsHandler } from "@/app/api/admin/tenants/route";
+import { GET as getTenantExportHandler } from "@/app/api/tenants/export/route";
 import { GET as getAttendanceHandler } from "@/app/api/attendance/route";
 import { GET as getLockersHandler, PATCH as patchLockersHandler } from "@/app/api/lockers/route";
 import { POST as postStaffHandler } from "@/app/api/staff/route";
 import { GET as getMeHandler, PATCH as patchMeHandler } from "@/app/api/auth/me/route";
 import { POST as signupTrialHandler } from "@/app/api/auth/signup-trial/route";
-import { GET as getLeadsHandler, PATCH as patchLeadsHandler } from "@/app/api/leads/route";
+import { POST as postLoginHandler } from "@/app/api/auth/login/route";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 
@@ -110,10 +110,10 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
     );
     expect(branchesRes.status).toBe(403);
 
-    const adminRes = await getAdminTenantsHandler(
-      new Request("http://localhost:3000/api/admin/tenants", { headers })
+    const exportRes = await getTenantExportHandler(
+      new Request("http://localhost:3000/api/tenants/export", { headers })
     );
-    expect(adminRes.status).toBe(403);
+    expect(exportRes.status).toBe(403);
   });
 
   it("blocks LIBRARY_MANAGER from tenant management, branch creation, and privilege escalation", async () => {
@@ -174,10 +174,10 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
     );
     expect(repRes.status).toBe(401);
 
-    const admRes = await getAdminTenantsHandler(
-      new Request("http://localhost:3000/api/admin/tenants", { headers: cookieHeaders })
+    const expRes = await getTenantExportHandler(
+      new Request("http://localhost:3000/api/tenants/export", { headers: cookieHeaders })
     );
-    expect(admRes.status).toBe(401);
+    expect(expRes.status).toBe(401);
 
     // Also verify LOCKER_MANAGE is enforced on PATCH /api/lockers when revoked via override
     const db = await getDatabase();
@@ -245,7 +245,7 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
     );
   });
 
-  it("provisions instant self-serve free trial and exposes leads only to PLATFORM_ADMIN", async () => {
+  it("provisions instant self-serve free trial and blocks interactive PLATFORM_ADMIN login on hosted app", async () => {
     const uniqueEmail = `trial-${Date.now()}@newlib.in`;
     const signupRes = await signupTrialHandler(
       new Request("http://localhost:3000/api/auth/signup-trial", {
@@ -272,39 +272,17 @@ describe("Comprehensive API RBAC & Session Revocation Enforcement", () => {
     expect(signupJson.redirectTo).toBe("/setup");
     expect(signupRes.headers.get("set-cookie")).toContain(SESSION_COOKIE_NAME);
 
-    // Owner cannot read global leads
-    const ownerLeadsRes = await getLeadsHandler(
-      new Request("http://localhost:3000/api/leads", {
-        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "OWNER" },
+    // Interactive PLATFORM_ADMIN login is blocked on hosted app (local Admin Console only)
+    const adminLoginRes = await postLoginHandler(
+      new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "admin@studyspaceos.com",
+          password: process.env.PLATFORM_ADMIN_PASSWORD || "studyspace123",
+        }),
       })
     );
-    expect(ownerLeadsRes.status).toBe(403);
-
-    // PLATFORM_ADMIN sees the trial signup in /api/leads
-    const adminLeadsRes = await getLeadsHandler(
-      new Request("http://localhost:3000/api/leads", {
-        headers: { "x-tenant-id": "tenant-apex", "x-user-role": "PLATFORM_ADMIN" },
-      })
-    );
-    expect(adminLeadsRes.status).toBe(200);
-    const adminLeadsJson = (await adminLeadsRes.json()) as {
-      leads: Array<{ id: string; email?: string; status: string }>;
-    };
-    const match = adminLeadsJson.leads.find((l) => l.email === uniqueEmail);
-    expect(match).toBeDefined();
-
-    // PLATFORM_ADMIN can update lead status
-    const patchLeadRes = await patchLeadsHandler(
-      new Request("http://localhost:3000/api/leads", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-tenant-id": "tenant-apex",
-          "x-user-role": "PLATFORM_ADMIN",
-        },
-        body: JSON.stringify({ id: match!.id, status: "CONTACTED" }),
-      })
-    );
-    expect(patchLeadRes.status).toBe(200);
+    expect(adminLoginRes.status).toBe(403);
   });
 });

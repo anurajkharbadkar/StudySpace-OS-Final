@@ -54,15 +54,14 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
     expect(onMoreClick).toHaveBeenCalledTimes(1);
   });
 
-  it("renders only Console, Settings, and More -> /more for PLATFORM_ADMIN", () => {
+  it("renders only Settings and More -> /more for PLATFORM_ADMIN without Console", () => {
     mockUseStudySpace.mockReturnValue({ sessionUser: { canonicalRole: "PLATFORM_ADMIN" } });
     render(<MobileBottomNav />);
 
-    const consoleLink = screen.getByRole("link", { name: /Console/i });
     const settingsLink = screen.getByRole("link", { name: /Settings/i });
     const moreLink = screen.getByRole("link", { name: /More/i });
 
-    expect(consoleLink.getAttribute("href")).toBe("/admin");
+    expect(screen.queryByRole("link", { name: /Console/i })).toBeNull();
     expect(settingsLink.getAttribute("href")).toBe("/settings");
     expect(moreLink.getAttribute("href")).toBe("/more");
     expect(screen.queryByRole("link", { name: /Home/i })).toBeNull();

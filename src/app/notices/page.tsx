@@ -138,10 +138,10 @@ export default function NoticesAndBroadcastsPage() {
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Platform Admin Console Scope"
-        description="Student notices and broadcasts belong to individual library tenants."
-        backHref="/admin"
-        backLabel="Open Platform Console"
+        title="Local Admin Console Only"
+        description="Member notices and broadcasts belong to individual library tenants."
+        backHref="/settings"
+        backLabel="Open Settings"
       />
     );
   }

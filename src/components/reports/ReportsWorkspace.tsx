@@ -536,10 +536,10 @@ export function ReportsWorkspace({
   if (isPlatformAdmin) {
     return (
       <AccessRestrictedCard
-        title="Platform Admin Console Scope"
-        description="Platform Admin accounts manage SaaS tenants from the Platform Console rather than an individual library branch."
-        backHref="/admin"
-        backLabel="Back to Platform Console"
+        title="Local Admin Console Only"
+        description="Platform administration runs strictly on the local Admin Console rather than the hosted library branch app."
+        backHref="/settings"
+        backLabel="Open Settings"
       />
     );
   }

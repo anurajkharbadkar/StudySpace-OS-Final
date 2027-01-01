@@ -5,12 +5,11 @@ import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import AppShell from "@/components/layout/AppShell";
-import PlatformAdminPage from "@/app/admin/page";
 import ReportsPage from "@/app/reports/page";
 import SettingsPage from "@/app/settings/page";
 import PaymentsPage from "@/app/payments/page";
 
-const mockPathname = vi.fn(() => "/admin");
+const mockPathname = vi.fn(() => "/dashboard");
 const mockPush = vi.fn();
 
 vi.mock("next/navigation", () => ({
@@ -103,17 +102,16 @@ vi.mock("@/context/LanguageContext", () => ({
 describe("Auth Loading & Cross-Role UI Leak Guards", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockPathname.mockReturnValue("/admin");
+    mockPathname.mockReturnValue("/dashboard");
     mockUseStudySpace.mockReturnValue({ ...baseMockContext });
   });
 
-  it("does not leak library modules, shift widget, or Platform Admin Restricted screen while isAuthReady is false", () => {
+  it("does not leak library modules or shift widget while isAuthReady is false", () => {
     render(
       <>
         <Sidebar />
         <TopNavbar onMenuClick={() => {}} />
         <MobileBottomNav onMoreClick={() => {}} />
-        <PlatformAdminPage />
       </>
     );
 
@@ -129,10 +127,6 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     // Mobile bottom nav hides operator tabs until auth resolves
     expect(screen.queryByRole("link", { name: /Home/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /Money/i })).toBeNull();
-
-    // Admin page shows skeleton instead of flashing "Platform Admin Access Required"
-    expect(screen.getByTestId("admin-loading-skeleton")).toBeDefined();
-    expect(screen.queryByText(/Platform Admin Access Required/i)).toBeNull();
   });
 
   it("does not flash restricted Reports or Settings sections while isAuthReady is false", () => {
@@ -178,12 +172,12 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
       </AppShell>
     );
 
-    expect(screen.getByRole("link", { name: /^Platform Console$/i })).toBeDefined();
-    expect(screen.getByRole("link", { name: /^Back to Platform Console$/i })).toBeDefined();
+    expect(screen.queryByRole("link", { name: /^Platform Console$/i })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Open Settings$/i })).toBeDefined();
     expect(screen.queryByRole("link", { name: /^Dashboard$/i })).toBeNull();
     expect(screen.queryByText(/Current Shift/i)).toBeNull();
     expect(screen.queryByText(/Secret Library Dashboard/i)).toBeNull();
-    expect(screen.getByText(/Platform Admin Console Scope/i)).toBeDefined();
+    expect(screen.getByText(/Local Admin Console Only/i)).toBeDefined();
   });
 
   it("hides expected Cash Drawer and Total Collected amounts on PaymentsPage in blind closing mode", () => {

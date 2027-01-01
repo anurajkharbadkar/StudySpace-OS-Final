@@ -391,8 +391,8 @@ function LeadsContent() {
             ? "Member enquiries are managed inside individual library tenant workspaces."
             : "Your role does not have LEAD_VIEW permission. Ask the owner to enable it in Settings."
         }
-        backHref={isPlatformAdmin ? "/admin" : "/dashboard"}
-        backLabel={isPlatformAdmin ? "Back to Console" : "Back to Dashboard"}
+        backHref={isPlatformAdmin ? "/settings" : "/dashboard"}
+        backLabel={isPlatformAdmin ? "Open Settings" : "Back to Dashboard"}
       />
     );
   }
