@@ -12,10 +12,12 @@ import {
 import { getFastPostgresIdempotentResponse } from "@/lib/db/idempotency";
 import { isPostgresConfigured } from "@/lib/db/adapter";
 import { getPrismaClient, withPrismaRetry } from "@/lib/db/prisma-tenant";
-import { rupeesToPaise, paiseToRupees } from "@/lib/money";
+import { rupeesToPaise, paiseToRupees, formatPaise } from "@/lib/money";
 import { allocateReceiptNumberInDb } from "@/lib/domain/receipt-sequence";
 import { validateSeatShiftAvailability } from "@/lib/domain/shift-collision";
 import { computePlanAdmissionCharge } from "@/lib/domain/billing-rules";
+import { getCommunicationAutomationConfig } from "@/lib/domain/communication";
+import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { withRouteMutex } from "@/lib/domain/route-mutex";
 import {
   authorizeRequest,
@@ -25,6 +27,7 @@ import {
 import { IST_OFFSET_MINUTES } from "@/lib/domain/overstay";
 import {
   ensureFullDayShiftForTenant,
+  getTenantSubscriptionState,
   isShiftsEnabled,
 } from "@/lib/domain/tenant-meta";
 import type {
@@ -648,6 +651,32 @@ export async function POST(request: Request) {
 
       db.students = db.students.map((s) => (s.id === student.id ? student : s));
       db.payments = [payment, ...(db.payments || [])];
+
+      const commAutomation = getCommunicationAutomationConfig(db, effectiveTenantId);
+      if (commAutomation.autoReceiptOnPayment && amountPaiseToPay > 0) {
+        const subAddons =
+          getTenantSubscriptionState(db, effectiveTenantId)?.addons ?? [];
+        const hasWhatsAppPack = subAddons.includes("WHATSAPP_PACK");
+        try {
+          await dispatchStudentNotification({
+            db,
+            tenantId: effectiveTenantId,
+            student,
+            event: "PAYMENT_RECEIPT",
+            template: "PAYMENT_RECEIPT",
+            title: `Receipt ${receiptNo}`,
+            fields: {
+              amount: formatPaise(amountPaiseToPay),
+              receiptNo,
+            },
+            isServiceEvent: true,
+            bypassQuietHours: true,
+            preferredChannel: hasWhatsAppPack ? "WHATSAPP" : "IN_APP",
+          });
+        } catch (notifyErr) {
+          console.error("POST /api/payments receipt notification failed:", notifyErr);
+        }
+      }
 
       const responseBody: Record<string, unknown> = {
         success: true,

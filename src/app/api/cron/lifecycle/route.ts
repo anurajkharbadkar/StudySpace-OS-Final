@@ -7,7 +7,13 @@ import {
   addDaysIso,
   buildDailyBranchSummary,
 } from "@/lib/domain/dashboard-engine";
-import { getStudentAppSettings } from "@/lib/domain/tenant-meta";
+import {
+  getStudentAppSettings,
+  getTenantSubscriptionState,
+} from "@/lib/domain/tenant-meta";
+import { getCommunicationAutomationConfig } from "@/lib/domain/communication";
+import { getStudentBalancePaise } from "@/lib/domain/sorting";
+import { formatPaise } from "@/lib/money";
 import { isSampleRecord } from "@/lib/domain/sample-data";
 import { dispatchStudentNotification } from "@/lib/domain/notifications";
 import { revokeAllStudentSessionsInDb } from "@/lib/student-auth";
@@ -361,10 +367,18 @@ export async function POST(request: Request) {
       prunedDocsCount += beforeLen - st.documents.length;
     }
 
-    // 3. Automated pass expiry nudge (3 days / 1 day left) & absence check-in trigger
-    if (st.activeMembership?.endDate && (st.status === "ACTIVE" || st.status === "EXPIRING")) {
+    // 3. Automated pass expiry & live dues nudges per tenant communication automation rules
+    const commAutomation = getCommunicationAutomationConfig(db, tId);
+    const tHasWhatsAppPack = (
+      getTenantSubscriptionState(db, tId)?.addons ?? []
+    ).includes("WHATSAPP_PACK");
+    if (
+      commAutomation.autoExpiryReminders &&
+      st.activeMembership?.endDate &&
+      (st.status === "ACTIVE" || st.status === "EXPIRING")
+    ) {
       const diffDays = Math.ceil((Date.parse(`${st.activeMembership.endDate}T23:59:59Z`) - nowMs) / 86_400_000);
-      if (diffDays === 3 || diffDays === 1) {
+      if (commAutomation.expiryLeadDays.includes(diffDays)) {
         const notifyRes = await dispatchStudentNotification({
           db,
           tenantId: tId,
@@ -377,6 +391,33 @@ export async function POST(request: Request) {
             endDate: st.activeMembership.endDate,
           },
           isServiceEvent: false,
+          preferredChannel: tHasWhatsAppPack ? "WHATSAPP" : "IN_APP",
+          nowMs,
+        });
+        if (notifyRes.sentExternal || notifyRes.sentInApp) expiryRemindersSent++;
+      }
+    }
+
+    if (
+      commAutomation.autoDuesReminders &&
+      (st.status === "ACTIVE" || st.status === "EXPIRING" || st.status === "OVERDUE")
+    ) {
+      const duePaise = getStudentBalancePaise(st);
+      if (duePaise > 0) {
+        const notifyRes = await dispatchStudentNotification({
+          db,
+          tenantId: tId,
+          student: st,
+          event: `DUES_REMINDER_${referenceDate}`,
+          template: "DUES_REMINDER",
+          title: "Pending fee balance reminder",
+          fields: {
+            amount: formatPaise(duePaise),
+            seat: st.activeMembership?.seatCode || "desk",
+            dueDate: st.activeMembership?.endDate || referenceDate,
+          },
+          isServiceEvent: false,
+          preferredChannel: tHasWhatsAppPack ? "WHATSAPP" : "IN_APP",
           nowMs,
         });
         if (notifyRes.sentExternal || notifyRes.sentInApp) expiryRemindersSent++;

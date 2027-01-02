@@ -14,7 +14,6 @@ import { QrTerminalModal } from "@/components/attendance/QrTerminalModal";
 import AttendanceTerminalPage from "@/app/attendance/page";
 import PaymentsPage from "@/app/payments/page";
 import StudentsDirectoryPage from "@/app/students/page";
-import ReportsPage from "@/app/reports/page";
 import { ReceiptModal } from "@/components/ui/ReceiptModal";
 import type { PaymentTransaction, UserRole } from "@/types";
 
@@ -242,7 +241,7 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     expect(FORBIDDEN_GLYPHS_REGEX.test(container.textContent || "")).toBe(false);
   });
 
-  it("StudentsDirectoryPage, ReportsPage, and ReceiptModal expose CSV exports, WhatsApp links, and aria-label='Close'", async () => {
+  it("StudentsDirectoryPage and ReceiptModal expose CSV exports, WhatsApp links, and aria-label='Close'", async () => {
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
 
     const { container: stuContainer } = renderWithProvider(<StudentsDirectoryPage />);
@@ -268,14 +267,6 @@ describe("Sprint 2 UI Integration Tests (M3)", () => {
     expect(screen.getAllByRole("button", { name: /Mark as left/i }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(FORBIDDEN_GLYPHS_REGEX.test(stuContainer.textContent || "")).toBe(false);
-    cleanup();
-
-    const { container: repContainer } = renderWithProvider(<ReportsPage />);
-    const dlBtns = await waitFor(() =>
-      screen.getAllByRole("button", { name: /Download CSV/i })
-    );
-    expect(dlBtns).toHaveLength(5);
-    expect(FORBIDDEN_GLYPHS_REGEX.test(repContainer.textContent || "")).toBe(false);
     cleanup();
 
     const receipt: PaymentTransaction = {

@@ -32,6 +32,7 @@ export interface RecordRowProps {
   keyTone?: "default" | "ok" | "warn" | "bad";
   subNote?: string;
   primaryAction?: RecordRowAction | null;
+  quickAction?: React.ReactNode;
   actionDotTone?: GuidingDotTone;
   onPress?: () => void;
   pressAriaLabel?: string;
@@ -75,6 +76,7 @@ export function RecordRow({
   keyTone = "default",
   subNote,
   primaryAction,
+  quickAction,
   actionDotTone,
   onPress,
   pressAriaLabel,
@@ -220,52 +222,57 @@ export function RecordRow({
           </div>
         )}
 
-        {primaryAction ? (
-          <Button
-            type="button"
-            variant={primaryAction.tone === "outline" ? "secondary" : "link"}
-            size="sm"
-            aria-label={primaryAction.ariaLabel || primaryAction.label}
-            onClick={(e) => {
-              e.stopPropagation();
-              primaryAction.onClick();
-            }}
-            className={
-              primaryAction.tone === "outline"
-                ? `relative !min-h-8 !px-2.5 !py-0.5 !text-caption sm:!text-secondary !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
-                : `relative !font-semibold !text-caption sm:!text-secondary whitespace-nowrap !gap-0.5 after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
-            }
-          >
-            {actionDotTone && (
-              <GuidingDot
-                tone={actionDotTone}
-                size="xs"
-                placement="top-right"
-                ringSurface="surface"
-              />
-            )}
-            <span>{primaryAction.label}</span>
-            {primaryAction.tone !== "outline" && (
-              <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 opacity-80 shrink-0" strokeWidth={2} />
-            )}
-          </Button>
-        ) : subNote ? (
-          <span className="text-caption font-medium text-bad tabular-nums whitespace-nowrap">
-            {subNote}
-          </span>
-        ) : (keyMetric === "" || keyMetric === null || keyMetric === undefined) && onPress ? (
-          <span className="relative inline-flex items-center">
-            {actionDotTone && (
-              <GuidingDot
-                tone={actionDotTone}
-                size="xs"
-                placement="top-right"
-                ringSurface="surface"
-              />
-            )}
-            <ChevronRight aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
-          </span>
-        ) : null}
+        {(primaryAction || quickAction || subNote || ((keyMetric === "" || keyMetric === null || keyMetric === undefined) && onPress)) && (
+          <div className="flex items-center justify-end gap-1.5">
+            {quickAction}
+            {primaryAction ? (
+              <Button
+                type="button"
+                variant={primaryAction.tone === "outline" ? "secondary" : "link"}
+                size="sm"
+                aria-label={primaryAction.ariaLabel || primaryAction.label}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  primaryAction.onClick();
+                }}
+                className={
+                  primaryAction.tone === "outline"
+                    ? `relative !min-h-8 !px-2.5 !py-0.5 !text-caption sm:!text-secondary !font-semibold whitespace-nowrap after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
+                    : `relative !font-semibold !text-caption sm:!text-secondary whitespace-nowrap !gap-0.5 after:content-[""] after:absolute after:-inset-y-1.5 after:inset-x-0 lg:after:hidden`
+                }
+              >
+                {actionDotTone && (
+                  <GuidingDot
+                    tone={actionDotTone}
+                    size="xs"
+                    placement="top-right"
+                    ringSurface="surface"
+                  />
+                )}
+                <span>{primaryAction.label}</span>
+                {primaryAction.tone !== "outline" && (
+                  <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 opacity-80 shrink-0" strokeWidth={2} />
+                )}
+              </Button>
+            ) : subNote ? (
+              <span className="text-caption font-medium text-bad tabular-nums whitespace-nowrap">
+                {subNote}
+              </span>
+            ) : (keyMetric === "" || keyMetric === null || keyMetric === undefined) && onPress ? (
+              <span className="relative inline-flex items-center">
+                {actionDotTone && (
+                  <GuidingDot
+                    tone={actionDotTone}
+                    size="xs"
+                    placement="top-right"
+                    ringSurface="surface"
+                  />
+                )}
+                <ChevronRight aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
+              </span>
+            ) : null}
+          </div>
+        )}
       </div>
     </article>
   );

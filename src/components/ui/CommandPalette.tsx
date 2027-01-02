@@ -11,7 +11,8 @@ import {
   CreditCard,
   Receipt,
   Wallet,
-  BarChart3,
+  Activity,
+  MessageCircle,
   Settings,
   ShieldCheck,
   Users,
@@ -167,13 +168,20 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
                 hasUserPermission("REPORTS_FINANCIAL_VIEW")),
           },
           {
-            label: "Reports",
-            icon: BarChart3,
-            href: "/reports",
+            label: "Analytics",
+            icon: Activity,
+            href: "/analytics",
             category: "Navigation",
             visible:
               hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
-              hasUserPermission("CSV_EXPORT"),
+              hasUserPermission("LEAD_REPORTS"),
+          },
+          {
+            label: "WhatsApp",
+            icon: MessageCircle,
+            href: "/whatsapp",
+            category: "Navigation",
+            visible: true,
           },
           {
             label: "Settings",

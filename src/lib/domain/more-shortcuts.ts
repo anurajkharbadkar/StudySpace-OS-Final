@@ -1,7 +1,7 @@
 import type React from "react";
 import {
   Banknote,
-  BarChart3,
+  Activity,
   CheckSquare,
   ClipboardCheck,
   Clock,
@@ -14,6 +14,7 @@ import {
   ListChecks,
   Lock,
   Megaphone,
+  MessageCircle,
   Plus,
   QrCode,
   Receipt,
@@ -63,8 +64,9 @@ export const DEFAULT_PINNED_SHORTCUT_ORDER: readonly string[] = [
   "expenses",
   "admissions",
   "leads",
+  "whatsapp",
   "notices",
-  "reports",
+  "analytics",
   "settings",
 ];
 
@@ -201,16 +203,16 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
     isVisible: (ctx) => !ctx.isPlatformAdmin && modOn(ctx.modules, "lockers"),
   },
   {
-    id: "reports",
-    label: "Reports",
-    description: "Revenue, occupancy trends, and CSV exports",
-    href: "/reports",
-    icon: BarChart3,
+    id: "analytics",
+    label: "Analytics",
+    description: "Occupancy yield, retention cohorts, and enquiry funnel",
+    href: "/analytics",
+    icon: Activity,
     tone: "accent",
     isVisible: (ctx) =>
       !ctx.isPlatformAdmin &&
       (ctx.hasPermission("REPORTS_FINANCIAL_VIEW") ||
-        ctx.hasPermission("CSV_EXPORT")),
+        ctx.hasPermission("LEAD_REPORTS")),
   },
   {
     id: "requests",
@@ -225,6 +227,15 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
       (ctx.hasPermission("STUDENT_APP_VIEW") ||
         ctx.hasPermission("SETTINGS_MODIFY") ||
         ctx.hasPermission("STUDENT_APP_SETTINGS")),
+  },
+  {
+    id: "whatsapp",
+    label: "WhatsApp",
+    description: "Reminders, quick-send templates, and delivery history",
+    href: "/whatsapp",
+    icon: MessageCircle,
+    tone: "ok",
+    isVisible: (ctx) => !ctx.isPlatformAdmin,
   },
   {
     id: "notices",

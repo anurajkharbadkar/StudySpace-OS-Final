@@ -323,33 +323,6 @@ export function DashboardModuleNavigator({
       });
     }
 
-    if (stats.students.expiring4to7Count > 0) {
-      items.push({
-        id: "expiring-4-7",
-        label: "Expiring 4-7 Days",
-        value: `${stats.students.expiring4to7Count}`,
-        caption: "Remind",
-        href: "/students?filter=expiring_4_7&guide=expiring_4_7",
-        icon: Clock,
-        tone: "warn",
-        attentionDot: "amber",
-        needsAction: true,
-      });
-    }
-
-    if (stats.students.expiring8to15Count > 0) {
-      items.push({
-        id: "expiring-8-15",
-        label: "Expiring 8-15 Days",
-        value: `${stats.students.expiring8to15Count}`,
-        caption: "Upcoming",
-        href: "/students?filter=expiring_8_15&guide=expiring_8_15",
-        icon: Clock,
-        tone: "default",
-        needsAction: false,
-      });
-    }
-
     if (hasPermission("ADMISSION_CREATE") && (stats.admissions?.pendingCount ?? 0) > 0) {
       items.push({
         id: "pending-admissions",
@@ -447,7 +420,7 @@ export function DashboardModuleNavigator({
         label: "Renewal Rate",
         value: `${stats.reports.renewalRatePercent}%`,
         caption: "Within 7 days",
-        href: "/reports",
+        href: "/analytics",
         icon: TrendingUp,
         tone: stats.reports.renewalRatePercent >= 60 ? "ok" : "accent",
         needsAction: false,

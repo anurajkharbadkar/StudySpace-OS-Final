@@ -75,10 +75,10 @@ export function DashboardTrendChart({
 
         {showCollectionToggle && (
           <Link
-            href="/reports"
+            href="/analytics"
             className="min-h-11 lg:min-h-9 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline px-1"
           >
-            <span>Reports</span>
+            <span>Analytics</span>
             <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
           </Link>
         )}

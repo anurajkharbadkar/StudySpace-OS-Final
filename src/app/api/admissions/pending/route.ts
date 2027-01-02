@@ -12,7 +12,11 @@ import {
 } from "@/lib/db/idempotency";
 import { settlePaymentOrderInDb } from "@/lib/domain/student-payments";
 import { issueDigitalIdCard } from "@/lib/domain/digital-id-card";
-import { isShiftsEnabled } from "@/lib/domain/tenant-meta";
+import { getCommunicationAutomationConfig } from "@/lib/domain/communication";
+import {
+  getTenantSubscriptionState,
+  isShiftsEnabled,
+} from "@/lib/domain/tenant-meta";
 import { deriveSeatStatusForShift } from "@/lib/domain/seat-occupancy";
 import { paiseToRupees } from "@/lib/money";
 import type { PaymentMethod, PaymentTransaction } from "@/types";
@@ -422,6 +426,30 @@ export async function PATCH(request: Request) {
       ) {
         req.status = "APPROVED";
         req.updatedAt = nowIso;
+      }
+    }
+
+    const commAutomation = getCommunicationAutomationConfig(db, sec.tenantId);
+    if (commAutomation.autoWelcomeOnApproval) {
+      const subAddons =
+        getTenantSubscriptionState(db, sec.tenantId)?.addons ?? [];
+      const hasWhatsAppPack = subAddons.includes("WHATSAPP_PACK");
+      try {
+        await dispatchStudentNotification({
+          db,
+          tenantId: sec.tenantId,
+          student,
+          event: "ADMISSION_WELCOME",
+          template: "GENERAL_REMINDER",
+          title: "Enrollment confirmed",
+          fields: {
+            body: `Welcome ${student.fullName}. Seat ${student.activeMembership?.seatCode || "FLEX"} (${student.activeMembership?.shiftName || "Study Shift"}) is now active${receiptNo ? ` (Receipt ${receiptNo})` : ""}.`,
+          },
+          isServiceEvent: true,
+          preferredChannel: hasWhatsAppPack ? "WHATSAPP" : "IN_APP",
+        });
+      } catch (notifyErr) {
+        console.error("POST /api/admissions/pending welcome notify failed:", notifyErr);
       }
     }
 

@@ -84,6 +84,8 @@ export interface TenantExtensionMeta {
   guideProgressByUser?: Record<string, Record<string, GuideProgressRecord>>;
   sampleBatch?: SampleBatchMeta;
   subscriptionBilling?: import("./subscription-plans").TenantSubscriptionState;
+  communicationTemplates?: import("./communication").CommunicationTemplate[];
+  communicationAutomation?: import("./communication").CommunicationAutomationConfig;
 }
 
 export interface TenantOnboardingState {

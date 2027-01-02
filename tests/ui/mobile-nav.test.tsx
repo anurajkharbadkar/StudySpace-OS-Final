@@ -104,9 +104,10 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
       "/payments/closings",
       "/payments/controls",
       "/expenses",
-      "/reports",
-      "/requests",
+      "/analytics",
+      "/whatsapp",
       "/notices",
+      "/requests",
       "/helpdesk",
       "/public-page",
       "/links",
@@ -275,6 +276,7 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
     expect(screen.getByRole("link", { name: "Members" }).getAttribute("href")).toBe("/students");
     expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/settings?section=library");
     expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Analytics" }).getAttribute("href")).toBe("/analytics");
     expect(screen.getByRole("link", { name: "QRs & Links" }).getAttribute("href")).toBe("/links");
     expect(screen.getByRole("link", { name: "Subscription" }).getAttribute("href")).toBe("/subscription");
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
@@ -283,33 +285,38 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
 
     // Independent multi-open dropdown groups (/seats is top-level so groups start closed)
     const opsTrigger = screen.getByRole("button", { name: /Daily Operations/i });
+    const commTrigger = screen.getByRole("button", { name: /^Communication$/i });
     const financeTrigger = screen.getByRole("button", { name: /^Finance$/i });
-    const reportsTrigger = screen.getByRole("button", { name: /^Reports$/i });
     const portalsTrigger = screen.getByRole("button", { name: /Portals & Support/i });
     expect(opsTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(commTrigger.getAttribute("aria-expanded")).toBe("false");
     expect(financeTrigger.getAttribute("aria-expanded")).toBe("false");
-    expect(reportsTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: /^Reports$/i })).toBeNull();
     expect(portalsTrigger.getAttribute("aria-expanded")).toBe("false");
 
     fireEvent.click(opsTrigger);
+    fireEvent.click(commTrigger);
     fireEvent.click(financeTrigger);
     expect(opsTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(commTrigger.getAttribute("aria-expanded")).toBe("true");
     expect(financeTrigger.getAttribute("aria-expanded")).toBe("true");
-    expect(reportsTrigger.getAttribute("aria-expanded")).toBe("false");
     expect(portalsTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe(
+      "/whatsapp"
+    );
+    expect(screen.getByRole("link", { name: "Notices & Broadcasts" }).getAttribute("href")).toBe(
+      "/notices"
+    );
 
-    fireEvent.click(reportsTrigger);
+    fireEvent.click(portalsTrigger);
     expect(opsTrigger.getAttribute("aria-expanded")).toBe("true");
     expect(financeTrigger.getAttribute("aria-expanded")).toBe("true");
-    expect(reportsTrigger.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("link", { name: "Profit & Loss" }).getAttribute("href")).toBe(
-      "/reports/pnl"
+    expect(portalsTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: /^Payments/i }).getAttribute("href")).toBe(
+      "/payments"
     );
-    expect(screen.getByRole("link", { name: "GST & Tax Register" }).getAttribute("href")).toBe(
-      "/reports/tax"
-    );
-    expect(screen.getByRole("link", { name: "Custom Report" }).getAttribute("href")).toBe(
-      "/reports/custom"
+    expect(screen.getByRole("link", { name: "Expenses" }).getAttribute("href")).toBe(
+      "/expenses"
     );
   });
 });

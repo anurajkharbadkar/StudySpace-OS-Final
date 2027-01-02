@@ -8,7 +8,6 @@ import { POST as refundPostHandler } from '@/app/api/payments/refund/route';
 import AttendanceTerminalPage from '@/app/attendance/page';
 import PaymentsPage from '@/app/payments/page';
 import StudentsDirectoryPage from '@/app/students/page';
-import ReportsPage from '@/app/reports/page';
 import DashboardPage from '@/app/page';
 import { ReceiptModal } from '@/components/ui/ReceiptModal';
 import {
@@ -1232,12 +1231,6 @@ describe('Tier 1: Sprint 2 Feature Functional E2E Tests (F1-F10)', () => {
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /Export CSV/i })).toBeTruthy();
       });
-      cleanup();
-
-      await renderWithStudySpaceProvider(React.createElement(ReportsPage));
-      await waitFor(() => {
-        expect(screen.getAllByRole('button', { name: /Download CSV|Export CSV/i }).length).toBe(3);
-      });
     });
   });
 
@@ -1533,7 +1526,6 @@ describe('Tier 1: Sprint 2 Feature Functional E2E Tests (F1-F10)', () => {
         { name: 'AttendancePage', element: React.createElement(AttendanceTerminalPage) },
         { name: 'PaymentsPage', element: React.createElement(PaymentsPage) },
         { name: 'StudentsPage', element: React.createElement(StudentsDirectoryPage) },
-        { name: 'ReportsPage', element: React.createElement(ReportsPage) },
       ];
 
       for (const page of pages) {
@@ -1584,16 +1576,6 @@ describe('Tier 1: Sprint 2 Feature Functional E2E Tests (F1-F10)', () => {
       );
       await waitFor(() => {
         expect(paymentsContainer.querySelectorAll('.font-mono.tabular-nums').length).toBeGreaterThan(
-          0
-        );
-      });
-      cleanup();
-
-      const { container: reportsContainer } = await renderWithStudySpaceProvider(
-        React.createElement(ReportsPage)
-      );
-      await waitFor(() => {
-        expect(reportsContainer.querySelectorAll('.font-mono.tabular-nums').length).toBeGreaterThan(
           0
         );
       });

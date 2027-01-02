@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Inbox, Megaphone, RefreshCw, Send } from "lucide-react";
+import { Inbox, Megaphone, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { useStudySpace } from "@/context/StudySpaceContext";
 import { useRegisterMobileActions } from "@/context/TopbarActionsContext";
 import { AccessRestrictedCard } from "@/components/ui/AccessRestrictedCard";
@@ -12,6 +12,10 @@ import { Button } from "@/components/ui/Button";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { PageHeader, type PageHeaderOverflowItem } from "@/components/ui/PageHeader";
 import { Section } from "@/components/ui/Section";
+import {
+  interpolateCommunicationTemplate,
+  type CommunicationTemplate,
+} from "@/lib/domain/communication";
 import { isModuleIncludedInSubscription } from "@/lib/domain/subscription-plans";
 import type { Notice } from "@/types";
 
@@ -74,6 +78,10 @@ export default function NoticesAndBroadcastsPage() {
   );
   const [preview, setPreview] = useState<BroadcastPreview | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [commTemplates, setCommTemplates] = useState<CommunicationTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [libraryNameForTpl, setLibraryNameForTpl] = useState("StudySpace Library");
+  const [wifiDetailsForTpl, setWifiDetailsForTpl] = useState("");
 
   const fetchNotices = useCallback(async () => {
     if (!canViewNotices) {
@@ -89,6 +97,18 @@ export default function NoticesAndBroadcastsPage() {
       } | null;
       if (res.ok && json?.success) {
         setNotices(json.notices || []);
+      }
+      const commRes = await fetch("/api/communication", { cache: "no-store" });
+      const commJson = (await commRes.json().catch(() => null)) as {
+        success?: boolean;
+        templates?: CommunicationTemplate[];
+        libraryName?: string;
+        wifiDetails?: string;
+      } | null;
+      if (commRes.ok && commJson?.success) {
+        setCommTemplates(commJson.templates || []);
+        if (commJson.libraryName) setLibraryNameForTpl(commJson.libraryName);
+        if (commJson.wifiDetails) setWifiDetailsForTpl(commJson.wifiDetails);
       }
     } finally {
       setLoading(false);
@@ -136,7 +156,22 @@ export default function NoticesAndBroadcastsPage() {
   }, [fetchPreview]);
 
   if (isPlatformAdmin) {
-    return (
+    const handleApplyNoticeTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const tpl = commTemplates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setNoticeTitle((prev) => prev.trim() || tpl.name);
+    setNoticeBody(
+      interpolateCommunicationTemplate(tpl.bodies.en, {
+        memberName: "Member",
+        libraryName: libraryNameForTpl,
+        wifiDetails: wifiDetailsForTpl || "Available at desk",
+        portalLink: "/student/login",
+      })
+    );
+  };
+
+  return (
       <AccessRestrictedCard
         title="Access Restricted"
         description="Member notices and broadcasts belong to individual library tenants."
@@ -147,7 +182,22 @@ export default function NoticesAndBroadcastsPage() {
   }
 
   if (authReady && !canViewNotices) {
-    return (
+    const handleApplyNoticeTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const tpl = commTemplates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setNoticeTitle((prev) => prev.trim() || tpl.name);
+    setNoticeBody(
+      interpolateCommunicationTemplate(tpl.bodies.en, {
+        memberName: "Member",
+        libraryName: libraryNameForTpl,
+        wifiDetails: wifiDetailsForTpl || "Available at desk",
+        portalLink: "/student/login",
+      })
+    );
+  };
+
+  return (
       <AccessRestrictedCard
         title="Notices Access Restricted"
         description="You need Student App or Broadcast permission to manage library notices."
@@ -249,6 +299,12 @@ export default function NoticesAndBroadcastsPage() {
       hideMobileSearch: true,
       menuItems: [
         {
+          id: "whatsapp-hub",
+          label: "WhatsApp Outreach",
+          icon: MessageCircle,
+          onClick: () => router.push("/whatsapp"),
+        },
+        {
           id: "student-requests",
           label: "Member Requests",
           icon: Inbox,
@@ -267,6 +323,12 @@ export default function NoticesAndBroadcastsPage() {
 
   const desktopOverflowItems: PageHeaderOverflowItem[] = [
     {
+      id: "whatsapp-hub",
+      label: "WhatsApp Outreach",
+      icon: MessageCircle,
+      onClick: () => router.push("/whatsapp"),
+    },
+    {
       id: "student-requests",
       label: "Member Requests",
       icon: Inbox,
@@ -279,6 +341,21 @@ export default function NoticesAndBroadcastsPage() {
       onClick: () => void fetchNotices(),
     },
   ];
+
+  const handleApplyNoticeTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const tpl = commTemplates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setNoticeTitle((prev) => prev.trim() || tpl.name);
+    setNoticeBody(
+      interpolateCommunicationTemplate(tpl.bodies.en, {
+        memberName: "Member",
+        libraryName: libraryNameForTpl,
+        wifiDetails: wifiDetailsForTpl || "Available at desk",
+        portalLink: "/student/login",
+      })
+    );
+  };
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -302,6 +379,25 @@ export default function NoticesAndBroadcastsPage() {
             </div>
 
             <form onSubmit={handlePublish} className="space-y-3 text-secondary">
+              {commTemplates.length > 0 && (
+                <div>
+                  <label className="block text-caption font-semibold text-fg-2 mb-1">
+                    Insert Custom Template
+                  </label>
+                  <Dropdown
+                    triggerVariant="field"
+                    ariaLabel="Insert communication template"
+                    fullWidth
+                    placeholder="Choose a saved template..."
+                    value={selectedTemplateId}
+                    onChange={handleApplyNoticeTemplate}
+                    options={commTemplates.map((t) => ({
+                      value: t.id,
+                      label: t.name,
+                    }))}
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-caption font-semibold text-fg-2 mb-1">
                   Notice Title

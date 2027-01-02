@@ -602,37 +602,71 @@ export const GUIDE_MODULES: GuideModuleDefinition[] = [
     ],
   },
   {
-    id: "reports",
+    id: "whatsapp",
     version: 1,
-    access: "NON_FRONT_DESK",
+    access: "ALL",
     title: {
-      en: "Reports & Exports",
-      hi: "रिपोर्ट और एक्सपोर्ट",
-      mr: "अहवाल आणि एक्सपोर्ट",
+      en: "WhatsApp & Communication",
+      hi: "व्हाट्सऐप और संचार",
+      mr: "व्हॉट्सॲप आणि संवाद",
     },
     intro: {
-      en: "Monthly collections, shift occupancy, pending dues ageing, and CSV downloads for accounting.",
-      hi: "मासिक आय, शिफ्ट ऑक्युपेंसी, बकाया एजिंग और अकाउंटिंग के लिए CSV डाउनलोड।",
-      mr: "मासिक संकलन, शिफ्ट वापर, थकबाकी आणि हिशेबासाठी CSV डाउनलोड.",
+      en: "Send payment, expiry, and overstay reminders using customizable templates, configure automations, and monitor delivery.",
+      hi: "कस्टम टेम्पलेट्स से फीस, रिन्यूअल और ओवरस्टे रिमाइंडर भेजें, ऑटोमेशन सेट करें और डिलीवरी लॉग देखें।",
+      mr: "कस्टम टेम्प्लेट्स वापरून फी आणि नूतनीकरण स्मरणपत्रे पाठवा, ऑटोमेशन सेट करा आणि डिलिव्हरी पहा.",
     },
     tips: [
       {
-        id: "exports",
-        title: { en: "Branch-wise CSVs & analytics", hi: "शाखा-वार रिपोर्ट और एक्सपोर्ट", mr: "शाखानिहाय अहवाल व एक्सपोर्ट" },
+        id: "queue",
+        title: { en: "Daily Outreach Queue", hi: "दैनिक आउटरीच सूची", mr: "दैनिक संपर्क यादी" },
         body: {
-          en: "Filter by date or branch and export clean GST-ready fee, member, and attendance sheets.",
-          hi: "तारीख या शाखा चुनकर फीस, छात्र और उपस्थिति की शीट डाउनलोड करें।",
-          mr: "तारीख किंवा शाखा निवडून फी, विद्यार्थी व उपस्थिती पत्रक डाउनलोड करा.",
+          en: "Filter members with dues, expiring passes, or overstays and send WhatsApp reminders in one tap.",
+          hi: "बकाया, समाप्ति या ओवरस्टे वाले छात्रों को फ़िल्टर करके एक टैप में व्हाट्सऐप रिमाइंडर भेजें।",
+          mr: "थकीत फी किंवा पास संपणाऱ्या विद्यार्थ्यांना एका क्लिकवर व्हॉट्सॲप संदेश पाठवा.",
+        },
+      },
+      {
+        id: "templates",
+        title: { en: "Custom EN/HI/MR Templates", hi: "कस्टम हिंदी/अंग्रेज़ी/मराठी टेम्पलेट", mr: "कस्टम टेम्प्लेट्स" },
+        body: {
+          en: "Edit quick-reply templates with dynamic seat, shift, dues, and UPI placeholders for WhatsApp and Notices.",
+          hi: "सीट, शिफ्ट और बकाया राशि के साथ अपने संदेश टेम्पलेट तैयार करें।",
+          mr: "सीट, शिफ्ट आणि शुल्काच्या चलांसह स्वतःचे टेम्प्लेट तयार करा.",
+        },
+      },
+    ],
+  },
+  {
+    id: "analytics",
+    version: 1,
+    access: "NON_FRONT_DESK",
+    title: {
+      en: "Analytics & Insights",
+      hi: "एनालिटिक्स और इनसाइट्स",
+      mr: "विश्लेषण आणि आकडेवारी",
+    },
+    intro: {
+      en: "Space utilization, peak study hours, retention cohorts, churn risk, and enquiry funnel conversion.",
+      hi: "सीट उपयोग, पीक आवर्स, रिटेंशन कोहॉर्ट्स, चर्न रिस्क और इन्क्वायरी फ़नल विश्लेषण।",
+      mr: "जागेचा वापर, सर्वाधिक गर्दीच्या वेळा, रिटेंशन कोहॉर्ट्स आणि चौकशी फनेल विश्लेषण.",
+    },
+    tips: [
+      {
+        id: "filters",
+        title: { en: "Branch, shift & date filters", hi: "शाखा, शिफ्ट और तारीख फ़िल्टर", mr: "शाखा, शिफ्ट व तारीख फिल्टर" },
+        body: {
+          en: "Filter across all branches or drill into one shift and date window to inspect occupancy yield and revenue efficiency.",
+          hi: "सभी शाखाओं या किसी एक शिफ्ट और तारीख़ अवधि के लिए सीट उपयोग और आय दक्षता देखें।",
+          mr: "सर्व शाखा किंवा एका शिफ्टसाठी जागेचा वापर आणि उत्पन्न कार्यक्षमता पहा.",
         },
       },
       {
         id: "tabs",
-        targetKey: "reports-tabs",
-        title: { en: "Inspect revenue, dues & occupancy", hi: "आय, बकाया और सीट उपयोग देखें", mr: "उत्पन्न, थकबाकी व वापर पहा" },
+        title: { en: "Explore Space, Retention & Funnel tabs", hi: "स्पेस, रिटेंशन और फ़नल टैब देखें", mr: "स्पेस, रिटेंशन आणि फनेल टॅब पहा" },
         body: {
-          en: "Switch report tabs to spot peak hours, overdue buckets, and net revenue after expenses.",
-          hi: "खर्च घटाकर शुद्ध आय, बकाया अवधि और सबसे व्यस्त शिफ्ट देखने के लिए टैब बदलें।",
-          mr: "खर्च वजा करून निव्वळ नफा, थकबाकी व सर्वाधिक गर्दीच्या शिफ्ट पाहण्यासाठी टॅब बदला.",
+          en: "Switch tabs to inspect hourly footfall distribution, renewal cohorts, at-risk members, and admission funnel drop-offs.",
+          hi: "प्रति घंटा उपस्थिति, रिन्यूअल कोहॉर्ट और इन्क्वायरी से एडमिशन कन्वर्ज़न देखने के लिए टैब बदलें।",
+          mr: "तासानुसार उपस्थिती, नूतनीकरण गट आणि प्रवेश फनेल पाहण्यासाठी टॅब बदला.",
         },
       },
     ],
@@ -820,7 +854,8 @@ export function resolveGuideForPathname(pathname?: string | null): GuideModuleDe
   if (pathname.startsWith("/notices")) return getGuideById("notices") || null;
   if (pathname.startsWith("/helpdesk")) return getGuideById("helpdesk") || null;
   if (pathname.startsWith("/requests")) return getGuideById("requests") || null;
-  if (pathname.startsWith("/reports")) return getGuideById("reports") || null;
+  if (pathname.startsWith("/whatsapp")) return getGuideById("whatsapp") || null;
+  if (pathname.startsWith("/analytics")) return getGuideById("analytics") || null;
   if (pathname.startsWith("/public-page")) return getGuideById("public-page") || null;
   if (pathname.startsWith("/student-app")) return getGuideById("student-app") || null;
   if (pathname.startsWith("/settings")) return getGuideById("settings") || null;

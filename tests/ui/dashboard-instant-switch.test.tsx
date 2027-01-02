@@ -215,10 +215,10 @@ describe("Dashboard Instant Range & Trend Metric Switching", () => {
       screen.getByRole("link", { name: /Expiring 1-3 Days/i }).getAttribute("href")
     ).toBe("/students?filter=expiring_1_3&guide=expiring_1_3");
     expect(
-      screen.getByRole("link", { name: /Expiring 4-7 Days/i }).getAttribute("href")
-    ).toBe("/students?filter=expiring_4_7&guide=expiring_4_7");
+      screen.queryByRole("link", { name: /Expiring 4-7 Days/i })
+    ).toBeNull();
     expect(
-      screen.getByRole("link", { name: /Expiring 8-15 Days/i }).getAttribute("href")
-    ).toBe("/students?filter=expiring_8_15&guide=expiring_8_15");
+      screen.queryByRole("link", { name: /Expiring 8-15 Days/i })
+    ).toBeNull();
   });
 });

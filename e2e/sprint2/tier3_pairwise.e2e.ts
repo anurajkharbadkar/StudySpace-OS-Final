@@ -10,7 +10,6 @@ import { POST as resumePostHandler } from '@/app/api/memberships/resume/route';
 import AttendanceTerminalPage from '@/app/attendance/page';
 import PaymentsPage from '@/app/payments/page';
 import StudentsDirectoryPage from '@/app/students/page';
-import ReportsPage from '@/app/reports/page';
 import { ReceiptModal } from '@/components/ui/ReceiptModal';
 import {
   assertZeroEmojisAndGlyphs,
@@ -680,17 +679,8 @@ describe('Tier 3: Sprint 2 Pairwise Cross-Feature Combinations', () => {
     );
   });
 
-  it('T3.12 Reports Page CSV Export Triggers + RBAC Isolation', async () => {
+  it('T3.12 Payments CSV Export + RBAC Isolation', async () => {
     const { GET: exportPayments } = await loadPaymentsExportRoute();
-    await renderWithStudySpaceProvider(React.createElement(ReportsPage), {
-      tenantId: 'tenant-apex',
-      role: 'OWNER',
-    });
-
-    const buttons = await waitFor(() =>
-      screen.getAllByRole('button', { name: /Download CSV|Export CSV/i })
-    );
-    expect(buttons.length).toBe(3);
 
     const resOwner = await exportPayments!(
       new Request('http://localhost:3000/api/reports/payments/export', {

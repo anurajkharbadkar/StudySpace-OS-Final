@@ -4,18 +4,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3,
   Building2,
   ChevronDown,
-  FileSpreadsheet,
   Globe,
   LayoutGrid,
   LogOut,
-  Receipt,
+  MessageCircle,
   ShieldCheck,
-  SlidersHorizontal,
-  TrendingUp,
-  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -176,19 +171,19 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   });
   const OffModulesIcon = OFF_MODULES_GROUP_ICON;
 
-  type SidebarGroupKey = AppNavGroup | "reports";
+  type SidebarGroupKey = AppNavGroup;
 
   const navGroups: SidebarGroupKey[] = isPlatformAdmin
     ? ["platform"]
-    : ["operations", "finance", "reports", "workspace"];
+    : ["operations", "communication", "finance", "workspace"];
 
   const GROUP_ICONS: Record<
     SidebarGroupKey,
     React.ComponentType<{ className?: string; strokeWidth?: number }>
   > = {
     operations: LayoutGrid,
+    communication: MessageCircle,
     finance: Wallet,
-    reports: BarChart3,
     workspace: Globe,
     account: LayoutGrid,
     platform: ShieldCheck,
@@ -200,6 +195,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         "/dashboard",
         "/seats",
         "/students",
+        "/analytics",
         "/links",
         "/subscription",
         "/settings",
@@ -218,69 +214,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   const canModifySettings =
     authReady && !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
 
-  const canViewReports = useMemo(
-    () => navItems.some((item) => item.href === "/reports"),
-    [navItems]
-  );
-
-  const reportSubItems = useMemo<AppNavItem[]>(() => {
-    if (!canViewReports) return [];
-    return [
-      {
-        name: "Collections & Exports",
-        description: "Tender split, CSV, and Excel downloads",
-        href: "/reports",
-        icon: FileSpreadsheet,
-        group: "finance",
-      },
-      {
-        name: "Profit & Loss",
-        description: "Monthly revenue, overhead, and margin",
-        href: "/reports/pnl",
-        icon: TrendingUp,
-        group: "finance",
-      },
-      {
-        name: "GST & Tax Register",
-        description: "SAC 998451 output GST and credit notes",
-        href: "/reports/tax",
-        icon: Receipt,
-        group: "finance",
-      },
-      {
-        name: "Retention & Occupancy",
-        description: "Renewal rate, shifts, and join cohorts",
-        href: "/reports/retention",
-        icon: Users,
-        group: "finance",
-      },
-      {
-        name: "Attendance & Funnel",
-        description: "Peak hours and enquiry conversion",
-        href: "/reports/analytics",
-        icon: BarChart3,
-        group: "finance",
-      },
-      {
-        name: "Custom Report",
-        description: "Build filtered reports with custom columns",
-        href: "/reports/custom",
-        icon: SlidersHorizontal,
-        group: "finance",
-      },
-    ];
-  }, [canViewReports]);
-
   const groupedNavItems = useMemo(
-    () =>
-      navItems.filter(
-        (item) => !STANDALONE_HREFS.has(item.href) && item.href !== "/reports"
-      ),
+    () => navItems.filter((item) => !STANDALONE_HREFS.has(item.href)),
     [navItems, STANDALONE_HREFS]
   );
 
   const standaloneNavItems = useMemo(() => {
-    const order = ["/links", "/subscription", "/settings", "/need-help"];
+    const order = ["/analytics", "/links", "/subscription", "/settings", "/need-help"];
     return navItems
       .filter(
         (item) =>
@@ -293,9 +233,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   }, [navItems, STANDALONE_HREFS]);
 
   const isNavItemActive = (href: string) => {
-    if (href === "/reports") {
-      return pathname === "/reports";
-    }
     const hasMoreSpecificMatch = navItems.some(
       (other) =>
         other.href !== href &&
@@ -313,16 +250,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     .map((group) => ({
       group,
       label:
-        group === "reports"
-          ? "Reports"
-          : group === "finance"
+        group === "finance"
           ? "Finance"
           : APP_NAV_GROUP_LABELS[group],
       icon: GROUP_ICONS[group],
-      items:
-        group === "reports"
-          ? reportSubItems
-          : groupedNavItems.filter((item) => item.group === group),
+      items: groupedNavItems.filter((item) => item.group === group),
     }))
     .filter((section) => section.items.length > 0);
 

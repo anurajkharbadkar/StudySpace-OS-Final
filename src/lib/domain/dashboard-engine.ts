@@ -1773,7 +1773,7 @@ export function computeDashboardPayload(params: {
       subLabel: "Renewed within 7d (30d)",
       kind: "percent",
       value: membershipMetrics.renewalRatePercent,
-      link: "/reports",
+      link: "/analytics",
       tone: membershipMetrics.renewalRatePercent >= 60 ? "ok" : "default",
     },
   };

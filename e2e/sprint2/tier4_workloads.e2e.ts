@@ -8,7 +8,6 @@ import { POST as refundPostHandler } from '@/app/api/payments/refund/route';
 import AttendanceTerminalPage from '@/app/attendance/page';
 import PaymentsPage from '@/app/payments/page';
 import StudentsDirectoryPage from '@/app/students/page';
-import ReportsPage from '@/app/reports/page';
 import DashboardPage from '@/app/page';
 import { ReceiptModal } from '@/components/ui/ReceiptModal';
 import {
@@ -573,16 +572,10 @@ describe('Tier 4: Sprint 2 End-to-End Real-World Operational Workloads', () => {
     });
     cleanup();
 
-    // 4. StudentsPage & ReportsPage
+    // 4. StudentsPage CSV Export
     await renderWithStudySpaceProvider(React.createElement(StudentsDirectoryPage));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Export CSV/i })).toBeTruthy();
-    });
-    cleanup();
-
-    await renderWithStudySpaceProvider(React.createElement(ReportsPage));
-    await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /Download CSV|Export CSV/i }).length).toBe(3);
     });
   });
 
@@ -592,7 +585,6 @@ describe('Tier 4: Sprint 2 End-to-End Real-World Operational Workloads', () => {
       { name: 'Attendance', el: React.createElement(AttendanceTerminalPage) },
       { name: 'Payments', el: React.createElement(PaymentsPage) },
       { name: 'Students', el: React.createElement(StudentsDirectoryPage) },
-      { name: 'Reports', el: React.createElement(ReportsPage) },
     ];
 
     for (const s of screens) {

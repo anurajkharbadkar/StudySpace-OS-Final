@@ -6,6 +6,7 @@ import { verifyMetaWebhookSignature } from "@/lib/providers/messaging";
 import type { ConsentRecord } from "@/types";
 
 const OPT_OUT_KEYWORD_REGEX = /^(STOP|UNSUBSCRIBE|OPT\s*OUT)$/i;
+const OPT_IN_KEYWORD_REGEX = /^(START|SUBSCRIBE|OPT\s*IN)$/i;
 
 function timingSafeTokenMatch(a: string, b: string): boolean {
   if (!a || !b) return false;
@@ -110,6 +111,7 @@ export async function POST(request: Request) {
 
       let updatedStatuses = 0;
       let optOutsProcessed = 0;
+      let optInsProcessed = 0;
       const nowIso = new Date().toISOString();
 
       for (const entry of payload.entry ?? []) {
@@ -117,7 +119,7 @@ export async function POST(request: Request) {
           const val = change.value;
           if (!val) continue;
 
-          // 1. Update delivery statuses on NotificationLog entries by Meta message wamid
+          // 1. Update delivery & read statuses on NotificationLog entries by Meta message wamid
           for (const st of val.statuses ?? []) {
             if (!st.id || !st.status) continue;
             const upper = st.status.toUpperCase();
@@ -125,7 +127,13 @@ export async function POST(request: Request) {
               (l) => l.providerId === st.id
             );
             for (const log of matchedLogs) {
-              if (upper === "DELIVERED" || upper === "READ") {
+              if (upper === "READ") {
+                if (log.status !== "DELIVERED" || !log.readAt) {
+                  log.status = "DELIVERED";
+                  log.readAt = nowIso;
+                  updatedStatuses++;
+                }
+              } else if (upper === "DELIVERED") {
                 if (log.status !== "DELIVERED") {
                   log.status = "DELIVERED";
                   updatedStatuses++;
@@ -142,10 +150,12 @@ export async function POST(request: Request) {
             }
           }
 
-          // 2. Process inbound STOP / UNSUBSCRIBE / OPT OUT messages per DPDP compliance
+          // 2. Process inbound STOP / START keywords per DPDP compliance
           for (const msg of val.messages ?? []) {
             const textBody = (msg.text?.body || "").trim();
-            if (!OPT_OUT_KEYWORD_REGEX.test(textBody) || !msg.from) continue;
+            const isOptOut = OPT_OUT_KEYWORD_REGEX.test(textBody);
+            const isOptIn = OPT_IN_KEYWORD_REGEX.test(textBody);
+            if ((!isOptOut && !isOptIn) || !msg.from) continue;
 
             const tail10 = msg.from.replace(/\D/g, "").slice(-10);
             if (tail10.length < 10) continue;
@@ -156,37 +166,62 @@ export async function POST(request: Request) {
 
             for (const student of matchingStudents) {
               const tenantId = student.tenantId || "tenant-apex";
-              for (const purpose of ["WHATSAPP_SERVICE", "WHATSAPP_MARKETING"] as const) {
+              if (isOptOut) {
+                for (const purpose of ["WHATSAPP_SERVICE", "WHATSAPP_MARKETING"] as const) {
+                  const record: ConsentRecord = {
+                    id: `con-optout-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
+                    tenantId,
+                    studentId: student.id,
+                    purpose,
+                    noticeVersion: "v1.0",
+                    givenBy: `${student.fullName} (WhatsApp Reply)`,
+                    isGuardian: false,
+                    givenAt: nowIso,
+                    withdrawnAt: nowIso,
+                  };
+                  db.consentRecords.unshift(record);
+                }
+                appendAuditLog(db, {
+                  tenantId,
+                  actorId: "meta-whatsapp-webhook",
+                  actorName: "WhatsApp Webhook",
+                  actorRole: "PLATFORM_ADMIN",
+                  action: "SETTINGS_UPDATE",
+                  entityType: "STUDENT",
+                  entityId: student.id,
+                  details: `Student replied "${textBody}" via WhatsApp; opted out of automated reminders.`,
+                });
+                optOutsProcessed++;
+              } else if (isOptIn) {
                 const record: ConsentRecord = {
-                  id: `con-optout-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
+                  id: `con-optin-${Date.now()}-${crypto.randomUUID().slice(0, 5)}`,
                   tenantId,
                   studentId: student.id,
-                  purpose,
+                  purpose: "WHATSAPP_SERVICE",
                   noticeVersion: "v1.0",
                   givenBy: `${student.fullName} (WhatsApp Reply)`,
                   isGuardian: false,
                   givenAt: nowIso,
-                  withdrawnAt: nowIso,
                 };
                 db.consentRecords.unshift(record);
+                appendAuditLog(db, {
+                  tenantId,
+                  actorId: "meta-whatsapp-webhook",
+                  actorName: "WhatsApp Webhook",
+                  actorRole: "PLATFORM_ADMIN",
+                  action: "SETTINGS_UPDATE",
+                  entityType: "STUDENT",
+                  entityId: student.id,
+                  details: `Student replied "${textBody}" via WhatsApp; opted back in to WhatsApp service reminders.`,
+                });
+                optInsProcessed++;
               }
-              appendAuditLog(db, {
-                tenantId,
-                actorId: "meta-whatsapp-webhook",
-                actorName: "WhatsApp Webhook",
-                actorRole: "PLATFORM_ADMIN",
-                action: "SETTINGS_UPDATE",
-                entityType: "STUDENT",
-                entityId: student.id,
-                details: `Student replied "${textBody}" via WhatsApp; opted out of automated reminders.`,
-              });
-              optOutsProcessed++;
             }
           }
         }
       }
 
-      if (updatedStatuses > 0 || optOutsProcessed > 0) {
+      if (updatedStatuses > 0 || optOutsProcessed > 0 || optInsProcessed > 0) {
         await saveDatabase(db);
       }
 
@@ -195,6 +230,7 @@ export async function POST(request: Request) {
           success: true,
           updatedStatuses,
           optOutsProcessed,
+          optInsProcessed,
         },
         { status: 200 }
       );

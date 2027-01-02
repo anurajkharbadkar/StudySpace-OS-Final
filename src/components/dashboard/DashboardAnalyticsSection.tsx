@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { DonutPieChart, PIE_PALETTE } from "@/components/ui/DonutPieChart";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatPaise, formatWholeRupees } from "@/lib/money";
 import type {
@@ -182,10 +183,10 @@ export function DashboardAnalyticsSection({
 
         {canViewReports && (
           <Link
-            href="/reports"
+            href="/analytics"
             className="min-h-11 lg:min-h-9 inline-flex items-center gap-1 text-caption font-semibold text-accent hover:underline px-1"
           >
-            <span>Full reports</span>
+            <span>Open analytics</span>
             <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
           </Link>
         )}
@@ -494,18 +495,18 @@ export function DashboardAnalyticsSection({
         {/* Panel 4: Financial Mix, Month Comparison & Dues Ageing (strict RBAC: financial roles only) */}
         {canViewFinancials && stats.payments && paymentMix && (
           <div className="bg-surface rounded-card border border-line p-4 sm:p-5 flex flex-col justify-between space-y-4 min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 className="text-row font-bold text-fg">Collections Mix &amp; Dues</h3>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-row font-bold text-fg">Payments &amp; Dues</h3>
                 <p className="text-caption text-fg-3 tabular-nums mt-0.5">
-                  Payment tender share ({range === "30d" ? "30D" : range === "7d" ? "7D" : "Today"}) and monthly comparison.
+                  How members paid ({range === "30d" ? "Last 30 days" : range === "7d" ? "Last 7 days" : "Today"}) and monthly comparison.
                 </p>
               </div>
               <Link
                 href="/payments"
-                className="text-caption font-semibold text-accent hover:underline"
+                className="text-caption font-semibold text-accent hover:underline shrink-0"
               >
-                Ledger
+                Payments
               </Link>
             </div>
 
@@ -549,47 +550,127 @@ export function DashboardAnalyticsSection({
               })()}
             </div>
 
-            {/* Month-over-Month Revenue Bars */}
+            {/* Month-over-Month Revenue Bar Graph */}
             {(() => {
               const prev = stats.payments.prevMonthPaise;
               const curr = stats.payments.currentMonthPaise;
               const maxMonth = Math.max(1, prev, curr);
+              const prevHeightPct = prev > 0 ? Math.max(6, Math.round((prev / maxMonth) * 100)) : 0;
+              const currHeightPct = curr > 0 ? Math.max(6, Math.round((curr / maxMonth) * 100)) : 0;
+              const deltaPct =
+                prev > 0 ? Math.round(((curr - prev) / prev) * 100) : null;
+
+              const svgW = 240;
+              const svgH = 92;
+              const padTop = 8;
+              const padBottom = 2;
+              const plotH = svgH - padTop - padBottom;
+              const barW = 44;
+              const prevX = 60 - barW / 2;
+              const currX = 180 - barW / 2;
+              const prevBarH = prev > 0 ? Math.max(4, (prevHeightPct / 100) * plotH) : 2;
+              const currBarH = curr > 0 ? Math.max(4, (currHeightPct / 100) * plotH) : 2;
+
               return (
-                <div className="space-y-2 pt-2 border-t border-line text-caption tabular-nums">
-                  <div className="space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-fg-2 font-medium">
-                        {stats.payments.currentMonthLabel} Collection
+                <div className="space-y-2 pt-2.5 border-t border-line text-caption tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-overline font-semibold uppercase tracking-wider text-fg-3">
+                      This Month vs Last Month
+                    </span>
+                    {deltaPct !== null && (
+                      <span
+                        className={`font-semibold ${
+                          deltaPct > 0
+                            ? "text-ok"
+                            : deltaPct < 0
+                            ? "text-bad"
+                            : "text-fg-3"
+                        }`}
+                      >
+                        {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`} vs{" "}
+                        {stats.payments.prevMonthLabel}
                       </span>
-                      <span className="font-semibold text-fg">
-                        {formatCompactMoney(curr)}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-pill bg-sunken overflow-hidden">
-                      <div
-                        className="h-full rounded-pill bg-accent"
-                        style={{
-                          width: curr > 0 ? `${Math.max(4, Math.round((curr / maxMonth) * 100))}%` : "0%",
-                        }}
-                      />
-                    </div>
+                    )}
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-fg-3">
-                        {stats.payments.prevMonthLabel} Collection
-                      </span>
-                      <span className="font-medium text-fg-2">
-                        {formatCompactMoney(prev)}
-                      </span>
+
+                  <div className="flex items-start gap-2">
+                    <div className="flex flex-col justify-between h-24 pt-1.5 text-overline text-fg-3 text-right shrink-0 w-11 leading-none">
+                      <span>{formatAxisMoney(maxMonth)}</span>
+                      <span>{formatAxisMoney(Math.round(maxMonth / 2))}</span>
+                      <span>₹0</span>
                     </div>
-                    <div className="h-1.5 rounded-pill bg-sunken overflow-hidden">
-                      <div
-                        className="h-full rounded-pill bg-line-strong"
-                        style={{
-                          width: prev > 0 ? `${Math.max(4, Math.round((prev / maxMonth) * 100))}%` : "0%",
-                        }}
-                      />
+
+                    <div className="flex-1 min-w-0">
+                      <svg
+                        viewBox={`0 0 ${svgW} ${svgH}`}
+                        preserveAspectRatio="none"
+                        role="img"
+                        aria-label={`${stats.payments.prevMonthLabel} vs ${stats.payments.currentMonthLabel} collection graph`}
+                        className="w-full h-24 overflow-visible"
+                      >
+                        <line
+                          x1="0"
+                          y1={padTop}
+                          x2={svgW}
+                          y2={padTop}
+                          stroke="var(--line)"
+                          strokeDasharray="4 4"
+                          strokeWidth="1"
+                        />
+                        <line
+                          x1="0"
+                          y1={padTop + plotH / 2}
+                          x2={svgW}
+                          y2={padTop + plotH / 2}
+                          stroke="var(--line)"
+                          strokeDasharray="4 4"
+                          strokeWidth="1"
+                        />
+                        <line
+                          x1="0"
+                          y1={padTop + plotH}
+                          x2={svgW}
+                          y2={padTop + plotH}
+                          stroke="var(--line-strong)"
+                          strokeWidth="1"
+                        />
+
+                        <rect
+                          x={prevX}
+                          y={padTop + plotH - prevBarH}
+                          width={barW}
+                          height={prevBarH}
+                          rx="4"
+                          fill={prev > 0 ? "var(--line-strong)" : "var(--sunken)"}
+                        />
+                        <rect
+                          x={currX}
+                          y={padTop + plotH - currBarH}
+                          width={barW}
+                          height={currBarH}
+                          rx="4"
+                          fill={curr > 0 ? "var(--accent)" : "var(--sunken)"}
+                        />
+                      </svg>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1 text-center">
+                        <div className="min-w-0">
+                          <p className="text-overline text-fg-3 truncate">
+                            {stats.payments.prevMonthLabel}
+                          </p>
+                          <p className="text-caption font-semibold text-fg-2 truncate">
+                            {formatCompactMoney(prev)}
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-overline text-fg-3 truncate">
+                            {stats.payments.currentMonthLabel}
+                          </p>
+                          <p className="text-caption font-semibold text-fg truncate">
+                            {formatCompactMoney(curr)}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -601,7 +682,7 @@ export function DashboardAnalyticsSection({
               <div className="pt-2 border-t border-line space-y-1.5">
                 <div className="flex items-center justify-between text-caption tabular-nums">
                   <span className="font-semibold text-bad">
-                    Dues Ageing ({formatCompactMoney(duesSummary.totalPaise)})
+                    Pending Dues ({formatCompactMoney(duesSummary.totalPaise)})
                   </span>
                   <Link href="/students?tab=dues" className="text-accent font-semibold hover:underline">
                     Collect
@@ -661,37 +742,35 @@ function SeatMixCard({
         <div className="py-4 text-caption text-fg-3">
           Configure shifts in Settings to track shift-level seat utilization.
         </div>
-      ) : (
-        <div className="space-y-2.5">
-          {live.shifts.slice(0, 5).map((sh) => {
-            const total = Math.max(1, sh.totalSeats);
-            const pct = Math.round((sh.occupiedSeats / total) * 100);
-            const barClass =
-              sh.freeSeats === 0
-                ? "bg-bad-dot"
-                : sh.freeSeats <= 3
-                ? "bg-warn-dot"
-                : "bg-accent";
-            return (
-              <div key={sh.shiftId} className="space-y-1 text-caption tabular-nums">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-fg truncate">{sh.shiftName}</span>
-                  <span className="text-fg-2 shrink-0">
-                    {sh.occupiedSeats}/{sh.totalSeats}{" "}
-                    <span className="text-fg-3">({sh.freeSeats} free)</span>
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-pill bg-sunken overflow-hidden">
-                  <div
-                    className={`h-full rounded-pill ${barClass}`}
-                    style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      ) : (() => {
+        const visibleShifts = live.shifts.slice(0, 5);
+        const totalShiftOcc = visibleShifts.reduce(
+          (acc, sh) => acc + sh.occupiedSeats,
+          0
+        );
+        const shiftTotalSeats = visibleShifts[0]?.totalSeats ?? 0;
+        return (
+          <DonutPieChart
+            title="Shift Occupancy"
+            centerValue={String(totalShiftOcc)}
+            centerLabel="Bookings"
+            emptyRemainderValue={
+              totalShiftOcc === 0 ? Math.max(1, shiftTotalSeats) : 0
+            }
+            slices={visibleShifts.map((sh, idx) => {
+              const palette = PIE_PALETTE[idx % PIE_PALETTE.length];
+              return {
+                id: sh.shiftId,
+                label: sh.shiftName,
+                value: sh.occupiedSeats,
+                displayRight: `${sh.occupiedSeats}/${sh.totalSeats} (${sh.freeSeats} free)`,
+                strokeVar: palette.strokeVar,
+                dotClass: palette.dotClass,
+              };
+            })}
+          />
+        );
+      })()}
 
       {(reservedTotal > 0 || rotationalTotal > 0) && (
         <div className="pt-2.5 border-t border-line grid grid-cols-2 gap-3 text-caption tabular-nums">

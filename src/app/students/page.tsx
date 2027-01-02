@@ -48,6 +48,11 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { DismissibleBanner } from "@/components/ui/DismissibleBanner";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { StudentDuesTab } from "@/components/students/StudentDuesTab";
+import { WhatsAppQuickPopover } from "@/components/communication/WhatsAppQuickPopover";
+import {
+  DEFAULT_COMMUNICATION_TEMPLATES,
+  type CommunicationTemplate,
+} from "@/lib/domain/communication";
 import { AdmissionActionMenu } from "@/components/admissions/AdmissionActionMenu";
 
 const BulkImportModal = dynamic(
@@ -240,6 +245,48 @@ export default function StudentsDirectoryPage() {
   >(undefined);
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [todayIso, setTodayIso] = useState("");
+  const [commTemplates, setCommTemplates] = useState<CommunicationTemplate[]>(
+    DEFAULT_COMMUNICATION_TEMPLATES
+  );
+  const [commMeta, setCommMeta] = useState<{
+    upiId?: string;
+    wifiDetails?: string;
+    hasWhatsAppPack?: boolean;
+    gatewayConfigured?: boolean;
+  }>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/communication", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            success?: boolean;
+            templates?: CommunicationTemplate[];
+            upiId?: string;
+            wifiDetails?: string;
+            hasWhatsAppPack?: boolean;
+            gateway?: { whatsappConfigured?: boolean };
+          } | null
+        ) => {
+          if (!active || !json?.success) return;
+          if (Array.isArray(json.templates) && json.templates.length > 0) {
+            setCommTemplates(json.templates);
+          }
+          setCommMeta({
+            upiId: json.upiId,
+            wifiDetails: json.wifiDetails,
+            hasWhatsAppPack: json.hasWhatsAppPack,
+            gatewayConfigured: json.gateway?.whatsappConfigured,
+          });
+        }
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1463,6 +1510,19 @@ export default function StudentsDirectoryPage() {
                         onPress={() => {
                           setSelectedStudent(student);
                         }}
+                        quickAction={
+                          !derived.isArchived ? (
+                            <WhatsAppQuickPopover
+                              student={student}
+                              templates={commTemplates}
+                              libraryName={libraryName}
+                              upiId={commMeta.upiId}
+                              wifiDetails={commMeta.wifiDetails}
+                              hasWhatsAppPack={commMeta.hasWhatsAppPack}
+                              gatewayConfigured={commMeta.gatewayConfigured}
+                            />
+                          ) : undefined
+                        }
                         primaryAction={primaryAction}
                       />
                     );
@@ -1658,22 +1718,35 @@ export default function StudentsDirectoryPage() {
                       </td>
 
                       <td className="py-2 px-4 text-right">
-                        <TableActionPill
-                          label="Manage"
-                          showChevron
-                          dotTone={
-                            statusTone === "bad"
-                              ? "red"
-                              : statusTone === "warn" ||
-                                  isStudentProfileNeedsCompletion(student)
-                                ? "amber"
-                                : undefined
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedStudent(student);
-                          }}
-                        />
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {!derived.isArchived && (
+                            <WhatsAppQuickPopover
+                              student={student}
+                              templates={commTemplates}
+                              libraryName={libraryName}
+                              upiId={commMeta.upiId}
+                              wifiDetails={commMeta.wifiDetails}
+                              hasWhatsAppPack={commMeta.hasWhatsAppPack}
+                              gatewayConfigured={commMeta.gatewayConfigured}
+                            />
+                          )}
+                          <TableActionPill
+                            label="Manage"
+                            showChevron
+                            dotTone={
+                              statusTone === "bad"
+                                ? "red"
+                                : statusTone === "warn" ||
+                                    isStudentProfileNeedsCompletion(student)
+                                  ? "amber"
+                                  : undefined
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedStudent(student);
+                            }}
+                          />
+                        </div>
                       </td>
                     </tr>
                     </React.Fragment>

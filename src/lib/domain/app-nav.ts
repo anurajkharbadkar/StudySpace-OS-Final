@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Receipt,
   Wallet,
-  BarChart3,
   Settings,
   LifeBuoy,
   Inbox,
@@ -26,6 +25,7 @@ import {
   QrCode,
   Smartphone,
   Blocks,
+  Activity,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
 import type {
@@ -33,7 +33,13 @@ import type {
   ToggleableModuleKey,
 } from "@/lib/domain/workspace-modules";
 
-export type AppNavGroup = "operations" | "finance" | "workspace" | "account" | "platform";
+export type AppNavGroup =
+  | "operations"
+  | "communication"
+  | "finance"
+  | "workspace"
+  | "account"
+  | "platform";
 
 export interface AppNavItem {
   name: string;
@@ -48,6 +54,7 @@ export interface AppNavItem {
 
 export const APP_NAV_GROUP_LABELS: Record<AppNavGroup, string> = {
   operations: "Daily Operations",
+  communication: "Communication",
   finance: "Finance & Reports",
   workspace: "Portals & Support",
   account: "Account & Settings",
@@ -264,13 +271,33 @@ export function getAppNavItems(params: {
           hasPermission("REPORTS_FINANCIAL_VIEW")),
     },
     {
-      name: locale === "en" ? "Reports" : labels.reports,
-      description: "P&L margins, occupancy analytics, and CSV exports",
-      href: "/reports",
-      icon: BarChart3,
+      name: "Analytics",
+      description: "Space utilization, retention cohorts, churn risk, and enquiry funnel",
+      href: "/analytics",
+      icon: Activity,
       group: "finance",
       visible:
-        hasPermission("REPORTS_FINANCIAL_VIEW") || hasPermission("CSV_EXPORT"),
+        hasPermission("REPORTS_FINANCIAL_VIEW") || hasPermission("LEAD_REPORTS"),
+    },
+    {
+      name: "WhatsApp",
+      description: "Reminders, quick-send templates, automations, and delivery logs",
+      href: "/whatsapp",
+      icon: MessageCircle,
+      group: "communication",
+      visible: true,
+    },
+    {
+      name: "Notices & Broadcasts",
+      description: "Member portal notices and WhatsApp announcements",
+      href: "/notices",
+      icon: Megaphone,
+      group: "communication",
+      visible:
+        modOn("notices") &&
+        (hasPermission("STUDENT_APP_VIEW") ||
+          hasPermission("STUDENT_BROADCAST") ||
+          hasPermission("SETTINGS_MODIFY")),
     },
     {
       name: "Member Requests",
@@ -286,18 +313,6 @@ export function getAppNavItems(params: {
       dotVariant: pendingRequestsCount > 0 ? "amber" : undefined,
       dotLabel:
         pendingRequestsCount > 0 ? `${pendingRequestsCount} pending` : undefined,
-    },
-    {
-      name: "Notices & Broadcasts",
-      description: "Member portal notices and WhatsApp announcements",
-      href: "/notices",
-      icon: Megaphone,
-      group: "workspace",
-      visible:
-        modOn("notices") &&
-        (hasPermission("STUDENT_APP_VIEW") ||
-          hasPermission("STUDENT_BROADCAST") ||
-          hasPermission("SETTINGS_MODIFY")),
     },
     {
       name: "Helpdesk",

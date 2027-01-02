@@ -5,7 +5,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import TopNavbar from "@/components/layout/TopNavbar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import AppShell from "@/components/layout/AppShell";
-import ReportsPage from "@/app/reports/page";
+import AnalyticsPage from "@/app/analytics/page";
 import SettingsPage from "@/app/settings/page";
 import PaymentsPage from "@/app/payments/page";
 
@@ -129,17 +129,17 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     expect(screen.queryByRole("link", { name: /Money/i })).toBeNull();
   });
 
-  it("does not flash restricted Reports or Settings sections while isAuthReady is false", () => {
+  it("does not flash restricted Analytics or Settings sections while isAuthReady is false", () => {
     render(
       <>
-        <ReportsPage />
+        <AnalyticsPage />
         <SettingsPage />
       </>
     );
 
     expect(screen.getByTestId("loading-skeleton")).toBeDefined();
     expect(screen.getByTestId("settings-loading-skeleton")).toBeDefined();
-    expect(screen.queryByText(/Gross Revenue/i)).toBeNull();
+    expect(screen.queryByText(/Occupancy Yield/i)).toBeNull();
     expect(screen.queryByText(/Staff Directory/i)).toBeNull();
     expect(screen.queryByText(/Security & PIN/i)).toBeNull();
   });
@@ -236,8 +236,9 @@ describe("Auth Loading & Cross-Role UI Leak Guards", () => {
     render(<Sidebar />);
 
     expect(screen.getByRole("group", { name: "Daily Operations" })).toBeDefined();
+    expect(screen.getByRole("group", { name: "Communication" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Finance" })).toBeDefined();
-    expect(screen.getByRole("group", { name: "Reports" })).toBeDefined();
+    expect(screen.queryByRole("group", { name: "Reports" })).toBeNull();
     expect(screen.getByRole("group", { name: "Portals & Support" })).toBeDefined();
     expect(screen.getByRole("group", { name: "Primary shortcuts" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Current Shift" })).toBeNull();

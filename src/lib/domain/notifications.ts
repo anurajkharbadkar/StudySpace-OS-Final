@@ -4,6 +4,7 @@ import type {
   Student,
   StudySpaceDatabase,
 } from "@/types";
+import { getCommunicationAutomationConfig } from "./communication";
 import { getStudentAppSettings } from "./tenant-meta";
 import {
   buildNotificationLogEntry,
@@ -289,7 +290,9 @@ export async function dispatchStudentNotification(
   logsAdded.push(extLog, inAppEntry);
 
   // ST-N07: Minor guardian CC on receipts, expiry & overstay
+  const commAutomation = getCommunicationAutomationConfig(db, tenantId);
   if (
+    commAutomation.guardianCcForMinors &&
     (student.isMinor || input.event === "PAYMENT_RECEIPT" || input.event === "PASS_EXPIRING" || input.event === "OVERSTAY_ALERT") &&
     delivery.ok
   ) {
