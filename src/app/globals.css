@@ -25,6 +25,8 @@
   --ok-bg: #ECFDF5;
   --warn-bg: #FFFBEB;
   --bad-bg: #FEF2F2;
+  --seat-occ-bg: #D5D9DF;
+  --seat-occ-border: #8B939E;
 
   /* Backward-compatible semantic aliases during & after migration */
   --bg-page: var(--bg);
@@ -102,6 +104,8 @@
   --ok-bg: #0F2922;
   --warn-bg: #24200E;
   --bad-bg: #2B1722;
+  --seat-occ-bg: #2D333D;
+  --seat-occ-border: #646D7A;
 
   --danger-hover: #FB7185;
   --ok-dot: #34D399;
@@ -134,6 +138,8 @@
   --color-warn-bg: var(--warn-bg);
   --color-bad: var(--bad);
   --color-bad-bg: var(--bad-bg);
+  --color-seat-occ: var(--seat-occ-bg);
+  --color-seat-occ-border: var(--seat-occ-border);
 
   /* Backward-compatible Tailwind aliases */
   --color-page: var(--bg-page);

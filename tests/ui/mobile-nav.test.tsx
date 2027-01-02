@@ -105,6 +105,7 @@ describe("Sprint 7: Mobile-First 5-Tab Bottom Navigation", () => {
       "/payments/controls",
       "/expenses",
       "/analytics",
+      "/reports",
       "/whatsapp",
       "/notices",
       "/requests",

@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Clock,
   CreditCard,
+  FileText,
   Globe,
   Grid3X3,
   HelpCircle,
@@ -67,6 +68,7 @@ export const DEFAULT_PINNED_SHORTCUT_ORDER: readonly string[] = [
   "whatsapp",
   "notices",
   "analytics",
+  "reports",
   "settings",
 ];
 
@@ -213,6 +215,18 @@ export const MORE_SHORTCUT_CATALOG: readonly MoreShortcutDefinition[] = [
       !ctx.isPlatformAdmin &&
       (ctx.hasPermission("REPORTS_FINANCIAL_VIEW") ||
         ctx.hasPermission("LEAD_REPORTS")),
+  },
+  {
+    id: "reports",
+    label: "Reports",
+    description: "Statements, dues ageing, attendance lists, and CSV/PDF exports",
+    href: "/reports",
+    icon: FileText,
+    tone: "neutral",
+    isVisible: (ctx) =>
+      !ctx.isPlatformAdmin &&
+      (ctx.hasPermission("REPORTS_FINANCIAL_VIEW") ||
+        ctx.hasPermission("CSV_EXPORT")),
   },
   {
     id: "requests",

@@ -94,11 +94,11 @@ const MapSeatTile = React.memo(function MapSeatTile({
     statusTitle = seat.blockedReason ? `Blocked (${seat.blockedReason})` : "Maintenance";
   } else if (isHeld) {
     tileClasses = studentFacing
-      ? "!bg-ink-2 !border-ink-2 !text-surface opacity-85"
+      ? "!bg-seat-occ !border-seat-occ-border !text-ink opacity-90"
       : "!bg-lamp/25 !border-lamp !text-lamp-ink opacity-90";
     statusTitle = studentFacing ? "Unavailable" : "Held";
   } else if (isOccupied) {
-    tileClasses = "!bg-ink-2 !border-ink-2 !text-surface opacity-85";
+    tileClasses = "!bg-seat-occ !border-seat-occ-border !text-ink opacity-90";
     statusTitle = seat.occupiedLabel ? `Occupied (${seat.occupiedLabel})` : "Occupied";
   }
 

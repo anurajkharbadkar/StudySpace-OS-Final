@@ -26,6 +26,7 @@ import {
   Smartphone,
   Blocks,
   Activity,
+  FileText,
 } from "lucide-react";
 import type { PermissionAction } from "@/lib/auth/permissions";
 import type {
@@ -278,6 +279,15 @@ export function getAppNavItems(params: {
       group: "finance",
       visible:
         hasPermission("REPORTS_FINANCIAL_VIEW") || hasPermission("LEAD_REPORTS"),
+    },
+    {
+      name: "Reports",
+      description: "Downloadable statements, dues ageing, attendance, and accountant packs",
+      href: "/reports",
+      icon: FileText,
+      group: "finance",
+      visible:
+        hasPermission("REPORTS_FINANCIAL_VIEW") || hasPermission("CSV_EXPORT"),
     },
     {
       name: "WhatsApp",

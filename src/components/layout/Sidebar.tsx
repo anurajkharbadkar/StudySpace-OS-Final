@@ -196,6 +196,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
         "/seats",
         "/students",
         "/analytics",
+        "/reports",
         "/links",
         "/subscription",
         "/settings",
@@ -220,7 +221,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
   );
 
   const standaloneNavItems = useMemo(() => {
-    const order = ["/analytics", "/links", "/subscription", "/settings", "/need-help"];
+    const order = ["/analytics", "/reports", "/links", "/subscription", "/settings", "/need-help"];
     return navItems
       .filter(
         (item) =>
@@ -483,34 +484,26 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                         : "text-white/85 hover:text-white hover:bg-white/10 font-medium"
                     }`}
                   >
-                    <div className="flex items-center justify-between lg:justify-center xl:justify-between gap-2 w-full lg:w-auto xl:w-full min-w-0">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="relative inline-flex items-center justify-center shrink-0">
-                          <Icon
-                            className={`w-5 h-5 shrink-0 ${
-                              isActive ? "text-white" : "text-white/75"
-                            }`}
-                          />
-                          {hasAttentionDot && (
-                            <span
-                              aria-hidden="true"
-                              className={`hidden lg:block xl:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-night ${dotColorClass}`}
-                            />
-                          )}
-                        </span>
-                        <span className="truncate lg:hidden xl:inline">
-                          {item.name}
-                        </span>
-                      </div>
-                      {hasAttentionDot && (
-                        <span
-                          aria-hidden="true"
-                          data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                          className={`block lg:hidden xl:block w-2 h-2 rounded-full shrink-0 ${
-                            isActive ? "bg-white" : dotColorClass
+                    <div className="flex items-center justify-start lg:justify-center xl:justify-start gap-3 w-full lg:w-auto xl:w-full min-w-0">
+                      <span className="relative inline-flex items-center justify-center shrink-0">
+                        <Icon
+                          className={`w-5 h-5 shrink-0 ${
+                            isActive ? "text-white" : "text-white/75"
                           }`}
                         />
-                      )}
+                        {hasAttentionDot && (
+                          <span
+                            aria-hidden="true"
+                            data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                            className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${
+                              isActive ? "bg-white" : dotColorClass
+                            }`}
+                          />
+                        )}
+                      </span>
+                      <span className="truncate lg:hidden xl:inline">
+                        {item.name}
+                      </span>
                     </div>
                   </Link>
                 );
@@ -561,26 +554,26 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <GroupIcon
-                          className={`w-5 h-5 shrink-0 ${
-                            isGroupOpen ? "text-white" : "text-white/70"
-                          }`}
-                        />
+                        <span className="relative inline-flex items-center justify-center shrink-0">
+                          <GroupIcon
+                            className={`w-5 h-5 shrink-0 ${
+                              isGroupOpen ? "text-white" : "text-white/70"
+                            }`}
+                          />
+                          {!isGroupOpen && groupDotClass && (
+                            <span
+                              aria-hidden="true"
+                              className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${groupDotClass}`}
+                            />
+                          )}
+                        </span>
                         <span className="text-sm truncate">{section.label}</span>
                       </span>
-                      <span className="flex items-center gap-2 shrink-0">
-                        {!isGroupOpen && groupDotClass && (
-                          <span
-                            aria-hidden="true"
-                            className={`w-2 h-2 rounded-full ${groupDotClass}`}
-                          />
-                        )}
-                        <ChevronDown
-                          className={`w-4 h-4 text-white/60 transition-transform duration-[150ms] ${
-                            isGroupOpen ? "rotate-180 text-white" : ""
-                          }`}
-                        />
-                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 text-white/60 transition-transform duration-[150ms] ${
+                          isGroupOpen ? "rotate-180 text-white" : ""
+                        }`}
+                      />
                     </Button>
 
                     <div
@@ -639,34 +632,26 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
                                 : "text-white/75 hover:text-white hover:bg-white/10 font-medium"
                             }`}
                           >
-                            <div className="flex items-center justify-between lg:justify-center xl:justify-between gap-2 w-full lg:w-auto xl:w-full min-w-0">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="relative inline-flex items-center justify-center shrink-0">
-                                  <Icon
-                                    className={`w-4 h-4 lg:w-5 lg:h-5 xl:w-4 xl:h-4 ${
-                                      isActive ? "text-white" : "text-white/70"
-                                    }`}
-                                  />
-                                  {hasAttentionDot && (
-                                    <span
-                                      aria-hidden="true"
-                                      className={`hidden lg:block xl:hidden absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-night ${dotColorClass}`}
-                                    />
-                                  )}
-                                </span>
-                                <span className="relative inline-flex items-center truncate lg:hidden xl:inline-flex">
-                                  <span className="truncate">{item.name}</span>
-                                </span>
-                              </div>
-                              {hasAttentionDot && (
-                                <span
-                                  aria-hidden="true"
-                                  data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                                  className={`block lg:hidden xl:block w-2 h-2 rounded-full shrink-0 ${
-                                    isActive ? "bg-white" : dotColorClass
+                            <div className="flex items-center justify-start lg:justify-center xl:justify-start gap-3 w-full lg:w-auto xl:w-full min-w-0">
+                              <span className="relative inline-flex items-center justify-center shrink-0">
+                                <Icon
+                                  className={`w-4 h-4 lg:w-5 lg:h-5 xl:w-4 xl:h-4 ${
+                                    isActive ? "text-white" : "text-white/70"
                                   }`}
                                 />
-                              )}
+                                {hasAttentionDot && (
+                                  <span
+                                    aria-hidden="true"
+                                    data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                                    className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${
+                                      isActive ? "bg-white" : dotColorClass
+                                    }`}
+                                  />
+                                )}
+                              </span>
+                              <span className="relative inline-flex items-center truncate lg:hidden xl:inline-flex">
+                                <span className="truncate">{item.name}</span>
+                              </span>
                             </div>
                           </Link>
                         );

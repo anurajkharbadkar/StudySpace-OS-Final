@@ -28,7 +28,7 @@ export function SeatLegend({
         </span>
       )}
       <span className="inline-flex items-center gap-1.5 shrink-0">
-        <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-ink-2 bg-ink-2 inline-block" />
+        <span className="w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-seat-occ-border bg-seat-occ inline-block" />
         Occupied
       </span>
       {showExpiring && (
@@ -51,7 +51,7 @@ export function SeatLegend({
       )}
       {showSharedShifts && (
         <span className="inline-flex items-center gap-1.5 shrink-0">
-          <span className="relative w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-ink-2 bg-ink-2 inline-block">
+          <span className="relative w-3.5 h-3.5 rounded-seat-sm border-[1.5px] border-seat-occ-border bg-seat-occ inline-block">
             <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-2 h-0.5 rounded-pill bg-accent" />
           </span>
           Shared shifts

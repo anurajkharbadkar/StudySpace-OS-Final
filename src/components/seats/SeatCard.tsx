@@ -122,7 +122,7 @@ export function SeatCard({
       : "Selected";
   } else if (isOccupied) {
     heatStyles =
-      "!bg-ink-2 !border-ink-2 !text-surface hover:opacity-90";
+      "!bg-seat-occ !border-seat-occ-border !text-ink hover:!border-ink-3 hover:!bg-seat-occ";
     statusText = seat.currentStudentName
       ? `Occupied (${seat.currentStudentName})`
       : "Occupied";

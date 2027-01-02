@@ -12,6 +12,7 @@ import {
   Receipt,
   Wallet,
   Activity,
+  FileText,
   MessageCircle,
   Settings,
   ShieldCheck,
@@ -175,6 +176,15 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
             visible:
               hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
               hasUserPermission("LEAD_REPORTS"),
+          },
+          {
+            label: "Reports",
+            icon: FileText,
+            href: "/reports",
+            category: "Navigation",
+            visible:
+              hasUserPermission("REPORTS_FINANCIAL_VIEW") ||
+              hasUserPermission("CSV_EXPORT"),
           },
           {
             label: "WhatsApp",
