@@ -205,13 +205,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     []
   );
 
-  const topPrimaryNavItems = useMemo(() => {
-    const order = ["/dashboard", "/seats", "/students"];
-    return navItems
-      .filter((item) => order.includes(item.href))
-      .sort((a, b) => order.indexOf(a.href) - order.indexOf(b.href));
-  }, [navItems]);
-
   const canModifySettings =
     authReady && !isPlatformAdmin && hasUserPermission("SETTINGS_MODIFY");
 
@@ -220,17 +213,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
     [navItems, STANDALONE_HREFS]
   );
 
-  const standaloneNavItems = useMemo(() => {
-    const order = ["/analytics", "/reports", "/links", "/subscription", "/settings", "/need-help"];
-    return navItems
-      .filter(
-        (item) =>
-          item.href !== "/dashboard" &&
-          item.href !== "/seats" &&
-          item.href !== "/students" &&
-          STANDALONE_HREFS.has(item.href)
-      )
-      .sort((a, b) => order.indexOf(a.href) - order.indexOf(b.href));
+  const standaloneByHref = useMemo(() => {
+    const map = new Map<string, (typeof navItems)[number]>();
+    for (const item of navItems) {
+      if (STANDALONE_HREFS.has(item.href)) {
+        map.set(item.href, item);
+      }
+    }
+    return map;
   }, [navItems, STANDALONE_HREFS]);
 
   const isNavItemActive = (href: string) => {
@@ -258,6 +248,92 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
       items: groupedNavItems.filter((item) => item.group === group),
     }))
     .filter((section) => section.items.length > 0);
+
+  const visibleGroupMap = useMemo(() => {
+    const map = new Map<SidebarGroupKey, (typeof visibleGroups)[number]>();
+    for (const sec of visibleGroups) {
+      map.set(sec.group, sec);
+    }
+    return map;
+  }, [visibleGroups]);
+
+  type SidebarEntry =
+    | { kind: "item"; item: (typeof navItems)[number] }
+    | { kind: "dropdown"; section: (typeof visibleGroups)[number] };
+
+  const sidebarSections = useMemo(() => {
+    if (isPlatformAdmin) {
+      return [
+        {
+          id: "platform",
+          label: null as string | null,
+          entries: visibleGroups.map(
+            (section): SidebarEntry => ({ kind: "dropdown", section })
+          ),
+        },
+      ];
+    }
+
+    const pickItem = (href: string): SidebarEntry | null => {
+      const item = standaloneByHref.get(href);
+      return item ? { kind: "item", item } : null;
+    };
+    const pickGroup = (group: SidebarGroupKey): SidebarEntry | null => {
+      const section = visibleGroupMap.get(group);
+      return section ? { kind: "dropdown", section } : null;
+    };
+
+    const rawSections: Array<{
+      id: string;
+      label: string | null;
+      entries: Array<SidebarEntry | null>;
+    }> = [
+      {
+        id: "core",
+        label: null,
+        entries: [
+          pickItem("/dashboard"),
+          pickItem("/seats"),
+          pickItem("/students"),
+          pickGroup("operations"),
+        ],
+      },
+      {
+        id: "finance-insights",
+        label: "Finance & Insights",
+        entries: [
+          pickGroup("finance"),
+          pickItem("/analytics"),
+          pickItem("/reports"),
+          pickGroup("communication"),
+        ],
+      },
+      {
+        id: "portals-tools",
+        label: "Portals & Tools",
+        entries: [
+          pickGroup("workspace"),
+          pickItem("/links"),
+        ],
+      },
+      {
+        id: "account",
+        label: "Account",
+        entries: [
+          pickItem("/subscription"),
+          pickItem("/settings"),
+          pickItem("/need-help"),
+        ],
+      },
+    ];
+
+    return rawSections
+      .map((sec) => ({
+        ...sec,
+        entries: sec.entries.filter((e): e is SidebarEntry => e !== null),
+      }))
+      .filter((sec) => sec.entries.length > 0);
+  }, [isPlatformAdmin, standaloneByHref, visibleGroupMap, visibleGroups]);
 
   const activeGroup = useMemo<SidebarGroupKey | null>(() => {
     for (const section of visibleGroups) {
@@ -438,268 +514,243 @@ export default function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose
             </div>
           ) : (
             <>
-              {topPrimaryNavItems.map((item) => {
-                const isActive = isNavItemActive(item.href);
-                const Icon = item.icon;
-                const hasAttentionDot =
-                  item.dotVariant === "amber" || item.dotVariant === "red";
-                const dotColorClass =
-                  item.dotVariant === "red"
-                    ? "bg-bad-dot"
-                    : item.dotVariant === "amber"
-                    ? "bg-warn-dot"
-                    : "";
-                const tooltipTitle =
-                  hasAttentionDot && item.dotLabel
-                    ? `${item.name} — ${item.dotLabel}`
-                    : item.name;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    data-guide={
-                      item.href === "/seats"
-                        ? "nav-seats"
-                        : item.href === "/students"
-                          ? "nav-students"
-                          : undefined
-                    }
-                    onClick={onClose}
-                    onMouseEnter={
-                      item.href === "/dashboard"
-                        ? () => prewarmDashboardFetch(currentBranchId)
-                        : undefined
-                    }
-                    onFocus={
-                      item.href === "/dashboard"
-                        ? () => prewarmDashboardFetch(currentBranchId)
-                        : undefined
-                    }
-                    title={tooltipTitle}
-                    aria-label={item.name}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`relative flex items-center lg:justify-center xl:justify-start px-3.5 lg:px-0 xl:px-3.5 min-h-11 rounded-card text-sm transition-colors duration-[120ms] group ${
-                      isActive
-                        ? "bg-brand text-white font-semibold shadow-card"
-                        : "text-white/85 hover:text-white hover:bg-white/10 font-medium"
-                    }`}
-                  >
-                    <div className="flex items-center justify-start lg:justify-center xl:justify-start gap-3 w-full lg:w-auto xl:w-full min-w-0">
-                      <span className="relative inline-flex items-center justify-center shrink-0">
-                        <Icon
-                          className={`w-5 h-5 shrink-0 ${
-                            isActive ? "text-white" : "text-white/75"
+              {sidebarSections.map((groupBlock, blockIdx) => (
+                <div
+                  key={groupBlock.id}
+                  role="group"
+                  aria-label={groupBlock.label || "Core navigation"}
+                  className={
+                    blockIdx > 0
+                      ? "pt-2.5 mt-2 border-t border-white/10 space-y-1"
+                      : "space-y-1"
+                  }
+                >
+                  {groupBlock.label && (
+                    <p className="px-3.5 pb-1 text-overline font-semibold uppercase tracking-wider text-white/45 lg:hidden xl:block">
+                      {groupBlock.label}
+                    </p>
+                  )}
+
+                  {groupBlock.entries.map((entry) => {
+                    if (entry.kind === "item") {
+                      const item = entry.item;
+                      const isActive = isNavItemActive(item.href);
+                      const Icon = item.icon;
+                      const hasAttentionDot =
+                        item.dotVariant === "amber" || item.dotVariant === "red";
+                      const dotColorClass =
+                        item.dotVariant === "red"
+                          ? "bg-bad-dot"
+                          : item.dotVariant === "amber"
+                          ? "bg-warn-dot"
+                          : "";
+                      const tooltipTitle =
+                        hasAttentionDot && item.dotLabel
+                          ? `${item.name} — ${item.dotLabel}`
+                          : item.name;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          data-guide={
+                            item.href === "/seats"
+                              ? "nav-seats"
+                              : item.href === "/students"
+                                ? "nav-students"
+                                : undefined
+                          }
+                          onClick={onClose}
+                          onMouseEnter={
+                            item.href === "/dashboard"
+                              ? () => prewarmDashboardFetch(currentBranchId)
+                              : undefined
+                          }
+                          onFocus={
+                            item.href === "/dashboard"
+                              ? () => prewarmDashboardFetch(currentBranchId)
+                              : undefined
+                          }
+                          title={tooltipTitle}
+                          aria-label={item.name}
+                          aria-current={isActive ? "page" : undefined}
+                          className={`relative flex items-center lg:justify-center xl:justify-start px-3.5 lg:px-0 xl:px-3.5 min-h-11 rounded-card text-sm transition-colors duration-[120ms] group ${
+                            isActive
+                              ? "bg-brand text-white font-semibold shadow-card"
+                              : "text-white/85 hover:text-white hover:bg-white/10 font-medium"
                           }`}
-                        />
-                        {hasAttentionDot && (
-                          <span
-                            aria-hidden="true"
-                            data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                            className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${
-                              isActive ? "bg-white" : dotColorClass
-                            }`}
-                          />
-                        )}
-                      </span>
-                      <span className="truncate lg:hidden xl:inline">
-                        {item.name}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-
-              {visibleGroups.map((section, sectionIdx) => {
-                const isGroupOpen = Boolean(openGroups[section.group]);
-                const GroupIcon = section.icon;
-                const groupHasRedDot = section.items.some(
-                  (i) => i.dotVariant === "red"
-                );
-                const groupHasAmberDot = section.items.some(
-                  (i) => i.dotVariant === "amber"
-                );
-                const groupDotClass = groupHasRedDot
-                  ? "bg-bad-dot"
-                  : groupHasAmberDot
-                  ? "bg-warn-dot"
-                  : "";
-
-                return (
-                  <div
-                    key={section.group}
-                    role="group"
-                    aria-label={section.label}
-                    className="space-y-1"
-                  >
-                    {sectionIdx > 0 && (
-                      <div
-                        aria-hidden="true"
-                        className="hidden lg:block xl:hidden mx-2 my-2 border-t border-white/10"
-                      />
-                    )}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-expanded={isGroupOpen}
-                      onClick={() =>
-                        setOpenGroups((prev) => ({
-                          ...prev,
-                          [section.group]: !prev[section.group],
-                        }))
-                      }
-                      className={`flex lg:hidden xl:flex !w-full !justify-between !px-3.5 !min-h-11 !rounded-card !border-transparent transition-colors duration-[120ms] ${
-                        isGroupOpen
-                          ? "!bg-white/10 !text-white !font-semibold"
-                          : "!text-white/80 hover:!text-white hover:!bg-white/10 !font-medium"
-                      }`}
-                    >
-                      <span className="flex items-center gap-3 min-w-0">
-                        <span className="relative inline-flex items-center justify-center shrink-0">
-                          <GroupIcon
-                            className={`w-5 h-5 shrink-0 ${
-                              isGroupOpen ? "text-white" : "text-white/70"
-                            }`}
-                          />
-                          {!isGroupOpen && groupDotClass && (
-                            <span
-                              aria-hidden="true"
-                              className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${groupDotClass}`}
-                            />
-                          )}
-                        </span>
-                        <span className="text-sm truncate">{section.label}</span>
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 shrink-0 text-white/60 transition-transform duration-[150ms] ${
-                          isGroupOpen ? "rotate-180 text-white" : ""
-                        }`}
-                      />
-                    </Button>
-
-                    <div
-                      className={
-                        isGroupOpen
-                          ? "space-y-1 pl-2 ml-2.5 border-l border-white/10 lg:pl-0 lg:ml-0 lg:border-l-0 xl:pl-2 xl:ml-2.5 xl:border-l xl:border-white/10"
-                          : "hidden lg:block xl:hidden space-y-1"
-                      }
-                    >
-                      {section.items.map((item) => {
-                        const isActive = isNavItemActive(item.href);
-                        const Icon = item.icon;
-                        const guideAttr =
-                          item.href === "/seats"
-                            ? "nav-seats"
-                            : item.href === "/students"
-                              ? "nav-students"
-                              : item.href === "/payments"
-                                ? "nav-payments"
-                                : undefined;
-                        const hasAttentionDot =
-                          item.dotVariant === "amber" || item.dotVariant === "red";
-                        const dotColorClass =
-                          item.dotVariant === "red"
-                            ? "bg-bad-dot"
-                            : item.dotVariant === "amber"
-                            ? "bg-warn-dot"
-                            : "";
-                        const tooltipTitle =
-                          hasAttentionDot && item.dotLabel
-                            ? `${item.name} — ${item.dotLabel}`
-                            : item.name;
-
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            data-guide={guideAttr}
-                            onClick={onClose}
-                            onMouseEnter={
-                              item.href === "/dashboard"
-                                ? () => prewarmDashboardFetch(currentBranchId)
-                                : undefined
-                            }
-                            onFocus={
-                              item.href === "/dashboard"
-                                ? () => prewarmDashboardFetch(currentBranchId)
-                                : undefined
-                            }
-                            title={tooltipTitle}
-                            aria-label={item.name}
-                            aria-current={isActive ? "page" : undefined}
-                            className={`relative flex items-center lg:justify-center xl:justify-start px-3 lg:px-0 xl:px-3 min-h-10 rounded-card text-sm transition-colors duration-[120ms] group ${
-                              isActive
-                                ? "bg-brand text-white font-semibold shadow-card"
-                                : "text-white/75 hover:text-white hover:bg-white/10 font-medium"
-                            }`}
-                          >
-                            <div className="flex items-center justify-start lg:justify-center xl:justify-start gap-3 w-full lg:w-auto xl:w-full min-w-0">
-                              <span className="relative inline-flex items-center justify-center shrink-0">
-                                <Icon
-                                  className={`w-4 h-4 lg:w-5 lg:h-5 xl:w-4 xl:h-4 ${
-                                    isActive ? "text-white" : "text-white/70"
+                        >
+                          <div className="flex items-center justify-start lg:justify-center xl:justify-start gap-3 w-full lg:w-auto xl:w-full min-w-0">
+                            <span className="relative inline-flex items-center justify-center shrink-0">
+                              <Icon
+                                className={`w-5 h-5 shrink-0 ${
+                                  isActive ? "text-white" : "text-white/75"
+                                }`}
+                              />
+                              {hasAttentionDot && (
+                                <span
+                                  aria-hidden="true"
+                                  data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                                  className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${
+                                    isActive ? "bg-white" : dotColorClass
                                   }`}
                                 />
-                                {hasAttentionDot && (
-                                  <span
-                                    aria-hidden="true"
-                                    data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                                    className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${
-                                      isActive ? "bg-white" : dotColorClass
-                                    }`}
-                                  />
-                                )}
-                              </span>
-                              <span className="relative inline-flex items-center truncate lg:hidden xl:inline-flex">
-                                <span className="truncate">{item.name}</span>
-                              </span>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                              )}
+                            </span>
+                            <span className="truncate lg:hidden xl:inline">
+                              {item.name}
+                            </span>
+                          </div>
+                        </Link>
+                      );
+                    }
 
-              {/* Promoted Primary Top-Level Options */}
-              {standaloneNavItems.length > 0 && (
-                <div
-                  role="group"
-                  aria-label="Primary shortcuts"
-                  className="pt-2 mt-2 border-t border-white/10 space-y-1"
-                >
-                  {standaloneNavItems.map((item) => {
-                    const isActive = isNavItemActive(item.href);
-                    const Icon = item.icon;
+                    const section = entry.section;
+                    const isGroupOpen = Boolean(openGroups[section.group]);
+                    const GroupIcon = section.icon;
+                    const groupHasRedDot = section.items.some(
+                      (i) => i.dotVariant === "red"
+                    );
+                    const groupHasAmberDot = section.items.some(
+                      (i) => i.dotVariant === "amber"
+                    );
+                    const groupDotClass = groupHasRedDot
+                      ? "bg-bad-dot"
+                      : groupHasAmberDot
+                      ? "bg-warn-dot"
+                      : "";
+
                     return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={onClose}
-                        title={item.name}
-                        aria-label={item.name}
-                        aria-current={isActive ? "page" : undefined}
-                        className={`relative flex items-center lg:justify-center xl:justify-start px-3.5 lg:px-0 xl:px-3.5 min-h-11 rounded-card text-sm transition-colors duration-[120ms] group ${
-                          isActive
-                            ? "bg-brand text-white font-semibold shadow-card"
-                            : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
-                        }`}
+                      <div
+                        key={section.group}
+                        role="group"
+                        aria-label={section.label}
+                        className="space-y-1"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Icon
-                            className={`w-5 h-5 shrink-0 ${
-                              isActive ? "text-white" : "text-white/70"
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          aria-expanded={isGroupOpen}
+                          onClick={() =>
+                            setOpenGroups((prev) => ({
+                              ...prev,
+                              [section.group]: !prev[section.group],
+                            }))
+                          }
+                          className={`flex lg:hidden xl:flex !w-full !justify-between !px-3.5 !min-h-11 !rounded-card !border-transparent transition-colors duration-[120ms] ${
+                            isGroupOpen
+                              ? "!bg-white/10 !text-white !font-semibold"
+                              : "!text-white/80 hover:!text-white hover:!bg-white/10 !font-medium"
+                          }`}
+                        >
+                          <span className="flex items-center gap-3 min-w-0">
+                            <span className="relative inline-flex items-center justify-center shrink-0">
+                              <GroupIcon
+                                className={`w-5 h-5 shrink-0 ${
+                                  isGroupOpen ? "text-white" : "text-white/70"
+                                }`}
+                              />
+                              {!isGroupOpen && groupDotClass && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${groupDotClass}`}
+                                />
+                              )}
+                            </span>
+                            <span className="text-sm truncate">{section.label}</span>
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 shrink-0 text-white/60 transition-transform duration-[150ms] ${
+                              isGroupOpen ? "rotate-180 text-white" : ""
                             }`}
                           />
-                          <span className="truncate lg:hidden xl:inline">
-                            {item.name}
-                          </span>
+                        </Button>
+
+                        <div
+                          className={
+                            isGroupOpen
+                              ? "space-y-1 pl-2 ml-2.5 border-l border-white/10 lg:pl-0 lg:ml-0 lg:border-l-0 xl:pl-2 xl:ml-2.5 xl:border-l xl:border-white/10"
+                              : "hidden lg:block xl:hidden space-y-1"
+                          }
+                        >
+                          {section.items.map((item) => {
+                            const isActive = isNavItemActive(item.href);
+                            const Icon = item.icon;
+                            const guideAttr =
+                              item.href === "/seats"
+                                ? "nav-seats"
+                                : item.href === "/students"
+                                  ? "nav-students"
+                                  : item.href === "/payments"
+                                    ? "nav-payments"
+                                    : undefined;
+                            const hasAttentionDot =
+                              item.dotVariant === "amber" || item.dotVariant === "red";
+                            const dotColorClass =
+                              item.dotVariant === "red"
+                                ? "bg-bad-dot"
+                                : item.dotVariant === "amber"
+                                ? "bg-warn-dot"
+                                : "";
+                            const tooltipTitle =
+                              hasAttentionDot && item.dotLabel
+                                ? `${item.name} — ${item.dotLabel}`
+                                : item.name;
+
+                            return (
+                              <Link
+                                key={item.href}
+                                href={item.href}
+                                data-guide={guideAttr}
+                                onClick={onClose}
+                                onMouseEnter={
+                                  item.href === "/dashboard"
+                                    ? () => prewarmDashboardFetch(currentBranchId)
+                                    : undefined
+                                }
+                                onFocus={
+                                  item.href === "/dashboard"
+                                    ? () => prewarmDashboardFetch(currentBranchId)
+                                    : undefined
+                                }
+                                title={tooltipTitle}
+                                aria-label={item.name}
+                                aria-current={isActive ? "page" : undefined}
+                                className={`relative flex items-center lg:justify-center xl:justify-start px-3 lg:px-0 xl:px-3 min-h-10 rounded-card text-sm transition-colors duration-[120ms] group ${
+                                  isActive
+                                    ? "bg-brand text-white font-semibold shadow-card"
+                                    : "text-white/75 hover:text-white hover:bg-white/10 font-medium"
+                                }`}
+                              >
+                                <div className="flex items-center justify-start lg:justify-center xl:justify-start gap-3 w-full lg:w-auto xl:w-full min-w-0">
+                                  <span className="relative inline-flex items-center justify-center shrink-0">
+                                    <Icon
+                                      className={`w-4 h-4 lg:w-5 lg:h-5 xl:w-4 xl:h-4 ${
+                                        isActive ? "text-white" : "text-white/70"
+                                      }`}
+                                    />
+                                    {hasAttentionDot && (
+                                      <span
+                                        aria-hidden="true"
+                                        data-testid={`nav-dot-${item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                                        className={`absolute -top-0.5 -left-0.5 w-2 h-2 rounded-full ring-2 ring-night ${
+                                          isActive ? "bg-white" : dotColorClass
+                                        }`}
+                                      />
+                                    )}
+                                  </span>
+                                  <span className="relative inline-flex items-center truncate lg:hidden xl:inline-flex">
+                                    <span className="truncate">{item.name}</span>
+                                  </span>
+                                </div>
+                              </Link>
+                            );
+                          })}
                         </div>
-                      </Link>
+                      </div>
                     );
                   })}
                 </div>
-              )}
+              ))}
 
               {/* Turned-Off Modules */}
               {offModuleItems.length > 0 && (
